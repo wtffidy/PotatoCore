@@ -5,7 +5,6 @@ import com.tato.potatocore.client.ClientKeyMappings;
 import com.tato.potatocore.client.ClickMode;
 import com.tato.potatocore.client.ClickerController;
 import com.tato.potatocore.client.UtilityController;
-import com.tato.potatocore.client.gui.ScriptWorkbenchScreen;
 import com.tato.potatocore.client.ToggleSprintController;
 import com.tato.potatocore.client.macro.MacroAction;
 import com.tato.potatocore.client.macro.MacroController;
