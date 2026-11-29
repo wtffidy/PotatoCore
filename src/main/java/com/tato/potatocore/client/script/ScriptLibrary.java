@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Stores reusable SFM and ComputerCraft snippets in the user's config folder.
@@ -41,7 +43,8 @@ public final class ScriptLibrary {
             return builtInSnippets();
         }
 
-        List<Snippet> snippets = new ArrayList<>(builtInSnippets());
+        Map<String, Snippet> snippetsByKey = new LinkedHashMap<>();
+        for (Snippet snippet : builtInSnippets()) snippetsByKey.put(snippet.language().getId() + ":" + snippet.name().toLowerCase(java.util.Locale.ROOT), snippet);
         for (JsonElement element : root.getAsJsonArray()) {
             if (!element.isJsonObject()) {
                 continue;
@@ -56,10 +59,11 @@ public final class ScriptLibrary {
                 continue;
             }
 
-            snippets.add(new Snippet(name, ScriptLanguage.fromId(language), code, category.isBlank() ? inferCategory(name, code) : category));
+            Snippet snippet = new Snippet(name, ScriptLanguage.fromId(language), code, category.isBlank() ? inferCategory(name, code) : category);
+            snippetsByKey.put(snippet.language().getId() + ":" + snippet.name().toLowerCase(java.util.Locale.ROOT), snippet);
         }
 
-        return snippets;
+        return new ArrayList<>(snippetsByKey.values());
     }
 
     public static void saveSnippet(Snippet snippet) throws IOException {
