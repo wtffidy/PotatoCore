@@ -48,11 +48,12 @@ public final class ScriptLibrary {
             String name = getString(object, "name");
             String language = getString(object, "language");
             String code = getString(object, "code");
+            String category = getString(object, "category");
             if (name.isBlank() || code.isEmpty()) {
                 continue;
             }
 
-            snippets.add(new Snippet(name, ScriptLanguage.fromId(language), code));
+            snippets.add(new Snippet(name, ScriptLanguage.fromId(language), code, category.isBlank() ? inferCategory(name, code) : category));
         }
 
         return snippets;
@@ -70,6 +71,7 @@ public final class ScriptLibrary {
             object.addProperty("name", entry.name());
             object.addProperty("language", entry.language().getId());
             object.addProperty("code", entry.code());
+            object.addProperty("category", entry.category());
             array.add(object);
         }
 
@@ -106,6 +108,16 @@ public final class ScriptLibrary {
     public static void savePastebinApiKey(String apiKey) throws IOException {
         Files.createDirectories(DIRECTORY);
         Files.writeString(PASTEBIN_KEY_FILE, apiKey.trim(), StandardCharsets.UTF_8);
+    }
+
+    private static String inferCategory(String name, String code) {
+        String searchable = (name + " " + code).toLowerCase(java.util.Locale.ROOT);
+        if (searchable.contains("monitor") || searchable.contains("peripheral")) return "Peripherals";
+        if (searchable.contains("redstone")) return "Redstone";
+        if (searchable.contains("inventory") || searchable.contains("item") || searchable.contains("craft")) return "Inventory";
+        if (searchable.contains("network") || searchable.contains("modem") || searchable.contains("rednet")) return "Networking";
+        if (searchable.contains("mana") || searchable.contains("botania")) return "Automation";
+        return "General";
     }
 
     private static String sanitizeFileName(String name) {

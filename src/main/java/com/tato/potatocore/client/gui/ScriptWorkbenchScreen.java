@@ -2,6 +2,7 @@ package com.tato.potatocore.client.gui;
 
 import com.tato.potatocore.client.script.PastebinClient;
 import com.tato.potatocore.client.script.ScriptEditorBuffer;
+import com.tato.potatocore.client.script.ScriptCompletionCatalog;
 import com.tato.potatocore.client.script.ScriptLanguage;
 import com.tato.potatocore.client.script.ScriptLibrary;
 import com.tato.potatocore.client.script.ScriptSyntaxHighlighter;
@@ -41,6 +42,10 @@ public final class ScriptWorkbenchScreen extends Screen {
     private Button snippetButton;
     private String status = "Ready";
     private boolean busy;
+    private List<String> completions = List.of();
+    private int completionIndex;
+    private int completionStart;
+
 
     public ScriptWorkbenchScreen(Screen parent) {
         super(Component.literal("PotatoCore | Script Workbench"));
@@ -83,7 +88,8 @@ public final class ScriptWorkbenchScreen extends Screen {
                 .bounds(left + 260, top + 32, 76, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Save snippet"), button -> saveSnippet())
                 .bounds(left + 342, top + 32, 100, 20).build());
-        snippetButton = addRenderableWidget(Button.builder(snippetText(), button -> insertNextSnippet())
+        snippetButton = addRenderableWidget(Button.builder(Component.literal("Browse snippets"), button ->
+                Minecraft.getInstance().setScreen(new SnippetLibraryScreen(this)))
                 .bounds(left + 448, top + 32, panelWidth - 460, 20).build());
 
         pasteInput = new EditBox(font, left + 12, top + 58, 160, 20, Component.literal("Pastebin URL or ID"));
@@ -94,9 +100,9 @@ public final class ScriptWorkbenchScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Export"), button -> exportPaste())
                 .bounds(left + 252, top + 58, 68, 20).build());
         apiKeyInput = new EditBox(font, left + 326, top + 58, panelWidth - 338, 20,
-                Component.literal("Pastebin developer API key (exports are public)"));
+                Component.literal("Pastebin developer API key (unlisted exports)"));
         apiKeyInput.setMaxLength(128);
-        apiKeyInput.setHint(Component.literal("Pastebin API key | public export"));
+        apiKeyInput.setHint(Component.literal("Pastebin API key | unlisted export"));
         try {
             apiKeyInput.setValue(ScriptLibrary.loadPastebinApiKey());
         } catch (IOException exception) {
@@ -242,7 +248,7 @@ public final class ScriptWorkbenchScreen extends Screen {
             return;
         }
         busy = true;
-        status = "Uploading public paste to Pastebin...";
+        status = "Uploading unlisted paste to Pastebin...";
         PastebinClient.exportPaste(apiKeyInput.getValue(), scriptNameInput.getValue(), document.getText(), language)
                 .whenComplete((url, error) -> Minecraft.getInstance().execute(() -> {
                     busy = false;
@@ -252,8 +258,35 @@ public final class ScriptWorkbenchScreen extends Screen {
                     }
                     pasteInput.setValue(url);
                     Minecraft.getInstance().keyboardHandler.setClipboard(url);
-                    status = "Uploaded public paste. URL copied to clipboard.";
+                    status = "Uploaded unlisted paste. URL copied to clipboard.";
                 }));
+    }
+
+    private void refreshCompletions() {
+        String text = document.getText();
+        int cursor = document.getCursor();
+        int start = cursor;
+        while (start > 0) {
+            char character = text.charAt(start - 1);
+            if (!Character.isLetterOrDigit(character) && character != '_' && character != '.') break;
+            start--;
+        }
+        completionStart = start;
+        completions = ScriptCompletionCatalog.find(language, text.substring(start, cursor));
+        completionIndex = 0;
+        status = completions.isEmpty() ? "No suggestions for this prefix." : completions.size() + " suggestions. Tab accepts the selected entry.";
+    }
+
+    private void applyCompletion() {
+        if (completions.isEmpty()) return;
+        String completion = completions.get(completionIndex);
+        int cursor = document.getCursor();
+        document.moveCursor(cursor, false);
+        document.moveCursor(completionStart, true);
+        document.insert(completion);
+        completions = List.of();
+        keepCursorVisible();
+        status = "Inserted " + completion;
     }
 
     private void findNext() {
@@ -298,6 +331,16 @@ public final class ScriptWorkbenchScreen extends Screen {
 
         boolean control = hasControlDown();
         boolean shift = hasShiftDown();
+        if (control && keyCode == GLFW.GLFW_KEY_SPACE) {
+            refreshCompletions();
+            return true;
+        }
+        if (!completions.isEmpty()) {
+            if (keyCode == GLFW.GLFW_KEY_UP) { completionIndex = Math.max(0, completionIndex - 1); return true; }
+            if (keyCode == GLFW.GLFW_KEY_DOWN) { completionIndex = Math.min(completions.size() - 1, completionIndex + 1); return true; }
+            if (keyCode == GLFW.GLFW_KEY_TAB || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { applyCompletion(); return true; }
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { completions = List.of(); return true; }
+        }
         if (control) {
             if (keyCode == GLFW.GLFW_KEY_A) {
                 document.selectAll();
@@ -359,6 +402,7 @@ public final class ScriptWorkbenchScreen extends Screen {
                 return false;
             }
         }
+        if (!completions.isEmpty()) refreshCompletions();
         keepCursorVisible();
         return true;
     }
@@ -368,6 +412,7 @@ public final class ScriptWorkbenchScreen extends Screen {
         if (super.charTyped(character, modifiers)) return true;
         if (!Character.isISOControl(character) && !hasControlDown()) {
             document.insert(Character.toString(character));
+            if (!completions.isEmpty()) refreshCompletions();
             keepCursorVisible();
             return true;
         }
@@ -467,12 +512,18 @@ public final class ScriptWorkbenchScreen extends Screen {
             int cursorY = editorTop + 3 + (cursorLine - firstVisibleLine) * LINE_HEIGHT;
             graphics.fill(cursorX, cursorY, cursorX + 1, cursorY + 10, 0xFFFFD28A);
         }
+        if (!completions.isEmpty()) {
+            int popupY = Math.max(editorTop + 4, Math.min(editorTop + editorHeight - 66, editorTop + 4 + (document.lineNumberAt(document.getCursor()) - firstVisibleLine + 1) * LINE_HEIGHT));
+            int popupX = editorLeft + GUTTER_WIDTH + 8;
+            graphics.fill(popupX, popupY, popupX + 190, popupY + Math.min(6, completions.size()) * 11 + 4, 0xF0182638);
+            for (int index = 0; index < Math.min(6, completions.size()); index++) graphics.drawString(font, completions.get(index), popupX + 5, popupY + 3 + index * 11, index == completionIndex ? 0xFFFFD28A : 0xFFE1E8F0, false);
+        }
         graphics.disableScissor();
 
         graphics.drawString(font, language.getDisplayName() + " | " + document.length() + " characters | "
                 + lines.length + " lines", editorLeft, editorTop + editorHeight + 6, 0xFFB9C7D6);
         graphics.drawString(font, busy ? "Working..." : status, editorLeft, height - 25, 0xFFF1D5A5);
-        graphics.drawString(font, "Ctrl+A select | Ctrl+C copy | Ctrl+V paste | Ctrl+Z undo | Ctrl+Y redo | Ctrl+S save",
+        graphics.drawString(font, "Ctrl+Space autocomplete | Tab accept | Ctrl+A select | Ctrl+Z undo | Ctrl+S save",
                 editorLeft, height - 13, 0xFF8496AA);
     }
 
