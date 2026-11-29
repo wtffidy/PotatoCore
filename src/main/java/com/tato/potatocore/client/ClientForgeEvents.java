@@ -1,7 +1,7 @@
 package com.tato.potatocore.client;
 
 import com.tato.potatocore.PotatoCore;
-import com.tato.potatocore.client.gui.PotatoCoreScreen;
+import com.tato.potatocore.client.gui.PotatoCoreScreen;\nimport com.tato.potatocore.client.gui.ScriptWorkbenchScreen;
 import com.tato.potatocore.client.macro.MacroController;
 import com.tato.potatocore.config.PotatoCoreConfig;
 import net.minecraft.client.Minecraft;
@@ -38,7 +38,7 @@ public final class ClientForgeEvents {
         while (ClientKeyMappings.NEXT_RIGHT_MODE.consumeClick()) ClickerController.cycleRightMode();
         while (ClientKeyMappings.TOGGLE_MACRO.consumeClick()) MacroController.toggle();
         while (ClientKeyMappings.TOGGLE_AUTO_FISH.consumeClick()) AutoFishController.toggle();
-        while (ClientKeyMappings.OPEN_MAIN_MENU.consumeClick()) minecraft.setScreen(new PotatoCoreScreen());
+        while (ClientKeyMappings.OPEN_SCRIPT_WORKBENCH.consumeClick()) minecraft.setScreen(new ScriptWorkbenchScreen(minecraft.screen));\n        while (ClientKeyMappings.OPEN_MAIN_MENU.consumeClick()) minecraft.setScreen(new PotatoCoreScreen());
         while (ClientKeyMappings.OPEN_MACRO_BUILDER.consumeClick()) minecraft.setScreen(new PotatoCoreScreen(PotatoCoreScreen.Tab.MACROS));
         while (ClientKeyMappings.TOGGLE_SPRINT.consumeClick()) ToggleSprintController.toggle();
         while (ClientKeyMappings.TOGGLE_SNEAK.consumeClick()) ToggleSneakController.toggle();

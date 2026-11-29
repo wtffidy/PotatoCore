@@ -14,7 +14,7 @@ All PotatoCore keybindings are configurable through **Options → Controls → K
 | F7 | Toggle right-click automation |
 | F8 | Open PotatoCore Macro tab |
 | F9 | Cycle right-click profile |
-| F10 | Toggle configured macro |
+| F10 | Toggle configured macro |\n| F11 | Open SFM / ComputerCraft Script Workbench |
 | F12 | Toggle Auto Fish |
 | O | Open PotatoCore menu |
 | V | Toggle Sprint |
@@ -38,7 +38,7 @@ Each click profile has an independent interval in minutes, seconds, and millisec
 
 The in-game Macro tab edits a reusable action profile with click type, held-item requirement, health guard, stop threshold, interval, and optional auto-resume. The Blood Magic Knife preset selects right-click, requires the currently held item, enables the health guard, stops at one heart, and enables auto-resume. Hold the Sacrificial Knife before loading the preset.
 
-## Fishing
+## Script Workbench\n\nPress **F11** or open the workbench from the Macro tab to edit Super Factory Manager (SFM) and ComputerCraft Lua scripts. The editor supports multiline typing, cursor navigation, clipboard copy/paste, local reusable snippets, and Pastebin import/export. Snippets are stored in `config/potatocore/script-snippets.json`.\n\nPastebin imports accept a paste ID or `pastebin.com` URL. Export requires your Pastebin developer API key, which PotatoCore stores locally in `config/potatocore/pastebin-api-key.txt`. Exports are public pastes. Network requests run asynchronously so they do not freeze the client.\n\n## Fishing
 
 Auto Fish casts a held fishing rod, watches the bobber for a bite, reels in, then recasts after a configurable delay. It supports a rod in either hand. Bite detection uses bobber movement and may need tuning for unusual server-side fishing behavior.
 

@@ -20,7 +20,7 @@ public final class ClientModEvents {
         event.register(ClientKeyMappings.NEXT_RIGHT_MODE);
         event.register(ClientKeyMappings.TOGGLE_MACRO);
         event.register(ClientKeyMappings.TOGGLE_AUTO_FISH);
-        event.register(ClientKeyMappings.OPEN_MAIN_MENU);
+        event.register(ClientKeyMappings.OPEN_SCRIPT_WORKBENCH);\n        event.register(ClientKeyMappings.OPEN_MAIN_MENU);
         event.register(ClientKeyMappings.TOGGLE_SPRINT);
         event.register(ClientKeyMappings.TOGGLE_SNEAK);
         event.register(ClientKeyMappings.HOLD_TO_ZOOM);
