@@ -15,8 +15,11 @@ public final class ScriptSyntaxHighlighter {
             "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if",
             "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while");
     private static final Set<String> SFM_KEYWORDS = Set.of(
-            "every", "do", "end", "input", "output", "from", "to", "if", "else", "for",
-            "while", "forget", "name", "label", "where", "in", "as", "keep", "exactly");
+            "every", "redstone", "pulse", "do", "end", "input", "output", "from", "to", "if", "then", "else",
+            "forget", "name", "has", "overall", "some", "one", "lone", "not", "and", "or", "gt", "lt",
+            "eq", "ge", "le", "retain", "each", "except", "with", "without", "tag", "round", "robin",
+            "by", "label", "block", "top", "bottom", "north", "east", "south", "west", "side", "left",
+            "right", "front", "back", "slots", "slot", "empty", "in", "ticks", "tick", "seconds", "second");
 
     private ScriptSyntaxHighlighter() {
     }

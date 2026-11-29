@@ -25,20 +25,23 @@ public final class ScriptLibrary {
     private ScriptLibrary() {
     }
 
-    public record Snippet(String name, ScriptLanguage language, String code) {
+    public record Snippet(String name, ScriptLanguage language, String code, String category) {
+        public Snippet(String name, ScriptLanguage language, String code) {
+            this(name, language, code, inferCategory(name, code));
+        }
     }
 
     public static List<Snippet> loadSnippets() throws IOException {
         if (!Files.exists(SNIPPETS_FILE)) {
-            return new ArrayList<>();
+            return builtInSnippets();
         }
 
         JsonElement root = JsonParser.parseString(Files.readString(SNIPPETS_FILE, StandardCharsets.UTF_8));
         if (!root.isJsonArray()) {
-            return new ArrayList<>();
+            return builtInSnippets();
         }
 
-        List<Snippet> snippets = new ArrayList<>();
+        List<Snippet> snippets = new ArrayList<>(builtInSnippets());
         for (JsonElement element : root.getAsJsonArray()) {
             if (!element.isJsonObject()) {
                 continue;
@@ -108,6 +111,21 @@ public final class ScriptLibrary {
     public static void savePastebinApiKey(String apiKey) throws IOException {
         Files.createDirectories(DIRECTORY);
         Files.writeString(PASTEBIN_KEY_FILE, apiKey.trim(), StandardCharsets.UTF_8);
+    }
+
+    private static List<Snippet> builtInSnippets() {
+        return new ArrayList<>(List.of(
+                new Snippet("Basic item transfer", ScriptLanguage.SFM,
+                        "NAME \"Basic item transfer\"\n\nEVERY 20 TICKS DO\n    INPUT FROM ${source}\n    OUTPUT TO ${destination}\nEND", "Inventory"),
+                new Snippet("Retain item stock", ScriptLanguage.SFM,
+                        "NAME \"Retain item stock\"\n\nEVERY 20 TICKS DO\n    INPUT RETAIN 16 iron_ingot FROM ${source}\n    OUTPUT TO ${destination}\nEND", "Inventory"),
+                new Snippet("Fluid transfer", ScriptLanguage.SFM,
+                        "NAME \"Fluid transfer\"\n\nEVERY 20 TICKS DO\n    INPUT fluid:minecraft:water FROM ${source} BOTTOM SIDE\n    OUTPUT fluid:*:* TO ${destination} TOP SIDE\nEND", "Fluids"),
+                new Snippet("Peripheral inventory listing", ScriptLanguage.LUA,
+                        "local inventory = peripheral.wrap(\"left\")\nif inventory then\n    for slot, item in pairs(inventory.list()) do\n        print(slot, item.name, item.count)\n    end\nend", "Peripherals"),
+                new Snippet("Monitor status panel", ScriptLanguage.LUA,
+                        "local monitor = peripheral.find(\"monitor\")\nif monitor then\n    monitor.setTextScale(1)\n    monitor.clear()\n    monitor.setCursorPos(1, 1)\n    monitor.write(\"PotatoCore status\")\nend", "Peripherals")
+        ));
     }
 
     private static String inferCategory(String name, String code) {

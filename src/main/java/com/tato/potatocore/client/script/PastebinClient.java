@@ -73,6 +73,7 @@ public final class PastebinClient {
                 int status = connection.getResponseCode();
                 InputStream responseStream = status >= 200 && status < 300
                         ? connection.getInputStream() : connection.getErrorStream();
+                if (responseStream == null) throw new IOException("Pastebin returned HTTP " + status + " without an error response.");
                 String response;
                 try (InputStream input = responseStream) {
                     response = new String(input.readAllBytes(), StandardCharsets.UTF_8).trim();
