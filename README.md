@@ -41,9 +41,9 @@ The in-game Macro tab edits a reusable action profile with click type, held-item
 
 ## Script Workbench
 
-Press **F11** or open the workbench from the Macro tab to edit Super Factory Manager (SFM) and ComputerCraft Lua scripts. The editor supports multiline typing, cursor navigation, clipboard copy/paste, local reusable snippets, and Pastebin import/export. Snippets are stored in `config/potatocore/script-snippets.json`.
+Press **F11** or open the workbench from the Macro tab to edit Super Factory Manager (SFM) and ComputerCraft Lua scripts. The editor supports multiline editing, Lua/SFM syntax highlighting, mouse positioning, text selection, undo/redo, find-next, clipboard operations, and local script files. Use `Ctrl+S` to save the current script and `Ctrl+F` to search. Script files are stored in `config/potatocore/scripts/` with `.lua` or `.sfm` extensions. Reusable snippets are stored in `config/potatocore/script-snippets.json`; add `${placeholder}` tokens to a snippet to prompt for values whenever you insert it.
 
-Pastebin imports accept a paste ID or `pastebin.com` URL. Export requires your Pastebin developer API key, which PotatoCore stores locally in `config/potatocore/pastebin-api-key.txt`. Exports are public pastes. Network requests run asynchronously so they do not freeze the client.
+Pastebin imports accept a paste ID or `pastebin.com` URL. Export requires your Pastebin developer API key, which PotatoCore stores locally in `config/potatocore/pastebin-api-key.txt`. Exports are unlisted pastes by default, so they are accessible by link but are not published in Pastebin search. Network requests run asynchronously so they do not freeze the client.
 
 ## Fishing
 

@@ -55,7 +55,7 @@ public final class PastebinClient {
                     + "&" + form("api_paste_code", code)
                     + "&" + form("api_paste_name", title == null || title.isBlank() ? "PotatoCore script" : title)
                     + "&" + form("api_paste_format", language == ScriptLanguage.LUA ? "lua" : "text")
-                    + "&" + form("api_paste_private", "0")
+                    + "&" + form("api_paste_private", "1")
                     + "&" + form("api_paste_expire_date", "N");
 
             HttpURLConnection connection = null;

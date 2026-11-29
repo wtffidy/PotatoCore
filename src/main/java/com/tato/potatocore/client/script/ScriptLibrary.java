@@ -19,6 +19,7 @@ import java.util.List;
 public final class ScriptLibrary {
     private static final Path DIRECTORY = FMLPaths.CONFIGDIR.get().resolve("potatocore");
     private static final Path SNIPPETS_FILE = DIRECTORY.resolve("script-snippets.json");
+    private static final Path SCRIPTS_DIRECTORY = DIRECTORY.resolve("scripts");
     private static final Path PASTEBIN_KEY_FILE = DIRECTORY.resolve("pastebin-api-key.txt");
 
     private ScriptLibrary() {
@@ -76,6 +77,25 @@ public final class ScriptLibrary {
         Files.writeString(SNIPPETS_FILE, array.toString(), StandardCharsets.UTF_8);
     }
 
+    public static Path saveScript(String name, ScriptLanguage language, String code) throws IOException {
+        String safeName = sanitizeFileName(name);
+        if (safeName.isBlank()) throw new IOException("Enter a valid script name.");
+        Files.createDirectories(SCRIPTS_DIRECTORY);
+        Path file = SCRIPTS_DIRECTORY.resolve(safeName + "." + language.getId()).normalize();
+        if (!file.getParent().equals(SCRIPTS_DIRECTORY.normalize())) throw new IOException("Invalid script name.");
+        Files.writeString(file, code, StandardCharsets.UTF_8);
+        return file;
+    }
+
+    public static String loadScript(String name, ScriptLanguage language) throws IOException {
+        String safeName = sanitizeFileName(name);
+        if (safeName.isBlank()) throw new IOException("Enter a valid script name.");
+        Path file = SCRIPTS_DIRECTORY.resolve(safeName + "." + language.getId()).normalize();
+        if (!file.getParent().equals(SCRIPTS_DIRECTORY.normalize())) throw new IOException("Invalid script name.");
+        if (!Files.exists(file)) throw new IOException("No saved script named " + safeName + ".");
+        return Files.readString(file, StandardCharsets.UTF_8);
+    }
+
     public static String loadPastebinApiKey() throws IOException {
         if (!Files.exists(PASTEBIN_KEY_FILE)) {
             return "";
@@ -86,6 +106,11 @@ public final class ScriptLibrary {
     public static void savePastebinApiKey(String apiKey) throws IOException {
         Files.createDirectories(DIRECTORY);
         Files.writeString(PASTEBIN_KEY_FILE, apiKey.trim(), StandardCharsets.UTF_8);
+    }
+
+    private static String sanitizeFileName(String name) {
+        if (name == null) return "";
+        return name.trim().replaceAll("[^A-Za-z0-9 _.-]", "_").replaceAll("\\s+", "_");
     }
 
     private static String getString(JsonObject object, String key) {

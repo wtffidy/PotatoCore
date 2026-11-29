@@ -1,8 +1,10 @@
 package com.tato.potatocore.client.gui;
 
 import com.tato.potatocore.client.script.PastebinClient;
+import com.tato.potatocore.client.script.ScriptEditorBuffer;
 import com.tato.potatocore.client.script.ScriptLanguage;
 import com.tato.potatocore.client.script.ScriptLibrary;
+import com.tato.potatocore.client.script.ScriptSyntaxHighlighter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -13,18 +15,17 @@ import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.regex.Matcher;
 
 /**
- * Lightweight in-game editor for SFM programs and ComputerCraft Lua scripts.
+ * In-game editor for Super Factory Manager programs and ComputerCraft Lua scripts.
  */
 public final class ScriptWorkbenchScreen extends Screen {
-    private static final int EDITOR_MAX_LENGTH = 100000;
     private static final int LINE_HEIGHT = 10;
-
+    private static final int GUTTER_WIDTH = 34;
     private final Screen parent;
-    private final StringBuilder code = new StringBuilder();
+    private final ScriptEditorBuffer document = new ScriptEditorBuffer();
     private ScriptLanguage language = ScriptLanguage.LUA;
-    private int cursor;
     private int firstVisibleLine;
     private int editorLeft;
     private int editorTop;
@@ -35,6 +36,7 @@ public final class ScriptWorkbenchScreen extends Screen {
     private EditBox scriptNameInput;
     private EditBox pasteInput;
     private EditBox apiKeyInput;
+    private EditBox findInput;
     private Button languageButton;
     private Button snippetButton;
     private String status = "Ready";
@@ -47,59 +49,77 @@ public final class ScriptWorkbenchScreen extends Screen {
 
     @Override
     protected void init() {
-        int left = Math.max(8, width / 2 - 300);
-        int top = 12;
-        int panelWidth = Math.min(600, width - 16);
+        int left = Math.max(8, width / 2 - 310);
+        int top = 8;
+        int panelWidth = Math.min(620, width - 16);
         editorLeft = left + 12;
-        editorTop = top + 100;
+        editorTop = top + 126;
         editorWidth = panelWidth - 24;
-        editorHeight = Math.max(100, height - 238);
+        editorHeight = Math.max(72, height - 260);
 
         languageButton = addRenderableWidget(Button.builder(languageText(), button -> {
             language = language.next();
             button.setMessage(languageText());
             status = "Editing " + language.getDisplayName();
-        }).bounds(left + 12, top + 8, 142, 20).build());
-
-        addRenderableWidget(Button.builder(Component.literal("Copy all"), button -> copyCode())
-                .bounds(left + 160, top + 8, 88, 20).build());
+        }).bounds(left + 12, top + 6, 142, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Undo"), button -> undo())
+                .bounds(left + 160, top + 6, 58, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Redo"), button -> redo())
+                .bounds(left + 222, top + 6, 58, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Copy"), button -> copySelectionOrAll())
+                .bounds(left + 284, top + 6, 58, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Paste"), button -> pasteCode())
-                .bounds(left + 254, top + 8, 76, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Clear"), button -> {
-            code.setLength(0);
-            cursor = 0;
-            status = "Editor cleared";
-        }).bounds(left + 336, top + 8, 76, 20).build());
+                .bounds(left + 346, top + 6, 58, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Back"), button -> Minecraft.getInstance().setScreen(parent))
-                .bounds(left + panelWidth - 96, top + 8, 84, 20).build());
+                .bounds(left + panelWidth - 96, top + 6, 84, 20).build());
 
-        scriptNameInput = new EditBox(font, left + 12, top + 38, 180, 20, Component.literal("Script / snippet name"));
+        scriptNameInput = new EditBox(font, left + 12, top + 32, 160, 20, Component.literal("Script name"));
         scriptNameInput.setMaxLength(64);
         scriptNameInput.setValue("New script");
         addRenderableWidget(scriptNameInput);
-
+        addRenderableWidget(Button.builder(Component.literal("Save file"), button -> saveScript())
+                .bounds(left + 178, top + 32, 76, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Load file"), button -> loadScript())
+                .bounds(left + 260, top + 32, 76, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Save snippet"), button -> saveSnippet())
-                .bounds(left + 198, top + 38, 104, 20).build());
+                .bounds(left + 342, top + 32, 100, 20).build());
         snippetButton = addRenderableWidget(Button.builder(snippetText(), button -> insertNextSnippet())
-                .bounds(left + 308, top + 38, 132, 20).build());
+                .bounds(left + 448, top + 32, panelWidth - 460, 20).build());
 
-        pasteInput = new EditBox(font, left + 12, top + 66, 180, 20, Component.literal("Pastebin URL or ID"));
+        pasteInput = new EditBox(font, left + 12, top + 58, 160, 20, Component.literal("Pastebin URL or ID"));
         pasteInput.setMaxLength(256);
         addRenderableWidget(pasteInput);
         addRenderableWidget(Button.builder(Component.literal("Import"), button -> importPaste())
-                .bounds(left + 198, top + 66, 76, 20).build());
+                .bounds(left + 178, top + 58, 68, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Export"), button -> exportPaste())
-                .bounds(left + 280, top + 66, 76, 20).build());
-
-        apiKeyInput = new EditBox(font, left + 362, top + 66, panelWidth - 374, 20,
-                Component.literal("Pastebin developer API key"));
+                .bounds(left + 252, top + 58, 68, 20).build());
+        apiKeyInput = new EditBox(font, left + 326, top + 58, panelWidth - 338, 20,
+                Component.literal("Pastebin developer API key (exports are public)"));
         apiKeyInput.setMaxLength(128);
+        apiKeyInput.setHint(Component.literal("Pastebin API key | public export"));
         try {
             apiKeyInput.setValue(ScriptLibrary.loadPastebinApiKey());
         } catch (IOException exception) {
             status = "Could not read Pastebin API key: " + exception.getMessage();
         }
         addRenderableWidget(apiKeyInput);
+
+        findInput = new EditBox(font, left + 12, top + 84, 200, 20, Component.literal("Find text"));
+        findInput.setMaxLength(128);
+        addRenderableWidget(findInput);
+        addRenderableWidget(Button.builder(Component.literal("Find next"), button -> findNext())
+                .bounds(left + 218, top + 84, 82, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Select all"), button -> document.selectAll())
+                .bounds(left + 306, top + 84, 82, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Clear"), button -> {
+            document.setText("");
+            firstVisibleLine = 0;
+            status = "Editor cleared";
+        }).bounds(left + 394, top + 84, 64, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Copy all"), button -> {
+            Minecraft.getInstance().keyboardHandler.setClipboard(document.getText());
+            status = "Copied entire script.";
+        }).bounds(left + 464, top + 84, 76, 20).build());
 
         reloadSnippets();
         setFocused(null);
@@ -110,16 +130,14 @@ public final class ScriptWorkbenchScreen extends Screen {
     }
 
     private Component snippetText() {
-        return Component.literal(snippets.isEmpty() ? "No saved snippets" : "Insert snippet (" + (snippetIndex + 1) + "/" + snippets.size() + ")");
+        return Component.literal(snippets.isEmpty() ? "No snippets saved" : "Load snippet " + (snippetIndex + 1) + "/" + snippets.size());
     }
 
     private void reloadSnippets() {
         try {
             snippets = ScriptLibrary.loadSnippets();
             snippetIndex = snippets.isEmpty() ? 0 : Math.min(snippetIndex, snippets.size() - 1);
-            if (snippetButton != null) {
-                snippetButton.setMessage(snippetText());
-            }
+            if (snippetButton != null) snippetButton.setMessage(snippetText());
         } catch (IOException exception) {
             status = "Could not load snippets: " + exception.getMessage();
         }
@@ -127,15 +145,14 @@ public final class ScriptWorkbenchScreen extends Screen {
 
     private void saveSnippet() {
         String name = scriptNameInput.getValue().trim();
-        if (name.isEmpty() || code.isEmpty()) {
+        if (name.isEmpty() || document.length() == 0) {
             status = "Enter a name and some code before saving.";
             return;
         }
-
         try {
-            ScriptLibrary.saveSnippet(new ScriptLibrary.Snippet(name, language, code.toString()));
+            ScriptLibrary.saveSnippet(new ScriptLibrary.Snippet(name, language, document.getText()));
             reloadSnippets();
-            status = "Saved snippet: " + name;
+            status = "Saved reusable snippet: " + name;
         } catch (IOException exception) {
             status = "Snippet save failed: " + exception.getMessage();
         }
@@ -143,29 +160,59 @@ public final class ScriptWorkbenchScreen extends Screen {
 
     private void insertNextSnippet() {
         if (snippets.isEmpty()) {
-            status = "No snippets saved yet.";
+            status = "No snippets saved yet. Save a snippet with ${placeholder} values to make a template.";
             return;
         }
-
         ScriptLibrary.Snippet snippet = snippets.get(snippetIndex);
-        language = snippet.language();
-        code.setLength(0);
-        code.append(snippet.code());
-        cursor = code.length();
-        scriptNameInput.setValue(snippet.name());
-        languageButton.setMessage(languageText());
-        status = "Loaded snippet: " + snippet.name();
         snippetIndex = (snippetIndex + 1) % snippets.size();
         snippetButton.setMessage(snippetText());
+        Matcher matcher = java.util.regex.Pattern.compile("\\$\\{([A-Za-z][A-Za-z0-9 _-]{0,31})}").matcher(snippet.code());
+        if (matcher.find()) {
+            Minecraft.getInstance().setScreen(new SnippetTemplateScreen(this, snippet));
+            return;
+        }
+        insertTemplate(snippet.name(), snippet.language(), snippet.code());
     }
 
-    private void copyCode() {
-        Minecraft.getInstance().keyboardHandler.setClipboard(code.toString());
-        status = "Copied " + code.length() + " characters.";
+    public void insertTemplate(String name, ScriptLanguage templateLanguage, String templateCode) {
+        language = templateLanguage;
+        languageButton.setMessage(languageText());
+        scriptNameInput.setValue(name);
+        document.insert(templateCode);
+        keepCursorVisible();
+        status = "Inserted template: " + name;
+    }
+
+    private void saveScript() {
+        try {
+            java.nio.file.Path path = ScriptLibrary.saveScript(scriptNameInput.getValue(), language, document.getText());
+            status = "Saved " + path.getFileName();
+        } catch (IOException exception) {
+            status = "Save failed: " + exception.getMessage();
+        }
+    }
+
+    private void loadScript() {
+        try {
+            document.setText(ScriptLibrary.loadScript(scriptNameInput.getValue(), language));
+            firstVisibleLine = 0;
+            keepCursorVisible();
+            status = "Loaded " + scriptNameInput.getValue() + "." + language.getId();
+        } catch (IOException exception) {
+            status = "Load failed: " + exception.getMessage();
+        }
+    }
+
+    private void copySelectionOrAll() {
+        String selected = document.getSelectedText();
+        String value = selected.isEmpty() ? document.getText() : selected;
+        Minecraft.getInstance().keyboardHandler.setClipboard(value);
+        status = selected.isEmpty() ? "Copied entire script." : "Copied selection.";
     }
 
     private void pasteCode() {
-        insertText(Minecraft.getInstance().keyboardHandler.getClipboard());
+        document.insert(Minecraft.getInstance().keyboardHandler.getClipboard());
+        keepCursorVisible();
         status = "Pasted from clipboard.";
     }
 
@@ -180,9 +227,8 @@ public final class ScriptWorkbenchScreen extends Screen {
                         status = rootMessage(error);
                         return;
                     }
-                    code.setLength(0);
-                    code.append(result);
-                    cursor = code.length();
+                    document.setText(result);
+                    keepCursorVisible();
                     status = "Imported " + result.length() + " characters.";
                 }));
     }
@@ -195,10 +241,9 @@ public final class ScriptWorkbenchScreen extends Screen {
             status = "Could not save API key: " + exception.getMessage();
             return;
         }
-
         busy = true;
-        status = "Uploading to Pastebin...";
-        PastebinClient.exportPaste(apiKeyInput.getValue(), scriptNameInput.getValue(), code.toString(), language)
+        status = "Uploading public paste to Pastebin...";
+        PastebinClient.exportPaste(apiKeyInput.getValue(), scriptNameInput.getValue(), document.getText(), language)
                 .whenComplete((url, error) -> Minecraft.getInstance().execute(() -> {
                     busy = false;
                     if (error != null) {
@@ -207,74 +252,107 @@ public final class ScriptWorkbenchScreen extends Screen {
                     }
                     pasteInput.setValue(url);
                     Minecraft.getInstance().keyboardHandler.setClipboard(url);
-                    status = "Uploaded. URL copied to clipboard.";
+                    status = "Uploaded public paste. URL copied to clipboard.";
                 }));
+    }
+
+    private void findNext() {
+        String query = findInput.getValue();
+        if (query.isEmpty()) {
+            status = "Enter text to search for.";
+            return;
+        }
+        String text = document.getText();
+        int start = document.getCursor();
+        int found = text.indexOf(query, start);
+        if (found < 0) found = text.indexOf(query);
+        if (found < 0) {
+            status = "Text not found: " + query;
+            return;
+        }
+        document.moveCursor(found + query.length(), false);
+        document.moveCursor(found, true);
+        keepCursorVisible();
+        status = "Found: " + query;
+    }
+
+    private void undo() {
+        status = document.undo() ? "Undo" : "Nothing to undo.";
+        keepCursorVisible();
+    }
+
+    private void redo() {
+        status = document.redo() ? "Redo" : "Nothing to redo.";
+        keepCursorVisible();
     }
 
     private static String rootMessage(Throwable error) {
         Throwable cause = error;
-        while (cause.getCause() != null) {
-            cause = cause.getCause();
-        }
+        while (cause.getCause() != null) cause = cause.getCause();
         return cause.getMessage() == null ? "Network operation failed." : cause.getMessage();
-    }
-
-    private void insertText(String value) {
-        if (value == null || value.isEmpty() || code.length() >= EDITOR_MAX_LENGTH) return;
-        String normalized = value.replace("\r\n", "\n").replace('\r', '\n');
-        int available = EDITOR_MAX_LENGTH - code.length();
-        String insertion = normalized.substring(0, Math.min(available, normalized.length()));
-        code.insert(cursor, insertion);
-        cursor += insertion.length();
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
+        if (super.keyPressed(keyCode, scanCode, modifiers)) return true;
 
-        if (hasControlDown()) {
+        boolean control = hasControlDown();
+        boolean shift = hasShiftDown();
+        if (control) {
             if (keyCode == GLFW.GLFW_KEY_A) {
-                cursor = code.length();
+                document.selectAll();
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_C) {
-                copyCode();
+                copySelectionOrAll();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_X) {
+                if (document.hasSelection()) {
+                    Minecraft.getInstance().keyboardHandler.setClipboard(document.getSelectedText());
+                    document.cutSelection();
+                } else {
+                    Minecraft.getInstance().keyboardHandler.setClipboard(document.getText());
+                    document.setText("");
+                }
+                status = "Cut selection.";
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_V) {
                 pasteCode();
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_X) {
-                copyCode();
-                code.setLength(0);
-                cursor = 0;
-                status = "Cut editor contents.";
+            if (keyCode == GLFW.GLFW_KEY_S) {
+                saveScript();
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_S) {
-                saveSnippet();
+            if (keyCode == GLFW.GLFW_KEY_Z) {
+                undo();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_Y) {
+                redo();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_F) {
+                setFocused(findInput);
+                findInput.setFocused(true);
                 return true;
             }
         }
 
+        int cursor = document.getCursor();
         switch (keyCode) {
-            case GLFW.GLFW_KEY_LEFT -> cursor = Math.max(0, cursor - 1);
-            case GLFW.GLFW_KEY_RIGHT -> cursor = Math.min(code.length(), cursor + 1);
-            case GLFW.GLFW_KEY_HOME -> cursor = lineStart(cursor);
-            case GLFW.GLFW_KEY_END -> cursor = lineEnd(cursor);
-            case GLFW.GLFW_KEY_UP -> moveVertical(-1);
-            case GLFW.GLFW_KEY_DOWN -> moveVertical(1);
-            case GLFW.GLFW_KEY_BACKSPACE -> {
-                if (cursor > 0) code.deleteCharAt(--cursor);
-            }
-            case GLFW.GLFW_KEY_DELETE -> {
-                if (cursor < code.length()) code.deleteCharAt(cursor);
-            }
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> insertText("\n");
-            case GLFW.GLFW_KEY_TAB -> insertText("    ");
+            case GLFW.GLFW_KEY_LEFT -> document.moveCursor(shift ? cursor - 1 : cursor - 1, shift);
+            case GLFW.GLFW_KEY_RIGHT -> document.moveCursor(cursor + 1, shift);
+            case GLFW.GLFW_KEY_HOME -> document.moveCursor(document.lineStart(cursor), shift);
+            case GLFW.GLFW_KEY_END -> document.moveCursor(document.lineEnd(cursor), shift);
+            case GLFW.GLFW_KEY_UP -> document.moveVertical(-1, shift);
+            case GLFW.GLFW_KEY_DOWN -> document.moveVertical(1, shift);
+            case GLFW.GLFW_KEY_BACKSPACE -> document.backspace();
+            case GLFW.GLFW_KEY_DELETE -> document.delete();
+            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> document.insert("\n");
+            case GLFW.GLFW_KEY_TAB -> document.insert("    ");
             case GLFW.GLFW_KEY_PAGE_UP -> firstVisibleLine = Math.max(0, firstVisibleLine - visibleLineCount());
             case GLFW.GLFW_KEY_PAGE_DOWN -> firstVisibleLine += visibleLineCount();
             default -> {
@@ -287,11 +365,9 @@ public final class ScriptWorkbenchScreen extends Screen {
 
     @Override
     public boolean charTyped(char character, int modifiers) {
-        if (super.charTyped(character, modifiers)) {
-            return true;
-        }
+        if (super.charTyped(character, modifiers)) return true;
         if (!Character.isISOControl(character) && !hasControlDown()) {
-            insertText(Character.toString(character));
+            document.insert(Character.toString(character));
             keepCursorVisible();
             return true;
         }
@@ -300,60 +376,29 @@ public final class ScriptWorkbenchScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
         if (button == 0 && mouseX >= editorLeft && mouseX <= editorLeft + editorWidth
                 && mouseY >= editorTop && mouseY <= editorTop + editorHeight) {
             setFocused(null);
-            int targetLine = firstVisibleLine + Math.max(0, (int) ((mouseY - editorTop - 4) / LINE_HEIGHT));
-            int targetColumn = Math.max(0, (int) ((mouseX - editorLeft - 42) / 6));
-            cursor = indexAt(targetLine, targetColumn);
+            int line = firstVisibleLine + Math.max(0, (int) ((mouseY - editorTop - 4) / LINE_HEIGHT));
+            int index = indexAtMouse(line, (int) mouseX);
+            document.moveCursor(index, hasShiftDown());
             return true;
         }
         return false;
     }
 
-    private int indexAt(int targetLine, int targetColumn) {
-        int line = 0;
-        int index = 0;
-        while (index < code.length() && line < targetLine) {
-            if (code.charAt(index++) == '\n') line++;
-        }
-        int column = 0;
-        while (index < code.length() && code.charAt(index) != '\n' && column < targetColumn) {
+    private int indexAtMouse(int line, int mouseX) {
+        int index = document.indexAtLineColumn(line, 0);
+        int lineEnd = document.lineEnd(index);
+        int x = editorLeft + GUTTER_WIDTH + 8;
+        while (index < lineEnd) {
+            int characterWidth = font.width(String.valueOf(document.getText().charAt(index)));
+            if (mouseX < x + characterWidth / 2) break;
+            x += characterWidth;
             index++;
-            column++;
         }
         return index;
-    }
-
-    private int lineStart(int index) {
-        int start = Math.min(index, code.length()) - 1;
-        while (start >= 0 && code.charAt(start) != '\n') start--;
-        return start + 1;
-    }
-
-    private int lineEnd(int index) {
-        int end = Math.min(index, code.length());
-        while (end < code.length() && code.charAt(end) != '\n') end++;
-        return end;
-    }
-
-    private void moveVertical(int direction) {
-        int start = lineStart(cursor);
-        int column = cursor - start;
-        if (direction < 0) {
-            if (start == 0) return;
-            int previousEnd = start - 1;
-            int previousStart = lineStart(previousEnd);
-            cursor = Math.min(previousStart + column, previousEnd);
-        } else {
-            int end = lineEnd(cursor);
-            if (end >= code.length()) return;
-            int nextStart = end + 1;
-            cursor = Math.min(nextStart + column, lineEnd(nextStart));
-        }
     }
 
     private int visibleLineCount() {
@@ -361,62 +406,74 @@ public final class ScriptWorkbenchScreen extends Screen {
     }
 
     private void keepCursorVisible() {
-        int currentLine = 0;
-        for (int i = 0; i < cursor; i++) {
-            if (code.charAt(i) == '\n') currentLine++;
-        }
-        if (currentLine < firstVisibleLine) firstVisibleLine = currentLine;
-        if (currentLine >= firstVisibleLine + visibleLineCount()) {
-            firstVisibleLine = currentLine - visibleLineCount() + 1;
-        }
+        int line = document.lineNumberAt(document.getCursor());
+        if (line < firstVisibleLine) firstVisibleLine = line;
+        if (line >= firstVisibleLine + visibleLineCount()) firstVisibleLine = line - visibleLineCount() + 1;
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics) {
-        // Keep the world visible behind the workbench.
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         int left = editorLeft - 12;
-        int top = 8;
-        graphics.fill(left, top, left + editorWidth + 24, height - 12, 0xD9101827);
-        graphics.fill(left, top, left + editorWidth + 24, top + 3, 0xFFB77B36);
+        graphics.fill(left, 4, left + editorWidth + 24, height - 8, 0xD9101827);
+        graphics.fill(left, 4, left + editorWidth + 24, 7, 0xFFB77B36);
         super.render(graphics, mouseX, mouseY, partialTick);
 
         graphics.fill(editorLeft, editorTop, editorLeft + editorWidth, editorTop + editorHeight, 0xF5080D14);
         graphics.enableScissor(editorLeft, editorTop, editorLeft + editorWidth, editorTop + editorHeight);
-        String[] lines = code.toString().split("\n", -1);
+        String[] lines = document.getText().split("\n", -1);
         int visible = visibleLineCount();
-        for (int i = 0; i < visible && firstVisibleLine + i < lines.length; i++) {
-            int lineNumber = firstVisibleLine + i;
-            int y = editorTop + 4 + i * LINE_HEIGHT;
-            graphics.drawString(font, Integer.toString(lineNumber + 1), editorLeft + 5, y, 0xFF68798D, false);
-            graphics.drawString(font, lines[lineNumber], editorLeft + 42, y, 0xFFE1E8F0, false);
+        int selectionStart = document.getSelectionStart();
+        int selectionEnd = document.getSelectionEnd();
+        int absoluteIndex = document.indexAtLineColumn(firstVisibleLine, 0);
+
+        for (int visibleIndex = 0; visibleIndex < visible && firstVisibleLine + visibleIndex < lines.length; visibleIndex++) {
+            int lineNumber = firstVisibleLine + visibleIndex;
+            String line = lines[lineNumber];
+            int y = editorTop + 4 + visibleIndex * LINE_HEIGHT;
+            int lineStart = absoluteIndex;
+            int lineEnd = lineStart + line.length();
+            graphics.drawString(font, Integer.toString(lineNumber + 1), editorLeft + 4, y, 0xFF68798D, false);
+
+            int selectedStart = Math.max(selectionStart, lineStart);
+            int selectedEnd = Math.min(selectionEnd, lineEnd);
+            if (selectedEnd > selectedStart) {
+                String before = line.substring(0, selectedStart - lineStart);
+                String selected = line.substring(selectedStart - lineStart, selectedEnd - lineStart);
+                int x = editorLeft + GUTTER_WIDTH + 8 + font.width(before);
+                graphics.fill(x, y - 1, x + font.width(selected), y + 9, 0xFF34516F);
+            }
+
+            Matcher matcher = ScriptSyntaxHighlighter.tokenize(line);
+            int x = editorLeft + GUTTER_WIDTH + 8;
+            while (matcher.find()) {
+                String token = matcher.group();
+                graphics.drawString(font, token, x, y, ScriptSyntaxHighlighter.colorFor(token, language), false);
+                x += font.width(token);
+            }
+
+            absoluteIndex = lineEnd + 1;
         }
 
-        int line = 0;
-        int column = 0;
-        for (int i = 0; i < cursor; i++) {
-            if (code.charAt(i) == '\n') {
-                line++;
-                column = 0;
-            } else {
-                column++;
-            }
-        }
-        if (line >= firstVisibleLine && line < firstVisibleLine + visible) {
-            int cursorX = editorLeft + 42 + column * 6;
-            int cursorY = editorTop + 3 + (line - firstVisibleLine) * LINE_HEIGHT;
+        int cursorLine = document.lineNumberAt(document.getCursor());
+        if (cursorLine >= firstVisibleLine && cursorLine < firstVisibleLine + visible) {
+            int lineStart = document.lineStart(document.getCursor());
+            int columnEnd = document.getCursor();
+            String linePrefix = document.getText().substring(lineStart, columnEnd);
+            int cursorX = editorLeft + GUTTER_WIDTH + 8 + font.width(linePrefix);
+            int cursorY = editorTop + 3 + (cursorLine - firstVisibleLine) * LINE_HEIGHT;
             graphics.fill(cursorX, cursorY, cursorX + 1, cursorY + 10, 0xFFFFD28A);
         }
         graphics.disableScissor();
 
-        graphics.drawString(font, language.getDisplayName() + "  |  " + code.length() + " characters",
-                editorLeft, editorTop + editorHeight + 7, 0xFFB9C7D6);
-        graphics.drawString(font, busy ? "Working..." : status, editorLeft, height - 23, 0xFFF1D5A5);
-        graphics.drawString(font, "Ctrl+A select all  Ctrl+C copy  Ctrl+V paste  Ctrl+S save snippet  Tab inserts spaces",
-                editorLeft, height - 11, 0xFF8496AA);
+        graphics.drawString(font, language.getDisplayName() + " | " + document.length() + " characters | "
+                + lines.length + " lines", editorLeft, editorTop + editorHeight + 6, 0xFFB9C7D6);
+        graphics.drawString(font, busy ? "Working..." : status, editorLeft, height - 25, 0xFFF1D5A5);
+        graphics.drawString(font, "Ctrl+A select | Ctrl+C copy | Ctrl+V paste | Ctrl+Z undo | Ctrl+Y redo | Ctrl+S save",
+                editorLeft, height - 13, 0xFF8496AA);
     }
 
     @Override
