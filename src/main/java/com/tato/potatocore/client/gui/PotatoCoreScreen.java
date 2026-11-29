@@ -4,7 +4,8 @@ import com.tato.potatocore.client.AutoFishController;
 import com.tato.potatocore.client.ClientKeyMappings;
 import com.tato.potatocore.client.ClickMode;
 import com.tato.potatocore.client.ClickerController;
-import com.tato.potatocore.client.UtilityController;\nimport com.tato.potatocore.client.gui.ScriptWorkbenchScreen;
+import com.tato.potatocore.client.UtilityController;
+import com.tato.potatocore.client.gui.ScriptWorkbenchScreen;\nimport com.tato.potatocore.client.gui.ScriptWorkbenchScreen;
 import com.tato.potatocore.client.ToggleSprintController;
 import com.tato.potatocore.client.macro.MacroAction;
 import com.tato.potatocore.client.macro.MacroController;
@@ -201,6 +202,10 @@ public final class PotatoCoreScreen extends Screen {
 
         addTabWidget(Tab.MACROS, Button.builder(Component.literal("Save macro settings"), button -> saveMacroSettings())
                 .bounds(left + 18, top + 281, 434, 20).build());
+
+        addTabWidget(Tab.MACROS, Button.builder(Component.literal("Open SFM / ComputerCraft Script Workbench"), button ->
+                Minecraft.getInstance().setScreen(new ScriptWorkbenchScreen(this)))
+                .bounds(left + 18, top + 308, 434, 20).build());
     }
 
     private void buildFishingTab(int left, int top) {
