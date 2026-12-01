@@ -115,7 +115,11 @@ local function readAltar()
         tier = tostring(altar.upgradeLevel or "UNKNOWN"),
         progress = progress,
         active = altar.isActive == true or tonumber(altar.isActive) == 1,
+        -- Blood Magic applies the recipe's LP cost to the entire input stack.
+        -- Keep the per-item value for reference and publish the real batch total.
         liquidRequired = required,
+        liquidRequiredPerItem = required,
+        totalLiquidRequired = required * itemCount,
         consumptionRate = tonumber(altar.consumptionRate) or 0,
         drainRate = tonumber(altar.drainRate) or 0,
         bufferCapacity = tonumber(altar.bufferCapacity) or 0,
