@@ -230,7 +230,11 @@ local function drawDashboard()
     local tankPercent = capacity > 0 and math.max(0, math.min(100, stored / capacity * 100)) or 0
 
     local progress = math.max(0, tonumber(altar.progress) or 0)
-    local required = math.max(0, tonumber(altar.liquidRequired) or 0)
+    local inputCount = math.max(1, tonumber(altar.inputCount) or 1)
+    -- Blood Altar progress is measured against recipe LP multiplied by the
+    -- full input stack size, not just the cost of one item.
+    local requiredPerItem = math.max(0, tonumber(altar.liquidRequiredPerItem or altar.liquidRequired) or 0)
+    local required = math.max(0, tonumber(altar.totalLiquidRequired) or (requiredPerItem * inputCount))
     local progressPercent = required > 0 and math.max(0, math.min(100, progress / required * 100)) or 0
 
     local status = altar.active and "ACTIVE" or "STANDBY"
