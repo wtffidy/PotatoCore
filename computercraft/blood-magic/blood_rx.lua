@@ -84,6 +84,10 @@ local lastError
 local previousProgress
 local previousRecipe
 local previousRows = {}
+local lpSamples = {}
+local progressSamples = {}
+local lpNetRate
+local progressRate
 
 local function fit(value, limit)
     value = tostring(value or "")
@@ -116,6 +120,41 @@ local function compact(value)
         return string.format("%.1fK", value / 1000)
     end
     return number(value)
+end
+
+local function addSample(samples, timestamp, value)
+    table.insert(samples, { time = timestamp, value = value })
+    while #samples > 1 and timestamp - samples[1].time > 5000 do
+        table.remove(samples, 1)
+    end
+end
+
+local function getRate(samples)
+    if #samples < 2 then
+        return nil
+    end
+
+    local first = samples[1]
+    local last = samples[#samples]
+    local elapsed = (last.time - first.time) / 1000
+    if elapsed < 1 then
+        return nil
+    end
+
+    return (last.value - first.value) / elapsed
+end
+
+local function formatDuration(seconds)
+    seconds = math.max(0, math.floor(seconds))
+    local hours = math.floor(seconds / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
+    local remainingSeconds = seconds % 60
+
+    if hours > 0 then
+        return string.format("%dh%02dm", hours, minutes)
+    end
+
+    return string.format("%dm%02ds", minutes, remainingSeconds)
 end
 
 local function makeCanvas()
@@ -283,6 +322,25 @@ local function drawDashboard()
 
         writeAt(canvas, 3, 14, "LP USE: " .. tostring(altar.consumptionRate or 0) .. "/tick", C.orange)
         writeAt(canvas, 3, 15, "DRAIN: " .. tostring(altar.drainRate or 0) .. "/tick", C.orange)
+
+        local netRateText = lpNetRate and ((lpNetRate >= 0 and "+" or "-")
+            .. compact(math.abs(lpNetRate)) .. "/s") or "--"
+        local netRateColour = lpNetRate and (lpNetRate >= 0 and C.green or C.orange) or C.muted
+        local etaText = "--"
+        local etaColour = C.muted
+        if required > 0 and progress >= required then
+            etaText = "DONE"
+            etaColour = C.green
+        elseif altar.active and not altar.progressDecaying and progressRate and progressRate > 0.5
+            and required > progress then
+            etaText = formatDuration((required - progress) / progressRate)
+            etaColour = C.cyan
+        end
+
+        local splitX = math.floor(width / 2) + 1
+        writeAt(canvas, 3, 16, "NET " .. netRateText, netRateColour)
+        writeAt(canvas, splitX, 16, "ETA " .. etaText, etaColour)
+
         local footer = altar.progressDecaying and "WARNING: PROGRESS DECAYING"
             or (altar.readingDelayed and "BLOCK READER RETRYING" or "LIVE ALTAR TELEMETRY")
         centered(canvas, 17, footer, (altar.progressDecaying or altar.readingDelayed) and C.orange or C.muted)
@@ -341,7 +399,7 @@ end
 
 print("========================================")
 print(" POTATOCORE // BLOOD MAGIC MONITOR")
-print(" BUILD: COMPACT-17 FIX 3")
+print(" BUILD: COMPACT-17 FIX 4 RATE + ETA")
 print("========================================")
 print("Monitor: " .. monitorSide .. " (" .. width .. "x" .. height .. ")")
 print("Modem  : " .. modemSide)
@@ -360,6 +418,18 @@ while true do
             local incoming = message.altar
             local recipeKey = tostring(incoming.inputItem) .. ":" .. tostring(incoming.inputCount)
                 .. ":" .. tostring(incoming.liquidRequired)
+            local now = os.epoch("utc")
+            local currentProgress = tonumber(incoming.progress) or 0
+
+            if previousRecipe ~= recipeKey or (previousProgress ~= nil and currentProgress < previousProgress) then
+                progressSamples = {}
+                progressRate = nil
+            end
+
+            addSample(lpSamples, now, tonumber(incoming.storedLP) or 0)
+            addSample(progressSamples, now, currentProgress)
+            lpNetRate = getRate(lpSamples)
+            progressRate = getRate(progressSamples)
 
             incoming.progressDecaying = false
             if previousRecipe == recipeKey and previousProgress ~= nil
@@ -384,6 +454,10 @@ while true do
         source = nil
         previousProgress = nil
         previousRecipe = nil
+        lpSamples = {}
+        progressSamples = {}
+        lpNetRate = nil
+        progressRate = nil
         drawOffline()
     end
 end
