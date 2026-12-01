@@ -157,6 +157,17 @@ local function formatDuration(seconds)
     return string.format("%dm%02ds", minutes, remainingSeconds)
 end
 
+local function formatRate(value)
+    value = math.abs(tonumber(value) or 0)
+    if value >= 1000000 then
+        return string.format("%.2fM", value / 1000000)
+    elseif value >= 1000 then
+        return string.format("%.1fK", value / 1000)
+    end
+
+    return string.format("%.1f", value)
+end
+
 local function makeCanvas()
     local canvas = { chars = {}, foreground = {}, background = {} }
     local fg = colors.toBlit(C.white)
@@ -324,14 +335,14 @@ local function drawDashboard()
         writeAt(canvas, 3, 15, "DRAIN: " .. tostring(altar.drainRate or 0) .. "/tick", C.orange)
 
         local netRateText = lpNetRate and ((lpNetRate >= 0 and "+" or "-")
-            .. compact(math.abs(lpNetRate)) .. "/s") or "--"
+            .. formatRate(math.abs(lpNetRate)) .. "/s") or "--"
         local netRateColour = lpNetRate and (lpNetRate >= 0 and C.green or C.orange) or C.muted
         local etaText = "--"
         local etaColour = C.muted
         if required > 0 and progress >= required then
             etaText = "DONE"
             etaColour = C.green
-        elseif altar.active and not altar.progressDecaying and progressRate and progressRate > 0.5
+        elseif altar.active and not altar.progressDecaying and progressRate and progressRate > 0
             and required > progress then
             etaText = formatDuration((required - progress) / progressRate)
             etaColour = C.cyan
