@@ -168,6 +168,25 @@ local function formatRate(value)
     return string.format("%.1f", value)
 end
 
+local function displayItem(item)
+    local itemId = tostring(item or "Empty")
+    local itemName = itemId:match("^[^:]+:(.+)$") or itemId
+    local knownNames = {
+        blankslate = "Blank Slate",
+        reinforcedslate = "Reinforced Slate",
+        imbuedslate = "Imbued Slate",
+        demonicslate = "Demonic Slate",
+        etherealslate = "Ethereal Slate"
+    }
+
+    if knownNames[itemName] then
+        return knownNames[itemName]
+    end
+
+    itemName = itemName:gsub("_", " "):gsub("(%l)(%u)", "%1 %2")
+    return itemName:gsub("^%l", string.upper)
+end
+
 local function makeCanvas()
     local canvas = { chars = {}, foreground = {}, background = {} }
     local fg = colors.toBlit(C.white)
@@ -303,42 +322,19 @@ local function drawDashboard()
 
     local canvas = makeCanvas()
 
-    -- Compact layout for monitors shorter than the full dashboard.
+    -- Compact layout designed for a 5x5-block monitor at text scale 1.5.
     if height < 30 then
-        centered(canvas, 1, "POTATOCORE  //  BLOOD MAGIC", C.red)
-        rule(canvas, 2, C.purple)
-        centered(canvas, 3, status, statusColour)
-        local tierText = "TIER " .. tostring(altar.tier or "?")
-        writeAt(canvas, math.max(3, width - #tierText - 2), 4, tierText, C.purple)
-
-        rule(canvas, 5, C.purple)
-        writeAt(canvas, 3, 6, "LIFE ESSENCE", C.red)
-        local lpText = compact(stored) .. " / " .. compact(capacity) .. " LP"
-        writeAt(canvas, 3, 7, lpText, C.white)
-        local percentText = string.format("%.1f%%", tankPercent)
-        writeAt(canvas, math.max(3, width - #percentText - 2), 7, percentText, C.green)
-        bar(canvas, 8, tankPercent, C.red)
-
-        rule(canvas, 9, C.purple)
-        writeAt(canvas, 3, 10, "CURRENT RECIPE", C.cyan)
-        local item = tostring(altar.inputItem or "Empty")
+        local tierText = "T" .. tostring(altar.tier or "?")
+        local item = displayItem(altar.inputItem)
         local count = tonumber(altar.inputCount) or 0
+        local completedItems = requiredPerItem > 0 and math.min(count, math.floor(progress / requiredPerItem)) or 0
         local itemText = count > 0 and (item .. " x" .. count) or "No item on altar"
-        writeAt(canvas, 3, 11, itemText, C.yellow)
-
-        writeAt(canvas, 3, 12, compact(progress) .. " / " .. compact(required) .. " LP", C.white)
-        local progressLabel = string.format("%.1f%%", progressPercent)
-        writeAt(canvas, math.max(3, width - #progressLabel - 2), 12, progressLabel, C.cyan)
-        bar(canvas, 13, progressPercent, altar.progressDecaying and C.orange or C.cyan)
-
-        writeAt(canvas, 3, 14, "LP USE: " .. tostring(altar.consumptionRate or 0) .. "/tick", C.orange)
-        writeAt(canvas, 3, 15, "DRAIN: " .. tostring(altar.drainRate or 0) .. "/tick", C.orange)
-
         local netRateText = lpNetRate and ((lpNetRate >= 0 and "+" or "-")
-            .. formatRate(math.abs(lpNetRate)) .. "/s") or "--"
+            .. formatRate(math.abs(lpNetRate)) .. "/s") or "--/s"
         local netRateColour = lpNetRate and (lpNetRate >= 0 and C.green or C.orange) or C.muted
         local etaText = "--"
         local etaColour = C.muted
+
         if required > 0 and progress >= required then
             etaText = "DONE"
             etaColour = C.green
@@ -348,13 +344,40 @@ local function drawDashboard()
             etaColour = C.cyan
         end
 
-        local splitX = math.floor(width / 2) + 1
-        writeAt(canvas, 3, 16, "NET " .. netRateText, netRateColour)
-        writeAt(canvas, splitX, 16, "ETA " .. etaText, etaColour)
+        local lowLP = stored <= 0 or (capacity > 0 and tankPercent <= 10)
+        local heading = "BLOOD ALTAR  " .. tierText
+        centered(canvas, 1, heading, C.red)
+        rule(canvas, 2, C.purple)
+        centered(canvas, 3, status, statusColour)
 
-        local footer = altar.progressDecaying and "WARNING: PROGRESS DECAYING"
-            or (altar.readingDelayed and "BLOCK READER RETRYING" or "LIVE ALTAR TELEMETRY")
-        centered(canvas, 17, footer, (altar.progressDecaying or altar.readingDelayed) and C.orange or C.muted)
+        writeAt(canvas, 2, 4, "LP " .. compact(stored) .. "/" .. compact(capacity), C.white)
+        local percentText = string.format("%.0f%%", tankPercent)
+        writeAt(canvas, math.max(2, width - #percentText), 4, percentText, lowLP and C.orange or C.green)
+        bar(canvas, 5, tankPercent, lowLP and C.orange or C.red)
+
+        rule(canvas, 6, C.purple)
+        writeAt(canvas, 2, 7, "BATCH", C.cyan)
+        writeAt(canvas, 9, 7, itemText, C.yellow)
+        writeAt(canvas, 2, 8, compact(progress) .. "/" .. compact(required) .. " LP", C.white)
+        local progressLabel = string.format("%.1f%%", progressPercent)
+        writeAt(canvas, math.max(2, width - #progressLabel), 8, progressLabel, C.cyan)
+        bar(canvas, 9, progressPercent, altar.progressDecaying and C.orange or C.cyan)
+
+        writeAt(canvas, 2, 10, "DONE " .. completedItems .. "/" .. count, C.white)
+        writeAt(canvas, 2, 11, "NET " .. netRateText, netRateColour)
+        writeAt(canvas, math.max(2, math.floor(width / 2) + 1), 11, "ETA " .. etaText, etaColour)
+
+        rule(canvas, 12, C.purple)
+        local usage = "USE " .. tostring(altar.consumptionRate or 0) .. "/t"
+        local drain = "DRAIN " .. tostring(altar.drainRate or 0) .. "/t"
+        writeAt(canvas, 2, 13, usage, C.orange)
+        writeAt(canvas, math.max(2, math.floor(width / 2) + 1), 13, drain, C.orange)
+
+        local footer = altar.progressDecaying and "WARNING: DECAYING"
+            or (altar.readingDelayed and "READER RETRY"
+            or (lowLP and "LOW LP RESERVE" or "LIVE TELEMETRY"))
+        local footerColour = (altar.progressDecaying or altar.readingDelayed or lowLP) and C.orange or C.muted
+        centered(canvas, 15, footer, footerColour)
         render(canvas)
         return
     end
@@ -410,7 +433,7 @@ end
 
 print("========================================")
 print(" POTATOCORE // BLOOD MAGIC MONITOR")
-print(" BUILD: COMPACT-17 FIX 4 RATE + ETA")
+print(" BUILD: 5X5 ALTAR DASHBOARD")
 print("========================================")
 print("Monitor: " .. monitorSide .. " (" .. width .. "x" .. height .. ")")
 print("Modem  : " .. modemSide)
