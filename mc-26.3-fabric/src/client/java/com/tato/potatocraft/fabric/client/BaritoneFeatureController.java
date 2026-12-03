@@ -254,7 +254,7 @@ public final class BaritoneFeatureController {
                     .toArray(Block[]::new);
                 return blocks.length == 0
                     ? null
-                    : new MaterialGatherTask(material.item().getName().getString(), blocks, material.quantity());
+                    : new MaterialGatherTask(new net.minecraft.world.item.ItemStack(material.item()).getHoverName().getString(), blocks, material.quantity());
             })
             .filter(task -> task != null)
             .toList();
