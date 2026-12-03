@@ -299,6 +299,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.rebuildWidgets();
                     }
                 ).bounds(left + 200, row + 116, 152, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Resume paused Builder"), button -> {
+                    BaritoneFeatureController.resumeBuilding();
+                    this.rebuildWidgets();
+                }).bounds(left + 200, row + 142, 152, 22).build());
                 this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 142, COLOR_MUTED);
                 this.addLabel("3x3 recipes need a crafting table open; 2x2 recipes use your inventory.", left + 4, row + 158, COLOR_MUTED);
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 178, COLOR_TEXT);
