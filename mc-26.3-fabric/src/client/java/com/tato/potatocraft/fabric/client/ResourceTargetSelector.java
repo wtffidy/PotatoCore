@@ -31,10 +31,9 @@ public final class ResourceTargetSelector {
         if (value.contains(":")) {
             try {
                 Identifier identifier = Identifier.parse(value);
-                if (!BuiltInRegistries.BLOCK.containsKey(identifier)) {
-                    return List.of();
-                }
-                return List.of(BuiltInRegistries.BLOCK.get(identifier));
+                return BuiltInRegistries.BLOCK.getOptional(identifier)
+                    .map(List::of)
+                    .orElseGet(List::of);
             } catch (IllegalArgumentException exception) {
                 return List.of();
             }
