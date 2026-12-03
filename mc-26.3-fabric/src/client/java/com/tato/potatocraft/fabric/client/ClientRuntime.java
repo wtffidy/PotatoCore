@@ -14,6 +14,11 @@ public final class ClientRuntime {
             minecraft.gui.setScreen(new PotatoCraftSettingsScreen(null));
         }
 
+        DeathRecoveryController.tick(minecraft);
+        if (DeathRecoveryController.isWaitingForRespawn()) {
+            return;
+        }
+
         if (minecraft.player == null || minecraft.level == null) {
             ClickAutomation.stopAll();
             MacroEngine.stop();
