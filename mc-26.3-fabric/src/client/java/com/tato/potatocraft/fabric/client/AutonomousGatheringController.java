@@ -7,6 +7,7 @@ import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.item.Item;
 
 import java.util.List;
 
@@ -22,6 +23,7 @@ public final class AutonomousGatheringController {
     private static String activeTarget = "";
     private static boolean running;
     private static ActiveProcess activeProcess = ActiveProcess.NONE;
+    private static List<Item> activeTargetItems = List.of();
     private static boolean farmSettingsCaptured;
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
@@ -68,6 +70,7 @@ public final class AutonomousGatheringController {
 
             farmProcess.farm(ClientConfig.farmRange);
             activeProcess = ActiveProcess.FARM;
+            activeTargetItems = List.of();
             activeTarget = "Mature crops";
             status = "Crop farming running";
             running = true;
@@ -111,6 +114,11 @@ public final class AutonomousGatheringController {
             );
 
             activeProcess = ActiveProcess.MINE;
+            activeTargetItems = targets.stream()
+                .map(Block::asItem)
+                .filter(item -> item != net.minecraft.world.item.Items.AIR)
+                .distinct()
+                .toList();
             activeTarget = selector;
             status = taskName + " running";
             running = true;
@@ -162,6 +170,7 @@ public final class AutonomousGatheringController {
                 running = false;
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
+                activeTargetItems = List.of();
                 status = "Task finished";
                 restoreFarmSettings();
                 BaritoneSettingsGuard.restore();
@@ -183,6 +192,7 @@ public final class AutonomousGatheringController {
         running = false;
         activeProcess = ActiveProcess.NONE;
         activeTarget = "";
+        activeTargetItems = List.of();
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
         status = "Stopped";
@@ -197,7 +207,8 @@ public final class AutonomousGatheringController {
         int inventorySlots = Math.min(36, inventory.getContainerSize());
         for (int slot = 0; slot < inventorySlots; slot++) {
             net.minecraft.world.item.ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
+            if (stack.isEmpty()
+                || (activeTargetItems.contains(stack.getItem()) && stack.getCount() < stack.getMaxStackSize())) {
                 return true;
             }
         }
