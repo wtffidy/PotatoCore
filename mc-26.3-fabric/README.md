@@ -13,9 +13,9 @@ This is a separate Fabric project. It does not share Forge classes, metadata, or
 
 ## Build
 
-Run build.bat on Windows. It locates or downloads Eclipse Temurin JDK 25, downloads Gradle 9.8.2 if needed, updates the local main branch from origin when the working tree is clean, and builds the mod.
+Run build.bat on Windows. It locates or downloads Eclipse Temurin JDK 25, downloads Gradle 9.8.2 if needed, updates the local main branch from origin when the working tree is clean, builds the mod, and installs it into your selected Minecraft instance's mods folder.
 
-The output JAR is in build/libs/.
+On the first successful build, the installer asks for your mods folder and asks you to confirm it. The confirmed path is remembered in `%APPDATA%\\PotatoCraft\\fabric-install-location.txt`. On later builds, it shows the saved path and asks whether to install there or choose a new folder. The installed file uses the stable name `PotatoCraft-Fabric-26.3.jar`, replacing the previous PotatoCraft Fabric 26.3 install instead of leaving multiple versioned copies behind. The original versioned build artifact remains in `build/libs/`.
 
 ## Current client features
 
