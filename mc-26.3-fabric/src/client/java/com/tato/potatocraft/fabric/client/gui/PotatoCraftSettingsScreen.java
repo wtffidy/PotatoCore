@@ -256,19 +256,27 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.save();
                     this.rebuildWidgets();
                 }).bounds(left, row + 88, 104, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Gather"), button -> {
+                    ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
+                    BaritoneFeatureController.startGatheringMissingMaterials(this.minecraft, ClientConfig.builderSchematicPath);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left + 112, row + 88, 80, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Build"), button -> {
                     ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
                     BaritoneFeatureController.startBuilding(this.minecraft, ClientConfig.builderSchematicPath);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left + 112, row + 88, 104, 22).build());
+                }).bounds(left + 200, row + 88, 80, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop"), button -> {
                     BaritoneFeatureController.stop();
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 224, row + 88, 80, 22).build());
+                }).bounds(left + 288, row + 88, 64, 22).build());
 
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 118, COLOR_TEXT);
+                this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 118, COLOR_MUTED);
+                this.addLabel("Crafted drops and recipe chains are listed separately for the next stage.", left + 4, row + 134, COLOR_MUTED);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 152, COLOR_TEXT);
                 if (this.schematicPreview != null) {
                     BaritoneFeatureController.SchematicPreview preview = this.schematicPreview;
                     this.addLabel(
