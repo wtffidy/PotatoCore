@@ -24,6 +24,10 @@ public final class ClientConfig {
     public static int miningQuantity = 64;
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
+    public static int farmRange = 32;
+    public static boolean farmReplantCrops = true;
+    public static boolean farmReplantNetherWart = false;
+    public static boolean farmAutoRefillEnabled = true;
 
     private ClientConfig() {
     }
@@ -52,6 +56,10 @@ public final class ClientConfig {
             miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
             forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
             forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
+            farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
+            farmReplantCrops = Boolean.parseBoolean(properties.getProperty("farmReplantCrops", Boolean.toString(farmReplantCrops)));
+            farmReplantNetherWart = Boolean.parseBoolean(properties.getProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart)));
+            farmAutoRefillEnabled = Boolean.parseBoolean(properties.getProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled)));
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -79,6 +87,10 @@ public final class ClientConfig {
         properties.setProperty("miningQuantity", Integer.toString(clamp(miningQuantity, 0, 100000)));
         properties.setProperty("forestrySelector", forestrySelector);
         properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
+        properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
+        properties.setProperty("farmReplantCrops", Boolean.toString(farmReplantCrops));
+        properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));
+        properties.setProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
