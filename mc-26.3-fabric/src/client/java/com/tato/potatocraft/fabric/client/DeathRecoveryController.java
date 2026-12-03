@@ -1,0 +1,419 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.phys.AABB;
+
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
+public final class DeathRecoveryController {
+    private static final int RESPAWN_DELAY_TICKS = 20;
+    private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 240;
+    private static final int TELEPORT_TIMEOUT_TICKS = 160;
+    private static final int PICKUP_SEARCH_RADIUS = 24;
+    private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
+    private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
+    private static final double PICKUP_REACH_DISTANCE_SQUARED = 2.25D;
+
+    private enum RecoveryState {
+        IDLE,
+        WAITING_FOR_RESPAWN,
+        FINDING_DEATH_STONE,
+        WAITING_FOR_TELEPORT,
+        PICKING_UP_DEATH_ITEMS
+    }
+
+    private static RecoveryState state = RecoveryState.IDLE;
+    private static ItemPickupProcess pickupProcess;
+    private static IBaritone pickupBaritone;
+    private static BlockPos deathPosition;
+    private static ResourceLocation deathDimension;
+    private static boolean keepInventoryAtDeath;
+    private static boolean respawnRequested;
+    private static boolean deathStonePickupStarted;
+    private static int tickCounter;
+    private static int deathStoneCountBeforeUse;
+    private static int originalSelectedSlot = -1;
+    private static int deathStoneHotbarSlot = -1;
+    private static String status = "Idle";
+
+    private DeathRecoveryController() {
+    }
+
+    /** Advances respawn, Death Stone return, and optional death-drop recovery. */
+    public static void tick(Minecraft minecraft) {
+        if (minecraft.gui.screen() instanceof DeathScreen) {
+            captureDeath(minecraft);
+            if (ClientConfig.autoRespawnEnabled && !respawnRequested && ++tickCounter >= RESPAWN_DELAY_TICKS) {
+                respawnRequested = true;
+                minecraft.player.respawn();
+                minecraft.gui.setScreen(null);
+                tickCounter = 0;
+                status = "Respawning...";
+            }
+            return;
+        }
+
+        if (state == RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        LocalPlayer player = minecraft.player;
+        tickCounter++;
+
+        switch (state) {
+            case WAITING_FOR_RESPAWN -> {
+                if (!player.isAlive() || player.getHealth() <= 0.0F) {
+                    return;
+                }
+
+                state = RecoveryState.FINDING_DEATH_STONE;
+                tickCounter = 0;
+                status = keepInventoryAtDeath
+                    ? "Looking for the Death Stone at spawn"
+                    : "Looking for the Death Stone in inventory";
+            }
+            case FINDING_DEATH_STONE -> findAndUseDeathStone(minecraft, player);
+            case WAITING_FOR_TELEPORT -> verifyDeathStoneTeleport(minecraft, player);
+            case PICKING_UP_DEATH_ITEMS -> updateDeathItemPickup();
+            case IDLE -> {
+            }
+        }
+    }
+
+    /** Stops recovery and releases any temporary item-pickup process. */
+    public static void reset() {
+        stopPickupProcess();
+        state = RecoveryState.IDLE;
+        deathPosition = null;
+        deathDimension = null;
+        respawnRequested = false;
+        deathStonePickupStarted = false;
+        tickCounter = 0;
+        deathStoneCountBeforeUse = 0;
+        originalSelectedSlot = -1;
+        deathStoneHotbarSlot = -1;
+        status = "Idle";
+    }
+
+    /** Returns the current death-recovery status for the Threats tab. */
+    public static String getStatus() {
+        return status;
+    }
+
+    /** Returns whether a death-recovery sequence is active. */
+    public static boolean isRunning() {
+        return state != RecoveryState.IDLE;
+    }
+
+    private static void captureDeath(Minecraft minecraft) {
+        if (state != RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        deathPosition = minecraft.player.blockPosition();
+        deathDimension = minecraft.level.dimension().location();
+        keepInventoryAtDeath = minecraft.level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+        state = RecoveryState.WAITING_FOR_RESPAWN;
+        tickCounter = 0;
+        respawnRequested = false;
+        deathStonePickupStarted = false;
+        status = ClientConfig.autoRespawnEnabled ? "Respawning shortly..." : "Waiting for manual respawn";
+    }
+
+    private static void findAndUseDeathStone(Minecraft minecraft, LocalPlayer player) {
+        if (!ClientConfig.deathStoneRecoveryEnabled) {
+            finish("Death Stone recovery is disabled");
+            return;
+        }
+
+        int stoneSlot = findDeathStoneSlot(player);
+        if (stoneSlot < 0) {
+            if (keepInventoryAtDeath && !deathStonePickupStarted) {
+                startPickupProcess(stack -> isDeathStone(stack), 10);
+                deathStonePickupStarted = true;
+                status = "Picking up the Death Stone at spawn";
+            } else if (pickupProcess != null && pickupProcess.isActive()) {
+                status = "Picking up the Death Stone at spawn";
+                return;
+            }
+
+            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+                finish("Death Stone not found. Check the server's Death Stone setting.");
+            }
+            return;
+        }
+
+        if (pickupProcess != null && pickupProcess.isActive()) {
+            stopPickupProcess();
+        }
+
+        if (!(player.containerMenu instanceof InventoryMenu)) {
+            player.closeContainer();
+            return;
+        }
+
+        int hotbarSlot = stoneSlot < 9 ? stoneSlot : 0;
+        if (stoneSlot >= 9) {
+            minecraft.gameMode.handleContainerInput(
+                player.containerMenu.containerId,
+                stoneSlot,
+                hotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        ItemStack stone = player.getInventory().getItem(hotbarSlot);
+        if (!isDeathStone(stone)) {
+            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+                finish("Could not move the Death Stone to the hotbar");
+            }
+            return;
+        }
+
+        originalSelectedSlot = player.getInventory().getSelectedSlot();
+        deathStoneHotbarSlot = hotbarSlot;
+        player.getInventory().setSelectedSlot(hotbarSlot);
+        deathStoneCountBeforeUse = countDeathStones(player);
+        minecraft.gameMode.useItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+
+        state = RecoveryState.WAITING_FOR_TELEPORT;
+        tickCounter = 0;
+        status = "Using Death Stone to return to your death location";
+    }
+
+    private static void verifyDeathStoneTeleport(Minecraft minecraft, LocalPlayer player) {
+        boolean reachedDeathLocation = deathDimension != null
+            && minecraft.level.dimension().location().equals(deathDimension)
+            && deathPosition != null
+            && player.blockPosition().distSqr(deathPosition) <= 16.0D;
+        boolean stoneConsumed = countDeathStones(player) < deathStoneCountBeforeUse;
+
+        if (reachedDeathLocation || (stoneConsumed && tickCounter > 10)) {
+            restoreSelectedSlot(player);
+            if (!keepInventoryAtDeath && ClientConfig.deathItemPickupEnabled) {
+                startPickupProcess(stack -> true, PICKUP_SEARCH_RADIUS);
+                state = RecoveryState.PICKING_UP_DEATH_ITEMS;
+                tickCounter = 0;
+                status = "Collecting dropped items near your death point";
+            } else {
+                finish("Returned to death location");
+            }
+            return;
+        }
+
+        if (tickCounter > TELEPORT_TIMEOUT_TICKS) {
+            restoreSelectedSlot(player);
+            finish("Death Stone use was not confirmed by the server");
+        }
+    }
+
+    private static void startPickupProcess(java.util.function.Predicate<ItemStack> filter, int radius) {
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (pickupProcess == null || pickupBaritone != baritone) {
+            stopPickupProcess();
+            pickupProcess = new ItemPickupProcess(filter, radius);
+            pickupBaritone = baritone;
+            baritone.getPathingControlManager().registerProcess(pickupProcess);
+        } else {
+            pickupProcess.configure(filter, radius);
+        }
+
+        pickupProcess.setActive(true);
+    }
+
+    private static void updateDeathItemPickup() {
+        if (pickupProcess == null || !pickupProcess.isActive()) {
+            finish("Death-item pickup finished");
+        } else {
+            status = pickupProcess.getStatus();
+        }
+    }
+
+    private static void stopPickupProcess() {
+        if (pickupProcess != null) {
+            pickupProcess.setActive(false);
+        }
+    }
+
+    private static int findDeathStoneSlot(LocalPlayer player) {
+        for (int slot = 0; slot < 36; slot++) {
+            if (isDeathStone(player.getInventory().getItem(slot))) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static int countDeathStones(LocalPlayer player) {
+        int count = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (isDeathStone(stack)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static boolean isDeathStone(ItemStack stack) {
+        return !stack.isEmpty()
+            && "opolisutilities:death_stone".equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    }
+
+    private static void restoreSelectedSlot(LocalPlayer player) {
+        if (originalSelectedSlot < 0) {
+            return;
+        }
+
+        if (deathStoneHotbarSlot >= 0 && player.getInventory().getSelectedSlot() == deathStoneHotbarSlot) {
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+        }
+
+        originalSelectedSlot = -1;
+        deathStoneHotbarSlot = -1;
+    }
+
+    private static void finish(String finalStatus) {
+        stopPickupProcess();
+        restoreSelectedSlot(Minecraft.getInstance().player);
+        state = RecoveryState.IDLE;
+        tickCounter = 0;
+        deathStonePickupStarted = false;
+        status = finalStatus;
+    }
+
+    private static final class ItemPickupProcess implements IBaritoneProcess {
+        private java.util.function.Predicate<ItemStack> filter;
+        private int searchRadius;
+        private boolean active;
+        private BlockPos currentGoal;
+        private int emptyTicks;
+        private int targetWaitTicks;
+        private final Set<Integer> ignoredEntityIds = new HashSet<>();
+        private String status = "Searching for dropped items";
+
+        private ItemPickupProcess(java.util.function.Predicate<ItemStack> filter, int searchRadius) {
+            configure(filter, searchRadius);
+        }
+
+        private void configure(java.util.function.Predicate<ItemStack> filter, int searchRadius) {
+            this.filter = filter;
+            this.searchRadius = searchRadius;
+            this.currentGoal = null;
+            this.emptyTicks = 0;
+            this.targetWaitTicks = 0;
+            this.ignoredEntityIds.clear();
+            this.status = "Searching for dropped items";
+        }
+
+        private void setActive(boolean active) {
+            this.active = active;
+            if (!active) {
+                currentGoal = null;
+            }
+        }
+
+        private String getStatus() {
+            return status;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            Minecraft minecraft = Minecraft.getInstance();
+            LocalPlayer player = minecraft.player;
+            if (!active || player == null || minecraft.level == null) {
+                active = false;
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            ItemEntity target = minecraft.level.getEntitiesOfClass(
+                    ItemEntity.class,
+                    player.getBoundingBox().inflate(searchRadius),
+                    entity -> entity.isAlive()
+                        && !entity.getItem().isEmpty()
+                        && filter.test(entity.getItem())
+                        && !ignoredEntityIds.contains(entity.getId())
+                        && player.distanceToSqr(entity) <= (double) searchRadius * searchRadius
+                )
+                .stream()
+                .min(Comparator.comparingDouble(player::distanceToSqr))
+                .orElse(null);
+
+            if (target == null) {
+                currentGoal = null;
+                targetWaitTicks = 0;
+                if (++emptyTicks >= PICKUP_EMPTY_TIMEOUT_TICKS) {
+                    active = false;
+                    status = "Nearby drops collected";
+                }
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            emptyTicks = 0;
+            if (player.distanceToSqr(target) <= PICKUP_REACH_DISTANCE_SQUARED) {
+                currentGoal = null;
+                if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
+                    ignoredEntityIds.add(target.getId());
+                    targetWaitTicks = 0;
+                }
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            targetWaitTicks = 0;
+            BlockPos goal = target.blockPosition();
+            if (calcFailed || currentGoal == null || !currentGoal.equals(goal)
+                || (!BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
+                    && BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isEmpty())) {
+                currentGoal = goal;
+                return new PathingCommand(new GoalBlock(goal), PathingCommandType.SET_GOAL_AND_PATH);
+            }
+
+            return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Preserve the interrupted mining/building process.
+        }
+
+        @Override
+        public double priority() {
+            return 110.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "PotatoCraft Death Recovery";
+        }
+    }
+}
