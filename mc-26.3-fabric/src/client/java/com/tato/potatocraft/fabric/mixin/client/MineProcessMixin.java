@@ -22,7 +22,7 @@ import java.util.concurrent.ForkJoinPool;
 @Mixin(targets = "baritone.process.MineProcess", remap = false)
 public abstract class MineProcessMixin {
     @Unique
-    private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 10;
+    private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
     @Unique
     private int potatoCraft$goalRefreshTicks;
