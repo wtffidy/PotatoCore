@@ -227,17 +227,26 @@ public final class AutoCraftController {
             return false;
         }
 
+        if (display instanceof ShapedCraftingRecipeDisplay) {
+            for (int index = 0; index < nonEmptyIngredients.size(); index++) {
+                SchematicMaterialPlanner.PlannedIngredient planned = step.ingredients().get(index);
+                boolean found = nonEmptyIngredients.get(index).resolveForStacks(context).stream()
+                    .anyMatch(stack -> stack.getItem() == planned.item());
+                if (!found) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         List<SchematicMaterialPlanner.PlannedIngredient> remainingIngredients = new ArrayList<>(step.ingredients());
-        for (int index = 0; index < nonEmptyIngredients.size(); index++) {
-            List<ItemStack> choices = nonEmptyIngredients.get(index).resolveForStacks(context);
+        for (SlotDisplay ingredientSlot : nonEmptyIngredients) {
+            List<ItemStack> choices = ingredientSlot.resolveForStacks(context);
             int matchIndex = -1;
             for (int ingredientIndex = 0; ingredientIndex < remainingIngredients.size(); ingredientIndex++) {
                 SchematicMaterialPlanner.PlannedIngredient planned = remainingIngredients.get(ingredientIndex);
                 if (choices.stream().anyMatch(stack -> stack.getItem() == planned.item())) {
                     matchIndex = ingredientIndex;
-                    if (display instanceof ShapedCraftingRecipeDisplay) {
-                        return matchIndex == index;
-                    }
                     break;
                 }
             }
