@@ -18,6 +18,9 @@
   "entrypoints": {
     "client": [
       "com.tato.potatocraft.fabric.PotatoCraftFabricClient"
+    ],
+    "jei_mod_plugin": [
+      "com.tato.potatocraft.fabric.client.PotatoCraftJeiPlugin"
     ]
   },
   "depends": {
