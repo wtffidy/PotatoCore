@@ -510,8 +510,21 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Material gathering")) {
+                if (minecraft.player != null && minecraft.player.isInLava()) {
+                    baritone.getMineProcess().cancel();
+                    baritone.getPathingBehavior().cancelEverything();
+                    materialGatherTasks = List.of();
+                    materialGatherIndex = 0;
+                    activeFeature = "";
+                    autoEatPauseRequested = false;
+                    restoreEatingSelection(minecraft);
+                    restoreMaterialGatherSettings();
+                    status = "Emergency stop: lava contact detected. Get clear before restarting.";
+                    return;
+                }
+
                 updateAutoEating(minecraft, baritone);
-                if (!hasInventorySpace(minecraft)) {
+                if (!hasInventorySpace(minecraft) && !autoEatPauseRequested && !minecraft.player.isUsingItem()) {
                     baritone.getMineProcess().cancel();
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
@@ -775,7 +788,7 @@ public final class BaritoneFeatureController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            if (isSafeToCancel && !eatingItemStarted && !tryStartEating(minecraft, player)) {
+            if (isSafeToCancel && !eatingItemStarted && autoEatRetryTicks == 0 && !tryStartEating(minecraft, player)) {
                 autoEatPauseRequested = false;
                 autoEatRetryTicks = AUTO_EAT_RETRY_TICKS;
                 restoreEatingSelection(minecraft);
