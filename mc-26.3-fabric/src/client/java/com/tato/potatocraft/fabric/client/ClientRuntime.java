@@ -1,0 +1,70 @@
+package com.tato.potatocraft.fabric.client;
+
+import net.minecraft.client.Minecraft;
+
+import java.util.Locale;
+
+public final class ClientRuntime {
+    private ClientRuntime() {
+    }
+
+    public static void onClientTick(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null) {
+            ClickAutomation.stopAll();
+            MacroEngine.stop();
+            MovementController.reset();
+            return;
+        }
+
+        if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
+            ClickAutomation.toggleLeft();
+        }
+
+        if (ClientKeyMappings.TOGGLE_RIGHT_CLICK.consumeClick()) {
+            ClickAutomation.toggleRight();
+        }
+
+        if (ClientKeyMappings.TOGGLE_MACRO.consumeClick()) {
+            if (MacroEngine.isRunning()) {
+                MacroEngine.stop();
+            } else {
+                MacroEngine.start();
+            }
+        }
+
+        if (ClientKeyMappings.EMERGENCY_STOP.consumeClick()) {
+            ClickAutomation.stopAll();
+            MacroEngine.stop();
+            MovementController.reset();
+        }
+
+        if (ClientKeyMappings.TOGGLE_SPRINT.consumeClick()) {
+            MovementController.toggleSprint();
+        }
+
+        if (ClientKeyMappings.TOGGLE_SNEAK.consumeClick()) {
+            MovementController.toggleSneak();
+        }
+
+        if (ClientKeyMappings.TOGGLE_HUD.consumeClick()) {
+            ClientConfig.showHud = !ClientConfig.showHud;
+            ClientConfig.save();
+        }
+
+        if (ClientKeyMappings.COPY_COORDINATES.consumeClick()) {
+            String coordinates = String.format(
+                Locale.ROOT,
+                "%d %d %d",
+                minecraft.player.getBlockX(),
+                minecraft.player.getBlockY(),
+                minecraft.player.getBlockZ()
+            );
+            minecraft.keyboardHandler.setClipboard(coordinates);
+        }
+
+        long now = System.currentTimeMillis();
+        ClickAutomation.tick(minecraft, now);
+        MacroEngine.tick(minecraft, now);
+        MovementController.tick(minecraft);
+    }
+}
