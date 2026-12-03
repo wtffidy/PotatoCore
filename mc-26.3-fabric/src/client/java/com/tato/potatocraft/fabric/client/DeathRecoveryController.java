@@ -142,7 +142,7 @@ public final class DeathRecoveryController {
 
     /** Returns whether a death-recovery sequence is active. */
     public static boolean isRunning() {
-        return state != RecoveryState.IDLE;
+        return state != RecoveryState.IDLE || originalSelectedSlot >= 0 || deathStoneInventorySlot >= 0;
     }
 
     /** Prevents ordinary client automation from running while the player is awaiting respawn. */
