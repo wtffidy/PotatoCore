@@ -131,7 +131,14 @@ public final class AutonomousGatheringController {
         }
 
         try {
-            if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isInLava()) {
+            if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
+                stop();
+                status = "Gathering stopped because the world is unavailable.";
+                return;
+            }
+
+            BaritoneFeatureController.tickAutoEatingForGathering(Minecraft.getInstance());
+            if (Minecraft.getInstance().player.isInLava()) {
                 stop();
                 status = "Emergency stop: lava contact detected.";
                 return;
@@ -171,6 +178,7 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
+        BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
         releaseBaritoneInputs();
         running = false;
         activeProcess = ActiveProcess.NONE;
