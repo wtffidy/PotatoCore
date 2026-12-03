@@ -48,6 +48,10 @@ public final class BaritoneFeatureController {
     private static boolean previousMaterialGatherScanDroppedItems;
     private static int previousMaterialGatherScanInterval;
     private static int previousMaterialGatherMaxLocations;
+    private static boolean previousMaterialGatherAllowDownward;
+    private static boolean previousMaterialGatherAllowDiagonalDescend;
+    private static boolean previousMaterialGatherAllowOvershootDiagonalDescend;
+    private static boolean previousMaterialGatherAllowWaterBucketFall;
 
     private BaritoneFeatureController() {
     }
@@ -510,6 +514,10 @@ public final class BaritoneFeatureController {
             previousMaterialGatherAllowSprint = settings.allowSprint.value;
             previousMaterialGatherAllowParkour = settings.allowParkour.value;
             previousMaterialGatherExploreForBlocks = settings.exploreForBlocks.value;
+            previousMaterialGatherAllowDownward = settings.allowDownward.value;
+            previousMaterialGatherAllowDiagonalDescend = settings.allowDiagonalDescend.value;
+            previousMaterialGatherAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
+            previousMaterialGatherAllowWaterBucketFall = settings.allowWaterBucketFall.value;
             previousMaterialGatherScanDroppedItems = settings.mineScanDroppedItems.value;
             previousMaterialGatherScanInterval = settings.mineGoalUpdateInterval.value;
             previousMaterialGatherMaxLocations = settings.mineMaxOreLocationsCount.value;
@@ -520,6 +528,10 @@ public final class BaritoneFeatureController {
         settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
         settings.allowParkour.value = false;
         settings.exploreForBlocks.value = true;
+        settings.allowDownward.value = false;
+        settings.allowDiagonalDescend.value = false;
+        settings.allowOvershootDiagonalDescend.value = false;
+        settings.allowWaterBucketFall.value = false;
         settings.mineGoalUpdateInterval.value = MATERIAL_GATHER_SCAN_INTERVAL_TICKS;
         settings.mineMaxOreLocationsCount.value = MATERIAL_GATHER_MAX_TARGET_LOCATIONS;
 
@@ -537,6 +549,10 @@ public final class BaritoneFeatureController {
             settings.allowSprint.value = previousMaterialGatherAllowSprint;
             settings.allowParkour.value = previousMaterialGatherAllowParkour;
             settings.exploreForBlocks.value = previousMaterialGatherExploreForBlocks;
+            settings.allowDownward.value = previousMaterialGatherAllowDownward;
+            settings.allowDiagonalDescend.value = previousMaterialGatherAllowDiagonalDescend;
+            settings.allowOvershootDiagonalDescend.value = previousMaterialGatherAllowOvershootDiagonalDescend;
+            settings.allowWaterBucketFall.value = previousMaterialGatherAllowWaterBucketFall;
             settings.mineScanDroppedItems.value = previousMaterialGatherScanDroppedItems;
             settings.mineGoalUpdateInterval.value = previousMaterialGatherScanInterval;
             settings.mineMaxOreLocationsCount.value = previousMaterialGatherMaxLocations;
