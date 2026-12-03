@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -478,12 +479,23 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Material gathering")) {
-                if (baritone.getMineProcess().isActive()) {
+                if (hasInventorySpace(minecraft)) {
+                    if (baritone.getMineProcess().isActive()) {
+                        return;
+                    }
+
+                    materialGatherIndex++;
+                    startNextMaterialGatherTask(minecraft);
                     return;
                 }
 
-                materialGatherIndex++;
-                startNextMaterialGatherTask(Minecraft.getInstance());
+                baritone.getMineProcess().cancel();
+                baritone.getPathingBehavior().cancelEverything();
+                materialGatherTasks = List.of();
+                materialGatherIndex = 0;
+                activeFeature = "";
+                restoreMaterialGatherSettings();
+                status = "Inventory full. Clear space and start gathering again.";
                 return;
             }
 
@@ -531,6 +543,23 @@ public final class BaritoneFeatureController {
         AutoCraftController.stop();
         restoreMaterialGatherSettings();
         status = "Stopped";
+    }
+
+    private static boolean hasInventorySpace(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return false;
+        }
+
+        net.minecraft.world.entity.player.Inventory inventory = minecraft.player.getInventory();
+        int inventorySlots = Math.min(36, inventory.getContainerSize());
+        for (int slot = 0; slot < inventorySlots; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void applyMaterialGatherSettings() {
