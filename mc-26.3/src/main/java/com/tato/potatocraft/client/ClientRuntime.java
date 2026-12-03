@@ -85,7 +85,7 @@ public final class ClientRuntime {
     }
 
     private static void notify(Minecraft minecraft, String message) {
-        minecraft.gui.setOverlayMessage(Component.literal("[PotatoCraft] " + message), false);
+        minecraft.gui.hud.setOverlayMessage(Component.literal("[PotatoCraft] " + message), false);
     }
 
     private static String stateText(boolean enabled) {
