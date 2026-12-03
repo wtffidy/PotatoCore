@@ -53,6 +53,7 @@ public final class DeathRecoveryController {
     private static int deathStoneCountBeforeUse;
     private static int originalSelectedSlot = -1;
     private static int deathStoneHotbarSlot = -1;
+    private static int deathStoneInventorySlot = -1;
     private static String status = "Idle";
 
     private DeathRecoveryController() {
@@ -111,6 +112,7 @@ public final class DeathRecoveryController {
     /** Stops recovery and releases any temporary item-pickup process. */
     public static void reset() {
         stopPickupProcess();
+        restoreSelectedSlot(Minecraft.getInstance().player);
         state = RecoveryState.IDLE;
         deathPosition = null;
         deathDimension = null;
@@ -120,6 +122,7 @@ public final class DeathRecoveryController {
         deathStoneCountBeforeUse = 0;
         originalSelectedSlot = -1;
         deathStoneHotbarSlot = -1;
+        deathStoneInventorySlot = -1;
         status = "Idle";
     }
 
@@ -196,8 +199,10 @@ public final class DeathRecoveryController {
             return;
         }
 
-        int hotbarSlot = stoneSlot < 9 ? stoneSlot : 0;
+        int hotbarSlot = stoneSlot < 9 ? stoneSlot : player.getInventory().getSelectedSlot();
         if (stoneSlot >= 9) {
+            deathStoneInventorySlot = stoneSlot;
+            deathStoneHotbarSlot = hotbarSlot;
             minecraft.gameMode.handleContainerInput(
                 player.containerMenu.containerId,
                 stoneSlot,
@@ -205,6 +210,9 @@ public final class DeathRecoveryController {
                 ContainerInput.SWAP,
                 player
             );
+        } else {
+            deathStoneInventorySlot = -1;
+            deathStoneHotbarSlot = hotbarSlot;
         }
 
         ItemStack stone = player.getInventory().getItem(hotbarSlot);
@@ -314,16 +322,33 @@ public final class DeathRecoveryController {
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (player == null || originalSelectedSlot < 0) {
+        if (player == null) {
             return;
         }
 
-        if (deathStoneHotbarSlot >= 0 && player.getInventory().getSelectedSlot() == deathStoneHotbarSlot) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (deathStoneInventorySlot >= 9
+            && deathStoneHotbarSlot >= 0
+            && minecraft.gameMode != null
+            && player.containerMenu instanceof InventoryMenu) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                deathStoneInventorySlot,
+                deathStoneHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        if (originalSelectedSlot >= 0
+            && deathStoneHotbarSlot >= 0
+            && player.getInventory().getSelectedSlot() == deathStoneHotbarSlot) {
             player.getInventory().setSelectedSlot(originalSelectedSlot);
         }
 
         originalSelectedSlot = -1;
         deathStoneHotbarSlot = -1;
+        deathStoneInventorySlot = -1;
     }
 
     private static void finish(String finalStatus) {
