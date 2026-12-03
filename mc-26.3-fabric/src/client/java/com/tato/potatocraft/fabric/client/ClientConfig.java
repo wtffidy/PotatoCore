@@ -20,7 +20,7 @@ public final class ClientConfig {
     public static boolean autoToolSwitchEnabled = true;
     public static boolean zoomEnabled = true;
     public static float zoomMultiplier = 0.25f;
-    public static String miningSelector = "c:ores";
+    public static String miningSelector = "#minecraft:ores";
     public static int miningQuantity = 64;
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
