@@ -96,17 +96,18 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         switch (this.activeTab) {
             case GENERAL -> {
-                this.addLabel("CLIENT-SIDE UTILITIES", left + 4, row, COLOR_ACCENT);
-                this.addLabel("PotatoCraft runs entirely on your client. No server-side mod is required.", left + 4, row + 24, COLOR_TEXT);
-                this.addLabel("OPEN SETTINGS", left + 4, row + 62, COLOR_ACCENT);
-                this.addLabel("O  Open this settings screen", left + 4, row + 82, COLOR_TEXT);
-                this.addLabel("AUTOMATION", left + 4, row + 120, COLOR_ACCENT);
-                this.addLabel("F6  Left-click automation     F7  Right-click automation", left + 4, row + 140, COLOR_TEXT);
-                this.addLabel("F8  Start / stop macro         Pause  Stop all automation", left + 4, row + 160, COLOR_TEXT);
-                this.addLabel("MOVEMENT & DISPLAY", left + 4, row + 198, COLOR_ACCENT);
-                this.addLabel("V  Sprint toggle     B  Sneak toggle     Home  HUD", left + 4, row + 218, COLOR_TEXT);
-                this.addLabel("K  Copy coordinates     C (hold)  Zoom     R  Tool switching", left + 4, row + 238, COLOR_TEXT);
-                this.addLabel("Use the tabs above to customize each feature.", left + 4, row + 282, COLOR_MUTED);
+                this.addLabel("AUTOMATION OVERVIEW", left + 4, row, COLOR_ACCENT);
+                this.addLabel("A quick readout of the client systems and their current state.", left + 4, row + 20, COLOR_MUTED);
+                this.addLabel("GATHERING", left + 16, row + 62, COLOR_ACCENT);
+                this.addLabel(AutonomousGatheringController.getStatus(), left + 16, row + 82, COLOR_TEXT);
+                this.addLabel("TARGET  " + (AutonomousGatheringController.getActiveTarget().isBlank() ? "None" : AutonomousGatheringController.getActiveTarget()), left + 16, row + 102, COLOR_MUTED);
+                this.addLabel("CLIENT UTILITIES", left + 16, row + 154, COLOR_ACCENT);
+                this.addLabel("HUD  " + (ClientConfig.showHud ? "Enabled" : "Disabled") + "     Zoom  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), left + 16, row + 174, COLOR_TEXT);
+                this.addLabel("Auto tool selection  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), left + 16, row + 194, COLOR_TEXT);
+                this.addLabel("QUICK KEYS", left + 16, row + 246, COLOR_ACCENT);
+                this.addLabel("O  Open settings     F6  Left click     F7  Right click     F8  Macro", left + 16, row + 266, COLOR_TEXT);
+                this.addLabel("V  Sprint     B  Sneak     Home  HUD     C (hold)  Zoom     Pause  Stop all", left + 16, row + 286, COLOR_TEXT);
+                this.addLabel("PotatoCraft is client-side. Your world and server do not need the mod installed.", left + 4, row + 330, COLOR_MUTED);
             }
             case AUTOMATION -> {
                 this.addAdjuster(
@@ -418,9 +419,22 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, this.height - PANEL_BOTTOM_MARGIN, 0xF018222E);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
         graphics.fill(this.panelX + 12, PANEL_TOP + 52, this.panelX + this.panelWidth - 12, PANEL_TOP + 106, 0xFF202D3A);
+        graphics.fill(this.panelX + 12, this.contentY - 8, this.panelX + this.panelWidth - 12, this.height - 72, 0xFF131D28);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, PANEL_TOP + 112, 0xFF3A4B5D);
+        graphics.fill(this.panelX + 20, PANEL_TOP + 14, this.panelX + 23, PANEL_TOP + 42, COLOR_ACCENT);
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, this.height - PANEL_TOP - PANEL_BOTTOM_MARGIN, 0xFF425364);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 62, 0xFF3A4B5D);
+        if (this.activeTab == SettingsTab.GENERAL) {
+            int left = this.panelX + 28;
+            int row = this.contentY;
+            int cardWidth = this.panelWidth - 56;
+            graphics.fill(left, row + 48, left + cardWidth, row + 132, 0xFF1D2B37);
+            graphics.outline(left, row + 48, cardWidth, 84, 0xFF34495B);
+            graphics.fill(left, row + 140, left + cardWidth, row + 222, 0xFF1D2B37);
+            graphics.outline(left, row + 140, cardWidth, 82, 0xFF34495B);
+            graphics.fill(left, row + 232, left + cardWidth, row + 316, 0xFF1D2B37);
+            graphics.outline(left, row + 232, cardWidth, 84, 0xFF34495B);
+        }
         if (this.activeTab == SettingsTab.GATHERING) {
             int left = this.panelX + 20;
             int row = this.contentY;
@@ -432,7 +446,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.centeredText(this.font, this.title, this.width / 2, PANEL_TOP + 13, COLOR_TEXT);
-        graphics.centeredText(this.font, "CLIENT CONTROL CENTER  /  CONFIGURATION", this.width / 2, PANEL_TOP + 34, COLOR_MUTED);
+        graphics.centeredText(this.font, "AUTOMATION CENTER  /  " + this.activeTab.label.toUpperCase(Locale.ROOT), this.width / 2, PANEL_TOP + 34, COLOR_MUTED);
 
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
