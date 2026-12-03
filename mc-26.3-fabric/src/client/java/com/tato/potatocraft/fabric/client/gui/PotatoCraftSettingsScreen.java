@@ -461,7 +461,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
                 this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
                 this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
-                this.addLabel("Only hostile or actively attacking mobs are considered targets.", left + 4, row + 294, COLOR_MUTED);
+                this.addLabel("Only mobs targeting you or recently hit by you are attacked.", left + 4, row + 294, COLOR_MUTED);
             }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
