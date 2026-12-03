@@ -54,6 +54,8 @@ public final class BaritoneFeatureController {
     private static int materialGatherIndex;
     private static SchematicMaterialPlanner.Plan materialPlan;
     private static boolean materialGatherSettingsCaptured;
+    private static boolean builderSettingsCaptured;
+    private static boolean previousBuilderAllowInventory;
     private static boolean previousMaterialGatherAllowSprint;
     private static boolean previousMaterialGatherAllowParkour;
     private static boolean previousMaterialGatherExploreForBlocks;
@@ -375,6 +377,24 @@ public final class BaritoneFeatureController {
     public record SchematicPreview(boolean valid, String message, int width, int height, int length, long totalBlocks, List<MaterialRequirement> materials) {
     }
 
+    /** Resumes a Builder process that paused while searching for usable materials or a placement route. */
+    public static boolean resumeBuilding() {
+        try {
+            IBaritone baritone = primary();
+            if (!baritone.getBuilderProcess().isActive() || !baritone.getBuilderProcess().isPaused()) {
+                status = "Builder is not paused";
+                return false;
+            }
+
+            baritone.getBuilderProcess().resume();
+            status = "Resuming Builder";
+            return true;
+        } catch (RuntimeException exception) {
+            status = "Could not resume Builder: " + message(exception);
+            return false;
+        }
+    }
+
     /** Starts building a supported Baritone schematic at the player's current position. */
     public static boolean startBuilding(Minecraft minecraft, String schematicPath) {
         if (!hasWorld(minecraft)) {
@@ -400,15 +420,27 @@ public final class BaritoneFeatureController {
 
             IBaritone baritone = primary();
             baritone.getPathingBehavior().cancelEverything();
+
+            Settings settings = BaritoneAPI.getSettings();
+            if (!builderSettingsCaptured) {
+                previousBuilderAllowInventory = settings.allowInventory.value;
+                builderSettingsCaptured = true;
+            }
+
+            // Builder only checks the hotbar for immediate placements. Allow it to pull
+            // matching blocks from the main inventory when the hotbar has no valid block.
+            settings.allowInventory.value = true;
+
             BlockPos origin = minecraft.player.blockPosition();
             boolean accepted = baritone.getBuilderProcess().build(schematic.getName(), schematic, origin);
             if (!accepted) {
+                restoreBuilderSettings();
                 status = "Baritone could not load that schematic format";
                 return false;
             }
 
             activeFeature = "Builder";
-            status = "Building " + schematic.getName();
+            status = "Building " + schematic.getName() + " (inventory access enabled)";
             return true;
         } catch (RuntimeException exception) {
             status = "Could not start builder: " + message(exception);
@@ -549,9 +581,24 @@ public final class BaritoneFeatureController {
                 return;
             }
 
+            if (activeFeature.equals("Builder")) {
+                if (baritone.getBuilderProcess().isPaused()) {
+                    status = "Builder paused. Check missing blocks, inventory space, and placement permissions.";
+                    return;
+                }
+
+                if (baritone.getBuilderProcess().isActive()) {
+                    status = "Building " + Path.of(ClientConfig.builderSchematicPath).getFileName();
+                    return;
+                }
+
+                activeFeature = "";
+                restoreBuilderSettings();
+                status = "Builder finished";
+                return;
+            }
+
             boolean active = switch (activeFeature) {
-                case "Builder" -> baritone.getBuilderProcess().isActive();
-                case "Material gathering" -> baritone.getMineProcess().isActive();
                 case "Exploration" -> baritone.getExploreProcess().isActive();
                 case "Waypoint travel" -> baritone.getCustomGoalProcess().isActive();
                 case "Follow players", "Item pickup" -> baritone.getFollowProcess().isActive();
@@ -561,6 +608,7 @@ public final class BaritoneFeatureController {
             if (!active) {
                 baritone.getPathingBehavior().cancelEverything();
                 activeFeature = "";
+                restoreBuilderSettings();
                 status = "Task finished";
             }
         } catch (RuntimeException exception) {
@@ -596,6 +644,7 @@ public final class BaritoneFeatureController {
         restoreEatingSelection(Minecraft.getInstance());
         AutoCraftController.stop();
         restoreMaterialGatherSettings();
+        restoreBuilderSettings();
         status = "Stopped";
     }
 
@@ -878,6 +927,20 @@ public final class BaritoneFeatureController {
 
         // MineProcess otherwise scans every rendered entity for matching drops on every client tick.
         settings.mineScanDroppedItems.value = false;
+    }
+
+    private static void restoreBuilderSettings() {
+        if (!builderSettingsCaptured) {
+            return;
+        }
+
+        try {
+            BaritoneAPI.getSettings().allowInventory.value = previousBuilderAllowInventory;
+        } catch (RuntimeException ignored) {
+            // Baritone settings may be unavailable during world shutdown.
+        }
+
+        builderSettingsCaptured = false;
     }
 
     private static void restoreMaterialGatherSettings() {
