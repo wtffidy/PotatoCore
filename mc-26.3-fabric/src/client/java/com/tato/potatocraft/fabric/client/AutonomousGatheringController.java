@@ -76,9 +76,11 @@ public final class AutonomousGatheringController {
             running = true;
             return true;
         } catch (RuntimeException exception) {
+            releaseBaritoneInputs();
             restoreFarmSettings();
             BaritoneSettingsGuard.restore();
             activeProcess = ActiveProcess.NONE;
+            activeTargetItems = List.of();
             activeTarget = "";
             status = "Could not start crop farming: " + exception.getMessage();
             running = false;
@@ -97,8 +99,9 @@ public final class AutonomousGatheringController {
         }
 
         if (targets.isEmpty()) {
+            BaritoneFeatureController.stop();
+            stop();
             status = "No blocks match: " + selector;
-            running = false;
             return false;
         }
 
@@ -124,9 +127,11 @@ public final class AutonomousGatheringController {
             running = true;
             return true;
         } catch (RuntimeException exception) {
+            releaseBaritoneInputs();
             BaritoneSettingsGuard.restore();
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
+            activeTargetItems = List.of();
             status = "Could not start " + taskName + ": " + exception.getMessage();
             running = false;
             return false;
@@ -180,6 +185,7 @@ public final class AutonomousGatheringController {
             running = false;
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
+            activeTargetItems = List.of();
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
             BaritoneSettingsGuard.restore();
