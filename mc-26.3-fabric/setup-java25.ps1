@@ -13,7 +13,21 @@ function Test-Java25 {
         return $false
     }
 
-    $versionOutput = (& $JavaPath -version 2>&1 | Out-String)
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+        # Java writes version details to stderr; keep that normal output from terminating this script.
+        $ErrorActionPreference = 'Continue'
+        $versionOutput = (& $JavaPath -version 2>&1 | Out-String)
+        $javaExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+
+    if ($javaExitCode -ne 0) {
+        return $false
+    }
+
     return $versionOutput -match 'version "25(\.|")|openjdk 25'
 }
 
