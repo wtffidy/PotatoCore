@@ -22,7 +22,7 @@ import java.util.Comparator;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
-    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 3.0D * 3.0D;
+    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 5.0D * 5.0D;
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
