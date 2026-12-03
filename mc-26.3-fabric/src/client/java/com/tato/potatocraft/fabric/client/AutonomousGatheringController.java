@@ -33,6 +33,10 @@ public final class AutonomousGatheringController {
     private static boolean previousAllowSprint;
     private static boolean previousAllowParkour;
     private static boolean previousExploreForBlocks;
+    private static boolean previousAllowDownward;
+    private static boolean previousAllowDiagonalDescend;
+    private static boolean previousAllowOvershootDiagonalDescend;
+    private static boolean previousAllowWaterBucketFall;
     private static int previousMineGoalUpdateInterval;
     private static int previousMineMaxOreLocationsCount;
 
@@ -195,6 +199,10 @@ public final class AutonomousGatheringController {
         previousAllowSprint = settings.allowSprint.value;
         previousAllowParkour = settings.allowParkour.value;
         previousExploreForBlocks = settings.exploreForBlocks.value;
+        previousAllowDownward = settings.allowDownward.value;
+        previousAllowDiagonalDescend = settings.allowDiagonalDescend.value;
+        previousAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
+        previousAllowWaterBucketFall = settings.allowWaterBucketFall.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
         miningSettingsCaptured = true;
@@ -210,6 +218,10 @@ public final class AutonomousGatheringController {
             settings.allowSprint.value = previousAllowSprint;
             settings.allowParkour.value = previousAllowParkour;
             settings.exploreForBlocks.value = previousExploreForBlocks;
+            settings.allowDownward.value = previousAllowDownward;
+            settings.allowDiagonalDescend.value = previousAllowDiagonalDescend;
+            settings.allowOvershootDiagonalDescend.value = previousAllowOvershootDiagonalDescend;
+            settings.allowWaterBucketFall.value = previousAllowWaterBucketFall;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
         } catch (RuntimeException ignored) {
