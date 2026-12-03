@@ -683,7 +683,7 @@ public final class BaritoneFeatureController {
             }
         }
 
-        if (hand == null && minecraft.screen == null && player.containerMenu == player.inventoryMenu) {
+        if (hand == null && minecraft.gui.screen() == null && player.containerMenu == player.inventoryMenu) {
             int hotbarSlot = player.getInventory().getSelectedSlot();
             for (int slot = 9; slot < 36; slot++) {
                 if (!isFood(player.getInventory().getItem(slot))) {
@@ -736,7 +736,7 @@ public final class BaritoneFeatureController {
         if (swappedFoodInventorySlot >= 0
             && swappedFoodHotbarSlot >= 0
             && minecraft.gameMode != null
-            && minecraft.screen == null
+            && minecraft.gui.screen() == null
             && player.containerMenu == player.inventoryMenu) {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
