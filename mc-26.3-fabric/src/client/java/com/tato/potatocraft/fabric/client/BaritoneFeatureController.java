@@ -460,7 +460,7 @@ public final class BaritoneFeatureController {
         }
     }
 
-    public static void tick() {
+    public static void tick(Minecraft minecraft) {
         if (activeFeature.isBlank()) {
             return;
         }
