@@ -181,7 +181,7 @@ public final class SchematicMaterialPlanner {
             attempt.crafting.add(new CraftingStep(
                 option.recipeId(),
                 option.output(),
-                option.output().getName().getString(),
+                new ItemStack(option.output()).getHoverName().getString(),
                 crafts,
                 option.outputCount()
             ));
