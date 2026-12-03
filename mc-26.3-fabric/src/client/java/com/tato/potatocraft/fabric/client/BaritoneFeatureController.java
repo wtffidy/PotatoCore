@@ -508,6 +508,7 @@ public final class BaritoneFeatureController {
 
     public static void tick(Minecraft minecraft) {
         if (activeFeature.isBlank()) {
+            restoreEatingSelection(minecraft);
             return;
         }
 
@@ -601,7 +602,6 @@ public final class BaritoneFeatureController {
             activeFeature = "";
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
-            BaritoneSettingsGuard.restore();
             BaritoneSettingsGuard.restore();
             status = "Baritone task stopped: " + message(exception);
         }
