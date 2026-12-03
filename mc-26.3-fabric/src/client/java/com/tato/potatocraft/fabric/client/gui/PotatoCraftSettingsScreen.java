@@ -284,6 +284,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left + 288, row + 88, 64, 22).build());
 
                 this.addRenderableWidget(Button.builder(
+                    Component.literal("Auto-eat while gathering: " + (ClientConfig.builderAutoEatEnabled ? "ON" : "OFF")),
+                    button -> {
+                        ClientConfig.builderAutoEatEnabled = !ClientConfig.builderAutoEatEnabled;
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left + 4, row + 116, 184, 22).build());
+                this.addRenderableWidget(Button.builder(
                     Component.literal("Auto-craft planned recipes: " + (ClientConfig.builderAutoCraftEnabled ? "ON" : "OFF")),
                     button -> {
                         ClientConfig.builderAutoCraftEnabled = !ClientConfig.builderAutoCraftEnabled;
