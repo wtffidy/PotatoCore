@@ -70,7 +70,29 @@ public final class AutonomousGatheringController {
         }
     }
 
+    public static void tick() {
+        if (!running) {
+            return;
+        }
+
+        try {
+            if (!BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().isActive()) {
+                running = false;
+                activeTarget = "";
+                status = "Task finished";
+            }
+        } catch (RuntimeException exception) {
+            running = false;
+            activeTarget = "";
+            status = "Gathering stopped: " + exception.getMessage();
+        }
+    }
+
     public static void stop() {
+        if (!running) {
+            return;
+        }
+
         try {
             BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().cancel();
         } catch (RuntimeException ignored) {
