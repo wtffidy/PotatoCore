@@ -34,7 +34,7 @@ public final class ClientKeyMappings {
     }
 
     public static boolean isBound(KeyMapping mapping) {
-        return !mapping.getKey().equals(InputConstants.UNKNOWN);
+        return !mapping.isUnbound();
     }
 
     private static KeyMapping register(String name, int keyCode) {
