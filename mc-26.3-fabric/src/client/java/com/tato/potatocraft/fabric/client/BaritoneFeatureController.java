@@ -2,6 +2,9 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.Settings;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
@@ -12,12 +15,19 @@ import baritone.api.schematic.ISchematicSystem;
 import baritone.api.schematic.format.ISchematicFormat;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
@@ -26,6 +36,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -53,6 +64,23 @@ public final class BaritoneFeatureController {
     private static boolean previousMaterialGatherAllowDiagonalDescend;
     private static boolean previousMaterialGatherAllowOvershootDiagonalDescend;
     private static boolean previousMaterialGatherAllowWaterBucketFall;
+    private static boolean previousMaterialGatherStrictLiquidCheck;
+    private static boolean previousMaterialGatherAssumeWalkOnLava;
+    private static boolean previousMaterialGatherAllowParkourPlace;
+    private static boolean previousMaterialGatherAllowParkourAscend;
+    private static List<Block> previousMaterialGatherBlocksToAvoid = List.of();
+    private static List<Block> previousMaterialGatherBlocksToDisallowBreaking = List.of();
+    private static IBaritone registeredGatherSafetyBaritone;
+    private static GatherSafetyProcess gatherSafetyProcess;
+    private static int autoEatRetryTicks;
+    private static int originalEatingSelectedSlot = -1;
+    private static int swappedFoodInventorySlot = -1;
+    private static int swappedFoodHotbarSlot = -1;
+    private static boolean autoEatPauseRequested;
+    private static boolean eatingItemStarted;
+    private static final int AUTO_EAT_START_HUNGER = 14;
+    private static final int AUTO_EAT_STOP_HUNGER = 18;
+    private static final int AUTO_EAT_RETRY_TICKS = 100;
 
     private BaritoneFeatureController() {
     }
@@ -311,6 +339,7 @@ public final class BaritoneFeatureController {
                 IBaritone baritone = primary();
                 baritone.getPathingBehavior().cancelEverything();
                 applyMaterialGatherSettings();
+                ensureGatherSafetyProcess(baritone);
                 baritone.getMineProcess().mine(
                     task.quantity(),
                     new BlockOptionalMetaLookup(task.targets())
@@ -479,23 +508,26 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Material gathering")) {
-                if (hasInventorySpace(minecraft)) {
-                    if (baritone.getMineProcess().isActive()) {
-                        return;
-                    }
-
-                    materialGatherIndex++;
-                    startNextMaterialGatherTask(minecraft);
+                updateAutoEating(minecraft, baritone);
+                if (!hasInventorySpace(minecraft)) {
+                    baritone.getMineProcess().cancel();
+                    baritone.getPathingBehavior().cancelEverything();
+                    materialGatherTasks = List.of();
+                    materialGatherIndex = 0;
+                    activeFeature = "";
+                    autoEatPauseRequested = false;
+                    restoreEatingSelection(minecraft);
+                    restoreMaterialGatherSettings();
+                    status = "Inventory full. Clear space and start gathering again.";
                     return;
                 }
 
-                baritone.getMineProcess().cancel();
-                baritone.getPathingBehavior().cancelEverything();
-                materialGatherTasks = List.of();
-                materialGatherIndex = 0;
-                activeFeature = "";
-                restoreMaterialGatherSettings();
-                status = "Inventory full. Clear space and start gathering again.";
+                if (baritone.getMineProcess().isActive()) {
+                    return;
+                }
+
+                materialGatherIndex++;
+                startNextMaterialGatherTask(minecraft);
                 return;
             }
 
@@ -540,6 +572,8 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
+        autoEatPauseRequested = false;
+        restoreEatingSelection(Minecraft.getInstance());
         AutoCraftController.stop();
         restoreMaterialGatherSettings();
         status = "Stopped";
@@ -562,6 +596,199 @@ public final class BaritoneFeatureController {
         return false;
     }
 
+    private static void updateAutoEating(Minecraft minecraft, IBaritone baritone) {
+        if (!ClientConfig.builderAutoEatEnabled || minecraft.player == null) {
+            autoEatPauseRequested = false;
+            restoreEatingSelection(minecraft);
+            return;
+        }
+
+        if (autoEatRetryTicks > 0) {
+            autoEatRetryTicks--;
+        }
+
+        LocalPlayer player = minecraft.player;
+        if (player.getFoodData().getFoodLevel() <= AUTO_EAT_START_HUNGER
+            && player.canEat(false)
+            && autoEatRetryTicks == 0) {
+            ensureGatherSafetyProcess(baritone);
+            autoEatPauseRequested = true;
+        } else if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER) {
+            autoEatPauseRequested = false;
+            restoreEatingSelection(minecraft);
+        }
+    }
+
+    private static void ensureGatherSafetyProcess(IBaritone baritone) {
+        if (registeredGatherSafetyBaritone == baritone && gatherSafetyProcess != null) {
+            return;
+        }
+
+        registeredGatherSafetyBaritone = baritone;
+        gatherSafetyProcess = new GatherSafetyProcess();
+        baritone.getPathingControlManager().registerProcess(gatherSafetyProcess);
+    }
+
+    private static boolean tryStartEating(Minecraft minecraft, LocalPlayer player) {
+        if (minecraft.gameMode == null || !player.canEat(false)) {
+            return false;
+        }
+
+        InteractionHand hand = null;
+        if (isFood(player.getOffhandItem())) {
+            hand = InteractionHand.OFF_HAND;
+        } else {
+            int selectedSlot = player.getInventory().getSelectedSlot();
+            if (isFood(player.getInventory().getItem(selectedSlot))) {
+                hand = InteractionHand.MAIN_HAND;
+                originalEatingSelectedSlot = selectedSlot;
+                swappedFoodHotbarSlot = selectedSlot;
+            } else {
+                for (int slot = 0; slot < 9; slot++) {
+                    if (!isFood(player.getInventory().getItem(slot))) {
+                        continue;
+                    }
+
+                    originalEatingSelectedSlot = selectedSlot;
+                    swappedFoodHotbarSlot = slot;
+                    player.getInventory().setSelectedSlot(slot);
+                    hand = InteractionHand.MAIN_HAND;
+                    break;
+                }
+            }
+        }
+
+        if (hand == null && minecraft.screen == null && player.containerMenu == player.inventoryMenu) {
+            int hotbarSlot = player.getInventory().getSelectedSlot();
+            for (int slot = 9; slot < 36; slot++) {
+                if (!isFood(player.getInventory().getItem(slot))) {
+                    continue;
+                }
+
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    slot,
+                    hotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+                swappedFoodInventorySlot = slot;
+                swappedFoodHotbarSlot = hotbarSlot;
+                hand = InteractionHand.MAIN_HAND;
+                break;
+            }
+        }
+
+        if (hand == null) {
+            return false;
+        }
+
+        InteractionResult result = minecraft.gameMode.useItem(player, hand);
+        if (!result.consumesAction()) {
+            restoreEatingSelection(minecraft);
+            return false;
+        }
+
+        eatingItemStarted = true;
+        status = "Eating before continuing material gathering";
+        return true;
+    }
+
+    private static boolean isFood(ItemStack stack) {
+        return !stack.isEmpty() && stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE);
+    }
+
+    private static void restoreEatingSelection(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        if (player == null) {
+            originalEatingSelectedSlot = -1;
+            swappedFoodInventorySlot = -1;
+            swappedFoodHotbarSlot = -1;
+            eatingItemStarted = false;
+            return;
+        }
+
+        if (swappedFoodInventorySlot >= 0
+            && swappedFoodHotbarSlot >= 0
+            && minecraft.gameMode != null
+            && minecraft.screen == null
+            && player.containerMenu == player.inventoryMenu) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                swappedFoodInventorySlot,
+                swappedFoodHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        if (originalEatingSelectedSlot >= 0
+            && player.getInventory().getSelectedSlot() == swappedFoodHotbarSlot) {
+            player.getInventory().setSelectedSlot(originalEatingSelectedSlot);
+        }
+
+        originalEatingSelectedSlot = -1;
+        swappedFoodInventorySlot = -1;
+        swappedFoodHotbarSlot = -1;
+        eatingItemStarted = false;
+    }
+
+    private static final class GatherSafetyProcess implements IBaritoneProcess {
+        @Override
+        public boolean isActive() {
+            return autoEatPauseRequested;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            Minecraft minecraft = Minecraft.getInstance();
+            LocalPlayer player = minecraft.player;
+            if (player == null || minecraft.gameMode == null) {
+                autoEatPauseRequested = false;
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (player.isUsingItem()) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER || !player.canEat(false)) {
+                autoEatPauseRequested = false;
+                restoreEatingSelection(minecraft);
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (isSafeToCancel && !eatingItemStarted && !tryStartEating(minecraft, player)) {
+                autoEatPauseRequested = false;
+                autoEatRetryTicks = AUTO_EAT_RETRY_TICKS;
+                restoreEatingSelection(minecraft);
+                status = "Hungry, but no usable food was found in the inventory";
+            }
+
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Temporary food pauses must preserve the active gathering process.
+        }
+
+        @Override
+        public double priority() {
+            return 90.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "Auto eat";
+        }
+    }
+
     private static void applyMaterialGatherSettings() {
         Settings settings = BaritoneAPI.getSettings();
 
@@ -573,6 +800,12 @@ public final class BaritoneFeatureController {
             previousMaterialGatherAllowDiagonalDescend = settings.allowDiagonalDescend.value;
             previousMaterialGatherAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
             previousMaterialGatherAllowWaterBucketFall = settings.allowWaterBucketFall.value;
+            previousMaterialGatherStrictLiquidCheck = settings.strictLiquidCheck.value;
+            previousMaterialGatherAssumeWalkOnLava = settings.assumeWalkOnLava.value;
+            previousMaterialGatherAllowParkourPlace = settings.allowParkourPlace.value;
+            previousMaterialGatherAllowParkourAscend = settings.allowParkourAscend.value;
+            previousMaterialGatherBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
+            previousMaterialGatherBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
             previousMaterialGatherScanDroppedItems = settings.mineScanDroppedItems.value;
             previousMaterialGatherScanInterval = settings.mineGoalUpdateInterval.value;
             previousMaterialGatherMaxLocations = settings.mineMaxOreLocationsCount.value;
@@ -587,6 +820,23 @@ public final class BaritoneFeatureController {
         settings.allowDiagonalDescend.value = false;
         settings.allowOvershootDiagonalDescend.value = false;
         settings.allowWaterBucketFall.value = false;
+        settings.allowParkourPlace.value = false;
+        settings.allowParkourAscend.value = false;
+        settings.strictLiquidCheck.value = true;
+        settings.assumeWalkOnLava.value = false;
+        List<Block> blocksToAvoid = new ArrayList<>(previousMaterialGatherBlocksToAvoid);
+        if (!blocksToAvoid.contains(Blocks.LAVA)) {
+            blocksToAvoid.add(Blocks.LAVA);
+        }
+        if (!blocksToAvoid.contains(Blocks.MAGMA_BLOCK)) {
+            blocksToAvoid.add(Blocks.MAGMA_BLOCK);
+        }
+        settings.blocksToAvoid.value = blocksToAvoid;
+        List<Block> blocksToDisallowBreaking = new ArrayList<>(previousMaterialGatherBlocksToDisallowBreaking);
+        if (!blocksToDisallowBreaking.contains(Blocks.LAVA)) {
+            blocksToDisallowBreaking.add(Blocks.LAVA);
+        }
+        settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
         settings.mineGoalUpdateInterval.value = MATERIAL_GATHER_SCAN_INTERVAL_TICKS;
         settings.mineMaxOreLocationsCount.value = MATERIAL_GATHER_MAX_TARGET_LOCATIONS;
 
@@ -608,6 +858,12 @@ public final class BaritoneFeatureController {
             settings.allowDiagonalDescend.value = previousMaterialGatherAllowDiagonalDescend;
             settings.allowOvershootDiagonalDescend.value = previousMaterialGatherAllowOvershootDiagonalDescend;
             settings.allowWaterBucketFall.value = previousMaterialGatherAllowWaterBucketFall;
+            settings.strictLiquidCheck.value = previousMaterialGatherStrictLiquidCheck;
+            settings.assumeWalkOnLava.value = previousMaterialGatherAssumeWalkOnLava;
+            settings.allowParkourPlace.value = previousMaterialGatherAllowParkourPlace;
+            settings.allowParkourAscend.value = previousMaterialGatherAllowParkourAscend;
+            settings.blocksToAvoid.value = new ArrayList<>(previousMaterialGatherBlocksToAvoid);
+            settings.blocksToDisallowBreaking.value = new ArrayList<>(previousMaterialGatherBlocksToDisallowBreaking);
             settings.mineScanDroppedItems.value = previousMaterialGatherScanDroppedItems;
             settings.mineGoalUpdateInterval.value = previousMaterialGatherScanInterval;
             settings.mineMaxOreLocationsCount.value = previousMaterialGatherMaxLocations;
