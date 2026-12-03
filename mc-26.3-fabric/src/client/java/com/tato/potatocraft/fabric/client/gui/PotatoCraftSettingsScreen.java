@@ -256,14 +256,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
         }
     }
 
-    private void drawPreview(GuiGraphicsExtractor graphics, int x, int y, int width, int height, EditBox selector) {
+    private void drawPreview(GuiGraphicsExtractor graphics, int x, int y, int width, int height, EditBox selector, boolean forestry) {
         graphics.fill(x, y, x + width, y + height, 0xFF101923);
         graphics.outline(x, y, width, height, 0xFF526477);
         if (selector == null) {
             return;
         }
 
-        List<Block> matches = AutonomousGatheringController.preview(selector.getValue());
+        List<Block> matches = forestry
+            ? AutonomousGatheringController.previewForestry(selector.getValue())
+            : AutonomousGatheringController.preview(selector.getValue());
         if (matches.isEmpty()) {
             graphics.centeredText(this.font, "No match", x + width / 2, y + 18, 0xFFFF7777);
             return;
@@ -385,8 +387,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.activeTab == SettingsTab.GATHERING) {
             int left = this.panelX + 20;
             int row = this.contentY;
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 14, 112, 48, this.miningSelectorEdit);
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit);
+            this.drawPreview(graphics, left + this.panelWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
+            this.drawPreview(graphics, left + this.panelWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit, true);
         }
     }
 
