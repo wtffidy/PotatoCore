@@ -1,0 +1,155 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.Settings;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Applies temporary, conservative Baritone settings and restores the user's exact configuration. */
+public final class BaritoneSettingsGuard {
+    private static boolean captured;
+    private static boolean previousAllowSprint;
+    private static boolean previousAllowParkour;
+    private static boolean previousAllowParkourAscend;
+    private static boolean previousAllowParkourPlace;
+    private static boolean previousAllowDownward;
+    private static boolean previousAllowDiagonalDescend;
+    private static boolean previousAllowOvershootDiagonalDescend;
+    private static boolean previousAllowWaterBucketFall;
+    private static boolean previousStrictLiquidCheck;
+    private static boolean previousAssumeWalkOnLava;
+    private static boolean previousMineScanDroppedItems;
+    private static boolean previousExploreForBlocks;
+    private static boolean previousAllowInventory;
+    private static boolean previousAllowPlaceInFluidsSource;
+    private static boolean previousAllowPlaceInFluidsFlow;
+    private static int previousMineGoalUpdateInterval;
+    private static int previousMineMaxOreLocationsCount;
+    private static List<Block> previousBlocksToAvoid = List.of();
+    private static List<Block> previousBlocksToDisallowBreaking = List.of();
+
+    private BaritoneSettingsGuard() {
+    }
+
+    /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
+    public static void applyNavigationProfile() {
+        Settings settings = capture();
+        settings.allowParkour.value = false;
+        settings.allowParkourAscend.value = false;
+        settings.allowParkourPlace.value = false;
+        settings.allowDiagonalDescend.value = false;
+        settings.allowWaterBucketFall.value = false;
+        settings.strictLiquidCheck.value = true;
+        settings.assumeWalkOnLava.value = false;
+        settings.allowPlaceInFluidsSource.value = false;
+        settings.allowPlaceInFluidsFlow.value = false;
+
+        List<Block> blocksToAvoid = new ArrayList<>(previousBlocksToAvoid);
+        addIfMissing(blocksToAvoid, Blocks.LAVA);
+        addIfMissing(blocksToAvoid, Blocks.MAGMA_BLOCK);
+        settings.blocksToAvoid.value = blocksToAvoid;
+
+        List<Block> blocksToDisallowBreaking = new ArrayList<>(previousBlocksToDisallowBreaking);
+        addIfMissing(blocksToDisallowBreaking, Blocks.LAVA);
+        settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
+    }
+
+    /** Applies throttled, non-shaft mining on top of the conservative navigation profile. */
+    public static void applyMiningProfile(boolean allowSprint) {
+        Settings settings = capture();
+        applyNavigationProfile();
+        settings.allowSprint.value = allowSprint;
+        settings.allowDownward.value = false;
+        settings.exploreForBlocks.value = true;
+        settings.mineGoalUpdateInterval.value = 40;
+        settings.mineMaxOreLocationsCount.value = 64;
+        settings.mineScanDroppedItems.value = false;
+    }
+
+    /** Applies conservative crop-farming navigation and its configured inventory refill option. */
+    public static void applyFarmProfile(boolean allowSprint, boolean allowInventory) {
+        Settings settings = capture();
+        applyNavigationProfile();
+        settings.allowSprint.value = allowSprint;
+        settings.allowInventory.value = allowInventory;
+    }
+
+    /** Enables Builder inventory pulls while keeping fluid placement disabled. */
+    public static void applyBuilderProfile() {
+        Settings settings = capture();
+        applyNavigationProfile();
+        settings.allowInventory.value = true;
+    }
+
+    /** Restores every Baritone setting changed by this guard to its pre-task value. */
+    public static void restore() {
+        if (!captured) {
+            return;
+        }
+
+        try {
+            Settings settings = BaritoneAPI.getSettings();
+            settings.allowSprint.value = previousAllowSprint;
+            settings.allowParkour.value = previousAllowParkour;
+            settings.allowParkourAscend.value = previousAllowParkourAscend;
+            settings.allowParkourPlace.value = previousAllowParkourPlace;
+            settings.allowDownward.value = previousAllowDownward;
+            settings.allowDiagonalDescend.value = previousAllowDiagonalDescend;
+            settings.allowOvershootDiagonalDescend.value = previousAllowOvershootDiagonalDescend;
+            settings.allowWaterBucketFall.value = previousAllowWaterBucketFall;
+            settings.strictLiquidCheck.value = previousStrictLiquidCheck;
+            settings.assumeWalkOnLava.value = previousAssumeWalkOnLava;
+            settings.mineScanDroppedItems.value = previousMineScanDroppedItems;
+            settings.exploreForBlocks.value = previousExploreForBlocks;
+            settings.allowInventory.value = previousAllowInventory;
+            settings.allowPlaceInFluidsSource.value = previousAllowPlaceInFluidsSource;
+            settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
+            settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
+            settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
+            settings.blocksToAvoid.value = new ArrayList<>(previousBlocksToAvoid);
+            settings.blocksToDisallowBreaking.value = new ArrayList<>(previousBlocksToDisallowBreaking);
+        } catch (RuntimeException ignored) {
+            // Baritone settings may be unavailable during world shutdown.
+        }
+
+        captured = false;
+    }
+
+    private static Settings capture() {
+        Settings settings = BaritoneAPI.getSettings();
+        if (captured) {
+            return settings;
+        }
+
+        previousAllowSprint = settings.allowSprint.value;
+        previousAllowParkour = settings.allowParkour.value;
+        previousAllowParkourAscend = settings.allowParkourAscend.value;
+        previousAllowParkourPlace = settings.allowParkourPlace.value;
+        previousAllowDownward = settings.allowDownward.value;
+        previousAllowDiagonalDescend = settings.allowDiagonalDescend.value;
+        previousAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
+        previousAllowWaterBucketFall = settings.allowWaterBucketFall.value;
+        previousStrictLiquidCheck = settings.strictLiquidCheck.value;
+        previousAssumeWalkOnLava = settings.assumeWalkOnLava.value;
+        previousMineScanDroppedItems = settings.mineScanDroppedItems.value;
+        previousExploreForBlocks = settings.exploreForBlocks.value;
+        previousAllowInventory = settings.allowInventory.value;
+        previousAllowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
+        previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
+        previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
+        previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
+        previousBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
+        previousBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
+        captured = true;
+        return settings;
+    }
+
+    private static void addIfMissing(List<Block> blocks, Block block) {
+        if (!blocks.contains(block)) {
+            blocks.add(block);
+        }
+    }
+}
