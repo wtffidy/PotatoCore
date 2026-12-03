@@ -11,12 +11,10 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
@@ -45,8 +43,8 @@ public final class DeathRecoveryController {
     private static ItemPickupProcess pickupProcess;
     private static IBaritone pickupBaritone;
     private static BlockPos deathPosition;
-    private static ResourceLocation deathDimension;
-    private static boolean keepInventoryAtDeath;
+    private static String deathDimension;
+    private static boolean deathStoneWasDroppedAtSpawn;
     private static boolean respawnRequested;
     private static boolean deathStonePickupStarted;
     private static int tickCounter;
@@ -98,9 +96,7 @@ public final class DeathRecoveryController {
 
                 state = RecoveryState.FINDING_DEATH_STONE;
                 tickCounter = 0;
-                status = keepInventoryAtDeath
-                    ? "Looking for the Death Stone at spawn"
-                    : "Looking for the Death Stone in inventory";
+                status = "Looking for the Death Stone";
             }
             case FINDING_DEATH_STONE -> findAndUseDeathStone(minecraft, player);
             case WAITING_FOR_TELEPORT -> verifyDeathStoneTeleport(minecraft, player);
@@ -146,8 +142,8 @@ public final class DeathRecoveryController {
         }
 
         deathPosition = minecraft.player.blockPosition();
-        deathDimension = minecraft.level.dimension().location();
-        keepInventoryAtDeath = minecraft.level.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY);
+        deathDimension = minecraft.level.dimension().toString();
+        deathStoneWasDroppedAtSpawn = false;
         state = RecoveryState.WAITING_FOR_RESPAWN;
         tickCounter = 0;
         respawnRequested = false;
@@ -167,9 +163,12 @@ public final class DeathRecoveryController {
 
         int stoneSlot = findDeathStoneSlot(player);
         if (stoneSlot < 0) {
-            if (keepInventoryAtDeath && !deathStonePickupStarted) {
+            if (!deathStonePickupStarted) {
+                // Opolis Utilities drops the Death Stone at respawn when Keep Inventory is enabled.
+                // When Keep Inventory is disabled, it gives the Stone directly to the player.
                 startPickupProcess(stack -> isDeathStone(stack), 10);
                 deathStonePickupStarted = true;
+                deathStoneWasDroppedAtSpawn = true;
                 status = "Picking up the Death Stone at spawn";
             } else if (pickupProcess != null && pickupProcess.isActive()) {
                 status = "Picking up the Death Stone at spawn";
@@ -223,14 +222,14 @@ public final class DeathRecoveryController {
 
     private static void verifyDeathStoneTeleport(Minecraft minecraft, LocalPlayer player) {
         boolean reachedDeathLocation = deathDimension != null
-            && minecraft.level.dimension().location().equals(deathDimension)
+            && minecraft.level.dimension().toString().equals(deathDimension)
             && deathPosition != null
             && player.blockPosition().distSqr(deathPosition) <= 16.0D;
         boolean stoneConsumed = countDeathStones(player) < deathStoneCountBeforeUse;
 
         if (reachedDeathLocation || (stoneConsumed && tickCounter > 10)) {
             restoreSelectedSlot(player);
-            if (!keepInventoryAtDeath && ClientConfig.deathItemPickupEnabled) {
+            if (!deathStoneWasDroppedAtSpawn && ClientConfig.deathItemPickupEnabled) {
                 startPickupProcess(stack -> true, PICKUP_SEARCH_RADIUS);
                 state = RecoveryState.PICKING_UP_DEATH_ITEMS;
                 tickCounter = 0;
