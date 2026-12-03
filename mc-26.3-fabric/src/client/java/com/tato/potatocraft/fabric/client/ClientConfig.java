@@ -28,6 +28,9 @@ public final class ClientConfig {
     public static boolean farmReplantCrops = true;
     public static boolean farmReplantNetherWart = false;
     public static boolean farmAutoRefillEnabled = true;
+    public static String builderSchematicPath = "";
+    public static String waypointName = "Home";
+    public static String waypointTarget = "Home";
 
     private ClientConfig() {
     }
@@ -60,6 +63,9 @@ public final class ClientConfig {
             farmReplantCrops = Boolean.parseBoolean(properties.getProperty("farmReplantCrops", Boolean.toString(farmReplantCrops)));
             farmReplantNetherWart = Boolean.parseBoolean(properties.getProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart)));
             farmAutoRefillEnabled = Boolean.parseBoolean(properties.getProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled)));
+            builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
+            waypointName = properties.getProperty("waypointName", waypointName).trim();
+            waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -91,6 +97,9 @@ public final class ClientConfig {
         properties.setProperty("farmReplantCrops", Boolean.toString(farmReplantCrops));
         properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));
         properties.setProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled));
+        properties.setProperty("builderSchematicPath", builderSchematicPath);
+        properties.setProperty("waypointName", waypointName);
+        properties.setProperty("waypointTarget", waypointTarget);
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
