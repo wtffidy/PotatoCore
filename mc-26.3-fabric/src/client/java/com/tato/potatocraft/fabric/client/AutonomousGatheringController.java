@@ -2,7 +2,6 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
-import baritone.api.Settings;
 import baritone.api.process.IFarmProcess;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.client.Minecraft;
@@ -26,19 +25,8 @@ public final class AutonomousGatheringController {
     private static boolean running;
     private static ActiveProcess activeProcess = ActiveProcess.NONE;
     private static boolean farmSettingsCaptured;
-    private static boolean previousAllowInventory;
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
-    private static boolean miningSettingsCaptured;
-    private static boolean previousAllowSprint;
-    private static boolean previousAllowParkour;
-    private static boolean previousExploreForBlocks;
-    private static boolean previousAllowDownward;
-    private static boolean previousAllowDiagonalDescend;
-    private static boolean previousAllowOvershootDiagonalDescend;
-    private static boolean previousAllowWaterBucketFall;
-    private static int previousMineGoalUpdateInterval;
-    private static int previousMineMaxOreLocationsCount;
 
     private AutonomousGatheringController() {
     }
@@ -65,18 +53,18 @@ public final class AutonomousGatheringController {
             return false;
         }
 
+        BaritoneFeatureController.stop();
         stop();
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             IFarmProcess farmProcess = baritone.getFarmProcess();
 
-            previousAllowInventory = BaritoneAPI.getSettings().allowInventory.value;
             previousReplantCrops = BaritoneAPI.getSettings().replantCrops.value;
             previousReplantNetherWart = BaritoneAPI.getSettings().replantNetherWart.value;
             farmSettingsCaptured = true;
 
-            BaritoneAPI.getSettings().allowInventory.value = ClientConfig.farmAutoRefillEnabled;
+            BaritoneSettingsGuard.applyFarmProfile(!ClientConfig.miningPrecisionMode, ClientConfig.farmAutoRefillEnabled);
             BaritoneAPI.getSettings().replantCrops.value = ClientConfig.farmReplantCrops;
             BaritoneAPI.getSettings().replantNetherWart.value = ClientConfig.farmReplantNetherWart;
 
@@ -112,17 +100,12 @@ public final class AutonomousGatheringController {
             return false;
         }
 
+        BaritoneFeatureController.stop();
         stop();
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            captureMiningSettings();
-            BaritoneAPI.getSettings().exploreForBlocks.value = true;
-            BaritoneAPI.getSettings().allowParkour.value = false;
-            Settings settings = BaritoneAPI.getSettings();
-            settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
-            settings.mineGoalUpdateInterval.value = MINING_SCAN_INTERVAL_TICKS;
-            settings.mineMaxOreLocationsCount.value = MINING_MAX_TARGET_LOCATIONS;
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
             baritone.getMineProcess().mine(
                 Math.max(0, quantity),
                 new BlockOptionalMetaLookup(targets.toArray(Block[]::new))
@@ -149,6 +132,18 @@ public final class AutonomousGatheringController {
         }
 
         try {
+            if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isInLava()) {
+                stop();
+                status = "Emergency stop: lava contact detected.";
+                return;
+            }
+
+            if (activeProcess == ActiveProcess.MINE && !hasInventorySpace(Minecraft.getInstance())) {
+                stop();
+                status = "Inventory full. Clear space and restart gathering.";
+                return;
+            }
+
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             boolean active = switch (activeProcess) {
                 case MINE -> baritone.getMineProcess().isActive();
@@ -181,9 +176,26 @@ public final class AutonomousGatheringController {
         running = false;
         activeProcess = ActiveProcess.NONE;
         activeTarget = "";
-        status = "Stopped";
         restoreFarmSettings();
-        restoreMiningSettings();
+        BaritoneSettingsGuard.restore();
+        status = "Stopped";
+    }
+
+    private static boolean hasInventorySpace(Minecraft minecraft) {
+        if (minecraft.player == null) {
+            return false;
+        }
+
+        net.minecraft.world.entity.player.Inventory inventory = minecraft.player.getInventory();
+        int inventorySlots = Math.min(36, inventory.getContainerSize());
+        for (int slot = 0; slot < inventorySlots; slot++) {
+            net.minecraft.world.item.ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void releaseBaritoneInputs() {
@@ -194,50 +206,12 @@ public final class AutonomousGatheringController {
         }
     }
 
-    private static void captureMiningSettings() {
-        baritone.api.Settings settings = BaritoneAPI.getSettings();
-        previousAllowSprint = settings.allowSprint.value;
-        previousAllowParkour = settings.allowParkour.value;
-        previousExploreForBlocks = settings.exploreForBlocks.value;
-        previousAllowDownward = settings.allowDownward.value;
-        previousAllowDiagonalDescend = settings.allowDiagonalDescend.value;
-        previousAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
-        previousAllowWaterBucketFall = settings.allowWaterBucketFall.value;
-        previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
-        previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
-        miningSettingsCaptured = true;
-    }
-
-    private static void restoreMiningSettings() {
-        if (!miningSettingsCaptured) {
-            return;
-        }
-
-        try {
-            baritone.api.Settings settings = BaritoneAPI.getSettings();
-            settings.allowSprint.value = previousAllowSprint;
-            settings.allowParkour.value = previousAllowParkour;
-            settings.exploreForBlocks.value = previousExploreForBlocks;
-            settings.allowDownward.value = previousAllowDownward;
-            settings.allowDiagonalDescend.value = previousAllowDiagonalDescend;
-            settings.allowOvershootDiagonalDescend.value = previousAllowOvershootDiagonalDescend;
-            settings.allowWaterBucketFall.value = previousAllowWaterBucketFall;
-            settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
-            settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
-        } catch (RuntimeException ignored) {
-            // Baritone settings may be unavailable during client shutdown.
-        }
-
-        miningSettingsCaptured = false;
-    }
-
     private static void restoreFarmSettings() {
         if (!farmSettingsCaptured) {
             return;
         }
 
         try {
-            BaritoneAPI.getSettings().allowInventory.value = previousAllowInventory;
             BaritoneAPI.getSettings().replantCrops.value = previousReplantCrops;
             BaritoneAPI.getSettings().replantNetherWart.value = previousReplantNetherWart;
         } catch (RuntimeException ignored) {
