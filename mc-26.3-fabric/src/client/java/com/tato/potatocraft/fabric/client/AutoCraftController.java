@@ -3,7 +3,6 @@ package com.tato.potatocraft.fabric.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
@@ -16,6 +15,7 @@ import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import net.minecraft.util.context.ContextMap;
 
 import java.util.List;
 
@@ -192,7 +192,7 @@ public final class AutoCraftController {
         return null;
     }
 
-    private static boolean matchesIngredients(RecipeDisplay display, SlotDisplayContext context, SchematicMaterialPlanner.CraftingStep step) {
+    private static boolean matchesIngredients(RecipeDisplay display, ContextMap context, SchematicMaterialPlanner.CraftingStep step) {
         List<SlotDisplay> displayIngredients;
         if (display instanceof ShapedCraftingRecipeDisplay shaped) {
             if (shaped.width() != step.gridWidth() || shaped.height() != step.gridHeight()) {
