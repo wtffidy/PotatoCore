@@ -31,6 +31,7 @@ public final class BaritoneFeatureController {
 
         try {
             IBaritone baritone = primary();
+            baritone.getPathingBehavior().cancelEverything();
             BlockPos position = minecraft.player.blockPosition();
             baritone.getExploreProcess().explore(position.getX(), position.getZ());
             activeFeature = "Exploration";
@@ -65,8 +66,10 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
+            IBaritone baritone = primary();
+            baritone.getPathingBehavior().cancelEverything();
             BlockPos origin = minecraft.player.blockPosition();
-            boolean accepted = primary().getBuilderProcess().build(schematic.getName(), schematic, origin);
+            boolean accepted = baritone.getBuilderProcess().build(schematic.getName(), schematic, origin);
             if (!accepted) {
                 status = "Baritone could not load that schematic format";
                 return false;
@@ -99,7 +102,12 @@ public final class BaritoneFeatureController {
                 IWaypoint.Tag.USER,
                 new BetterBlockPos(position.getX(), position.getY(), position.getZ())
             );
-            primary().getWorldProvider().getCurrentWorld().getWaypoints().addWaypoint(waypoint);
+            IWorldData world = primary().getWorldProvider().getCurrentWorld();
+            if (world == null) {
+                status = "World waypoint storage is unavailable";
+                return false;
+            }
+            world.getWaypoints().addWaypoint(waypoint);
             status = "Saved waypoint: " + waypoint.getName();
             return true;
         } catch (RuntimeException exception) {
@@ -126,7 +134,9 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
-            primary().getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
+            IBaritone baritone = primary();
+            baritone.getPathingBehavior().cancelEverything();
+            baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
             activeFeature = "Waypoint travel";
             status = "Travelling to " + waypoint.getName();
             return true;
@@ -148,6 +158,30 @@ public final class BaritoneFeatureController {
                 .toList();
         } catch (RuntimeException exception) {
             return List.of();
+        }
+    }
+
+    public static void tick() {
+        if (activeFeature.isBlank()) {
+            return;
+        }
+
+        try {
+            IBaritone baritone = primary();
+            boolean active = switch (activeFeature) {
+                case "Builder" -> baritone.getBuilderProcess().isActive();
+                case "Exploration" -> baritone.getExploreProcess().isActive();
+                case "Waypoint travel" -> baritone.getCustomGoalProcess().isActive();
+                default -> false;
+            };
+
+            if (!active) {
+                activeFeature = "";
+                status = "Task finished";
+            }
+        } catch (RuntimeException exception) {
+            activeFeature = "";
+            status = "Baritone task stopped: " + message(exception);
         }
     }
 
