@@ -17,6 +17,7 @@ public final class ClientRuntime {
             ClickAutomation.stopAll();
             MacroEngine.stop();
             MovementController.reset();
+            ZoomController.reset();
             return;
         }
 
@@ -80,6 +81,7 @@ public final class ClientRuntime {
         ClickAutomation.tick(minecraft, now);
         MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
+        ZoomController.tick(minecraft, now);
     }
 
     private static void notify(Minecraft minecraft, String message) {
