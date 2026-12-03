@@ -1,0 +1,87 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import net.minecraft.client.Minecraft;
+
+/** Temporarily pauses Baritone while another GUI is open, preserving the active task. */
+public final class BaritoneScreenPauseController {
+    private static IBaritone registeredBaritone;
+    private static ScreenPauseProcess process;
+
+    private BaritoneScreenPauseController() {
+    }
+
+    /** Pauses pathing during inventory/container screens and resumes it when they close. */
+    public static void tick(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null) {
+            if (process != null) {
+                process.setActive(false);
+            }
+            return;
+        }
+
+        try {
+            ensureProcess();
+            boolean screenOpen = minecraft.gui.screen() != null
+                && !(minecraft.gui.screen() instanceof com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen);
+            process.setActive(screenOpen);
+        } catch (RuntimeException ignored) {
+            if (process != null) {
+                process.setActive(false);
+            }
+        }
+    }
+
+    private static void ensureProcess() {
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (registeredBaritone == baritone && process != null) {
+            return;
+        }
+
+        registeredBaritone = baritone;
+        process = new ScreenPauseProcess();
+        baritone.getPathingControlManager().registerProcess(process);
+    }
+
+    private static final class ScreenPauseProcess implements IBaritoneProcess {
+        private volatile boolean active;
+
+        private void setActive(boolean active) {
+            this.active = active;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Screen pauses preserve the process that was active before the GUI opened.
+        }
+
+        @Override
+        public double priority() {
+            return 97.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "Paused for screen";
+        }
+    }
+}
