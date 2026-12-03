@@ -106,3 +106,13 @@ All three installers download their Lua program and matching startup.lua launche
 The repository also contains a separate client-only PotatoCraft project for Minecraft 26.3 / Forge 66.1.9. It has its own Gradle project, source tree, resource metadata, Java 25 setup, build script, and CI workflow so it does not interfere with the original Project Infinity 1.20.1 / Forge 47.4.28 build.
 
 See [mc-26.3/README.md](mc-26.3/README.md) for setup and run [mc-26.3/build.bat](mc-26.3/build.bat) to build the 26.3 client mod.
+
+
+## Minecraft 26.3 editions
+
+The repository also contains two standalone client-only projects for Minecraft 26.3:
+
+- [Forge 66.1.9 / Java 25](mc-26.3/README.md), built with `mc-26.3/build.bat`.
+- [Fabric Loader 0.20.1 / Fabric API 0.167.0+26.3 / Java 25](mc-26.3-fabric/README.md), built with `mc-26.3-fabric/build.bat`.
+
+Each edition has an independent Gradle project, dependency graph, metadata, source set, and CI workflow. Neither modifies the original Project Infinity 1.20.1 build.
