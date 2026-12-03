@@ -267,7 +267,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             ? AutonomousGatheringController.previewForestry(selector.getValue())
             : AutonomousGatheringController.preview(selector.getValue());
         if (matches.isEmpty()) {
-            graphics.centeredText(this.font, "No match", x + width / 2, y + 18, 0xFFFF7777);
+            graphics.centeredText(this.font, Component.literal("No match"), x + width / 2, y + 18, 0xFFFF7777);
             return;
         }
 
