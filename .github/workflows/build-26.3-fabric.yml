@@ -1,0 +1,49 @@
+name: Build PotatoCraft Fabric 26.3
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'mc-26.3-fabric/**'
+      - '.github/workflows/build-26.3-fabric.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'mc-26.3-fabric/**'
+      - '.github/workflows/build-26.3-fabric.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: potatocraft-fabric-26-3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+
+      - name: Build PotatoCraft Fabric 26.3
+        run: gradle -p mc-26.3-fabric clean build --no-daemon
+
+      - name: Upload mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: PotatoCraft-Fabric-26.3
+          path: mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-*.jar
+          if-no-files-found: error
