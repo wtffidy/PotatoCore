@@ -275,6 +275,7 @@ public final class BaritoneFeatureController {
 
         if (tasks.isEmpty()) {
             if (ClientConfig.builderAutoCraftEnabled && !materialPlan.craftingSteps().isEmpty()) {
+                stop();
                 activeFeature = "Auto crafting";
                 boolean started = AutoCraftController.start(materialPlan.craftingSteps());
                 status = started ? AutoCraftController.getStatus() : "Could not start automatic crafting";
