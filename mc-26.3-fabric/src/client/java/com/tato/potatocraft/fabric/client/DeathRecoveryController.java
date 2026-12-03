@@ -188,16 +188,18 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            if (!deathStonePickupStarted) {
-                // Opolis Utilities drops the Death Stone at respawn when Keep Inventory is enabled.
-                // When Keep Inventory is disabled, it gives the Stone directly to the player.
+            if (pickupProcess != null && pickupProcess.isActive()) {
+                status = "Picking up the Death Stone at spawn";
+                return;
+            }
+
+            if (!deathStonePickupStarted || tickCounter % 20 == 0) {
+                // Opolis Utilities may drop the Death Stone after the inventory sync delay.
+                // Retry short pickup scans until the overall recovery timeout expires.
                 startPickupProcess(stack -> isDeathStone(stack), 10);
                 deathStonePickupStarted = true;
                 deathStoneWasDroppedAtSpawn = true;
-                status = "Picking up the Death Stone at spawn";
-            } else if (pickupProcess != null && pickupProcess.isActive()) {
-                status = "Picking up the Death Stone at spawn";
-                return;
+                status = "Searching for the Death Stone at spawn";
             }
 
             if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
