@@ -71,7 +71,7 @@ public final class SchematicMaterialPlanner {
 
             List<RawMaterial> gatherMaterials = state.gather.entrySet().stream()
                 .map(entry -> new RawMaterial(entry.getKey(), entry.getValue()))
-                .sorted(Comparator.comparing(value -> value.item().getName().getString()))
+                .sorted(Comparator.comparing(value -> new ItemStack(value.item()).getHoverName().getString()))
                 .toList();
 
             return new Plan(true, gatherMaterials, List.copyOf(state.crafting), Map.copyOf(state.unresolved));
