@@ -23,6 +23,7 @@ public final class ClientKeyMappings {
     public static final KeyMapping OPEN_SETTINGS = register("open_settings", InputConstants.KEY_O);
     public static final KeyMapping START_MINING = register("start_mining", InputConstants.UNKNOWN.getValue());
     public static final KeyMapping START_FORESTRY = register("start_forestry", InputConstants.UNKNOWN.getValue());
+    public static final KeyMapping START_CROP_FARMING = register("start_crop_farming", InputConstants.UNKNOWN.getValue());
     public static final KeyMapping STOP_GATHERING = register("stop_gathering", InputConstants.UNKNOWN.getValue());
 
     private ClientKeyMappings() {
