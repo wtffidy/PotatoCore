@@ -221,11 +221,6 @@ public final class AutonomousGatheringController {
             return ResourceTargetSelector.resolveTag("minecraft:logs");
         }
 
-        if (selector.trim().startsWith("c:") || selector.trim().startsWith("#")) {
-            String tag = selector.trim().startsWith("#") ? selector.trim().substring(1) : selector.trim();
-            return ResourceTargetSelector.resolveTag(tag);
-        }
-
         return ResourceTargetSelector.resolve(selector);
     }
 }
