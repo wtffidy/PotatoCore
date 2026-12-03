@@ -66,7 +66,7 @@ public final class BaritoneSettingsGuard {
         settings.exploreForBlocks.value = true;
         settings.mineGoalUpdateInterval.value = 40;
         settings.mineMaxOreLocationsCount.value = 64;
-        settings.mineScanDroppedItems.value = false;
+        settings.mineScanDroppedItems.value = true;
     }
 
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
