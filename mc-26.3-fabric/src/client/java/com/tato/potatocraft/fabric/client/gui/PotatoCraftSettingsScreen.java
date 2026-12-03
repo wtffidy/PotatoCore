@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.MovementController;
+import com.tato.potatocraft.fabric.client.ThreatHandlingController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -418,6 +419,50 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left + 152, row + 222, 124, 22).build());
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 260, COLOR_TEXT);
             }
+            case THREATS -> {
+                this.addToggle(
+                    "Threat protection",
+                    ClientConfig.threatHandlingEnabled,
+                    () -> ClientConfig.threatHandlingEnabled = !ClientConfig.threatHandlingEnabled,
+                    row
+                );
+                this.addToggle(
+                    "Avoid mobs while pathing",
+                    ClientConfig.threatAvoidanceEnabled,
+                    () -> ClientConfig.threatAvoidanceEnabled = !ClientConfig.threatAvoidanceEnabled,
+                    row + 34
+                );
+                this.addToggle(
+                    "Automatic melee defense",
+                    ClientConfig.threatAutoDefenseEnabled,
+                    () -> ClientConfig.threatAutoDefenseEnabled = !ClientConfig.threatAutoDefenseEnabled,
+                    row + 68
+                );
+                this.addToggle(
+                    "Emergency retreat at low health",
+                    ClientConfig.threatEmergencyRetreatEnabled,
+                    () -> ClientConfig.threatEmergencyRetreatEnabled = !ClientConfig.threatEmergencyRetreatEnabled,
+                    row + 102
+                );
+                this.addAdjuster(
+                    "Hostile detection radius",
+                    ClientConfig.threatDetectionRadius + " blocks",
+                    () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius - 2, 4, 32),
+                    () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
+                    row + 146
+                );
+                this.addAdjuster(
+                    "Retreat below health",
+                    String.format(Locale.ROOT, "%.0f HP  /  %.1f hearts", ClientConfig.threatRetreatHealth, ClientConfig.threatRetreatHealth / 2.0f),
+                    () -> ClientConfig.threatRetreatHealth = clamp(ClientConfig.threatRetreatHealth - 2.0f, 2.0f, 36.0f),
+                    () -> ClientConfig.threatRetreatHealth = clamp(ClientConfig.threatRetreatHealth + 2.0f, 2.0f, 36.0f),
+                    row + 180
+                );
+                this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
+                this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
+                this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
+                this.addLabel("Only hostile or actively attacking mobs are considered targets.", left + 4, row + 294, COLOR_MUTED);
+            }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
                 this.addAdjuster(
@@ -573,6 +618,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.zoomMultiplier = 0.25f;
                 ClientConfig.autoToolSwitchEnabled = true;
             }
+            case THREATS -> {
+                ClientConfig.threatHandlingEnabled = true;
+                ClientConfig.threatAvoidanceEnabled = true;
+                ClientConfig.threatAutoDefenseEnabled = true;
+                ClientConfig.threatEmergencyRetreatEnabled = true;
+                ClientConfig.threatDetectionRadius = 12;
+                ClientConfig.threatRetreatHealth = 12.0f;
+            }
         }
 
         ClientConfig.save();
@@ -659,7 +712,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         FARMING("Farming"),
         BUILDER("Builder"),
         EXPLORATION("Explore"),
-        WAYPOINTS("Waypoints");
+        WAYPOINTS("Waypoints"),
+        THREATS("Threats");
 
         private final String label;
 
