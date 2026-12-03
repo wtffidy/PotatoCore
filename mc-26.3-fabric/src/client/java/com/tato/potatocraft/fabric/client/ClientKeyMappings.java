@@ -29,7 +29,7 @@ public final class ClientKeyMappings {
     private static KeyMapping register(String name, int keyCode) {
         KeyMapping mapping = new KeyMapping(
             "key.potatocraft." + name,
-            InputConstants.Type.KEYSYM,
+            InputConstants.Type.KEYBOARD,
             keyCode,
             CATEGORY
         );
