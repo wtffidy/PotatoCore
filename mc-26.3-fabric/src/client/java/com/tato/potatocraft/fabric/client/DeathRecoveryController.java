@@ -124,6 +124,11 @@ public final class DeathRecoveryController {
         return state != RecoveryState.IDLE;
     }
 
+    /** Prevents ordinary client automation from running while the player is awaiting respawn. */
+    public static boolean isWaitingForRespawn() {
+        return state == RecoveryState.WAITING_FOR_RESPAWN;
+    }
+
     private static void captureDeath(Minecraft minecraft) {
         if (state != RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
             return;
@@ -281,7 +286,7 @@ public final class DeathRecoveryController {
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (originalSelectedSlot < 0) {
+        if (player == null || originalSelectedSlot < 0) {
             return;
         }
 
