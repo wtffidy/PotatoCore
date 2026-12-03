@@ -18,7 +18,7 @@ import java.util.Locale;
 public final class PotatoCraftSettingsScreen extends Screen {
     private static final int PANEL_TOP = 24;
     private static final int PANEL_BOTTOM_MARGIN = 20;
-    private static final int CONTENT_TOP_OFFSET = 116;
+    private static final int CONTENT_TOP_OFFSET = 142;
     private static final int COLOR_TEXT = 0xFFF0F3F8;
     private static final int COLOR_MUTED = 0xFF9AA8B8;
     private static final int COLOR_ACCENT = 0xFF73C9A5;
@@ -46,23 +46,27 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
 
-        this.panelWidth = Math.min(640, this.width - 24);
+        this.panelWidth = Math.min(820, this.width - 32);
         this.panelX = (this.width - this.panelWidth) / 2;
         this.contentY = PANEL_TOP + CONTENT_TOP_OFFSET - 24;
 
-        int tabGap = 4;
-        int tabWidth = (this.panelWidth - 32 - (tabGap * (SettingsTab.values().length - 1))) / SettingsTab.values().length;
-        int tabX = this.panelX + 16;
-        int tabY = PANEL_TOP + 66;
+        int tabColumns = 4;
+        int tabGap = 6;
+        int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
+        int tabY = PANEL_TOP + 58;
 
-        for (SettingsTab tab : SettingsTab.values()) {
-            String tabLabel = tab.label + (tab == this.activeTab ? " *" : "");
+        for (int index = 0; index < SettingsTab.values().length; index++) {
+            SettingsTab tab = SettingsTab.values()[index];
+            int column = index % tabColumns;
+            int row = index / tabColumns;
+            int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
+            int currentTabY = tabY + row * 26;
+            String tabLabel = (tab == this.activeTab ? ">  " : "") + tab.label;
             this.addRenderableWidget(
                 Button.builder(Component.literal(tabLabel), button -> this.selectTab(tab))
-                    .bounds(tabX, tabY, tabWidth, 22)
+                    .bounds(tabX, currentTabY, tabWidth, 22)
                     .build()
             );
-            tabX += tabWidth + tabGap;
         }
 
         this.addRenderableWidget(
@@ -412,7 +416,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
         graphics.fill(0, 0, this.width, this.height, 0xB00A1018);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, this.height - PANEL_BOTTOM_MARGIN, 0xF018222E);
-        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 3, COLOR_ACCENT);
+        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
+        graphics.fill(this.panelX + 12, PANEL_TOP + 52, this.panelX + this.panelWidth - 12, PANEL_TOP + 106, 0xFF202D3A);
+        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, PANEL_TOP + 112, 0xFF3A4B5D);
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, this.height - PANEL_TOP - PANEL_BOTTOM_MARGIN, 0xFF425364);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 62, 0xFF3A4B5D);
         if (this.activeTab == SettingsTab.GATHERING) {
@@ -426,7 +432,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.centeredText(this.font, this.title, this.width / 2, PANEL_TOP + 13, COLOR_TEXT);
-        graphics.centeredText(this.font, "Client configuration", this.width / 2, PANEL_TOP + 34, COLOR_MUTED);
+        graphics.centeredText(this.font, "CLIENT CONTROL CENTER  /  CONFIGURATION", this.width / 2, PANEL_TOP + 34, COLOR_MUTED);
 
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
