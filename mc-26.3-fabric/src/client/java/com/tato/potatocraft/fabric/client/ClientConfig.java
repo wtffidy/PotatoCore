@@ -20,6 +20,10 @@ public final class ClientConfig {
     public static boolean autoToolSwitchEnabled = true;
     public static boolean zoomEnabled = true;
     public static float zoomMultiplier = 0.25f;
+    public static String miningSelector = "c:ores";
+    public static int miningQuantity = 64;
+    public static String forestrySelector = "*";
+    public static int forestryQuantity = 64;
 
     private ClientConfig() {
     }
@@ -44,6 +48,10 @@ public final class ClientConfig {
             autoToolSwitchEnabled = Boolean.parseBoolean(properties.getProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled)));
             zoomEnabled = Boolean.parseBoolean(properties.getProperty("zoomEnabled", Boolean.toString(zoomEnabled)));
             zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
+            miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
+            miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
+            forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
+            forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -67,6 +75,10 @@ public final class ClientConfig {
         properties.setProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled));
         properties.setProperty("zoomEnabled", Boolean.toString(zoomEnabled));
         properties.setProperty("zoomMultiplier", Float.toString(clamp(zoomMultiplier, 0.05f, 1.0f)));
+        properties.setProperty("miningSelector", miningSelector);
+        properties.setProperty("miningQuantity", Integer.toString(clamp(miningQuantity, 0, 100000)));
+        properties.setProperty("forestrySelector", forestrySelector);
+        properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
