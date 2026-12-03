@@ -1,0 +1,374 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Comparator;
+import java.util.List;
+
+/** Protects active automation from nearby hostiles without destroying its current Baritone process. */
+public final class ThreatHandlingController {
+    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 4.5D * 4.5D;
+    private static final double ATTACK_DISTANCE_SQUARED = 3.6D * 3.6D;
+    private static final double RETREAT_DISTANCE = 10.0D;
+    private static final double RETREAT_HEALTH_BUFFER = 4.0D;
+
+    private static IBaritone registeredBaritone;
+    private static ThreatPauseProcess pauseProcess;
+    private static Mob currentThreat;
+    private static boolean retreating;
+    private static boolean retreatSuppressed;
+    private static int retreatGoalRefreshTicks;
+    private static int originalSelectedSlot = -1;
+    private static int weaponSelectedSlot = -1;
+    private static boolean settingsCaptured;
+    private static boolean originalAvoidance;
+    private static double originalMobAvoidanceCoefficient;
+    private static int originalMobAvoidanceRadius;
+    private static String status = "Idle";
+
+    private ThreatHandlingController() {
+    }
+
+    /** Updates mob avoidance, automatic defense and emergency retreat once per client tick. */
+    public static void tick(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null) {
+            reset();
+            return;
+        }
+
+        if (!ClientConfig.threatHandlingEnabled) {
+            disable(minecraft);
+            return;
+        }
+
+        try {
+            ensurePauseProcess();
+            applyPathingAvoidance();
+
+            LocalPlayer player = minecraft.player;
+            currentThreat = findThreat(minecraft);
+            if (retreatSuppressed && player.getHealth() + player.getAbsorptionAmount() > ClientConfig.threatRetreatHealth + RETREAT_HEALTH_BUFFER) {
+                retreatSuppressed = false;
+            }
+
+            if (currentThreat != null
+                && ClientConfig.threatEmergencyRetreatEnabled
+                && !retreatSuppressed
+                && player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth) {
+                retreating = true;
+                retreatGoalRefreshTicks = 0;
+            }
+
+            if (retreating && currentThreat == null) {
+                retreating = false;
+                retreatSuppressed = true;
+                if (pauseProcess != null) {
+                    pauseProcess.setRetreatGoal(null);
+                }
+                restoreSelectedSlot(player);
+            }
+
+            if (retreating && currentThreat != null) {
+                if (pauseProcess != null && (retreatGoalRefreshTicks-- <= 0 || pauseProcess.getRetreatGoal() == null)) {
+                    pauseProcess.setRetreatGoal(createRetreatGoal(player, currentThreat));
+                    retreatGoalRefreshTicks = 40;
+                }
+                if (pauseProcess != null) {
+                    pauseProcess.setActive(true);
+                }
+                status = "Retreating from " + currentThreat.getName().getString();
+                return;
+            }
+
+            if (pauseProcess != null) {
+                pauseProcess.setRetreatGoal(null);
+            }
+
+            if (currentThreat == null) {
+                if (pauseProcess != null) {
+                    pauseProcess.setActive(false);
+                }
+                restoreSelectedSlot(player);
+                status = "Area clear";
+                return;
+            }
+
+            double distanceSquared = player.distanceToSqr(currentThreat);
+            boolean shouldPause = ClientConfig.threatAutoDefenseEnabled && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
+            if (pauseProcess != null) {
+                pauseProcess.setActive(shouldPause);
+            }
+
+            if (ClientConfig.threatAutoDefenseEnabled && distanceSquared <= ATTACK_DISTANCE_SQUARED) {
+                attackThreat(minecraft, currentThreat);
+            } else {
+                restoreSelectedSlot(player);
+            }
+
+            status = shouldPause
+                ? "Defending against " + currentThreat.getName().getString()
+                : "Threat nearby: " + currentThreat.getName().getString();
+        } catch (RuntimeException exception) {
+            if (pauseProcess != null) {
+                pauseProcess.setActive(false);
+                pauseProcess.setRetreatGoal(null);
+            }
+            status = "Threat handling error: " + message(exception);
+        }
+    }
+
+    /** Returns the current threat-handling status for the settings screen and HUD. */
+    public static String getStatus() {
+        return status;
+    }
+
+    /** Returns the nearest hostile currently inside the configured detection radius. */
+    public static String getCurrentThreatName() {
+        return currentThreat == null ? "None" : currentThreat.getName().getString();
+    }
+
+    /** Restores Baritone settings and releases any temporary combat state. */
+    public static void reset() {
+        if (pauseProcess != null) {
+            pauseProcess.setActive(false);
+            pauseProcess.setRetreatGoal(null);
+        }
+
+        restorePathingAvoidance();
+        currentThreat = null;
+        retreating = false;
+        retreatSuppressed = false;
+        retreatGoalRefreshTicks = 0;
+        originalSelectedSlot = -1;
+        weaponSelectedSlot = -1;
+        status = "Idle";
+    }
+
+    private static void disable(Minecraft minecraft) {
+        if (pauseProcess != null) {
+            pauseProcess.setActive(false);
+            pauseProcess.setRetreatGoal(null);
+        }
+
+        restorePathingAvoidance();
+        retreating = false;
+        retreatSuppressed = false;
+        currentThreat = null;
+        if (minecraft.player != null) {
+            restoreSelectedSlot(minecraft.player);
+        }
+        status = "Disabled";
+    }
+
+    private static void ensurePauseProcess() {
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (registeredBaritone == baritone && pauseProcess != null) {
+            return;
+        }
+
+        registeredBaritone = baritone;
+        pauseProcess = new ThreatPauseProcess();
+        baritone.getPathingControlManager().registerProcess(pauseProcess);
+    }
+
+    private static void applyPathingAvoidance() {
+        if (!ClientConfig.threatAvoidanceEnabled) {
+            restorePathingAvoidance();
+            return;
+        }
+
+        var settings = BaritoneAPI.getSettings();
+        if (!settingsCaptured) {
+            originalAvoidance = settings.avoidance.value;
+            originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
+            originalMobAvoidanceRadius = settings.mobAvoidanceRadius.value;
+            settingsCaptured = true;
+        }
+
+        settings.avoidance.value = true;
+        settings.mobAvoidanceCoefficient.value = 3.0D;
+        settings.mobAvoidanceRadius.value = ClientConfig.threatDetectionRadius;
+    }
+
+    private static void restorePathingAvoidance() {
+        if (!settingsCaptured) {
+            return;
+        }
+
+        try {
+            var settings = BaritoneAPI.getSettings();
+            settings.avoidance.value = originalAvoidance;
+            settings.mobAvoidanceCoefficient.value = originalMobAvoidanceCoefficient;
+            settings.mobAvoidanceRadius.value = originalMobAvoidanceRadius;
+        } catch (RuntimeException ignored) {
+            // Baritone may not be initialized during shutdown.
+        }
+
+        settingsCaptured = false;
+    }
+
+    private static Mob findThreat(Minecraft minecraft) {
+        LocalPlayer player = minecraft.player;
+        double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+
+        return minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
+                mob -> mob.isAlive()
+                    && !mob.isRemoved()
+                    && (mob instanceof Enemy || mob.getTarget() == player || mob.getLastHurtByMob() == player)
+                    && player.distanceToSqr(mob) <= radiusSquared
+            )
+            .stream()
+            .min(Comparator
+                .comparing((Mob mob) -> mob.getTarget() != player && mob.getLastHurtByMob() != player)
+                .thenComparingDouble(player::distanceToSqr))
+            .orElse(null);
+    }
+
+    private static void attackThreat(Minecraft minecraft, Mob target) {
+        LocalPlayer player = minecraft.player;
+        if (minecraft.gameMode == null || !target.isAlive() || !player.hasLineOfSight(target)) {
+            return;
+        }
+
+        selectWeapon(player);
+        if (player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED || player.getAttackStrengthScale(0.5F) < 1.0F) {
+            return;
+        }
+
+        minecraft.gameMode.attack(player, target);
+        player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    private static void selectWeapon(LocalPlayer player) {
+        Inventory inventory = player.getInventory();
+        if (originalSelectedSlot < 0) {
+            originalSelectedSlot = inventory.getSelectedSlot();
+        }
+
+        int bestSlot = -1;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack.isEmpty() || !(stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem)) {
+                continue;
+            }
+
+            double weaponTypeScore = stack.getItem() instanceof SwordItem ? 1000.0D : 500.0D;
+            double durabilityScore = stack.getMaxDamage() <= 0
+                ? 1.0D
+                : (double) (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage();
+            double score = weaponTypeScore + durabilityScore;
+            if (score > bestScore) {
+                bestScore = score;
+                bestSlot = slot;
+            }
+        }
+
+        if (bestSlot >= 0) {
+            inventory.setSelectedSlot(bestSlot);
+            weaponSelectedSlot = bestSlot;
+        }
+    }
+
+    private static void restoreSelectedSlot(LocalPlayer player) {
+        if (originalSelectedSlot < 0) {
+            return;
+        }
+
+        Inventory inventory = player.getInventory();
+        if (weaponSelectedSlot >= 0 && inventory.getSelectedSlot() == weaponSelectedSlot) {
+            inventory.setSelectedSlot(originalSelectedSlot);
+        }
+
+        originalSelectedSlot = -1;
+        weaponSelectedSlot = -1;
+    }
+
+    private static BlockPos createRetreatGoal(LocalPlayer player, Mob threat) {
+        Vec3 away = player.position().subtract(threat.position());
+        double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        if (horizontalLength < 0.001D) {
+            double radians = Math.toRadians(player.getYRot());
+            away = new Vec3(-Math.sin(radians), 0.0D, Math.cos(radians));
+            horizontalLength = 1.0D;
+        }
+
+        double x = player.getX() + (away.x / horizontalLength) * RETREAT_DISTANCE;
+        double z = player.getZ() + (away.z / horizontalLength) * RETREAT_DISTANCE;
+        return BlockPos.containing(x, player.getY(), z);
+    }
+
+    private static String message(Exception exception) {
+        String message = exception.getMessage();
+        return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
+    }
+
+    private static final class ThreatPauseProcess implements IBaritoneProcess {
+        private volatile boolean active;
+        private volatile BlockPos retreatGoal;
+
+        private void setActive(boolean active) {
+            this.active = active;
+        }
+
+        private void setRetreatGoal(BlockPos retreatGoal) {
+            this.retreatGoal = retreatGoal;
+        }
+
+        private BlockPos getRetreatGoal() {
+            return retreatGoal;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            BlockPos destination = retreatGoal;
+            if (destination != null) {
+                return new PathingCommand(new GoalBlock(destination), PathingCommandType.SET_GOAL_AND_PATH);
+            }
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // This process is temporary and deliberately preserves the task it interrupts.
+        }
+
+        @Override
+        public double priority() {
+            return 100.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return retreatGoal == null ? "PotatoCraft Defense" : "PotatoCraft Retreat";
+        }
+    }
+}
