@@ -588,7 +588,7 @@ public final class BaritoneFeatureController {
                 }
 
                 if (baritone.getBuilderProcess().isActive()) {
-                    status = "Building " + Path.of(ClientConfig.builderSchematicPath).getFileName();
+                    status = "Building schematic";
                     return;
                 }
 
@@ -621,6 +621,7 @@ public final class BaritoneFeatureController {
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
             restoreMaterialGatherSettings();
+            restoreBuilderSettings();
             status = "Baritone task stopped: " + message(exception);
         }
     }
