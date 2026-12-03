@@ -45,10 +45,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
-git -C "%REPO_ROOT%" merge --ff-only origin/main
+echo [INFO] Rebasing local main commits onto origin/main (local commits are preserved)...
+git -C "%REPO_ROOT%" rebase --rebase-merges origin/main
 if errorlevel 1 (
-    echo [ERROR] Could not fast-forward to origin/main.
-    echo [INFO] Resolve the local branch state in GitHub Desktop, then retry.
+    echo.
+    echo [ERROR] Could not complete the rebase automatically.
+    echo [INFO] Your local commits have not been discarded.
+    echo [INFO] Resolve any conflicts, then run: git -C "%REPO_ROOT%" rebase --continue
+    echo [INFO] To cancel the rebase instead, run: git -C "%REPO_ROOT%" rebase --abort
+    echo [INFO] After the rebase is complete, run build.bat again.
+    git -C "%REPO_ROOT%" status
     pause
     exit /b 1
 )
