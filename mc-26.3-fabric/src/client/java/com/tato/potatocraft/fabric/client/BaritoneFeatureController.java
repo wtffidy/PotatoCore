@@ -508,7 +508,9 @@ public final class BaritoneFeatureController {
 
     public static void tick(Minecraft minecraft) {
         if (activeFeature.isBlank()) {
-            restoreEatingSelection(minecraft);
+            if (!autoEatPauseRequested && (minecraft.player == null || !minecraft.player.isUsingItem())) {
+                restoreEatingSelection(minecraft);
+            }
             return;
         }
 
@@ -791,6 +793,10 @@ public final class BaritoneFeatureController {
             swappedFoodInventorySlot = -1;
             swappedFoodHotbarSlot = -1;
             eatingItemStarted = false;
+            return;
+        }
+
+        if (player.isUsingItem()) {
             return;
         }
 
