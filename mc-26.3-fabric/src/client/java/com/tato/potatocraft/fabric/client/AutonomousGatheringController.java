@@ -4,6 +4,7 @@ import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.client.Minecraft;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 
 import java.util.List;
@@ -27,16 +28,22 @@ public final class AutonomousGatheringController {
             selector = "#minecraft:logs";
         }
 
-        return start(minecraft, selector, ClientConfig.forestryQuantity, "Forestry");
+        List<Block> logs = ResourceTargetSelector.resolve(selector).stream()
+            .filter(block -> block.defaultBlockState().is(BlockTags.LOGS))
+            .toList();
+        return start(minecraft, selector, ClientConfig.forestryQuantity, "Forestry", logs);
     }
 
     private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName) {
+        return start(minecraft, selector, quantity, taskName, ResourceTargetSelector.resolve(selector));
+    }
+
+    private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, List<Block> targets) {
         if (minecraft.player == null || minecraft.level == null) {
             status = "Join a world first";
             return false;
         }
 
-        List<Block> targets = ResourceTargetSelector.resolve(selector);
         if (targets.isEmpty()) {
             status = "No blocks match: " + selector;
             running = false;
@@ -85,6 +92,13 @@ public final class AutonomousGatheringController {
 
     public static String getActiveTarget() {
         return activeTarget;
+    }
+
+    public static List<Block> previewForestry(String selector) {
+        String value = selector == null || selector.isBlank() || selector.trim().equals("*") || selector.trim().equalsIgnoreCase("any")
+            ? "#minecraft:logs"
+            : selector;
+        return preview(value).stream().filter(block -> block.defaultBlockState().is(BlockTags.LOGS)).toList();
     }
 
     public static List<Block> preview(String selector) {
