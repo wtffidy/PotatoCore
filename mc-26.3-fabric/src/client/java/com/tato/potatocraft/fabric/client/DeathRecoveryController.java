@@ -31,6 +31,7 @@ public final class DeathRecoveryController {
     private static final int PICKUP_SEARCH_RADIUS = 24;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
+    private static final int NO_WORLD_TIMEOUT_TICKS = 200;
     private static final double PICKUP_REACH_DISTANCE_SQUARED = 2.25D;
 
     private enum RecoveryState {
@@ -50,6 +51,7 @@ public final class DeathRecoveryController {
     private static boolean respawnRequested;
     private static boolean deathStonePickupStarted;
     private static int tickCounter;
+    private static int noWorldTicks;
     private static int deathStoneCountBeforeUse;
     private static int originalSelectedSlot = -1;
     private static int deathStoneHotbarSlot = -1;
@@ -86,14 +88,33 @@ public final class DeathRecoveryController {
         }
 
         if (state == RecoveryState.IDLE) {
-            restoreSelectedSlot(minecraft.player);
+            noWorldTicks = 0;
+            if (minecraft.player == null || minecraft.level == null) {
+                originalSelectedSlot = -1;
+                deathStoneHotbarSlot = -1;
+                deathStoneInventorySlot = -1;
+            } else {
+                restoreSelectedSlot(minecraft.player);
+            }
             return;
         }
 
         if (minecraft.player == null || minecraft.level == null) {
+            if (++noWorldTicks >= NO_WORLD_TIMEOUT_TICKS) {
+                stopPickupProcess();
+                BaritoneSettingsGuard.restore();
+                state = RecoveryState.IDLE;
+                tickCounter = 0;
+                noWorldTicks = 0;
+                originalSelectedSlot = -1;
+                deathStoneHotbarSlot = -1;
+                deathStoneInventorySlot = -1;
+                status = "Death recovery stopped because the world was closed";
+            }
             return;
         }
 
+        noWorldTicks = 0;
         LocalPlayer player = minecraft.player;
         tickCounter++;
 
@@ -126,6 +147,7 @@ public final class DeathRecoveryController {
         respawnRequested = false;
         deathStonePickupStarted = false;
         tickCounter = 0;
+        noWorldTicks = 0;
         deathStoneCountBeforeUse = 0;
         if (Minecraft.getInstance().player == null) {
             originalSelectedSlot = -1;
@@ -162,6 +184,7 @@ public final class DeathRecoveryController {
         BaritoneFeatureController.stop();
         ThreatHandlingController.reset();
 
+        noWorldTicks = 0;
         deathPosition = minecraft.player.blockPosition();
         deathDimension = minecraft.level.dimension().toString();
         deathStoneWasDroppedAtSpawn = false;
@@ -375,11 +398,18 @@ public final class DeathRecoveryController {
 
     private static void finish(String finalStatus) {
         stopPickupProcess();
-        restoreSelectedSlot(Minecraft.getInstance().player);
+        Minecraft minecraft = Minecraft.getInstance();
+        restoreSelectedSlot(minecraft.player);
         BaritoneSettingsGuard.restore();
         state = RecoveryState.IDLE;
         tickCounter = 0;
+        noWorldTicks = 0;
         deathStonePickupStarted = false;
+        if (minecraft.player == null || minecraft.level == null) {
+            originalSelectedSlot = -1;
+            deathStoneHotbarSlot = -1;
+            deathStoneInventorySlot = -1;
+        }
         status = finalStatus;
     }
 
