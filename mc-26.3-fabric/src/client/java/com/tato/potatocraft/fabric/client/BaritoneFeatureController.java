@@ -355,6 +355,8 @@ public final class BaritoneFeatureController {
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
         activeFeature = "";
+        autoEatPauseRequested = false;
+        restoreEatingSelection(Minecraft.getInstance());
         restoreMaterialGatherSettings();
         int craftingSteps = materialPlan == null ? 0 : materialPlan.craftingSteps().size();
         int unresolved = materialPlan == null ? 0 : materialPlan.unresolved().size();
@@ -552,6 +554,8 @@ public final class BaritoneFeatureController {
                 // Ignore cleanup failures while handling a Baritone task failure.
             }
             activeFeature = "";
+            autoEatPauseRequested = false;
+            restoreEatingSelection(minecraft);
             restoreMaterialGatherSettings();
             status = "Baritone task stopped: " + message(exception);
         }
@@ -597,9 +601,17 @@ public final class BaritoneFeatureController {
     }
 
     private static void updateAutoEating(Minecraft minecraft, IBaritone baritone) {
-        if (!ClientConfig.builderAutoEatEnabled || minecraft.player == null) {
+        if (minecraft.player == null) {
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
+            return;
+        }
+
+        if (!ClientConfig.builderAutoEatEnabled) {
+            autoEatPauseRequested = minecraft.player.isUsingItem();
+            if (!autoEatPauseRequested) {
+                restoreEatingSelection(minecraft);
+            }
             return;
         }
 
@@ -750,6 +762,11 @@ public final class BaritoneFeatureController {
 
             if (player.isUsingItem()) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (eatingItemStarted) {
+                eatingItemStarted = false;
+                autoEatRetryTicks = Math.max(autoEatRetryTicks, 4);
             }
 
             if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER || !player.canEat(false)) {
