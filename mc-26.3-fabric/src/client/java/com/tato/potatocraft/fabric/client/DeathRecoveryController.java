@@ -60,6 +60,17 @@ public final class DeathRecoveryController {
 
     /** Advances respawn, Death Stone return, and optional death-drop recovery. */
     public static void tick(Minecraft minecraft) {
+        try {
+            tickInternal(minecraft);
+        } catch (RuntimeException exception) {
+            stopPickupProcess();
+            restoreSelectedSlot(minecraft.player);
+            state = RecoveryState.IDLE;
+            status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
+        }
+    }
+
+    private static void tickInternal(Minecraft minecraft) {
         if (minecraft.gui.screen() instanceof DeathScreen) {
             captureDeath(minecraft);
             if (ClientConfig.autoRespawnEnabled && !respawnRequested && ++tickCounter >= RESPAWN_DELAY_TICKS) {
@@ -147,6 +158,10 @@ public final class DeathRecoveryController {
     private static void findAndUseDeathStone(Minecraft minecraft, LocalPlayer player) {
         if (!ClientConfig.deathStoneRecoveryEnabled) {
             finish("Death Stone recovery is disabled");
+            return;
+        }
+
+        if (minecraft.gameMode == null) {
             return;
         }
 
