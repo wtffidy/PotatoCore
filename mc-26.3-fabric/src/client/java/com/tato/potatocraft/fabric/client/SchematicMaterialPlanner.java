@@ -1,17 +1,17 @@
 package com.tato.potatocraft.fabric.client;
 
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.gui.IRecipeLayoutDrawable;
+import mezz.jei.api.recipe.IRecipeManager;
+import mezz.jei.api.recipe.RecipeIngredientRole;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.recipe.IFocusGroup;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
-import net.minecraft.world.item.crafting.display.RecipeDisplayId;
-import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
-import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,162 +21,126 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Builds a crafting and raw-material plan from the recipes currently known to the client. */
+/** Builds a recursive crafting and raw-material plan from JEI's recipe catalogue. */
 public final class SchematicMaterialPlanner {
     private static final int MAX_RECIPE_DEPTH = 16;
 
     private SchematicMaterialPlanner() {
     }
 
-    /** Plans missing schematic items using learned crafting recipes and direct block-item sources. */
+    /** Plans missing schematic items using JEI crafting recipes and directly mineable block items. */
     public static Plan create(Minecraft minecraft, List<Target> targets) {
         if (minecraft.player == null) {
-            return new Plan(List.of(), List.of(), Map.of());
+            return new Plan(false, List.of(), List.of(), Map.of());
         }
 
-        Map<Item, List<CraftingOption>> recipes = getCraftingOptions(minecraft);
-        PlanningState state = new PlanningState();
-
-        for (Item item : recipes.keySet()) {
-            state.inventory.put(item, minecraft.player.getInventory().countItem(item));
+        mezz.jei.api.runtime.IJeiRuntime runtime = PotatoCraftJeiPlugin.getRuntime();
+        if (runtime == null) {
+            Map<Item, Integer> unresolved = new HashMap<>();
+            for (Target target : targets) {
+                if (target.item() != null && target.quantity() > 0) {
+                    unresolved.merge(target.item(), target.quantity(), Integer::sum);
+                }
+            }
+            return new Plan(false, List.of(), List.of(), Map.copyOf(unresolved));
         }
-        for (List<CraftingOption> options : recipes.values()) {
-            for (CraftingOption option : options) {
-                for (List<Item> choices : option.ingredients()) {
-                    for (Item item : choices) {
-                        state.inventory.putIfAbsent(item, minecraft.player.getInventory().countItem(item));
+
+        try {
+            Map<Item, List<CraftingOption>> recipes = getCraftingOptions(runtime.getRecipeManager(), runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup());
+            PlanningState state = new PlanningState();
+
+            for (Map.Entry<Item, List<CraftingOption>> entry : recipes.entrySet()) {
+                state.inventory.put(entry.getKey(), minecraft.player.getInventory().countItem(entry.getKey()));
+                for (CraftingOption option : entry.getValue()) {
+                    for (IngredientSlot ingredient : option.ingredients()) {
+                        for (Item item : ingredient.choices()) {
+                            state.inventory.putIfAbsent(item, minecraft.player.getInventory().countItem(item));
+                        }
                     }
                 }
             }
-        }
-        for (Target target : targets) {
-            state.inventory.putIfAbsent(target.item(), minecraft.player.getInventory().countItem(target.item()));
-        }
 
-        for (Target target : targets) {
-            if (target.item() == null || target.quantity() <= 0) {
-                continue;
+            for (Target target : targets) {
+                if (target.item() == null || target.quantity() <= 0) {
+                    continue;
+                }
+
+                state.inventory.putIfAbsent(target.item(), minecraft.player.getInventory().countItem(target.item()));
+                planItem(target.item(), target.quantity(), state, recipes, new HashSet<>(), 0);
             }
 
-            planItem(target.item(), target.quantity(), state, recipes, new HashSet<>(), 0);
+            List<RawMaterial> gatherMaterials = state.gather.entrySet().stream()
+                .map(entry -> new RawMaterial(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparing(value -> value.item().getName().getString()))
+                .toList();
+
+            return new Plan(true, gatherMaterials, List.copyOf(state.crafting), Map.copyOf(state.unresolved));
+        } catch (RuntimeException exception) {
+            Map<Item, Integer> unresolved = new HashMap<>();
+            for (Target target : targets) {
+                if (target.item() != null && target.quantity() > 0) {
+                    unresolved.merge(target.item(), target.quantity(), Integer::sum);
+                }
+            }
+            return new Plan(false, List.of(), List.of(), Map.copyOf(unresolved));
         }
-
-        List<RawMaterial> gatherMaterials = state.gather.entrySet().stream()
-            .map(entry -> new RawMaterial(entry.getKey(), entry.getValue()))
-            .sorted(Comparator.comparing(value -> value.item().getName().getString()))
-            .toList();
-
-        return new Plan(gatherMaterials, List.copyOf(state.crafting), Map.copyOf(state.unresolved));
     }
 
-    private static Map<Item, List<CraftingOption>> getCraftingOptions(Minecraft minecraft) {
+    private static Map<Item, List<CraftingOption>> getCraftingOptions(IRecipeManager recipeManager, IFocusGroup focusGroup) {
         Map<Item, List<CraftingOption>> recipes = new HashMap<>();
-        Set<RecipeDisplayId> seen = new HashSet<>();
+        IRecipeCategory<RecipeHolder<CraftingRecipe>> category = recipeManager.getRecipeCategory(RecipeTypes.CRAFTING);
+        if (category == null) {
+            return recipes;
+        }
 
-        for (RecipeCollection collection : minecraft.player.getRecipeBook().getCollections()) {
-            for (RecipeDisplayEntry entry : collection.getRecipes()) {
-                if (!seen.add(entry.id()) || entry.craftingRequirements().isEmpty()) {
+        recipeManager.createRecipeLookup(RecipeTypes.CRAFTING).get().forEach(recipe -> {
+            IRecipeLayoutDrawable<RecipeHolder<CraftingRecipe>> layout = recipeManager
+                .createRecipeLayoutDrawable(category, recipe, focusGroup)
+                .orElse(null);
+            if (layout == null) {
+                return;
+            }
+
+            List<IngredientSlot> ingredients = new ArrayList<>();
+            for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
+                List<ItemStack> stacks = slot.getItemStacks().filter(stack -> !stack.isEmpty()).toList();
+                if (stacks.isEmpty()) {
                     continue;
                 }
 
-                int gridWidth;
-                int gridHeight;
-                if (entry.display() instanceof ShapedCraftingRecipeDisplay shaped) {
-                    gridWidth = shaped.width();
-                    gridHeight = shaped.height();
-                } else if (entry.display() instanceof ShapelessCraftingRecipeDisplay shapeless) {
-                    int ingredientCount = entry.craftingRequirements().orElse(List.of()).size();
-                    gridWidth = ingredientCount > 4 ? 3 : 2;
-                    gridHeight = ingredientCount > 4 ? 3 : 2;
-                } else {
-                    continue;
-                }
+                List<Item> choices = stacks.stream().map(ItemStack::getItem).distinct().toList();
+                int count = Math.max(1, stacks.get(0).getCount());
+                ingredients.add(new IngredientSlot(choices, count));
+            }
 
-                List<List<Item>> ingredients = new ArrayList<>();
-                boolean supported = true;
-                for (Ingredient ingredient : entry.craftingRequirements().orElse(List.of())) {
-                    if (ingredient.isCustom()) {
-                        supported = false;
-                        break;
-                    }
+            if (ingredients.isEmpty()) {
+                return;
+            }
 
-                    List<Item> choices = ingredient.items()
-                        .map(Holder::value)
-                        .distinct()
-                        .toList();
-                    if (choices.isEmpty()) {
-                        supported = false;
-                        break;
-                    }
-
-                    ingredients.add(choices);
-                }
-
-                if (!supported || ingredients.isEmpty()) {
-                    continue;
-                }
-
-                for (ItemStack result : resolveResult(entry.display().result())) {
-                    if (result.isEmpty() || result.getCount() <= 0) {
-                        continue;
-                    }
-
+            for (var outputSlot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT)) {
+                for (ItemStack output : outputSlot.getItemStacks().filter(stack -> !stack.isEmpty()).toList()) {
                     CraftingOption option = new CraftingOption(
-                        entry.id(),
-                        result.getItem(),
-                        result.getCount(),
-                        entry.display().result().toString(),
-                        List.copyOf(ingredients),
-                        gridWidth,
-                        gridHeight
+                        recipe.id().identifier().toString(),
+                        output.getItem(),
+                        Math.max(1, output.getCount()),
+                        List.copyOf(ingredients)
                     );
-                    recipes.computeIfAbsent(result.getItem(), ignored -> new ArrayList<>()).add(option);
+                    recipes.computeIfAbsent(output.getItem(), ignored -> new ArrayList<>()).add(option);
                 }
             }
-        }
+        });
 
         for (List<CraftingOption> options : recipes.values()) {
             options.sort(Comparator
-                .comparingInt((CraftingOption option) -> option.gridWidth() * option.gridHeight())
+                .comparingInt((CraftingOption option) -> option.ingredients().size())
                 .thenComparing(Comparator.comparingInt(CraftingOption::outputCount).reversed())
-                .thenComparingInt(option -> option.ingredients().size()));
+                .thenComparing(CraftingOption::recipeId));
         }
 
         return recipes;
     }
 
-    private static List<ItemStack> resolveResult(SlotDisplay display) {
-        if (display instanceof SlotDisplay.ItemSlotDisplay itemDisplay) {
-            return List.of(new ItemStack(itemDisplay.item().value()));
-        }
-
-        if (display instanceof SlotDisplay.ItemStackSlotDisplay stackDisplay) {
-            return List.of(stackDisplay.stack().create());
-        }
-
-        if (display instanceof SlotDisplay.Composite composite) {
-            List<ItemStack> results = new ArrayList<>();
-            for (SlotDisplay child : composite.contents()) {
-                results.addAll(resolveResult(child));
-            }
-            return results;
-        }
-
-        if (display instanceof SlotDisplay.WithRemainder withRemainder) {
-            return resolveResult(withRemainder.input());
-        }
-
-        return List.of();
-    }
-
-    private static boolean planItem(
-        Item item,
-        int quantity,
-        PlanningState state,
-        Map<Item, List<CraftingOption>> recipes,
-        Set<Item> path,
-        int depth
-    ) {
+    private static boolean planItem(Item item, int quantity, PlanningState state, Map<Item, List<CraftingOption>> recipes, Set<Item> path, int depth) {
         if (quantity <= 0) {
             return true;
         }
@@ -202,9 +166,9 @@ public final class SchematicMaterialPlanner {
             int crafts = (missing + option.outputCount() - 1) / option.outputCount();
             boolean ingredientsReady = true;
 
-            for (List<Item> choices : option.ingredients()) {
-                Item selected = chooseIngredient(choices, attempt, recipes, nextPath);
-                if (selected == null || !planItem(selected, crafts, attempt, recipes, nextPath, depth + 1)) {
+            for (IngredientSlot ingredient : option.ingredients()) {
+                Item selected = chooseIngredient(ingredient.choices(), attempt, recipes, nextPath);
+                if (selected == null || !planItem(selected, ingredient.count() * crafts, attempt, recipes, nextPath, depth + 1)) {
                     ingredientsReady = false;
                     break;
                 }
@@ -217,11 +181,9 @@ public final class SchematicMaterialPlanner {
             attempt.crafting.add(new CraftingStep(
                 option.recipeId(),
                 option.output(),
-                new ItemStack(option.output()).getHoverName().getString(),
+                option.output().getName().getString(),
                 crafts,
-                option.outputCount(),
-                option.gridWidth(),
-                option.gridHeight()
+                option.outputCount()
             ));
             attempt.inventory.merge(item, crafts * option.outputCount(), Integer::sum);
             int surplus = attempt.inventory.getOrDefault(item, 0) - missing;
@@ -261,29 +223,16 @@ public final class SchematicMaterialPlanner {
     public record RawMaterial(Item item, int quantity) {
     }
 
-    public record CraftingStep(
-        RecipeDisplayId recipeId,
-        Item output,
-        String name,
-        int crafts,
-        int outputCount,
-        int gridWidth,
-        int gridHeight
-    ) {
+    public record CraftingStep(String recipeId, Item output, String name, int crafts, int outputCount) {
     }
 
-    public record Plan(List<RawMaterial> gatherMaterials, List<CraftingStep> craftingSteps, Map<Item, Integer> unresolved) {
+    public record Plan(boolean jeiAvailable, List<RawMaterial> gatherMaterials, List<CraftingStep> craftingSteps, Map<Item, Integer> unresolved) {
     }
 
-    private record CraftingOption(
-        RecipeDisplayId recipeId,
-        Item output,
-        int outputCount,
-        String name,
-        List<List<Item>> ingredients,
-        int gridWidth,
-        int gridHeight
-    ) {
+    private record IngredientSlot(List<Item> choices, int count) {
+    }
+
+    private record CraftingOption(String recipeId, Item output, int outputCount, List<IngredientSlot> ingredients) {
     }
 
     private static final class PlanningState {
