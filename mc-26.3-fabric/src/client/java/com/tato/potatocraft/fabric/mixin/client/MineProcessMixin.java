@@ -10,6 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.List;
+import java.util.concurrent.ForkJoinPool;
+
 /**
  * Reduces repeated client-thread pruning in Baritone's mining process.
  * The existing path command remains active between refreshes.
@@ -17,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "baritone.process.MineProcess", remap = false)
 public abstract class MineProcessMixin {
     @Unique
-    private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
+    private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 10;
 
     @Unique
     private int potatoCraft$goalRefreshTicks;
@@ -33,6 +36,21 @@ public abstract class MineProcessMixin {
     private void potatoCraft$resetGoalCache(int quantity, BlockOptionalMetaLookup filter, CallbackInfo callback) {
         potatoCraft$goalRefreshTicks = 0;
         potatoCraft$cachedGoalCommand = null;
+    }
+
+    @Redirect(
+        method = "mine(ILbaritone/api/utils/BlockOptionalMetaLookup;)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lbaritone/process/MineProcess;rescan(Ljava/util/List;Lbaritone/pathing/movement/CalculationContext;)V",
+            remap = false
+        ),
+        remap = false
+    )
+    private void potatoCraft$scanInitialTargetsOffThread(@Coerce Object mineProcess, List<?> alreadyKnown, @Coerce Object context) {
+        ForkJoinPool.commonPool().execute(() ->
+            ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context)
+        );
     }
 
     @Redirect(
