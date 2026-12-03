@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.cache.IWaypoint;
+import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BetterBlockPos;
@@ -137,7 +138,7 @@ public final class BaritoneFeatureController {
 
     public static List<IWaypoint> getWaypoints() {
         try {
-            var world = primary().getWorldProvider().getCurrentWorld();
+            IWorldData world = primary().getWorldProvider().getCurrentWorld();
             if (world == null) {
                 return List.of();
             }
