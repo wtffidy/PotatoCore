@@ -687,7 +687,9 @@ public final class BaritoneFeatureController {
         if (!ClientConfig.builderAutoEatEnabled) {
             autoEatPauseRequested = minecraft.player.isUsingItem();
             autoEatWantsFood = false;
-            if (!autoEatPauseRequested) {
+            if (autoEatPauseRequested) {
+                ensureGatherSafetyProcess(baritone);
+            } else {
                 restoreEatingSelection(minecraft);
             }
             return;
