@@ -6,13 +6,16 @@ import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.schematic.format.ISchematicFormat;
 import baritone.utils.schematic.SchematicSystem;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
@@ -32,6 +35,8 @@ import java.util.stream.Stream;
 public final class BaritoneFeatureController {
     private static String status = "Idle";
     private static String activeFeature = "";
+    private static List<MaterialGatherTask> materialGatherTasks = List.of();
+    private static int materialGatherIndex;
 
     private BaritoneFeatureController() {
     }
@@ -188,6 +193,7 @@ public final class BaritoneFeatureController {
                     int required = entry.getValue();
                     return new MaterialRequirement(
                         new net.minecraft.world.item.ItemStack(entry.getKey()).getHoverName().getString(),
+                        entry.getKey(),
                         required,
                         available,
                         Math.max(0, required - available)
@@ -211,7 +217,75 @@ public final class BaritoneFeatureController {
         }
     }
 
-    public record MaterialRequirement(String name, int required, int available, int missing) {
+    public record MaterialRequirement(String name, Item item, int required, int available, int missing) {
+    }
+
+    private record MaterialGatherTask(String name, Block[] targets, int quantity) {
+    }
+
+    /** Mines missing materials that have a directly mineable block form. */
+    public static boolean startGatheringMissingMaterials(Minecraft minecraft, String schematicPath) {
+        if (!hasWorld(minecraft)) {
+            return false;
+        }
+
+        SchematicPreview preview = previewSchematic(minecraft, schematicPath);
+        if (!preview.valid()) {
+            status = preview.message();
+            return false;
+        }
+
+        List<MaterialGatherTask> tasks = preview.materials().stream()
+            .filter(material -> material.missing() > 0)
+            .map(material -> {
+                Block[] targets = BuiltInRegistries.BLOCK.stream()
+                    .filter(block -> block.asItem() == material.item())
+                    .filter(block -> !block.defaultBlockState().isAir())
+                    .toArray(Block[]::new);
+                return targets.length == 0
+                    ? null
+                    : new MaterialGatherTask(material.name(), targets, material.missing());
+            })
+            .filter(task -> task != null)
+            .toList();
+
+        if (tasks.isEmpty()) {
+            long unsupported = preview.materials().stream().filter(material -> material.missing() > 0).count();
+            status = unsupported == 0
+                ? "All schematic materials are already in your inventory"
+                : "No directly mineable block sources found for the missing materials";
+            return false;
+        }
+
+        stop();
+        materialGatherTasks = tasks;
+        materialGatherIndex = 0;
+        activeFeature = "Material gathering";
+        return startNextMaterialGatherTask(minecraft);
+    }
+
+    private static boolean startNextMaterialGatherTask(Minecraft minecraft) {
+        while (materialGatherIndex < materialGatherTasks.size()) {
+            MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+            try {
+                IBaritone baritone = primary();
+                baritone.getPathingBehavior().cancelEverything();
+                baritone.getMineProcess().mine(
+                    task.quantity(),
+                    new BlockOptionalMetaLookup(task.targets())
+                );
+                status = "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/" + materialGatherTasks.size() + ")";
+                return true;
+            } catch (RuntimeException exception) {
+                status = "Could not gather " + task.name() + ": " + message(exception);
+                materialGatherIndex++;
+            }
+        }
+
+        materialGatherTasks = List.of();
+        activeFeature = "";
+        status = "Gathering complete. Review the remaining material shortages.";
+        return false;
     }
 
     public record SchematicPreview(boolean valid, String message, int width, int height, int length, long totalBlocks, List<MaterialRequirement> materials) {
@@ -342,8 +416,19 @@ public final class BaritoneFeatureController {
 
         try {
             IBaritone baritone = primary();
+            if (activeFeature.equals("Material gathering")) {
+                if (baritone.getMineProcess().isActive()) {
+                    return;
+                }
+
+                materialGatherIndex++;
+                startNextMaterialGatherTask(Minecraft.getInstance());
+                return;
+            }
+
             boolean active = switch (activeFeature) {
                 case "Builder" -> baritone.getBuilderProcess().isActive();
+                case "Material gathering" -> baritone.getMineProcess().isActive();
                 case "Exploration" -> baritone.getExploreProcess().isActive();
                 case "Waypoint travel" -> baritone.getCustomGoalProcess().isActive();
                 case "Follow players", "Item pickup" -> baritone.getFollowProcess().isActive();
@@ -379,6 +464,8 @@ public final class BaritoneFeatureController {
         }
 
         activeFeature = "";
+        materialGatherTasks = List.of();
+        materialGatherIndex = 0;
         status = "Stopped";
     }
 
