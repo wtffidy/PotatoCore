@@ -54,16 +54,31 @@ public final class ThreatHandlingController {
             return;
         }
 
-        if (!ClientConfig.threatHandlingEnabled) {
-            disable(minecraft);
-            return;
-        }
-
         try {
             ensurePauseProcess();
-            applyPathingAvoidance();
-
             LocalPlayer player = minecraft.player;
+
+            // Baritone explicitly does not support boat pathing. Pause its temporary control
+            // process while mounted so the underlying mining/building task remains active.
+            if (player.isPassenger()) {
+                pauseProcess.setVehiclePaused(true);
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setActive(true);
+                retreating = false;
+                retreatGoalRefreshTicks = 0;
+                currentThreat = null;
+                restoreSelectedSlot(player);
+                status = "Paused while riding a vehicle";
+                return;
+            }
+
+            pauseProcess.setVehiclePaused(false);
+            if (!ClientConfig.threatHandlingEnabled) {
+                disable(minecraft);
+                return;
+            }
+
+            applyPathingAvoidance();
             currentThreat = findThreat(minecraft);
             if (retreatSuppressed && player.getHealth() + player.getAbsorptionAmount() > ClientConfig.threatRetreatHealth + RETREAT_HEALTH_BUFFER) {
                 retreatSuppressed = false;
@@ -170,6 +185,7 @@ public final class ThreatHandlingController {
     public static void reset() {
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
+            pauseProcess.setVehiclePaused(false);
             pauseProcess.setRetreatGoal(null);
         }
 
@@ -186,6 +202,7 @@ public final class ThreatHandlingController {
     private static void disable(Minecraft minecraft) {
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
+            pauseProcess.setVehiclePaused(false);
             pauseProcess.setRetreatGoal(null);
         }
 
@@ -357,6 +374,7 @@ public final class ThreatHandlingController {
 
     private static final class ThreatPauseProcess implements IBaritoneProcess {
         private volatile boolean active;
+        private volatile boolean vehiclePaused;
         private volatile BlockPos retreatGoal;
         private boolean goalIssued;
         private boolean retryRequested;
@@ -364,6 +382,10 @@ public final class ThreatHandlingController {
 
         private void setActive(boolean active) {
             this.active = active;
+        }
+
+        private void setVehiclePaused(boolean vehiclePaused) {
+            this.vehiclePaused = vehiclePaused;
         }
 
         private void setRetreatGoal(BlockPos retreatGoal) {
@@ -388,6 +410,10 @@ public final class ThreatHandlingController {
 
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            if (vehiclePaused) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
             BlockPos destination = retreatGoal;
             if (destination == null) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
