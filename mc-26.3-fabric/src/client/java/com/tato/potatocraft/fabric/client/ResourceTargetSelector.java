@@ -62,7 +62,13 @@ public final class ResourceTargetSelector {
             return resolveTag(value.substring(1));
         }
         if (value.startsWith("c:")) {
-            return resolveTag(value);
+            List<Block> matches = resolveTag(value);
+            if (!matches.isEmpty() || !value.equals("c:ores")) {
+                return matches;
+            }
+
+            // Common tags may not be synchronized by vanilla servers. Fall back to the vanilla ore tag.
+            return resolveTag("minecraft:ores");
         }
 
         if (value.contains(":")) {
