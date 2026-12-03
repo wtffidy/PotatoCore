@@ -51,6 +51,9 @@ The output JAR is in build/libs/.
 | R | Toggle automatic tool selection |
 | C (hold) | Zoom |
 | O | Open PotatoCraft settings |
+| Unbound by default | Start autonomous mining (configurable in Controls) |
+| Unbound by default | Start autonomous forestry (configurable in Controls) |
+| Unbound by default | Stop autonomous gathering (configurable in Controls) |
 
 ## Client-only
 
