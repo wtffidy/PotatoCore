@@ -41,6 +41,7 @@ public final class BaritoneSettingsGuard {
         settings.allowParkourAscend.value = false;
         settings.allowParkourPlace.value = false;
         settings.allowDiagonalDescend.value = false;
+        settings.allowOvershootDiagonalDescend.value = false;
         settings.allowWaterBucketFall.value = false;
         settings.strictLiquidCheck.value = true;
         settings.assumeWalkOnLava.value = false;
