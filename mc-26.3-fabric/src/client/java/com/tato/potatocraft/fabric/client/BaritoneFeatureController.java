@@ -6,15 +6,26 @@ import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.utils.schematic.SchematicSystem;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /** Coordinates Baritone features beyond gathering: building, exploration, and waypoints. */
 public final class BaritoneFeatureController {
@@ -82,6 +93,129 @@ public final class BaritoneFeatureController {
         }
     }
 
+
+    /** Returns the local schematic directory, creating it when necessary. */
+    public static Path getSchematicDirectory(Minecraft minecraft) {
+        Path directory = minecraft.gameDirectory.toPath().resolve("schematics");
+        try {
+            Files.createDirectories(directory);
+        } catch (IOException exception) {
+            status = "Could not create schematic folder: " + message(exception);
+        }
+        return directory;
+    }
+
+    /** Lists files whose extensions are registered by this Baritone build. */
+    public static List<Path> getAvailableSchematics(Minecraft minecraft) {
+        Path directory = getSchematicDirectory(minecraft);
+        List<String> extensions = SchematicSystem.INSTANCE.getFileExtensions().stream()
+            .map(value -> value.toLowerCase(Locale.ROOT))
+            .toList();
+
+        try (Stream<Path> files = Files.list(directory)) {
+            return files
+                .filter(Files::isRegularFile)
+                .filter(path -> {
+                    String fileName = path.getFileName().toString();
+                    int extensionIndex = fileName.lastIndexOf('.');
+                    return extensionIndex >= 0
+                        && extensions.contains(fileName.substring(extensionIndex + 1).toLowerCase(Locale.ROOT));
+                })
+                .sorted(Comparator.comparing(path -> path.getFileName().toString(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        } catch (IOException exception) {
+            status = "Could not read schematic folder: " + message(exception);
+            return List.of();
+        }
+    }
+
+    /** Parses a schematic and calculates its dimensions and inventory material requirements. */
+    public static SchematicPreview previewSchematic(Minecraft minecraft, String schematicPath) {
+        if (minecraft.player == null || schematicPath == null || schematicPath.isBlank()) {
+            return new SchematicPreview(false, "Select a schematic first", 0, 0, 0, 0, List.of());
+        }
+
+        try {
+            Path requestedPath = Path.of(schematicPath.trim());
+            Path resolvedPath = requestedPath.isAbsolute()
+                ? requestedPath.normalize()
+                : getSchematicDirectory(minecraft).resolve(requestedPath).normalize();
+            File schematicFile = resolvedPath.toFile();
+            if (!schematicFile.isFile()) {
+                return new SchematicPreview(false, "File not found", 0, 0, 0, 0, List.of());
+            }
+
+            var format = SchematicSystem.INSTANCE.getByFile(schematicFile).orElse(null);
+            if (format == null) {
+                return new SchematicPreview(false, "Unsupported schematic format", 0, 0, 0, 0, List.of());
+            }
+
+            baritone.api.schematic.IStaticSchematic schematic;
+            try (InputStream input = new FileInputStream(schematicFile)) {
+                schematic = format.parse(input);
+            }
+
+            long volume = (long) schematic.widthX() * schematic.heightY() * schematic.lengthZ();
+            if (volume > 1_000_000L) {
+                return new SchematicPreview(false, "Preview limited to 1,000,000 blocks; use a smaller schematic", schematic.widthX(), schematic.heightY(), schematic.lengthZ(), volume, List.of());
+            }
+
+            Map<Item, Integer> requiredItems = new HashMap<>();
+            int totalBlocks = 0;
+            for (int y = 0; y < schematic.heightY(); y++) {
+                for (int z = 0; z < schematic.lengthZ(); z++) {
+                    for (int x = 0; x < schematic.widthX(); x++) {
+                        BlockState state = schematic.getDirect(x, y, z);
+                        if (state == null || state.isAir()) {
+                            continue;
+                        }
+
+                        Item item = state.getBlock().asItem();
+                        if (item == null || item == net.minecraft.world.item.Items.AIR) {
+                            continue;
+                        }
+
+                        requiredItems.merge(item, 1, Integer::sum);
+                        totalBlocks++;
+                    }
+                }
+            }
+
+            List<MaterialRequirement> materials = requiredItems.entrySet().stream()
+                .map(entry -> {
+                    int available = minecraft.player.getInventory().countItem(entry.getKey());
+                    int required = entry.getValue();
+                    return new MaterialRequirement(
+                        new net.minecraft.world.item.ItemStack(entry.getKey()).getHoverName().getString(),
+                        required,
+                        available,
+                        Math.max(0, required - available)
+                    );
+                })
+                .sorted(Comparator.comparingInt(MaterialRequirement::missing).reversed()
+                    .thenComparing(Comparator.comparingInt(MaterialRequirement::required).reversed()))
+                .toList();
+
+            return new SchematicPreview(
+                true,
+                "Preview ready",
+                schematic.widthX(),
+                schematic.heightY(),
+                schematic.lengthZ(),
+                totalBlocks,
+                materials
+            );
+        } catch (IOException | RuntimeException exception) {
+            return new SchematicPreview(false, "Could not preview schematic: " + message(exception), 0, 0, 0, 0, List.of());
+        }
+    }
+
+    public record MaterialRequirement(String name, int required, int available, int missing) {
+    }
+
+    public record SchematicPreview(boolean valid, String message, int width, int height, int length, long totalBlocks, List<MaterialRequirement> materials) {
+    }
+
     /** Starts building a supported Baritone schematic at the player's current position. */
     public static boolean startBuilding(Minecraft minecraft, String schematicPath) {
         if (!hasWorld(minecraft)) {
@@ -97,7 +231,7 @@ public final class BaritoneFeatureController {
             Path requestedPath = Path.of(schematicPath.trim());
             Path resolvedPath = requestedPath.isAbsolute()
                 ? requestedPath.normalize()
-                : minecraft.gameDirectory.toPath().resolve("schematics").resolve(requestedPath).normalize();
+                : getSchematicDirectory(minecraft).resolve(requestedPath).normalize();
             File schematic = resolvedPath.toFile();
 
             if (!schematic.isFile()) {
