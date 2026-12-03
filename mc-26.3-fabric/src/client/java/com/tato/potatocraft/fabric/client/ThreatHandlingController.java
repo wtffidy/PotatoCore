@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.Settings;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
@@ -19,7 +20,6 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
-import java.util.List;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
@@ -73,6 +73,15 @@ public final class ThreatHandlingController {
                 && player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth) {
                 retreating = true;
                 retreatGoalRefreshTicks = 0;
+            }
+
+            if (retreating && currentThreat != null && player.distanceToSqr(currentThreat) >= 64.0D) {
+                retreating = false;
+                retreatSuppressed = true;
+                if (pauseProcess != null) {
+                    pauseProcess.setRetreatGoal(null);
+                }
+                restoreSelectedSlot(player);
             }
 
             if (retreating && currentThreat == null) {
@@ -193,7 +202,7 @@ public final class ThreatHandlingController {
             return;
         }
 
-        var settings = BaritoneAPI.getSettings();
+        Settings settings = BaritoneAPI.getSettings();
         if (!settingsCaptured) {
             originalAvoidance = settings.avoidance.value;
             originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
@@ -212,7 +221,7 @@ public final class ThreatHandlingController {
         }
 
         try {
-            var settings = BaritoneAPI.getSettings();
+            Settings settings = BaritoneAPI.getSettings();
             settings.avoidance.value = originalAvoidance;
             settings.mobAvoidanceCoefficient.value = originalMobAvoidanceCoefficient;
             settings.mobAvoidanceRadius.value = originalMobAvoidanceRadius;
