@@ -19,12 +19,14 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
 public final class DeathRecoveryController {
     private static final int RESPAWN_DELAY_TICKS = 20;
     private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 240;
+    private static final int DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS = 10;
     private static final int TELEPORT_TIMEOUT_TICKS = 160;
     private static final int PICKUP_SEARCH_RADIUS = 24;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
@@ -163,6 +165,10 @@ public final class DeathRecoveryController {
 
         int stoneSlot = findDeathStoneSlot(player);
         if (stoneSlot < 0) {
+            if (tickCounter < DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS) {
+                return;
+            }
+
             if (!deathStonePickupStarted) {
                 // Opolis Utilities drops the Death Stone at respawn when Keep Inventory is enabled.
                 // When Keep Inventory is disabled, it gives the Stone directly to the player.
@@ -295,8 +301,16 @@ public final class DeathRecoveryController {
     }
 
     private static boolean isDeathStone(ItemStack stack) {
-        return !stack.isEmpty()
-            && "opolisutilities:death_stone".equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        if (stack.isEmpty()) {
+            return false;
+        }
+
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
+        String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+        return itemId.endsWith(":death_stone")
+            || itemId.endsWith(":deathstone")
+            || displayName.equals("death stone")
+            || displayName.equals("deathstone");
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
