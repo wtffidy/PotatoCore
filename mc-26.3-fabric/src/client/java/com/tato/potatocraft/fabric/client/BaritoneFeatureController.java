@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.Settings;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
@@ -33,11 +34,20 @@ import java.util.stream.Stream;
 
 /** Coordinates Baritone features beyond gathering: building, exploration, and waypoints. */
 public final class BaritoneFeatureController {
+    private static final int MATERIAL_GATHER_SCAN_INTERVAL_TICKS = 40;
+    private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
     private static String status = "Idle";
     private static String activeFeature = "";
     private static List<MaterialGatherTask> materialGatherTasks = List.of();
     private static int materialGatherIndex;
     private static SchematicMaterialPlanner.Plan materialPlan;
+    private static boolean materialGatherSettingsCaptured;
+    private static boolean previousMaterialGatherAllowSprint;
+    private static boolean previousMaterialGatherAllowParkour;
+    private static boolean previousMaterialGatherExploreForBlocks;
+    private static boolean previousMaterialGatherScanDroppedItems;
+    private static int previousMaterialGatherScanInterval;
+    private static int previousMaterialGatherMaxLocations;
 
     private BaritoneFeatureController() {
     }
@@ -269,7 +279,6 @@ public final class BaritoneFeatureController {
         }
 
         stop();
-        materialPlan = SchematicMaterialPlanner.create(minecraft, targets);
         materialGatherTasks = tasks;
         materialGatherIndex = 0;
         activeFeature = "Material gathering";
@@ -288,6 +297,7 @@ public final class BaritoneFeatureController {
             try {
                 IBaritone baritone = primary();
                 baritone.getPathingBehavior().cancelEverything();
+                applyMaterialGatherSettings();
                 baritone.getMineProcess().mine(
                     task.quantity(),
                     new BlockOptionalMetaLookup(task.targets())
@@ -301,7 +311,9 @@ public final class BaritoneFeatureController {
         }
 
         materialGatherTasks = List.of();
+        materialGatherIndex = 0;
         activeFeature = "";
+        restoreMaterialGatherSettings();
         int craftingSteps = materialPlan == null ? 0 : materialPlan.craftingSteps().size();
         int unresolved = materialPlan == null ? 0 : materialPlan.unresolved().size();
         status = "Raw gathering finished. " + craftingSteps + " crafting steps remain; " + unresolved + " items need another source.";
@@ -467,6 +479,7 @@ public final class BaritoneFeatureController {
                 // Ignore cleanup failures while handling a Baritone task failure.
             }
             activeFeature = "";
+            restoreMaterialGatherSettings();
             status = "Baritone task stopped: " + message(exception);
         }
     }
@@ -486,7 +499,52 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
+        restoreMaterialGatherSettings();
         status = "Stopped";
+    }
+
+    private static void applyMaterialGatherSettings() {
+        Settings settings = BaritoneAPI.getSettings();
+
+        if (!materialGatherSettingsCaptured) {
+            previousMaterialGatherAllowSprint = settings.allowSprint.value;
+            previousMaterialGatherAllowParkour = settings.allowParkour.value;
+            previousMaterialGatherExploreForBlocks = settings.exploreForBlocks.value;
+            previousMaterialGatherScanDroppedItems = settings.mineScanDroppedItems.value;
+            previousMaterialGatherScanInterval = settings.mineGoalUpdateInterval.value;
+            previousMaterialGatherMaxLocations = settings.mineMaxOreLocationsCount.value;
+            materialGatherSettingsCaptured = true;
+        }
+
+        // Keep Builder gathering aligned with the throttled, careful mining settings.
+        settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
+        settings.allowParkour.value = false;
+        settings.exploreForBlocks.value = true;
+        settings.mineGoalUpdateInterval.value = MATERIAL_GATHER_SCAN_INTERVAL_TICKS;
+        settings.mineMaxOreLocationsCount.value = MATERIAL_GATHER_MAX_TARGET_LOCATIONS;
+
+        // MineProcess otherwise scans every rendered entity for matching drops on every client tick.
+        settings.mineScanDroppedItems.value = false;
+    }
+
+    private static void restoreMaterialGatherSettings() {
+        if (!materialGatherSettingsCaptured) {
+            return;
+        }
+
+        try {
+            Settings settings = BaritoneAPI.getSettings();
+            settings.allowSprint.value = previousMaterialGatherAllowSprint;
+            settings.allowParkour.value = previousMaterialGatherAllowParkour;
+            settings.exploreForBlocks.value = previousMaterialGatherExploreForBlocks;
+            settings.mineScanDroppedItems.value = previousMaterialGatherScanDroppedItems;
+            settings.mineGoalUpdateInterval.value = previousMaterialGatherScanInterval;
+            settings.mineMaxOreLocationsCount.value = previousMaterialGatherMaxLocations;
+        } catch (RuntimeException ignored) {
+            // Baritone settings may be unavailable during world shutdown.
+        }
+
+        materialGatherSettingsCaptured = false;
     }
 
     private static IBaritone primary() {
