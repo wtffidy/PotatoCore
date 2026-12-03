@@ -100,7 +100,7 @@ public final class ClientRuntime {
 
         ThreatHandlingController.tick(minecraft);
         AutonomousGatheringController.tick();
-        BaritoneFeatureController.tick();
+        BaritoneFeatureController.tick(minecraft);
         ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
