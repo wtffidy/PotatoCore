@@ -225,6 +225,31 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Names: Diamond Ore, Oak Log | * means any supported log", left + 4, row + 262, COLOR_MUTED);
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 288, COLOR_TEXT);
             }
+            case FARMING -> {
+                this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
+                this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
+                this.addToggle("Auto-refill planting items from inventory", ClientConfig.farmAutoRefillEnabled, () -> ClientConfig.farmAutoRefillEnabled = !ClientConfig.farmAutoRefillEnabled, row + 68);
+                this.addAdjuster(
+                    "Farm search radius",
+                    ClientConfig.farmRange + " blocks",
+                    () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange - 8, 8, 256),
+                    () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange + 8, 8, 256),
+                    row + 110
+                );
+                this.addLabel("Harvests mature vanilla crops and collects their drops.", left + 4, row + 154, COLOR_MUTED);
+                this.addLabel("Offhand planting is used when the hotbar has no valid plant item.", left + 4, row + 172, COLOR_MUTED);
+                this.addLabel("Auto-refill lets Baritone pull planting items from the main inventory.", left + 4, row + 190, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal("Start crop farming"), button -> {
+                    AutonomousGatheringController.startCropFarming(this.minecraft);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 222, 140, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
+                    AutonomousGatheringController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 152, row + 222, 124, 22).build());
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 260, COLOR_TEXT);
+            }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
                 this.addAdjuster(
@@ -355,6 +380,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 64;
             }
+            case FARMING -> {
+                ClientConfig.farmRange = 32;
+                ClientConfig.farmReplantCrops = true;
+                ClientConfig.farmReplantNetherWart = false;
+                ClientConfig.farmAutoRefillEnabled = true;
+            }
             case ZOOM -> {
                 ClientConfig.zoomEnabled = true;
                 ClientConfig.zoomMultiplier = 0.25f;
@@ -427,7 +458,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         MOVEMENT("Movement"),
         HUD("HUD"),
         ZOOM("Zoom"),
-        GATHERING("Gather");
+        GATHERING("Gather"),
+        FARMING("Farming");
 
         private final String label;
 
