@@ -20,6 +20,7 @@ public final class ClientRuntime {
             MovementController.reset();
             ZoomController.reset();
             AutonomousGatheringController.stop();
+            BaritoneFeatureController.stop();
             return;
         }
 
@@ -44,6 +45,7 @@ public final class ClientRuntime {
             MacroEngine.stop();
             MovementController.reset();
             AutonomousGatheringController.stop();
+            BaritoneFeatureController.stop();
         }
 
         if (ClientKeyMappings.isBound(ClientKeyMappings.START_MINING)
