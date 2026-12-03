@@ -478,6 +478,25 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
                 this.addLabel("Auto-defense attacks mobs targeting you or recently hit by you.", left + 4, row + 294, COLOR_MUTED);
                 this.addLabel("Path avoidance is capped at 6 blocks; passive mobs may also be avoided.", left + 4, row + 312, COLOR_MUTED);
+                this.addToggle(
+                    "Automatic respawn",
+                    ClientConfig.autoRespawnEnabled,
+                    () -> ClientConfig.autoRespawnEnabled = !ClientConfig.autoRespawnEnabled,
+                    row + 340
+                );
+                this.addToggle(
+                    "Use Death Stone to return",
+                    ClientConfig.deathStoneRecoveryEnabled,
+                    () -> ClientConfig.deathStoneRecoveryEnabled = !ClientConfig.deathStoneRecoveryEnabled,
+                    row + 374
+                );
+                this.addToggle(
+                    "Collect death drops when Keep Inventory is OFF",
+                    ClientConfig.deathItemPickupEnabled,
+                    () -> ClientConfig.deathItemPickupEnabled = !ClientConfig.deathItemPickupEnabled,
+                    row + 408
+                );
+                this.addLabel("RECOVERY  " + DeathRecoveryController.getStatus(), left + 4, row + 438, COLOR_TEXT);
             }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
@@ -644,6 +663,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.threatEmergencyRetreatEnabled = true;
                 ClientConfig.threatDetectionRadius = 12;
                 ClientConfig.threatRetreatHealth = 12.0f;
+                ClientConfig.autoRespawnEnabled = true;
+                ClientConfig.deathStoneRecoveryEnabled = true;
+                ClientConfig.deathItemPickupEnabled = true;
             }
         }
 
