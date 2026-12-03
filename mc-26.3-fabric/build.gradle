@@ -54,7 +54,6 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     implementation files(baritoneJar)
-    include files(baritoneJar)
     compileOnly "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7"
 }
 
@@ -93,5 +92,11 @@ jar {
     }
     from("THIRD_PARTY_NOTICES.md") {
         into("META-INF")
+    }
+    from("LICENSE-BARITONE") {
+        into("META-INF")
+    }
+    from(baritoneJar) {
+        into("META-INF/jars")
     }
 }
