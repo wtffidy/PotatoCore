@@ -21,12 +21,19 @@ public final class ClientKeyMappings {
     public static final KeyMapping TOGGLE_AUTO_TOOL = register("toggle_auto_tool", InputConstants.KEY_R);
     public static final KeyMapping ZOOM = register("zoom", InputConstants.KEY_C);
     public static final KeyMapping OPEN_SETTINGS = register("open_settings", InputConstants.KEY_O);
+    public static final KeyMapping START_MINING = register("start_mining", InputConstants.UNKNOWN.getValue());
+    public static final KeyMapping START_FORESTRY = register("start_forestry", InputConstants.UNKNOWN.getValue());
+    public static final KeyMapping STOP_GATHERING = register("stop_gathering", InputConstants.UNKNOWN.getValue());
 
     private ClientKeyMappings() {
     }
 
     public static void register() {
         // Static field initialization registers all mappings through the Fabric API helper.
+    }
+
+    public static boolean isBound(KeyMapping mapping) {
+        return !mapping.getKey().equals(InputConstants.UNKNOWN);
     }
 
     private static KeyMapping register(String name, int keyCode) {
