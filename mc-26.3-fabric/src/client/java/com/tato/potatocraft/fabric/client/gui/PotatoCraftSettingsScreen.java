@@ -445,7 +445,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 102
                 );
                 this.addAdjuster(
-                    "Hostile detection radius",
+                    "Threat scan radius",
                     ClientConfig.threatDetectionRadius + " blocks",
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius - 2, 4, 32),
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
@@ -461,7 +461,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
                 this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
                 this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
-                this.addLabel("Only mobs targeting you or recently hit by you are attacked.", left + 4, row + 294, COLOR_MUTED);
+                this.addLabel("Auto-defense attacks mobs targeting you or recently hit by you.", left + 4, row + 294, COLOR_MUTED);
+                this.addLabel("Path avoidance is capped at 6 blocks; passive mobs may also be avoided.", left + 4, row + 312, COLOR_MUTED);
             }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
