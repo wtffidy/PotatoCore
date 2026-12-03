@@ -11,6 +11,9 @@ base {
 
 loom {
     splitEnvironmentSourceSets()
+    mixin {
+        defaultRefmapName = "potatocraft.refmap.json"
+    }
 
     mods {
         "potatocraft" {
@@ -21,6 +24,7 @@ loom {
 }
 
 repositories {
+    maven { url = "https://maven.fabricmc.net/" }
     mavenCentral()
 }
 
@@ -28,6 +32,8 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7"
+    annotationProcessor "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7"
 }
 
 def modVersion = project.version.toString()

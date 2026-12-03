@@ -17,6 +17,9 @@ public final class ClientConfig {
     public static int durabilityWarningPercent = 15;
     public static boolean loopMacro = true;
     public static String macroSequence = "ATTACK:150,WAIT:350,USE:150,WAIT:500";
+    public static boolean autoToolSwitchEnabled = true;
+    public static boolean zoomEnabled = true;
+    public static float zoomMultiplier = 0.25f;
 
     private ClientConfig() {
     }
@@ -38,6 +41,9 @@ public final class ClientConfig {
             durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
             loopMacro = Boolean.parseBoolean(properties.getProperty("loopMacro", Boolean.toString(loopMacro)));
             macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
+            autoToolSwitchEnabled = Boolean.parseBoolean(properties.getProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled)));
+            zoomEnabled = Boolean.parseBoolean(properties.getProperty("zoomEnabled", Boolean.toString(zoomEnabled)));
+            zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -58,6 +64,9 @@ public final class ClientConfig {
         properties.setProperty("durabilityWarningPercent", Integer.toString(clamp(durabilityWarningPercent, 1, 100)));
         properties.setProperty("loopMacro", Boolean.toString(loopMacro));
         properties.setProperty("macroSequence", macroSequence);
+        properties.setProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled));
+        properties.setProperty("zoomEnabled", Boolean.toString(zoomEnabled));
+        properties.setProperty("zoomMultiplier", Float.toString(clamp(zoomMultiplier, 0.05f, 1.0f)));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -77,7 +86,20 @@ public final class ClientConfig {
         }
     }
 
+    private static float parseFloat(Properties properties, String key, float fallback) {
+        try {
+            float value = Float.parseFloat(properties.getProperty(key, Float.toString(fallback)).trim());
+            return Float.isFinite(value) ? value : fallback;
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
+    }
+
     private static int clamp(int value, int minimum, int maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
+    }
+
+    private static float clamp(float value, float minimum, float maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }
 }

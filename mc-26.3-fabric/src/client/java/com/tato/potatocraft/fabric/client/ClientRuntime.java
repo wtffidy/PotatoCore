@@ -13,6 +13,7 @@ public final class ClientRuntime {
             ClickAutomation.stopAll();
             MacroEngine.stop();
             MovementController.reset();
+            ZoomController.reset();
             return;
         }
 
@@ -51,6 +52,11 @@ public final class ClientRuntime {
             ClientConfig.save();
         }
 
+        if (ClientKeyMappings.TOGGLE_AUTO_TOOL.consumeClick()) {
+            ClientConfig.autoToolSwitchEnabled = !ClientConfig.autoToolSwitchEnabled;
+            ClientConfig.save();
+        }
+
         if (ClientKeyMappings.COPY_COORDINATES.consumeClick()) {
             String coordinates = String.format(
                 Locale.ROOT,
@@ -61,6 +67,8 @@ public final class ClientRuntime {
             );
             minecraft.keyboardHandler.setClipboard(coordinates);
         }
+
+        ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
         ClickAutomation.tick(minecraft, now);

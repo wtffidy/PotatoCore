@@ -18,6 +18,8 @@ public final class ClientKeyMappings {
     public static final KeyMapping TOGGLE_SNEAK = register("toggle_sneak", InputConstants.KEY_B);
     public static final KeyMapping TOGGLE_HUD = register("toggle_hud", InputConstants.KEY_HOME);
     public static final KeyMapping COPY_COORDINATES = register("copy_coordinates", InputConstants.KEY_K);
+    public static final KeyMapping TOGGLE_AUTO_TOOL = register("toggle_auto_tool", InputConstants.KEY_R);
+    public static final KeyMapping ZOOM = register("zoom", InputConstants.KEY_C);
 
     private ClientKeyMappings() {
     }

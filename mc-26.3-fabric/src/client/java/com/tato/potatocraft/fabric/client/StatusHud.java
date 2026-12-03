@@ -3,10 +3,8 @@ package com.tato.potatocraft.fabric.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 
 import java.util.Locale;
 
@@ -24,7 +22,7 @@ public final class StatusHud {
             return;
         }
 
-        var player = minecraft.player;
+        LocalPlayer player = minecraft.player;
         String firstLine = String.format(
             Locale.ROOT,
             "PotatoCraft Fabric  |  XYZ %d %d %d  |  %s",
@@ -37,7 +35,9 @@ public final class StatusHud {
             + "  RMB " + state(ClickAutomation.isRightEnabled())
             + "  Macro " + state(MacroEngine.isRunning())
             + "  Sprint " + state(MovementController.isSprintEnabled())
-            + "  Sneak " + state(MovementController.isSneakEnabled());
+            + "  Sneak " + state(MovementController.isSneakEnabled())
+            + "  Tools " + state(ClientConfig.autoToolSwitchEnabled)
+            + "  Zoom " + state(ZoomController.isZoomed());
 
         graphics.text(minecraft.font, firstLine, 8, 8, 0xFFFFFFFF, true);
         graphics.text(minecraft.font, secondLine, 8, 20, 0xFFFFFFFF, true);

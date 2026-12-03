@@ -4,18 +4,18 @@ Client-side macro and quality-of-life edition for:
 
 - Minecraft 26.3
 - Fabric Loader 0.20.1
-- Fabric API 0.167.0+26.3
+- Fabric API 0.167.0+26.3 or newer
 - Java 25
 - Fabric Loom 1.19-SNAPSHOT
 - Gradle 9.8.2
 
-This is a separate Fabric project. It does not share Forge classes, metadata, or Gradle dependencies with `../mc-26.3`.
+This is a separate Fabric project. It does not share Forge classes, metadata, or Gradle dependencies with ../mc-26.3.
 
 ## Build
 
-Run `build.bat` on Windows. It locates or downloads Eclipse Temurin JDK 25, downloads Gradle 9.8.2 if needed, and builds the mod.
+Run build.bat on Windows. It locates or downloads Eclipse Temurin JDK 25, downloads Gradle 9.8.2 if needed, updates the local main branch from origin when the working tree is clean, and builds the mod.
 
-The output JAR is in `build/libs/`.
+The output JAR is in build/libs/.
 
 ## Current client features
 
@@ -23,19 +23,47 @@ The output JAR is in `build/libs/`.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
 - Macro looping and emergency stop.
 - Toggle sprint and sneak.
-- Coordinates, direction, automation status, macro status, and durability warning HUD.
+- Automatic hotbar tool selection when starting to mine a block. The selector compares mining speed and prioritizes tools that are correct for drops.
+- Smooth hold-to-zoom using the C key. Zoom is applied to the rendered FOV without changing the saved Minecraft FOV setting.
+- Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
+- Low durability warning for the held item.
 - Copy coordinates to clipboard.
 - User-configurable Minecraft controls.
 
+## Default keybinds
+
+| Key | Action |
+| --- | --- |
+| F6 | Toggle left-click automation |
+| F7 | Toggle right-click automation |
+| F8 | Start/stop macro |
+| Pause | Emergency stop |
+| V | Toggle sprint |
+| B | Toggle sneak |
+| Home | Toggle HUD |
+| K | Copy coordinates |
+| R | Toggle automatic tool selection |
+| C (hold) | Zoom |
+
 ## Client-only
 
-The Fabric mod metadata uses the client environment and a client initializer only. There are no blocks, items, entities, recipes, world generation, or server entrypoints. It uses normal client input APIs; it does not bypass server plugin restrictions or server-side validation.
+The Fabric mod metadata uses the client environment and a client initializer only. There are no blocks, items, entities, recipes, world generation, or server entrypoints. It uses normal client input APIs; it does not bypass server plugin restrictions or server-side validation. No AutoSwitch or Ok Zoomer dependency is required.
+
+Automatic tool selection currently focuses on mining blocks from the hotbar. It does not reproduce AutoSwitch's full rule-expression system for custom entity, interaction, enchantment, or potion selectors. The chosen tool remains selected after the block-breaking action.
 
 ## Configuration
 
-After first launch, edit `config/potatocraft-fabric-client.properties`.
+After first launch, edit config/potatocraft-fabric-client.properties.
 
-Macro entries are comma-separated `ACTION:MILLISECONDS` values. For example:
+New options:
+
+- autoToolSwitchEnabled=true
+- zoomEnabled=true
+- zoomMultiplier=0.25
+
+Set zoomMultiplier between 0.05 (strong zoom) and 1.0 (no zoom).
+
+Macro entries are comma-separated ACTION:MILLISECONDS values. For example:
 
     macroSequence=FORWARD:1200,ATTACK:100,WAIT:500,USE:150
 
