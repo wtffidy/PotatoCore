@@ -428,7 +428,7 @@ public final class DeathRecoveryController {
 
         @Override
         public double priority() {
-            return 110.0D;
+            return 95.0D;
         }
 
         @Override
