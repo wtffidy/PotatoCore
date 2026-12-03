@@ -12,8 +12,6 @@ import java.util.List;
 
 /** Runs autonomous mining, forestry, and crop farming through Baritone. */
 public final class AutonomousGatheringController {
-    private static final int MINING_SCAN_INTERVAL_TICKS = 40;
-    private static final int MINING_MAX_TARGET_LOCATIONS = 64;
     private enum ActiveProcess {
         NONE,
         MINE,
@@ -76,6 +74,7 @@ public final class AutonomousGatheringController {
             return true;
         } catch (RuntimeException exception) {
             restoreFarmSettings();
+            BaritoneSettingsGuard.restore();
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
             status = "Could not start crop farming: " + exception.getMessage();
@@ -117,7 +116,7 @@ public final class AutonomousGatheringController {
             running = true;
             return true;
         } catch (RuntimeException exception) {
-            restoreMiningSettings();
+            BaritoneSettingsGuard.restore();
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
             status = "Could not start " + taskName + ": " + exception.getMessage();
@@ -158,7 +157,7 @@ public final class AutonomousGatheringController {
                 activeTarget = "";
                 status = "Task finished";
                 restoreFarmSettings();
-                restoreMiningSettings();
+                BaritoneSettingsGuard.restore();
             }
         } catch (RuntimeException exception) {
             releaseBaritoneInputs();
@@ -167,7 +166,7 @@ public final class AutonomousGatheringController {
             activeTarget = "";
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
-            restoreMiningSettings();
+            BaritoneSettingsGuard.restore();
         }
     }
 
