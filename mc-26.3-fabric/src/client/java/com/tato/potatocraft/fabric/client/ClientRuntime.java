@@ -20,6 +20,7 @@ public final class ClientRuntime {
             MovementController.reset();
             ZoomController.reset();
             AutonomousGatheringController.stop();
+            ThreatHandlingController.reset();
             BaritoneFeatureController.stop();
             return;
         }
@@ -97,6 +98,7 @@ public final class ClientRuntime {
             minecraft.keyboardHandler.setClipboard(coordinates);
         }
 
+        ThreatHandlingController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick();
         ZoomController.tick(minecraft);
