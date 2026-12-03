@@ -98,6 +98,7 @@ public final class ClientRuntime {
         }
 
         AutonomousGatheringController.tick();
+        BaritoneFeatureController.tick();
         ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
