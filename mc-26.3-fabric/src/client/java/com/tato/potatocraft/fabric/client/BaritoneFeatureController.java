@@ -9,6 +9,7 @@ import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -39,6 +40,44 @@ public final class BaritoneFeatureController {
             return true;
         } catch (RuntimeException exception) {
             status = "Could not start exploration: " + message(exception);
+            return false;
+        }
+    }
+
+    /** Follows other visible players using Baritone's follow process. */
+    public static boolean startFollowingPlayers(Minecraft minecraft) {
+        if (!hasWorld(minecraft)) {
+            return false;
+        }
+
+        try {
+            IBaritone baritone = primary();
+            baritone.getPathingBehavior().cancelEverything();
+            baritone.getFollowProcess().follow(entity -> entity instanceof Player target && target != minecraft.player);
+            activeFeature = "Follow players";
+            status = "Following nearby players";
+            return true;
+        } catch (RuntimeException exception) {
+            status = "Could not start following: " + message(exception);
+            return false;
+        }
+    }
+
+    /** Collects nearby dropped item stacks through Baritone's pickup process. */
+    public static boolean startCollectingItems(Minecraft minecraft) {
+        if (!hasWorld(minecraft)) {
+            return false;
+        }
+
+        try {
+            IBaritone baritone = primary();
+            baritone.getPathingBehavior().cancelEverything();
+            baritone.getFollowProcess().pickup(stack -> true);
+            activeFeature = "Item pickup";
+            status = "Collecting nearby dropped items";
+            return true;
+        } catch (RuntimeException exception) {
+            status = "Could not start item pickup: " + message(exception);
             return false;
         }
     }
@@ -172,6 +211,7 @@ public final class BaritoneFeatureController {
                 case "Builder" -> baritone.getBuilderProcess().isActive();
                 case "Exploration" -> baritone.getExploreProcess().isActive();
                 case "Waypoint travel" -> baritone.getCustomGoalProcess().isActive();
+                case "Follow players", "Item pickup" -> baritone.getFollowProcess().isActive();
                 default -> false;
             };
 
@@ -190,6 +230,7 @@ public final class BaritoneFeatureController {
             IBaritone baritone = primary();
             baritone.getExploreProcess().onLostControl();
             baritone.getBuilderProcess().onLostControl();
+            baritone.getFollowProcess().cancel();
             baritone.getCustomGoalProcess().onLostControl();
             baritone.getPathingBehavior().cancelEverything();
         } catch (RuntimeException ignored) {
