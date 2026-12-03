@@ -19,6 +19,7 @@ public final class ClientRuntime {
             MacroEngine.stop();
             MovementController.reset();
             ZoomController.reset();
+            AutonomousGatheringController.stop();
             return;
         }
 
@@ -42,6 +43,7 @@ public final class ClientRuntime {
             ClickAutomation.stopAll();
             MacroEngine.stop();
             MovementController.reset();
+            AutonomousGatheringController.stop();
         }
 
         if (ClientKeyMappings.TOGGLE_SPRINT.consumeClick()) {
