@@ -622,10 +622,8 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
-        autoEatPauseRequested = false;
-        restoreEatingSelection(Minecraft.getInstance());
+        stopAutoEating(Minecraft.getInstance());
         AutoCraftController.stop();
-        BaritoneSettingsGuard.restore();
         BaritoneSettingsGuard.restore();
         status = "Stopped";
     }
@@ -645,6 +643,29 @@ public final class BaritoneFeatureController {
         }
 
         return false;
+    }
+
+    /** Keeps food and manual item use from being interrupted during any Baritone gathering task. */
+    public static void tickAutoEatingForGathering(Minecraft minecraft) {
+        try {
+            if (minecraft.player == null || minecraft.level == null) {
+                autoEatPauseRequested = false;
+                restoreEatingSelection(minecraft);
+                return;
+            }
+
+            updateAutoEating(minecraft, primary());
+        } catch (RuntimeException exception) {
+            autoEatPauseRequested = false;
+            restoreEatingSelection(minecraft);
+            status = "Auto-eat error: " + message(exception);
+        }
+    }
+
+    /** Releases the temporary auto-eat pause when another gathering controller stops. */
+    public static void stopAutoEating(Minecraft minecraft) {
+        autoEatPauseRequested = false;
+        restoreEatingSelection(minecraft);
     }
 
     private static void updateAutoEating(Minecraft minecraft, IBaritone baritone) {
@@ -667,6 +688,12 @@ public final class BaritoneFeatureController {
         }
 
         LocalPlayer player = minecraft.player;
+        if (player.isUsingItem()) {
+            ensureGatherSafetyProcess(baritone);
+            autoEatPauseRequested = true;
+            return;
+        }
+
         if (player.getFoodData().getFoodLevel() <= AUTO_EAT_START_HUNGER
             && player.canEat(false)
             && autoEatRetryTicks == 0) {
@@ -770,7 +797,6 @@ public final class BaritoneFeatureController {
         if (swappedFoodInventorySlot >= 0) {
             if (swappedFoodHotbarSlot < 0
                 || minecraft.gameMode == null
-                || minecraft.gui.screen() != null
                 || player.containerMenu != player.inventoryMenu) {
                 return;
             }
