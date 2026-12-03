@@ -57,6 +57,7 @@ public final class BaritoneFeatureController {
     private static int swappedFoodInventorySlot = -1;
     private static int swappedFoodHotbarSlot = -1;
     private static boolean autoEatPauseRequested;
+    private static boolean autoEatWantsFood;
     private static boolean eatingItemStarted;
     private static final int AUTO_EAT_START_HUNGER = 14;
     private static final int AUTO_EAT_STOP_HUNGER = 18;
@@ -254,7 +255,7 @@ public final class BaritoneFeatureController {
     public record MaterialRequirement(String name, Item item, int required, int available, int missing) {
     }
 
-    private record MaterialGatherTask(String name, Block[] targets, int quantity) {
+    private record MaterialGatherTask(String name, Item item, Block[] targets, int quantity) {
     }
 
     /** Plans schematic ingredients through JEI, then mines directly obtainable raw block materials. */
@@ -287,7 +288,7 @@ public final class BaritoneFeatureController {
                     .toArray(Block[]::new);
                 return blocks.length == 0
                     ? null
-                    : new MaterialGatherTask(new net.minecraft.world.item.ItemStack(material.item()).getHoverName().getString(), blocks, material.quantity());
+                    : new MaterialGatherTask(new net.minecraft.world.item.ItemStack(material.item()).getHoverName().getString(), material.item(), blocks, material.quantity());
             })
             .filter(task -> task != null)
             .toList();
@@ -540,8 +541,11 @@ public final class BaritoneFeatureController {
                 }
 
                 updateAutoEating(minecraft, baritone);
+                Item gatherItem = materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()
+                    ? materialGatherTasks.get(materialGatherIndex).item()
+                    : null;
                 if (minecraft.player == null
-                    || (!hasInventorySpace(minecraft) && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
+                    || (gatherItem != null && !hasInventorySpace(minecraft, gatherItem) && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
                     baritone.getMineProcess().cancel();
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
@@ -630,8 +634,8 @@ public final class BaritoneFeatureController {
         status = "Stopped";
     }
 
-    private static boolean hasInventorySpace(Minecraft minecraft) {
-        if (minecraft.player == null) {
+    private static boolean hasInventorySpace(Minecraft minecraft, Item targetItem) {
+        if (minecraft.player == null || targetItem == null) {
             return false;
         }
 
@@ -639,7 +643,7 @@ public final class BaritoneFeatureController {
         int inventorySlots = Math.min(36, inventory.getContainerSize());
         for (int slot = 0; slot < inventorySlots; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || stack.getCount() < stack.getMaxStackSize()) {
+            if (stack.isEmpty() || (stack.getItem() == targetItem && stack.getCount() < stack.getMaxStackSize())) {
                 return true;
             }
         }
@@ -667,18 +671,22 @@ public final class BaritoneFeatureController {
     /** Releases the temporary auto-eat pause when another gathering controller stops. */
     public static void stopAutoEating(Minecraft minecraft) {
         autoEatPauseRequested = false;
+        autoEatWantsFood = false;
+        autoEatRetryTicks = 0;
         restoreEatingSelection(minecraft);
     }
 
     private static void updateAutoEating(Minecraft minecraft, IBaritone baritone) {
         if (minecraft.player == null) {
             autoEatPauseRequested = false;
+            autoEatWantsFood = false;
             restoreEatingSelection(minecraft);
             return;
         }
 
         if (!ClientConfig.builderAutoEatEnabled) {
             autoEatPauseRequested = minecraft.player.isUsingItem();
+            autoEatWantsFood = false;
             if (!autoEatPauseRequested) {
                 restoreEatingSelection(minecraft);
             }
@@ -700,8 +708,10 @@ public final class BaritoneFeatureController {
             && player.canEat(false)
             && autoEatRetryTicks == 0) {
             ensureGatherSafetyProcess(baritone);
+            autoEatWantsFood = true;
             autoEatPauseRequested = true;
         } else if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER) {
+            autoEatWantsFood = false;
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
         }
@@ -846,18 +856,26 @@ public final class BaritoneFeatureController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
+            if (!autoEatWantsFood) {
+                autoEatPauseRequested = false;
+                restoreEatingSelection(minecraft);
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
             if (eatingItemStarted) {
                 eatingItemStarted = false;
                 autoEatRetryTicks = Math.max(autoEatRetryTicks, 4);
             }
 
             if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER || !player.canEat(false)) {
+                autoEatWantsFood = false;
                 autoEatPauseRequested = false;
                 restoreEatingSelection(minecraft);
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
             if (isSafeToCancel && !eatingItemStarted && autoEatRetryTicks == 0 && !tryStartEating(minecraft, player)) {
+                autoEatWantsFood = false;
                 autoEatPauseRequested = false;
                 autoEatRetryTicks = AUTO_EAT_RETRY_TICKS;
                 restoreEatingSelection(minecraft);
