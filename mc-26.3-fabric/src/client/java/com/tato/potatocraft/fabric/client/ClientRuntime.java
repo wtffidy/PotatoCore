@@ -56,6 +56,11 @@ public final class ClientRuntime {
             AutonomousGatheringController.startForestry(minecraft);
         }
 
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_CROP_FARMING)
+            && ClientKeyMappings.START_CROP_FARMING.consumeClick()) {
+            AutonomousGatheringController.startCropFarming(minecraft);
+        }
+
         if (ClientKeyMappings.isBound(ClientKeyMappings.STOP_GATHERING)
             && ClientKeyMappings.STOP_GATHERING.consumeClick()) {
             AutonomousGatheringController.stop();
