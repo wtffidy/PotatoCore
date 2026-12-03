@@ -113,6 +113,7 @@ public final class DeathRecoveryController {
     public static void reset() {
         stopPickupProcess();
         restoreSelectedSlot(Minecraft.getInstance().player);
+        BaritoneSettingsGuard.restore();
         state = RecoveryState.IDLE;
         deathPosition = null;
         deathDimension = null;
@@ -145,6 +146,13 @@ public final class DeathRecoveryController {
         if (state != RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
             return;
         }
+
+        ClickAutomation.stopAll();
+        MacroEngine.stop();
+        MovementController.reset();
+        AutonomousGatheringController.stop();
+        BaritoneFeatureController.stop();
+        ThreatHandlingController.reset();
 
         deathPosition = minecraft.player.blockPosition();
         deathDimension = minecraft.level.dimension().toString();
@@ -260,6 +268,7 @@ public final class DeathRecoveryController {
     }
 
     private static void startPickupProcess(java.util.function.Predicate<ItemStack> filter, int radius) {
+        BaritoneSettingsGuard.applyNavigationProfile();
         IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (pickupProcess == null || pickupBaritone != baritone) {
             stopPickupProcess();
@@ -353,6 +362,7 @@ public final class DeathRecoveryController {
     private static void finish(String finalStatus) {
         stopPickupProcess();
         restoreSelectedSlot(Minecraft.getInstance().player);
+        BaritoneSettingsGuard.restore();
         state = RecoveryState.IDLE;
         tickCounter = 0;
         deathStonePickupStarted = false;
