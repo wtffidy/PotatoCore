@@ -74,6 +74,17 @@ public final class ThreatHandlingController {
             }
 
             pauseProcess.setVehiclePaused(false);
+            if (minecraft.gui.screen() != null) {
+                pauseProcess.setActive(false);
+                pauseProcess.setRetreatGoal(null);
+                restoreSelectedSlot(player);
+                if (!ClientConfig.threatHandlingEnabled) {
+                    restorePathingAvoidance();
+                }
+                status = "Paused while a screen is open";
+                return;
+            }
+
             if (!ClientConfig.threatHandlingEnabled) {
                 disable(minecraft);
                 return;
