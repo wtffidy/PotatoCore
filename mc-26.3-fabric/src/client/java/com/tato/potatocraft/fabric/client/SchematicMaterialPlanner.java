@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
@@ -117,13 +118,25 @@ public final class SchematicMaterialPlanner {
                 return;
             }
 
+            int gridWidth = 2;
+            int gridHeight = 2;
+            if (recipe.value() instanceof ShapedRecipe shapedRecipe) {
+                gridWidth = shapedRecipe.getWidth();
+                gridHeight = shapedRecipe.getHeight();
+            } else if (ingredients.size() > 4) {
+                gridWidth = 3;
+                gridHeight = (ingredients.size() + 2) / 3;
+            }
+
             for (var outputSlot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT)) {
                 for (ItemStack output : outputSlot.getItemStacks().filter(stack -> !stack.isEmpty()).toList()) {
                     CraftingOption option = new CraftingOption(
                         recipe.id().identifier().toString(),
                         output.getItem(),
                         Math.max(1, output.getCount()),
-                        List.copyOf(ingredients)
+                        List.copyOf(ingredients),
+                        gridWidth,
+                        gridHeight
                     );
                     recipes.computeIfAbsent(output.getItem(), ignored -> new ArrayList<>()).add(option);
                 }
@@ -166,12 +179,15 @@ public final class SchematicMaterialPlanner {
             int crafts = (missing + option.outputCount() - 1) / option.outputCount();
             boolean ingredientsReady = true;
 
+            List<PlannedIngredient> selectedIngredients = new ArrayList<>(option.ingredients().size());
             for (IngredientSlot ingredient : option.ingredients()) {
                 Item selected = chooseIngredient(ingredient.choices(), attempt, recipes, nextPath);
                 if (selected == null || !planItem(selected, ingredient.count() * crafts, attempt, recipes, nextPath, depth + 1)) {
                     ingredientsReady = false;
                     break;
                 }
+
+                selectedIngredients.add(new PlannedIngredient(selected, ingredient.count()));
             }
 
             if (!ingredientsReady) {
@@ -183,7 +199,10 @@ public final class SchematicMaterialPlanner {
                 option.output(),
                 new ItemStack(option.output()).getHoverName().getString(),
                 crafts,
-                option.outputCount()
+                option.outputCount(),
+                option.gridWidth(),
+                option.gridHeight(),
+                List.copyOf(selectedIngredients)
             ));
             attempt.inventory.merge(item, crafts * option.outputCount(), Integer::sum);
             int surplus = attempt.inventory.getOrDefault(item, 0) - missing;
@@ -223,7 +242,22 @@ public final class SchematicMaterialPlanner {
     public record RawMaterial(Item item, int quantity) {
     }
 
-    public record CraftingStep(String recipeId, Item output, String name, int crafts, int outputCount) {
+    public record PlannedIngredient(Item item, int count) {
+    }
+
+    public record CraftingStep(
+        String recipeId,
+        Item output,
+        String name,
+        int crafts,
+        int outputCount,
+        int gridWidth,
+        int gridHeight,
+        List<PlannedIngredient> ingredients
+    ) {
+        public boolean requiresCraftingTable() {
+            return gridWidth > 2 || gridHeight > 2;
+        }
     }
 
     public record Plan(boolean jeiAvailable, List<RawMaterial> gatherMaterials, List<CraftingStep> craftingSteps, Map<Item, Integer> unresolved) {
@@ -232,7 +266,14 @@ public final class SchematicMaterialPlanner {
     private record IngredientSlot(List<Item> choices, int count) {
     }
 
-    private record CraftingOption(String recipeId, Item output, int outputCount, List<IngredientSlot> ingredients) {
+    private record CraftingOption(
+        String recipeId,
+        Item output,
+        int outputCount,
+        List<IngredientSlot> ingredients,
+        int gridWidth,
+        int gridHeight
+    ) {
     }
 
     private static final class PlanningState {
