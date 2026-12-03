@@ -37,6 +37,7 @@ public final class BaritoneFeatureController {
     private static String activeFeature = "";
     private static List<MaterialGatherTask> materialGatherTasks = List.of();
     private static int materialGatherIndex;
+    private static SchematicMaterialPlanner.Plan materialPlan;
 
     private BaritoneFeatureController() {
     }
@@ -223,7 +224,7 @@ public final class BaritoneFeatureController {
     private record MaterialGatherTask(String name, Block[] targets, int quantity) {
     }
 
-    /** Mines missing materials that have a directly mineable block form. */
+    /** Plans schematic ingredients through JEI, then mines directly obtainable raw block materials. */
     public static boolean startGatheringMissingMaterials(Minecraft minecraft, String schematicPath) {
         if (!hasWorld(minecraft)) {
             return false;
@@ -235,33 +236,50 @@ public final class BaritoneFeatureController {
             return false;
         }
 
-        List<MaterialGatherTask> tasks = preview.materials().stream()
+        List<SchematicMaterialPlanner.Target> targets = preview.materials().stream()
             .filter(material -> material.missing() > 0)
+            .map(material -> new SchematicMaterialPlanner.Target(material.item(), material.missing()))
+            .toList();
+        materialPlan = SchematicMaterialPlanner.create(minecraft, targets);
+        if (!materialPlan.jeiAvailable()) {
+            status = "JEI recipe data is unavailable. Check that JEI is installed and loaded.";
+            return false;
+        }
+
+        List<MaterialGatherTask> tasks = materialPlan.gatherMaterials().stream()
             .map(material -> {
-                Block[] targets = BuiltInRegistries.BLOCK.stream()
+                Block[] blocks = BuiltInRegistries.BLOCK.stream()
                     .filter(block -> block.asItem() == material.item())
                     .filter(block -> !block.defaultBlockState().isAir())
                     .toArray(Block[]::new);
-                return targets.length == 0
+                return blocks.length == 0
                     ? null
-                    : new MaterialGatherTask(material.name(), targets, material.missing());
+                    : new MaterialGatherTask(material.item().getName().getString(), blocks, material.quantity());
             })
             .filter(task -> task != null)
             .toList();
 
         if (tasks.isEmpty()) {
-            long unsupported = preview.materials().stream().filter(material -> material.missing() > 0).count();
-            status = unsupported == 0
+            int craftingSteps = materialPlan.craftingSteps().size();
+            int unresolved = materialPlan.unresolved().size();
+            status = craftingSteps == 0 && unresolved == 0
                 ? "All schematic materials are already in your inventory"
-                : "No directly mineable block sources found for the missing materials";
+                : "JEI plan ready: " + craftingSteps + " crafting steps, " + unresolved + " unresolved items";
             return false;
         }
 
         stop();
+        materialPlan = SchematicMaterialPlanner.create(minecraft, targets);
         materialGatherTasks = tasks;
         materialGatherIndex = 0;
         activeFeature = "Material gathering";
+        status = "Preparing raw materials from the JEI recipe plan";
         return startNextMaterialGatherTask(minecraft);
+    }
+
+    /** Returns the most recent JEI material plan for display in the Builder tab. */
+    public static SchematicMaterialPlanner.Plan getMaterialPlan() {
+        return materialPlan;
     }
 
     private static boolean startNextMaterialGatherTask(Minecraft minecraft) {
@@ -284,7 +302,9 @@ public final class BaritoneFeatureController {
 
         materialGatherTasks = List.of();
         activeFeature = "";
-        status = "Gathering complete. Review the remaining material shortages.";
+        int craftingSteps = materialPlan == null ? 0 : materialPlan.craftingSteps().size();
+        int unresolved = materialPlan == null ? 0 : materialPlan.unresolved().size();
+        status = "Raw gathering finished. " + craftingSteps + " crafting steps remain; " + unresolved + " items need another source.";
         return false;
     }
 
