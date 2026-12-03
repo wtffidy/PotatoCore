@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
 import net.minecraft.client.DeltaTracker;
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -42,13 +43,24 @@ public final class StatusHud {
         graphics.text(minecraft.font, firstLine, 8, 8, 0xFFFFFFFF, true);
         graphics.text(minecraft.font, secondLine, 8, 20, 0xFFFFFFFF, true);
 
+        if (AutonomousGatheringController.isRunning()) {
+            graphics.text(
+                minecraft.font,
+                "Gathering: " + AutonomousGatheringController.getActiveTarget(),
+                8,
+                32,
+                0xFF73C9A5,
+                true
+            );
+        }
+
         ItemStack heldItem = player.getMainHandItem();
         if (ClientConfig.warnLowDurability && heldItem.isDamageableItem() && heldItem.getMaxDamage() > 0) {
             int remaining = heldItem.getMaxDamage() - heldItem.getDamageValue();
             int threshold = Math.max(1, heldItem.getMaxDamage() * ClientConfig.durabilityWarningPercent / 100);
             if (remaining <= threshold) {
                 String warning = "LOW DURABILITY: " + heldItem.getHoverName().getString() + " (" + remaining + " left)";
-                graphics.text(minecraft.font, warning, 8, 32, 0xFFFF5555, true);
+                graphics.text(minecraft.font, warning, 8, AutonomousGatheringController.isRunning() ? 44 : 32, 0xFFFF5555, true);
             }
         }
     }
