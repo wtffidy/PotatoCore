@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 public final class MovementController {
     private static boolean sprintEnabled;
     private static boolean sneakEnabled;
+    private static boolean macroSprint;
+    private static boolean macroSneak;
 
     private MovementController() {
     }
@@ -17,25 +19,35 @@ public final class MovementController {
         sneakEnabled = !sneakEnabled;
     }
 
+    public static void setMacroSprint(boolean enabled) {
+        macroSprint = enabled;
+    }
+
+    public static void setMacroSneak(boolean enabled) {
+        macroSneak = enabled;
+    }
+
     public static void tick(Minecraft minecraft) {
         if (minecraft.player == null) {
             return;
         }
 
-        minecraft.player.setSprinting(sprintEnabled || minecraft.options.keySprint.isDown());
-        minecraft.player.setShiftKeyDown(sneakEnabled || minecraft.options.keyShift.isDown());
+        minecraft.player.setSprinting(sprintEnabled || macroSprint || minecraft.options.keySprint.isDown());
+        minecraft.player.setShiftKeyDown(sneakEnabled || macroSneak || minecraft.options.keyShift.isDown());
     }
 
     public static void reset() {
         sprintEnabled = false;
         sneakEnabled = false;
+        macroSprint = false;
+        macroSneak = false;
     }
 
     public static boolean isSprintEnabled() {
-        return sprintEnabled;
+        return sprintEnabled || macroSprint;
     }
 
     public static boolean isSneakEnabled() {
-        return sneakEnabled;
+        return sneakEnabled || macroSneak;
     }
 }

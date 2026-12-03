@@ -15,6 +15,9 @@ public final class MacroEngine {
     private static List<MacroStep> steps = List.of();
     private static int currentStep;
     private static long nextStepAt;
+    private static long activeHoldUntil;
+    private static KeyMapping activeHoldKey;
+    private static String activeHoldAction;
     private static boolean running;
 
     private MacroEngine() {
@@ -26,6 +29,7 @@ public final class MacroEngine {
             return false;
         }
 
+        stop();
         steps = parsedSteps;
         currentStep = 0;
         nextStepAt = 0L;
@@ -34,33 +38,98 @@ public final class MacroEngine {
     }
 
     public static void tick(Minecraft minecraft, long now) {
-        if (!running || minecraft.player == null || minecraft.screen != null || minecraft.isPaused() || now < nextStepAt) {
+        if (!running) {
             return;
         }
 
-        MacroStep step = steps.get(currentStep);
-        execute(minecraft, step.action());
-        nextStepAt = now + step.delayMs();
-        currentStep++;
+        if (minecraft.player == null || minecraft.screen != null || minecraft.isPaused()) {
+            stop();
+            return;
+        }
+
+        if (activeHoldKey != null || activeHoldAction != null) {
+            if (now < activeHoldUntil) {
+                return;
+            }
+
+            releaseActiveHold();
+        }
+
+        if (now < nextStepAt) {
+            return;
+        }
 
         if (currentStep >= steps.size()) {
-            if (ClientConfig.loopMacro) {
-                currentStep = 0;
-            } else {
+            if (!ClientConfig.loopMacro) {
                 stop();
+                return;
             }
+
+            currentStep = 0;
         }
+
+        MacroStep step = steps.get(currentStep++);
+        startStep(minecraft, step, now);
     }
 
     public static void stop() {
+        releaseActiveHold();
         running = false;
         currentStep = 0;
         nextStepAt = 0L;
+        activeHoldUntil = 0L;
         steps = List.of();
     }
 
     public static boolean isRunning() {
         return running;
+    }
+
+    private static void startStep(Minecraft minecraft, MacroStep step, long now) {
+        KeyMapping holdKey = getHoldKey(minecraft, step.action());
+
+        if (holdKey != null) {
+            holdKey.setDown(true);
+            activeHoldKey = holdKey;
+            activeHoldUntil = now + step.durationMs();
+            nextStepAt = activeHoldUntil;
+            return;
+        }
+
+        if (step.action().equals("SPRINT")) {
+            MovementController.setMacroSprint(true);
+            activeHoldAction = "SPRINT";
+            activeHoldUntil = now + step.durationMs();
+            nextStepAt = activeHoldUntil;
+            return;
+        }
+
+        if (step.action().equals("SNEAK")) {
+            MovementController.setMacroSneak(true);
+            activeHoldAction = "SNEAK";
+            activeHoldUntil = now + step.durationMs();
+            nextStepAt = activeHoldUntil;
+            return;
+        }
+
+        executeTap(minecraft, step.action());
+        nextStepAt = now + step.durationMs();
+    }
+
+    private static void releaseActiveHold() {
+        if (activeHoldKey != null) {
+            activeHoldKey.setDown(false);
+            activeHoldKey = null;
+        }
+
+        if ("SPRINT".equals(activeHoldAction)) {
+            MovementController.setMacroSprint(false);
+        } else if ("SNEAK".equals(activeHoldAction)) {
+            MovementController.setMacroSneak(false);
+        }
+
+        activeHoldAction = null;
+        activeHoldUntil = 0L;
     }
 
     private static List<MacroStep> parse(String sequence) {
@@ -87,8 +156,8 @@ public final class MacroEngine {
             }
 
             try {
-                int delay = Integer.parseInt(parts[1].trim());
-                parsed.add(new MacroStep(action, Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, delay))));
+                int duration = Integer.parseInt(parts[1].trim());
+                parsed.add(new MacroStep(action, Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, duration))));
             } catch (NumberFormatException ignored) {
                 // Ignore malformed steps instead of breaking the rest of the macro.
             }
@@ -105,17 +174,21 @@ public final class MacroEngine {
         };
     }
 
-    private static void execute(Minecraft minecraft, String action) {
-        KeyMapping mapping = switch (action) {
-            case "ATTACK" -> minecraft.options.keyAttack;
-            case "USE" -> minecraft.options.keyUse;
+    private static KeyMapping getHoldKey(Minecraft minecraft, String action) {
+        return switch (action) {
             case "JUMP" -> minecraft.options.keyJump;
             case "FORWARD" -> minecraft.options.keyUp;
             case "BACK" -> minecraft.options.keyDown;
             case "LEFT" -> minecraft.options.keyLeft;
             case "RIGHT" -> minecraft.options.keyRight;
-            case "SPRINT" -> minecraft.options.keySprint;
-            case "SNEAK" -> minecraft.options.keyShift;
+            default -> null;
+        };
+    }
+
+    private static void executeTap(Minecraft minecraft, String action) {
+        KeyMapping mapping = switch (action) {
+            case "ATTACK" -> minecraft.options.keyAttack;
+            case "USE" -> minecraft.options.keyUse;
             case "DROP" -> minecraft.options.keyDrop;
             case "OFFHAND" -> minecraft.options.keySwapOffhand;
             default -> null;
@@ -126,6 +199,6 @@ public final class MacroEngine {
         }
     }
 
-    private record MacroStep(String action, int delayMs) {
+    private record MacroStep(String action, int durationMs) {
     }
 }

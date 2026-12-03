@@ -33,7 +33,7 @@ Client automation is not a way around server rules. Server plugins can still rej
 ## Current features
 
 - Independent left- and right-click automation with configurable intervals.
-- Editable action-sequence macros using vanilla attack, use, movement, jump, sneak, sprint, drop, and offhand key mappings.
+- Editable action-sequence macros with timed movement and jump holds, timed sprint and sneak, and attack, use, drop, and offhand taps.
 - Macro looping and a global emergency stop.
 - Toggle sprint and toggle sneak.
 - HUD with coordinates, facing direction, active automation state, macro state, and low-durability warnings.
@@ -50,7 +50,7 @@ Macro sequences use comma-separated ACTION:MILLISECONDS entries. Example:
 
     macroSequence=ATTACK:150,WAIT:350,USE:150,WAIT:500
 
-Supported actions are ATTACK, USE, JUMP, FORWARD, BACK, LEFT, RIGHT, SPRINT, SNEAK, DROP, OFFHAND, and WAIT. Delays are clamped to safe bounds. The emergency-stop key immediately disables click automation and stops a running macro.
+Supported actions are ATTACK, USE, JUMP, FORWARD, BACK, LEFT, RIGHT, SPRINT, SNEAK, DROP, OFFHAND, and WAIT. JUMP, movement, sprint, and sneak are held for the requested duration; ATTACK, USE, DROP, and OFFHAND are tapped, then wait for the requested duration. Delays are clamped to safe bounds. The emergency-stop key immediately disables click automation and stops a running macro.
 
 Key mappings are configurable in Minecraft's Controls menu under the PotatoCraft category.
 
