@@ -239,7 +239,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left + 136, row + 208, 124, 22).build());
                 this.addLabel("Tags: c:ores or minecraft:logs | IDs: minecraft:diamond_ore", left + 4, row + 244, COLOR_MUTED);
                 this.addLabel("Names: Diamond Ore, Oak Log | * means any supported log", left + 4, row + 262, COLOR_MUTED);
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 288, COLOR_TEXT);
+                this.addToggle(
+                    "Precision mining (walk instead of sprint)",
+                    ClientConfig.miningPrecisionMode,
+                    () -> ClientConfig.miningPrecisionMode = !ClientConfig.miningPrecisionMode,
+                    row + 292
+                );
+                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 322, COLOR_MUTED);
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 344, COLOR_TEXT);
             }
             case BUILDER -> {
                 this.addLabel("SCHEMATIC LIBRARY", left + 4, row, COLOR_ACCENT);
