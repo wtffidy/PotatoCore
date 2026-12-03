@@ -26,6 +26,10 @@ public final class AutonomousGatheringController {
     private static boolean previousAllowInventory;
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
+    private static boolean miningSettingsCaptured;
+    private static boolean previousAllowSprint;
+    private static boolean previousAllowParkour;
+    private static boolean previousExploreForBlocks;
 
     private AutonomousGatheringController() {
     }
@@ -103,8 +107,10 @@ public final class AutonomousGatheringController {
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            captureMiningSettings();
             BaritoneAPI.getSettings().exploreForBlocks.value = true;
             BaritoneAPI.getSettings().allowParkour.value = false;
+            BaritoneAPI.getSettings().allowSprint.value = !ClientConfig.miningPrecisionMode;
             baritone.getMineProcess().mine(
                 Math.max(0, quantity),
                 new BlockOptionalMetaLookup(targets.toArray(Block[]::new))
@@ -116,6 +122,7 @@ public final class AutonomousGatheringController {
             running = true;
             return true;
         } catch (RuntimeException exception) {
+            restoreMiningSettings();
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
             status = "Could not start " + taskName + ": " + exception.getMessage();
@@ -144,6 +151,7 @@ public final class AutonomousGatheringController {
                 activeTarget = "";
                 status = "Task finished";
                 restoreFarmSettings();
+                restoreMiningSettings();
             }
         } catch (RuntimeException exception) {
             releaseBaritoneInputs();
@@ -152,6 +160,7 @@ public final class AutonomousGatheringController {
             activeTarget = "";
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
+            restoreMiningSettings();
         }
     }
 
@@ -162,6 +171,7 @@ public final class AutonomousGatheringController {
         activeTarget = "";
         status = "Stopped";
         restoreFarmSettings();
+        restoreMiningSettings();
     }
 
     private static void releaseBaritoneInputs() {
@@ -170,6 +180,31 @@ public final class AutonomousGatheringController {
         } catch (RuntimeException ignored) {
             // Baritone may not be initialized yet, for example before entering a world.
         }
+    }
+
+    private static void captureMiningSettings() {
+        baritone.api.Settings settings = BaritoneAPI.getSettings();
+        previousAllowSprint = settings.allowSprint.value;
+        previousAllowParkour = settings.allowParkour.value;
+        previousExploreForBlocks = settings.exploreForBlocks.value;
+        miningSettingsCaptured = true;
+    }
+
+    private static void restoreMiningSettings() {
+        if (!miningSettingsCaptured) {
+            return;
+        }
+
+        try {
+            baritone.api.Settings settings = BaritoneAPI.getSettings();
+            settings.allowSprint.value = previousAllowSprint;
+            settings.allowParkour.value = previousAllowParkour;
+            settings.exploreForBlocks.value = previousExploreForBlocks;
+        } catch (RuntimeException ignored) {
+            // Baritone settings may be unavailable during client shutdown.
+        }
+
+        miningSettingsCaptured = false;
     }
 
     private static void restoreFarmSettings() {
