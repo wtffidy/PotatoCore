@@ -332,7 +332,7 @@ public final class ThreatHandlingController {
             return false;
         }
 
-        return registeredBaritone.getPathingBehavior().isPathing()
+        return registeredBaritone.getPathingBehavior().hasPath()
             || registeredBaritone.getPathingBehavior().getInProgress().isPresent();
     }
 
