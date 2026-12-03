@@ -31,6 +31,12 @@ public final class ClientConfig {
     public static String builderSchematicPath = "";
     public static String waypointName = "Home";
     public static String waypointTarget = "Home";
+    public static boolean threatHandlingEnabled = true;
+    public static boolean threatAvoidanceEnabled = true;
+    public static boolean threatAutoDefenseEnabled = true;
+    public static boolean threatEmergencyRetreatEnabled = true;
+    public static int threatDetectionRadius = 12;
+    public static float threatRetreatHealth = 12.0f;
 
     private ClientConfig() {
     }
@@ -66,6 +72,12 @@ public final class ClientConfig {
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
             waypointName = properties.getProperty("waypointName", waypointName).trim();
             waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
+            threatHandlingEnabled = Boolean.parseBoolean(properties.getProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled)));
+            threatAvoidanceEnabled = Boolean.parseBoolean(properties.getProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled)));
+            threatAutoDefenseEnabled = Boolean.parseBoolean(properties.getProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled)));
+            threatEmergencyRetreatEnabled = Boolean.parseBoolean(properties.getProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled)));
+            threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
+            threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -100,6 +112,12 @@ public final class ClientConfig {
         properties.setProperty("builderSchematicPath", builderSchematicPath);
         properties.setProperty("waypointName", waypointName);
         properties.setProperty("waypointTarget", waypointTarget);
+        properties.setProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled));
+        properties.setProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled));
+        properties.setProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled));
+        properties.setProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled));
+        properties.setProperty("threatDetectionRadius", Integer.toString(clamp(threatDetectionRadius, 4, 32)));
+        properties.setProperty("threatRetreatHealth", Float.toString(clamp(threatRetreatHealth, 2.0f, 36.0f)));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
