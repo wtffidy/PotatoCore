@@ -2,7 +2,9 @@
   "required": true,
   "package": "com.tato.potatocraft.fabric.mixin.client",
   "client": [
-    "CameraMixin"
+    "CameraMixin",
+    "MineProcessMixin",
+    "MineProcessInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
