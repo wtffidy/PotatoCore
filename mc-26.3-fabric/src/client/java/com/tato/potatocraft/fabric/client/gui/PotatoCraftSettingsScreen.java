@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client.gui;
 
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.MovementController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,6 +8,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +27,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private final List<ScreenLabel> labels = new ArrayList<>();
     private SettingsTab activeTab = SettingsTab.GENERAL;
     private EditBox macroSequenceEdit;
+    private EditBox miningSelectorEdit;
+    private EditBox forestrySelectorEdit;
     private int panelX;
     private int panelWidth;
     private int contentY;
@@ -38,6 +43,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.clearWidgets();
         this.labels.clear();
         this.macroSequenceEdit = null;
+        this.miningSelectorEdit = null;
+        this.forestrySelectorEdit = null;
 
         this.panelWidth = Math.min(640, this.width - 24);
         this.panelX = (this.width - this.panelWidth) / 2;
@@ -178,6 +185,46 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("The warning is shown for the item currently held in your main hand.", left + 4, row + 120, COLOR_MUTED);
                 this.addLabel("The HUD includes coordinates, direction and automation states.", left + 4, row + 138, COLOR_MUTED);
             }
+            case GATHERING -> {
+                this.addLabel("MINING TARGET", left + 4, row, COLOR_ACCENT);
+                this.miningSelectorEdit = new EditBox(this.font, left, row + 20, this.panelWidth - 176, 22, Component.literal("Mining selector"));
+                this.miningSelectorEdit.setMaxLength(128);
+                this.miningSelectorEdit.setValue(ClientConfig.miningSelector);
+                this.miningSelectorEdit.setResponder(value -> ClientConfig.miningSelector = value);
+                this.addRenderableWidget(this.miningSelectorEdit);
+                this.addAdjuster("Mining quantity (0 = unlimited)", Integer.toString(ClientConfig.miningQuantity),
+                    () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity - 16, 0, 100000),
+                    () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity + 16, 0, 100000), row + 54);
+                this.addRenderableWidget(Button.builder(Component.literal("Start mining"), button -> {
+                    this.saveGatheringSelectors();
+                    AutonomousGatheringController.startMining(this.minecraft);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 84, 124, 22).build());
+
+                this.addLabel("FORESTRY TARGET", left + 4, row + 124, COLOR_ACCENT);
+                this.forestrySelectorEdit = new EditBox(this.font, left, row + 144, this.panelWidth - 176, 22, Component.literal("Forestry selector"));
+                this.forestrySelectorEdit.setMaxLength(128);
+                this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
+                this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
+                this.addRenderableWidget(this.forestrySelectorEdit);
+                this.addAdjuster("Log quantity (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
+                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity - 16, 0, 100000),
+                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 178);
+                this.addRenderableWidget(Button.builder(Component.literal("Start forestry"), button -> {
+                    this.saveGatheringSelectors();
+                    AutonomousGatheringController.startForestry(this.minecraft);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 208, 124, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
+                    AutonomousGatheringController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 136, row + 208, 124, 22).build());
+                this.addLabel("Tags: c:ores or minecraft:logs | IDs: minecraft:diamond_ore", left + 4, row + 244, COLOR_MUTED);
+                this.addLabel("Names: Diamond Ore, Oak Log | * means any supported log", left + 4, row + 262, COLOR_MUTED);
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 288, COLOR_TEXT);
+            }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
                 this.addAdjuster(
@@ -198,6 +245,41 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Tool switching selects the fastest suitable tool from your hotbar.", left + 4, row + 184, COLOR_MUTED);
             }
         }
+    }
+
+    private void saveGatheringSelectors() {
+        if (this.miningSelectorEdit != null) {
+            ClientConfig.miningSelector = this.miningSelectorEdit.getValue().trim();
+        }
+        if (this.forestrySelectorEdit != null) {
+            ClientConfig.forestrySelector = this.forestrySelectorEdit.getValue().trim();
+        }
+    }
+
+    private void drawPreview(GuiGraphicsExtractor graphics, int x, int y, int width, int height, EditBox selector) {
+        graphics.fill(x, y, x + width, y + height, 0xFF101923);
+        graphics.outline(x, y, width, height, 0xFF526477);
+        if (selector == null) {
+            return;
+        }
+
+        List<Block> matches = AutonomousGatheringController.preview(selector.getValue());
+        if (matches.isEmpty()) {
+            graphics.centeredText(this.font, "No match", x + width / 2, y + 18, 0xFFFF7777);
+            return;
+        }
+
+        int index = (int) ((System.currentTimeMillis() / 1200L) % matches.size());
+        Block block = matches.get(index);
+        ItemStack stack = new ItemStack(block.asItem());
+        if (!stack.isEmpty()) {
+            graphics.item(stack, x + 5, y + 5);
+        }
+        String name = block.getName().getString();
+        if (this.font.width(name) > width - 8) {
+            name = this.font.plainSubstrByWidth(name, width - 8);
+        }
+        graphics.text(this.font, name, x + 5, y + 30, COLOR_TEXT, true);
     }
 
     private void addToggle(String label, boolean enabled, Runnable action, int y) {
@@ -265,6 +347,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.warnLowDurability = true;
                 ClientConfig.durabilityWarningPercent = 15;
             }
+            case GATHERING -> {
+                ClientConfig.miningSelector = "c:ores";
+                ClientConfig.miningQuantity = 64;
+                ClientConfig.forestrySelector = "*";
+                ClientConfig.forestryQuantity = 64;
+            }
             case ZOOM -> {
                 ClientConfig.zoomEnabled = true;
                 ClientConfig.zoomMultiplier = 0.25f;
@@ -294,6 +382,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 3, COLOR_ACCENT);
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, this.height - PANEL_TOP - PANEL_BOTTOM_MARGIN, 0xFF425364);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 62, 0xFF3A4B5D);
+        if (this.activeTab == SettingsTab.GATHERING) {
+            int left = this.panelX + 20;
+            int row = this.contentY;
+            this.drawPreview(graphics, left + this.panelWidth - 148, row + 14, 112, 48, this.miningSelectorEdit);
+            this.drawPreview(graphics, left + this.panelWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit);
+        }
     }
 
     @Override
@@ -311,6 +405,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     @Override
     public void onClose() {
         this.saveMacroText();
+        this.saveGatheringSelectors();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
@@ -329,7 +424,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         MACROS("Macros"),
         MOVEMENT("Movement"),
         HUD("HUD"),
-        ZOOM("Zoom");
+        ZOOM("Zoom"),
+        GATHERING("Gather");
 
         private final String label;
 
