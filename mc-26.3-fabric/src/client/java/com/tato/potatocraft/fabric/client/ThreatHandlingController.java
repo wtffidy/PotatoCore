@@ -14,9 +14,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
@@ -24,7 +23,7 @@ import java.util.Comparator;
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
     private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 4.5D * 4.5D;
-    private static final double ATTACK_DISTANCE_SQUARED = 3.6D * 3.6D;
+    private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
 
@@ -241,7 +240,9 @@ public final class ThreatHandlingController {
                 player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
-                    && (mob instanceof Enemy || mob.getTarget() == player || mob.getLastHurtByMob() == player)
+                    && (mob.getTarget() == player
+                        || mob.getLastHurtByMob() == player
+                        || mob instanceof Enemy && player.distanceToSqr(mob) <= 16.0D)
                     && player.distanceToSqr(mob) <= radiusSquared
             )
             .stream()
@@ -263,7 +264,7 @@ public final class ThreatHandlingController {
         }
 
         minecraft.gameMode.attack(player, target);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
     }
 
     private static void selectWeapon(LocalPlayer player) {
@@ -276,11 +277,11 @@ public final class ThreatHandlingController {
         double bestScore = Double.NEGATIVE_INFINITY;
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !(stack.getItem() instanceof SwordItem || stack.getItem() instanceof AxeItem)) {
+            if (stack.isEmpty() || !(stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
                 continue;
             }
 
-            double weaponTypeScore = stack.getItem() instanceof SwordItem ? 1000.0D : 500.0D;
+            double weaponTypeScore = stack.is(ItemTags.SWORDS) ? 1000.0D : 500.0D;
             double durabilityScore = stack.getMaxDamage() <= 0
                 ? 1.0D
                 : (double) (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage();
