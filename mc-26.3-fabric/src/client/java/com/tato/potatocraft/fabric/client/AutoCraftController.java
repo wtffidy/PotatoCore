@@ -16,8 +16,8 @@ import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
 import net.minecraft.util.context.ContextMap;
-import net.minecraft.util.context.ContextMap;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Executes the JEI material plan through the server-synced vanilla recipe book. */
@@ -35,6 +35,7 @@ public final class AutoCraftController {
     private static int stepIndex;
     private static int craftsCompleted;
     private static int waitTicks;
+    private static int inventoryOutputCountBeforeCraft;
     private static boolean running;
     private static CraftPhase phase = CraftPhase.PLACE_RECIPE;
     private static String status = "Idle";
@@ -96,6 +97,7 @@ public final class AutoCraftController {
                 return;
             }
 
+            inventoryOutputCountBeforeCraft = player.getInventory().countItem(step.output());
             minecraft.gameMode.handleContainerInput(
                 menu.containerId,
                 0,
@@ -110,6 +112,14 @@ public final class AutoCraftController {
         }
 
         if (phase == CraftPhase.WAIT_FOR_CRAFT) {
+            int craftedOutputCount = player.getInventory().countItem(step.output());
+            if (craftedOutputCount < inventoryOutputCountBeforeCraft + step.outputCount()) {
+                if (++waitTicks > MAX_RESULT_WAIT_TICKS) {
+                    fail("The server did not return " + step.name() + ". Check inventory space and crafting permissions.");
+                }
+                return;
+            }
+
             if (++waitTicks < MENU_SYNC_WAIT_TICKS) {
                 return;
             }
@@ -149,6 +159,7 @@ public final class AutoCraftController {
         stepIndex = 0;
         craftsCompleted = 0;
         waitTicks = 0;
+        inventoryOutputCountBeforeCraft = 0;
         phase = CraftPhase.PLACE_RECIPE;
         status = "Stopped";
     }
@@ -216,16 +227,29 @@ public final class AutoCraftController {
             return false;
         }
 
+        List<SchematicMaterialPlanner.PlannedIngredient> remainingIngredients = new ArrayList<>(step.ingredients());
         for (int index = 0; index < nonEmptyIngredients.size(); index++) {
-            SchematicMaterialPlanner.PlannedIngredient planned = step.ingredients().get(index);
-            boolean found = nonEmptyIngredients.get(index).resolveForStacks(context).stream()
-                .anyMatch(stack -> stack.getItem() == planned.item());
-            if (!found) {
+            List<ItemStack> choices = nonEmptyIngredients.get(index).resolveForStacks(context);
+            int matchIndex = -1;
+            for (int ingredientIndex = 0; ingredientIndex < remainingIngredients.size(); ingredientIndex++) {
+                SchematicMaterialPlanner.PlannedIngredient planned = remainingIngredients.get(ingredientIndex);
+                if (choices.stream().anyMatch(stack -> stack.getItem() == planned.item())) {
+                    matchIndex = ingredientIndex;
+                    if (display instanceof ShapedCraftingRecipeDisplay) {
+                        return matchIndex == index;
+                    }
+                    break;
+                }
+            }
+
+            if (matchIndex < 0) {
                 return false;
             }
+
+            remainingIngredients.remove(matchIndex);
         }
 
-        return true;
+        return remainingIngredients.isEmpty();
     }
 
     private static void finish() {
