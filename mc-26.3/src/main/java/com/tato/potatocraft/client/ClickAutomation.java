@@ -23,7 +23,7 @@ public final class ClickAutomation {
     }
 
     public static void tick(Minecraft minecraft, long now) {
-        if ((!leftEnabled && !rightEnabled) || minecraft.player == null || minecraft.screen != null || minecraft.isPaused()) {
+        if ((!leftEnabled && !rightEnabled) || minecraft.player == null || minecraft.gui.screen() != null || minecraft.isPaused()) {
             return;
         }
 
