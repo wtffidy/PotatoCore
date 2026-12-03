@@ -26,8 +26,7 @@ public final class BaritoneScreenPauseController {
 
         try {
             ensureProcess();
-            boolean screenOpen = minecraft.gui.screen() != null
-                && !(minecraft.gui.screen() instanceof com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen);
+            boolean screenOpen = minecraft.gui.screen() != null;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
             if (process != null) {
