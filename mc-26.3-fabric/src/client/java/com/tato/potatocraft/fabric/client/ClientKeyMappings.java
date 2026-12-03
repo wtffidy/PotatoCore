@@ -1,0 +1,38 @@
+package com.tato.potatocraft.fabric.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
+
+public final class ClientKeyMappings {
+    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+        Identifier.fromNamespaceAndPath("potatocraft", "general")
+    );
+
+    public static final KeyMapping TOGGLE_LEFT_CLICK = register("toggle_left_click", InputConstants.KEY_F6);
+    public static final KeyMapping TOGGLE_RIGHT_CLICK = register("toggle_right_click", InputConstants.KEY_F7);
+    public static final KeyMapping TOGGLE_MACRO = register("toggle_macro", InputConstants.KEY_F8);
+    public static final KeyMapping EMERGENCY_STOP = register("emergency_stop", InputConstants.KEY_PAUSE);
+    public static final KeyMapping TOGGLE_SPRINT = register("toggle_sprint", InputConstants.KEY_V);
+    public static final KeyMapping TOGGLE_SNEAK = register("toggle_sneak", InputConstants.KEY_B);
+    public static final KeyMapping TOGGLE_HUD = register("toggle_hud", InputConstants.KEY_HOME);
+    public static final KeyMapping COPY_COORDINATES = register("copy_coordinates", InputConstants.KEY_K);
+
+    private ClientKeyMappings() {
+    }
+
+    public static void register() {
+        // Static field initialization registers all mappings through the Fabric API helper.
+    }
+
+    private static KeyMapping register(String name, int keyCode) {
+        KeyMapping mapping = new KeyMapping(
+            "key.potatocraft." + name,
+            InputConstants.Type.KEYSYM,
+            keyCode,
+            CATEGORY
+        );
+        return KeyMappingHelper.registerKeyMapping(mapping);
+    }
+}
