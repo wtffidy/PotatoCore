@@ -138,6 +138,7 @@ public final class AutonomousGatheringController {
             };
 
             if (!active) {
+                releaseBaritoneInputs();
                 running = false;
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
@@ -145,6 +146,7 @@ public final class AutonomousGatheringController {
                 restoreFarmSettings();
             }
         } catch (RuntimeException exception) {
+            releaseBaritoneInputs();
             running = false;
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
@@ -154,23 +156,20 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
-        try {
-            BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().cancel();
-        } catch (RuntimeException ignored) {
-            // Baritone may not be initialized yet, for example before entering a world.
-        }
-
-        try {
-            BaritoneAPI.getProvider().getPrimaryBaritone().getFarmProcess().onLostControl();
-        } catch (RuntimeException ignored) {
-            // Farm process may be unavailable during client shutdown.
-        }
-
+        releaseBaritoneInputs();
         running = false;
         activeProcess = ActiveProcess.NONE;
         activeTarget = "";
         status = "Stopped";
         restoreFarmSettings();
+    }
+
+    private static void releaseBaritoneInputs() {
+        try {
+            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+        } catch (RuntimeException ignored) {
+            // Baritone may not be initialized yet, for example before entering a world.
+        }
     }
 
     private static void restoreFarmSettings() {
