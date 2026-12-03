@@ -5,11 +5,17 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ClientKeyMappings;
 import com.tato.potatocraft.fabric.client.ClientRuntime;
 import com.tato.potatocraft.fabric.client.StatusHud;
+import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,6 +27,17 @@ public final class PotatoCraftFabricClient implements ClientModInitializer {
         ClientKeyMappings.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientRuntime::onClientTick);
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof OptionsScreen) {
+                Button settingsButton = Button.builder(
+                    Component.translatable("menu.potatocraft.settings"),
+                    button -> client.gui.setScreen(new PotatoCraftSettingsScreen(screen))
+                ).bounds(scaledWidth / 2 - 75, scaledHeight - 54, 150, 20).build();
+
+                Screens.getWidgets(screen).add(settingsButton);
+            }
+        });
+
         AttackBlockCallback.EVENT.register((player, level, hand, position, direction) -> {
             if (hand == InteractionHand.MAIN_HAND
                 && level.isClientSide()

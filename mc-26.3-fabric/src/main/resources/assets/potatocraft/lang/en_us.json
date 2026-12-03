@@ -10,5 +10,6 @@
   "key.potatocraft.copy_coordinates": "Copy Coordinates",
   "key.potatocraft.toggle_auto_tool": "Toggle Automatic Tool Selection",
   "key.potatocraft.zoom": "Hold to Zoom",
-  "key.potatocraft.open_settings": "Open PotatoCraft Settings"
+  "key.potatocraft.open_settings": "Open PotatoCraft Settings",
+  "menu.potatocraft.settings": "PotatoCraft"
 }
