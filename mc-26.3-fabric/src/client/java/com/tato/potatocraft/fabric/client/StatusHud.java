@@ -43,15 +43,29 @@ public final class StatusHud {
         graphics.text(minecraft.font, firstLine, 8, 8, 0xFFFFFFFF, true);
         graphics.text(minecraft.font, secondLine, 8, 20, 0xFFFFFFFF, true);
 
+        int nextStatusLineY = 32;
         if (AutonomousGatheringController.isRunning()) {
             graphics.text(
                 minecraft.font,
                 "Gathering: " + AutonomousGatheringController.getActiveTarget(),
                 8,
-                32,
+                nextStatusLineY,
                 0xFF73C9A5,
                 true
             );
+            nextStatusLineY += 12;
+        }
+
+        if (!BaritoneFeatureController.getActiveFeature().isBlank()) {
+            graphics.text(
+                minecraft.font,
+                "Baritone: " + BaritoneFeatureController.getActiveFeature(),
+                8,
+                nextStatusLineY,
+                0xFF73C9A5,
+                true
+            );
+            nextStatusLineY += 12;
         }
 
         ItemStack heldItem = player.getMainHandItem();
@@ -60,7 +74,7 @@ public final class StatusHud {
             int threshold = Math.max(1, heldItem.getMaxDamage() * ClientConfig.durabilityWarningPercent / 100);
             if (remaining <= threshold) {
                 String warning = "LOW DURABILITY: " + heldItem.getHoverName().getString() + " (" + remaining + " left)";
-                graphics.text(minecraft.font, warning, 8, AutonomousGatheringController.isRunning() ? 44 : 32, 0xFFFF5555, true);
+                graphics.text(minecraft.font, warning, 8, nextStatusLineY, 0xFFFF5555, true);
             }
         }
     }
