@@ -216,10 +216,16 @@ public final class BaritoneFeatureController {
             };
 
             if (!active) {
+                baritone.getPathingBehavior().cancelEverything();
                 activeFeature = "";
                 status = "Task finished";
             }
         } catch (RuntimeException exception) {
+            try {
+                primary().getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Ignore cleanup failures while handling a Baritone task failure.
+            }
             activeFeature = "";
             status = "Baritone task stopped: " + message(exception);
         }
