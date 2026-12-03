@@ -4,6 +4,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# java.exe writes its version information to stderr; do not promote that normal output to a terminating error.
+$PSNativeCommandUseErrorActionPreference = $false
 
 function Test-Java25 {
     param([string]$JavaPath)
