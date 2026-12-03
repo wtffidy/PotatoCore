@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "com.tato.potatocraft.fabric.mixin.client",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MineProcessMixin",
+    "MineProcessInvoker"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
