@@ -30,6 +30,7 @@ public final class ClientConfig {
     public static boolean farmReplantNetherWart = false;
     public static boolean farmAutoRefillEnabled = true;
     public static String builderSchematicPath = "";
+    public static boolean builderAutoCraftEnabled = true;
     public static String waypointName = "Home";
     public static String waypointTarget = "Home";
     public static boolean threatHandlingEnabled = true;
@@ -72,6 +73,7 @@ public final class ClientConfig {
             farmReplantNetherWart = Boolean.parseBoolean(properties.getProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart)));
             farmAutoRefillEnabled = Boolean.parseBoolean(properties.getProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled)));
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
+            builderAutoCraftEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled)));
             waypointName = properties.getProperty("waypointName", waypointName).trim();
             waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
             threatHandlingEnabled = Boolean.parseBoolean(properties.getProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled)));
@@ -113,6 +115,7 @@ public final class ClientConfig {
         properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));
         properties.setProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled));
         properties.setProperty("builderSchematicPath", builderSchematicPath);
+        properties.setProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled));
         properties.setProperty("waypointName", waypointName);
         properties.setProperty("waypointTarget", waypointTarget);
         properties.setProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled));
