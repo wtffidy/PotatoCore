@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "potatocraft",
+  "version": "${version}",
+  "name": "PotatoCraft Fabric 26.3",
+  "description": "Client-side macros and quality-of-life utilities for Minecraft 26.3.",
+  "authors": ["Tato"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.tato.potatocraft.fabric.PotatoCraftFabricClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": "0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "0.167.0+26.3"
+  }
+}
