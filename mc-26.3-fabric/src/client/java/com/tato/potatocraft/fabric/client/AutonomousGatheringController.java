@@ -154,18 +154,10 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
-        if (!running) {
-            restoreFarmSettings();
-            return;
-        }
-
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            if (activeProcess == ActiveProcess.FARM) {
-                baritone.getFarmProcess().onLostControl();
-            } else if (activeProcess == ActiveProcess.MINE) {
-                baritone.getMineProcess().cancel();
-            }
+            baritone.getMineProcess().cancel();
+            baritone.getFarmProcess().onLostControl();
         } catch (RuntimeException ignored) {
             // Baritone may not be initialized yet, for example before entering a world.
         }
