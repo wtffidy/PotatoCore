@@ -46,6 +46,21 @@ public final class ClientRuntime {
             AutonomousGatheringController.stop();
         }
 
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_MINING)
+            && ClientKeyMappings.START_MINING.consumeClick()) {
+            AutonomousGatheringController.startMining(minecraft);
+        }
+
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_FORESTRY)
+            && ClientKeyMappings.START_FORESTRY.consumeClick()) {
+            AutonomousGatheringController.startForestry(minecraft);
+        }
+
+        if (ClientKeyMappings.isBound(ClientKeyMappings.STOP_GATHERING)
+            && ClientKeyMappings.STOP_GATHERING.consumeClick()) {
+            AutonomousGatheringController.stop();
+        }
+
         if (ClientKeyMappings.TOGGLE_SPRINT.consumeClick()) {
             MovementController.toggleSprint();
         }
