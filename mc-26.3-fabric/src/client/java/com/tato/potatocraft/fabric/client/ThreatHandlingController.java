@@ -25,6 +25,10 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
+    private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 6.0D * 6.0D;
+    private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
+    private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
+    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 6;
 
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
@@ -65,12 +69,16 @@ public final class ThreatHandlingController {
                 retreatSuppressed = false;
             }
 
-            if (currentThreat != null
+            if (!retreating
+                && currentThreat != null
                 && ClientConfig.threatEmergencyRetreatEnabled
                 && !retreatSuppressed
                 && player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth) {
                 retreating = true;
-                retreatGoalRefreshTicks = 0;
+                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
+                if (pauseProcess != null) {
+                    pauseProcess.setRetreatGoal(createRetreatGoal(player, currentThreat));
+                }
             }
 
             if (retreating && currentThreat != null && player.distanceToSqr(currentThreat) >= 64.0D) {
@@ -92,11 +100,17 @@ public final class ThreatHandlingController {
             }
 
             if (retreating && currentThreat != null) {
-                if (pauseProcess != null && (retreatGoalRefreshTicks-- <= 0 || pauseProcess.getRetreatGoal() == null)) {
-                    pauseProcess.setRetreatGoal(createRetreatGoal(player, currentThreat));
-                    retreatGoalRefreshTicks = 40;
-                }
                 if (pauseProcess != null) {
+                    if (retreatGoalRefreshTicks > 0) {
+                        retreatGoalRefreshTicks--;
+                    }
+                    if (retreatGoalRefreshTicks == 0 && player.distanceToSqr(currentThreat) <= RETREAT_REPLAN_DISTANCE_SQUARED) {
+                        BlockPos updatedGoal = createRetreatGoal(player, currentThreat);
+                        if (!updatedGoal.equals(pauseProcess.getRetreatGoal())) {
+                            pauseProcess.setRetreatGoal(updatedGoal);
+                        }
+                        retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
+                    }
                     pauseProcess.setActive(true);
                 }
                 status = "Retreating from " + currentThreat.getName().getString();
@@ -210,7 +224,9 @@ public final class ThreatHandlingController {
 
         settings.avoidance.value = true;
         settings.mobAvoidanceCoefficient.value = 3.0D;
-        settings.mobAvoidanceRadius.value = ClientConfig.threatDetectionRadius;
+        // Baritone expands each mob into a 3D avoidance sphere. Keep this deliberately small,
+        // independently of the threat scan radius, to avoid expensive path calculations.
+        settings.mobAvoidanceRadius.value = BARITONE_MOB_AVOIDANCE_RADIUS;
     }
 
     private static void restorePathingAvoidance() {
@@ -331,13 +347,23 @@ public final class ThreatHandlingController {
     private static final class ThreatPauseProcess implements IBaritoneProcess {
         private volatile boolean active;
         private volatile BlockPos retreatGoal;
+        private boolean goalIssued;
+        private boolean retryRequested;
+        private int retryCooldownTicks;
 
         private void setActive(boolean active) {
             this.active = active;
         }
 
         private void setRetreatGoal(BlockPos retreatGoal) {
+            if (this.retreatGoal == null ? retreatGoal == null : this.retreatGoal.equals(retreatGoal)) {
+                return;
+            }
+
             this.retreatGoal = retreatGoal;
+            this.goalIssued = false;
+            this.retryRequested = false;
+            this.retryCooldownTicks = 0;
         }
 
         private BlockPos getRetreatGoal() {
@@ -352,10 +378,27 @@ public final class ThreatHandlingController {
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
             BlockPos destination = retreatGoal;
-            if (destination != null) {
+            if (destination == null) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (retryCooldownTicks > 0) {
+                retryCooldownTicks--;
+            }
+            if (calcFailed) {
+                retryRequested = true;
+            }
+
+            if (!goalIssued || (retryRequested && retryCooldownTicks == 0)) {
+                goalIssued = true;
+                retryRequested = false;
+                retryCooldownTicks = RETREAT_PATH_RETRY_INTERVAL_TICKS;
                 return new PathingCommand(new GoalBlock(destination), PathingCommandType.SET_GOAL_AND_PATH);
             }
-            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+
+            // A null goal leaves Baritone's current retreat goal and path untouched.
+            // Re-sending a non-null goal here would restart path calculation every tick.
+            return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
         }
 
         @Override
