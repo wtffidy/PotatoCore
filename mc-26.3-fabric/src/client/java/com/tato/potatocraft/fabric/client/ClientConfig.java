@@ -39,6 +39,9 @@ public final class ClientConfig {
     public static boolean threatEmergencyRetreatEnabled = true;
     public static int threatDetectionRadius = 12;
     public static float threatRetreatHealth = 12.0f;
+    public static boolean autoRespawnEnabled = true;
+    public static boolean deathStoneRecoveryEnabled = true;
+    public static boolean deathItemPickupEnabled = true;
 
     private ClientConfig() {
     }
@@ -82,6 +85,9 @@ public final class ClientConfig {
             threatEmergencyRetreatEnabled = Boolean.parseBoolean(properties.getProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled)));
             threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
             threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
+            autoRespawnEnabled = Boolean.parseBoolean(properties.getProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled)));
+            deathStoneRecoveryEnabled = Boolean.parseBoolean(properties.getProperty("deathStoneRecoveryEnabled", Boolean.toString(deathStoneRecoveryEnabled)));
+            deathItemPickupEnabled = Boolean.parseBoolean(properties.getProperty("deathItemPickupEnabled", Boolean.toString(deathItemPickupEnabled)));
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -124,6 +130,9 @@ public final class ClientConfig {
         properties.setProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled));
         properties.setProperty("threatDetectionRadius", Integer.toString(clamp(threatDetectionRadius, 4, 32)));
         properties.setProperty("threatRetreatHealth", Float.toString(clamp(threatRetreatHealth, 2.0f, 36.0f)));
+        properties.setProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled));
+        properties.setProperty("deathStoneRecoveryEnabled", Boolean.toString(deathStoneRecoveryEnabled));
+        properties.setProperty("deathItemPickupEnabled", Boolean.toString(deathItemPickupEnabled));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
