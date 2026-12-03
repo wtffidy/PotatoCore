@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.gui;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.MovementController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -9,6 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import baritone.api.cache.IWaypoint;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
@@ -29,6 +31,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
+    private EditBox schematicPathEdit;
+    private EditBox waypointNameEdit;
+    private EditBox waypointTargetEdit;
     private int panelX;
     private int panelWidth;
     private int contentY;
@@ -45,15 +50,18 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
+        this.schematicPathEdit = null;
+        this.waypointNameEdit = null;
+        this.waypointTargetEdit = null;
 
         this.panelWidth = Math.max(280, Math.min(820, this.width - 16));
         this.panelX = (this.width - this.panelWidth) / 2;
-        this.contentY = Math.min(PANEL_TOP + CONTENT_TOP_OFFSET - 24, this.height - 360);
+        this.contentY = Math.min(PANEL_TOP + CONTENT_TOP_OFFSET, this.height - 330);
 
         int tabColumns = 4;
         int tabGap = 6;
         int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 40;
+        int tabY = PANEL_TOP + 34;
 
         for (int index = 0; index < SettingsTab.values().length; index++) {
             SettingsTab tab = SettingsTab.values()[index];
@@ -230,6 +238,86 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Names: Diamond Ore, Oak Log | * means any supported log", left + 4, row + 262, COLOR_MUTED);
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 288, COLOR_TEXT);
             }
+            case BUILDER -> {
+                this.addLabel("SCHEMATIC FILE", left + 4, row, COLOR_ACCENT);
+                this.schematicPathEdit = new EditBox(this.font, left, row + 22, this.panelWidth - 40, 22, Component.literal("Schematic path"));
+                this.schematicPathEdit.setMaxLength(512);
+                this.schematicPathEdit.setValue(ClientConfig.builderSchematicPath);
+                this.schematicPathEdit.setResponder(value -> ClientConfig.builderSchematicPath = value);
+                this.addRenderableWidget(this.schematicPathEdit);
+                this.addLabel("Relative paths are resolved inside .minecraft/schematics.", left + 4, row + 54, COLOR_MUTED);
+                this.addLabel("Absolute paths are also accepted. Baritone loads supported schematic formats.", left + 4, row + 72, COLOR_MUTED);
+                this.addLabel("The player position is used as the build origin.", left + 4, row + 90, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal("Start building"), button -> {
+                    ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
+                    BaritoneFeatureController.startBuilding(this.minecraft, ClientConfig.builderSchematicPath);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 124, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop Baritone"), button -> {
+                    BaritoneFeatureController.stop();
+                    AutonomousGatheringController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 124, 132, 22).build());
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 164, COLOR_TEXT);
+            }
+            case EXPLORATION -> {
+                this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
+                this.addLabel("Baritone explores outward from your current X/Z position and", left + 4, row + 28, COLOR_TEXT);
+                this.addLabel("prioritizes chunks it has not explored before.", left + 4, row + 46, COLOR_TEXT);
+                this.addRenderableWidget(Button.builder(Component.literal("Start exploring"), button -> {
+                    BaritoneFeatureController.startExploring(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 82, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop Baritone"), button -> {
+                    BaritoneFeatureController.stop();
+                    AutonomousGatheringController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 82, 132, 22).build());
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 124, COLOR_TEXT);
+                this.addLabel("Exploration is client-driven. Server rules and anti-cheat may limit movement.", left + 4, row + 154, COLOR_MUTED);
+            }
+            case WAYPOINTS -> {
+                this.addLabel("SAVE CURRENT LOCATION", left + 4, row, COLOR_ACCENT);
+                this.waypointNameEdit = new EditBox(this.font, left, row + 22, this.panelWidth - 40, 22, Component.literal("Waypoint name"));
+                this.waypointNameEdit.setMaxLength(64);
+                this.waypointNameEdit.setValue(ClientConfig.waypointName);
+                this.waypointNameEdit.setResponder(value -> ClientConfig.waypointName = value);
+                this.addRenderableWidget(this.waypointNameEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Save waypoint"), button -> {
+                    ClientConfig.waypointName = this.waypointNameEdit.getValue().trim();
+                    BaritoneFeatureController.saveCurrentWaypoint(this.minecraft, ClientConfig.waypointName);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 52, 132, 22).build());
+                this.addLabel("TRAVEL TO WAYPOINT", left + 4, row + 92, COLOR_ACCENT);
+                this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.panelWidth - 40, 22, Component.literal("Waypoint name"));
+                this.waypointTargetEdit.setMaxLength(64);
+                this.waypointTargetEdit.setValue(ClientConfig.waypointTarget);
+                this.waypointTargetEdit.setResponder(value -> ClientConfig.waypointTarget = value);
+                this.addRenderableWidget(this.waypointTargetEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Travel"), button -> {
+                    ClientConfig.waypointTarget = this.waypointTargetEdit.getValue().trim();
+                    BaritoneFeatureController.travelToWaypoint(ClientConfig.waypointTarget);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 144, 132, 22).build());
+                this.addLabel("SAVED WAYPOINTS", left + 4, row + 184, COLOR_ACCENT);
+                int waypointRow = row + 204;
+                for (IWaypoint waypoint : BaritoneFeatureController.getWaypoints().stream().limit(5).toList()) {
+                    this.addLabel(waypoint.getName() + "  " + waypoint.getLocation().getX() + " " + waypoint.getLocation().getY() + " " + waypoint.getLocation().getZ(), left + 4, waypointRow, COLOR_TEXT);
+                    waypointRow += 18;
+                }
+                if (waypointRow == row + 204) {
+                    this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
+                }
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 304, COLOR_MUTED);
+            }
+            case BUILDER -> ClientConfig.builderSchematicPath = "";
+            case EXPLORATION, WAYPOINTS -> {
+                ClientConfig.waypointName = "Home";
+                ClientConfig.waypointTarget = "Home";
+            }
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
@@ -280,6 +368,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private void saveGatheringSelectors() {
         if (this.miningSelectorEdit != null) {
             ClientConfig.miningSelector = this.miningSelectorEdit.getValue().trim();
+        }
+        if (this.schematicPathEdit != null) {
+            ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
+        }
+        if (this.waypointNameEdit != null) {
+            ClientConfig.waypointName = this.waypointNameEdit.getValue().trim();
+        }
+        if (this.waypointTargetEdit != null) {
+            ClientConfig.waypointTarget = this.waypointTargetEdit.getValue().trim();
         }
         if (this.forestrySelectorEdit != null) {
             ClientConfig.forestrySelector = this.forestrySelectorEdit.getValue().trim();
@@ -418,9 +515,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xB00A1018);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, this.height - PANEL_BOTTOM_MARGIN, 0xF018222E);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
-        graphics.fill(this.panelX + 12, PANEL_TOP + 34, this.panelX + this.panelWidth - 12, PANEL_TOP + 88, 0xFF202D3A);
+        graphics.fill(this.panelX + 12, PANEL_TOP + 30, this.panelX + this.panelWidth - 12, PANEL_TOP + 112, 0xFF202D3A);
         graphics.fill(this.panelX + 12, this.contentY - 8, this.panelX + this.panelWidth - 12, this.height - 72, 0xFF131D28);
-        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, PANEL_TOP + 94, 0xFF3A4B5D);
+        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, PANEL_TOP + 116, 0xFF3A4B5D);
         graphics.fill(this.panelX + 20, PANEL_TOP + 14, this.panelX + 23, PANEL_TOP + 42, COLOR_ACCENT);
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, this.height - PANEL_TOP - PANEL_BOTTOM_MARGIN, 0xFF425364);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 42, 0xFF3A4B5D);
@@ -479,7 +576,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
         HUD("HUD"),
         ZOOM("Zoom"),
         GATHERING("Gather"),
-        FARMING("Farming");
+        FARMING("Farming"),
+        BUILDER("Builder"),
+        EXPLORATION("Explore"),
+        WAYPOINTS("Waypoints");
 
         private final String label;
 
