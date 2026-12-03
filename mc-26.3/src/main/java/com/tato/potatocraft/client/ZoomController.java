@@ -20,7 +20,7 @@ public final class ZoomController {
         previousTickAt = now;
 
         boolean zoomHeld = minecraft.player != null
-            && minecraft.screen == null
+            && minecraft.gui.screen() == null
             && !minecraft.isPaused()
             && ClientKeyMappings.HOLD_TO_ZOOM.isDown();
 
