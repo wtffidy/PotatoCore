@@ -7,6 +7,11 @@
   "authors": ["Tato"],
   "license": "MIT",
   "environment": "client",
+  "jars": [
+    {
+      "file": "META-INF/jars/baritone-api-fabric-1.20.0.jar"
+    }
+  ],
   "mixins": [
     "potatocraft.client.mixins.json"
   ],
