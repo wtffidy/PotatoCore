@@ -13,7 +13,8 @@
     }
   ],
   "mixins": [
-    "potatocraft.client.mixins.json"
+    "potatocraft.client.mixins.json",
+    "potatocraft.baritone.mixins.json"
   ],
   "entrypoints": {
     "client": [
