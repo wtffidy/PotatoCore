@@ -12,7 +12,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +21,7 @@ import java.util.Comparator;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
-    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 4.5D * 4.5D;
+    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
@@ -240,9 +239,7 @@ public final class ThreatHandlingController {
                 player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
-                    && (mob.getTarget() == player
-                        || mob.getLastHurtByMob() == player
-                        || mob instanceof Enemy && player.distanceToSqr(mob) <= 16.0D)
+                    && (mob.getTarget() == player || mob.getLastHurtByMob() == player)
                     && player.distanceToSqr(mob) <= radiusSquared
             )
             .stream()
