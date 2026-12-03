@@ -313,11 +313,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 304, COLOR_MUTED);
             }
-            case BUILDER -> ClientConfig.builderSchematicPath = "";
-            case EXPLORATION, WAYPOINTS -> {
-                ClientConfig.waypointName = "Home";
-                ClientConfig.waypointTarget = "Home";
-            }
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
@@ -487,6 +482,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.farmReplantCrops = true;
                 ClientConfig.farmReplantNetherWart = false;
                 ClientConfig.farmAutoRefillEnabled = true;
+            }
+            case BUILDER -> ClientConfig.builderSchematicPath = "";
+            case EXPLORATION, WAYPOINTS -> {
+                ClientConfig.waypointName = "Home";
+                ClientConfig.waypointTarget = "Home";
             }
             case ZOOM -> {
                 ClientConfig.zoomEnabled = true;
