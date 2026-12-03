@@ -25,6 +25,8 @@ The output JAR is in build/libs/.
 - Toggle sprint and sneak.
 - Automatic hotbar tool selection when starting to mine a block. The selector compares mining speed and prioritizes tools that are correct for drops.
 - Autonomous mining and forestry using the bundled Baritone pathfinding engine.
+- Crop farming through Baritone: harvests mature supported crops, collects drops, and replants when seeds or planting items are available.
+- Crop farming can use planting items in the offhand and automatically refill from the main inventory when enabled.
 - Mining selectors accept common tags such as `c:ores`, exact block IDs such as `minecraft:diamond_ore`, or display names such as `Diamond Ore`.
 - Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID.
 - Cycling block-item previews show the resolved targets beside each selector. A tag preview rotates through its matching blocks.
@@ -32,7 +34,7 @@ The output JAR is in build/libs/.
 - Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
 - Low durability warning for the held item.
 - Copy coordinates to clipboard.
-- PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, and Zoom tabs.
+- PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, Gather, Farming, and Zoom tabs.
 - Settings screen opens from Minecraft Options or with O.
 - User-configurable Minecraft controls.
 
@@ -53,13 +55,14 @@ The output JAR is in build/libs/.
 | O | Open PotatoCraft settings |
 | Unbound by default | Start autonomous mining (configurable in Controls) |
 | Unbound by default | Start autonomous forestry (configurable in Controls) |
+| Unbound by default | Start crop farming (configurable in Controls) |
 | Unbound by default | Stop autonomous gathering (configurable in Controls) |
 
 ## Client-only
 
 The Fabric mod metadata uses the client environment and a client initializer only. There are no blocks, items, entities, recipes, world generation, or server entrypoints. Baritone is bundled as a nested Fabric mod and remains client-side. It uses normal client input APIs; it does not bypass server plugin restrictions or server-side validation. No AutoSwitch or Ok Zoomer dependency is required.
 
-Autonomous gathering uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching target is currently known. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks.
+Autonomous gathering uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching target is currently known. Crop farming uses Baritone's dedicated farm process for supported vanilla crops and farmable plants. Replanting and inventory refills are configurable. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks.
 
 Automatic tool selection currently focuses on mining blocks from the hotbar. It does not reproduce AutoSwitch's full rule-expression system for custom entity, interaction, enchantment, or potion selectors. The chosen tool remains selected after the block-breaking action.
 
