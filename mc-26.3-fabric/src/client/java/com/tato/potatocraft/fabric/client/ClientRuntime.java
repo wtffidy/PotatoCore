@@ -15,7 +15,10 @@ public final class ClientRuntime {
         }
 
         DeathRecoveryController.tick(minecraft);
-        if (DeathRecoveryController.isWaitingForRespawn()) {
+        if (DeathRecoveryController.isRunning()) {
+            if (!DeathRecoveryController.isWaitingForRespawn()) {
+                ThreatHandlingController.tick(minecraft);
+            }
             return;
         }
 
