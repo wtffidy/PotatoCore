@@ -274,6 +274,13 @@ public final class BaritoneFeatureController {
             .toList();
 
         if (tasks.isEmpty()) {
+            if (ClientConfig.builderAutoCraftEnabled && !materialPlan.craftingSteps().isEmpty()) {
+                activeFeature = "Auto crafting";
+                boolean started = AutoCraftController.start(materialPlan.craftingSteps());
+                status = started ? AutoCraftController.getStatus() : "Could not start automatic crafting";
+                return started;
+            }
+
             int craftingSteps = materialPlan.craftingSteps().size();
             int unresolved = materialPlan.unresolved().size();
             status = craftingSteps == 0 && unresolved == 0
@@ -320,6 +327,14 @@ public final class BaritoneFeatureController {
         restoreMaterialGatherSettings();
         int craftingSteps = materialPlan == null ? 0 : materialPlan.craftingSteps().size();
         int unresolved = materialPlan == null ? 0 : materialPlan.unresolved().size();
+        if (ClientConfig.builderAutoCraftEnabled && materialPlan != null && !materialPlan.craftingSteps().isEmpty()) {
+            activeFeature = "Auto crafting";
+            boolean started = AutoCraftController.start(materialPlan.craftingSteps());
+            status = started ? AutoCraftController.getStatus() : "Could not start automatic crafting";
+            return started;
+        }
+
+        activeFeature = "";
         status = "Raw gathering finished. " + craftingSteps + " crafting steps remain; " + unresolved + " items need another source.";
         return false;
     }
@@ -452,6 +467,15 @@ public final class BaritoneFeatureController {
 
         try {
             IBaritone baritone = primary();
+            if (activeFeature.equals("Auto crafting")) {
+                AutoCraftController.tick(minecraft);
+                if (!AutoCraftController.isRunning()) {
+                    activeFeature = "";
+                    status = AutoCraftController.getStatus();
+                }
+                return;
+            }
+
             if (activeFeature.equals("Material gathering")) {
                 if (baritone.getMineProcess().isActive()) {
                     return;
@@ -503,6 +527,7 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
+        AutoCraftController.stop();
         restoreMaterialGatherSettings();
         status = "Stopped";
     }
