@@ -22,6 +22,7 @@ public final class ClientConfig {
     public static float zoomMultiplier = 0.25f;
     public static String miningSelector = "#minecraft:ores";
     public static int miningQuantity = 64;
+    public static boolean miningPrecisionMode = true;
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
     public static int farmRange = 32;
@@ -63,6 +64,7 @@ public final class ClientConfig {
             zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
             miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
             miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
+            miningPrecisionMode = Boolean.parseBoolean(properties.getProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode)));
             forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
             forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
             farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
@@ -103,6 +105,7 @@ public final class ClientConfig {
         properties.setProperty("zoomMultiplier", Float.toString(clamp(zoomMultiplier, 0.05f, 1.0f)));
         properties.setProperty("miningSelector", miningSelector);
         properties.setProperty("miningQuantity", Integer.toString(clamp(miningQuantity, 0, 100000)));
+        properties.setProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode));
         properties.setProperty("forestrySelector", forestrySelector);
         properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
         properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
