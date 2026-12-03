@@ -32,6 +32,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
     private EditBox schematicPathEdit;
+    private BaritoneFeatureController.SchematicPreview schematicPreview;
+    private int schematicPage;
     private EditBox waypointNameEdit;
     private EditBox waypointTargetEdit;
     private int panelX;
@@ -239,27 +241,89 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 288, COLOR_TEXT);
             }
             case BUILDER -> {
-                this.addLabel("SCHEMATIC FILE", left + 4, row, COLOR_ACCENT);
-                this.schematicPathEdit = new EditBox(this.font, left, row + 22, this.panelWidth - 40, 22, Component.literal("Schematic path"));
+                this.addLabel("SCHEMATIC LIBRARY", left + 4, row, COLOR_ACCENT);
+                this.schematicPathEdit = new EditBox(this.font, left, row + 20, this.panelWidth - 40, 22, Component.literal("Schematic path"));
                 this.schematicPathEdit.setMaxLength(512);
                 this.schematicPathEdit.setValue(ClientConfig.builderSchematicPath);
                 this.schematicPathEdit.setResponder(value -> ClientConfig.builderSchematicPath = value);
                 this.addRenderableWidget(this.schematicPathEdit);
-                this.addLabel("Relative paths are resolved inside .minecraft/schematics.", left + 4, row + 54, COLOR_MUTED);
-                this.addLabel("Absolute paths are also accepted. Baritone loads supported schematic formats.", left + 4, row + 72, COLOR_MUTED);
-                this.addLabel("The player position is used as the build origin.", left + 4, row + 90, COLOR_MUTED);
-                this.addRenderableWidget(Button.builder(Component.literal("Start building"), button -> {
+                this.addLabel(".minecraft/schematics  |  Also accepts absolute file paths", left + 4, row + 48, COLOR_MUTED);
+                this.addLabel("Supported here: .litematic (v7), .schem (Sponge v1/v2), .schematic", left + 4, row + 64, COLOR_MUTED);
+
+                this.addRenderableWidget(Button.builder(Component.literal("Preview"), button -> {
+                    ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
+                    this.schematicPreview = BaritoneFeatureController.previewSchematic(this.minecraft, ClientConfig.builderSchematicPath);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 88, 104, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Build"), button -> {
                     ClientConfig.builderSchematicPath = this.schematicPathEdit.getValue().trim();
                     BaritoneFeatureController.startBuilding(this.minecraft, ClientConfig.builderSchematicPath);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 124, 132, 22).build());
-                this.addRenderableWidget(Button.builder(Component.literal("Stop Baritone"), button -> {
+                }).bounds(left + 112, row + 88, 104, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop"), button -> {
                     BaritoneFeatureController.stop();
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 144, row + 124, 132, 22).build());
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 164, COLOR_TEXT);
+                }).bounds(left + 224, row + 88, 80, 22).build());
+
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 118, COLOR_TEXT);
+                if (this.schematicPreview != null) {
+                    BaritoneFeatureController.SchematicPreview preview = this.schematicPreview;
+                    this.addLabel(
+                        preview.valid()
+                            ? "Preview: " + preview.width() + " x " + preview.height() + " x " + preview.length() + "  |  " + preview.totalBlocks() + " blocks"
+                            : preview.message(),
+                        left + 4, row + 140, preview.valid() ? COLOR_ACCENT : 0xFFFF7777
+                    );
+                    if (preview.valid()) {
+                        List<BaritoneFeatureController.MaterialRequirement> materials = preview.materials();
+                        this.addLabel("MATERIALS  (top shortages)", left + 4, row + 160, COLOR_ACCENT);
+                        for (int index = 0; index < Math.min(3, materials.size()); index++) {
+                            BaritoneFeatureController.MaterialRequirement material = materials.get(index);
+                            String detail = material.name() + "  " + material.available() + "/" + material.required()
+                                + (material.missing() > 0 ? "  missing " + material.missing() : "  ready");
+                            this.addLabel(detail, left + 4, row + 178 + index * 17, material.missing() > 0 ? 0xFFFFC078 : COLOR_TEXT);
+                        }
+                        if (materials.isEmpty()) {
+                            this.addLabel("This schematic contains no placeable blocks.", left + 4, row + 178, COLOR_MUTED);
+                        }
+                    }
+                }
+
+                this.addLabel("FILES IN SCHEMATICS FOLDER", left + 4, row + 236, COLOR_ACCENT);
+                List<java.nio.file.Path> schematics = BaritoneFeatureController.getAvailableSchematics(this.minecraft);
+                int pageSize = 4;
+                int pageCount = Math.max(1, (schematics.size() + pageSize - 1) / pageSize);
+                this.schematicPage = Math.max(0, Math.min(this.schematicPage, pageCount - 1));
+                int firstIndex = this.schematicPage * pageSize;
+                for (int index = firstIndex; index < Math.min(firstIndex + pageSize, schematics.size()); index++) {
+                    java.nio.file.Path file = schematics.get(index);
+                    String fileName = file.getFileName().toString();
+                    this.addRenderableWidget(Button.builder(Component.literal(fileName), button -> {
+                        ClientConfig.builderSchematicPath = fileName;
+                        this.schematicPreview = BaritoneFeatureController.previewSchematic(this.minecraft, fileName);
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }).bounds(left, row + 256 + (index - firstIndex) * 20, this.panelWidth - 40, 18).build());
+                }
+                if (schematics.isEmpty()) {
+                    this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 258, COLOR_MUTED);
+                }
+                this.addRenderableWidget(Button.builder(Component.literal("<"), button -> {
+                    this.schematicPage = Math.max(0, this.schematicPage - 1);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 338, 28, 18).build());
+                this.addLabel("Page " + (this.schematicPage + 1) + "/" + pageCount + "  |  " + schematics.size() + " files", left + 36, row + 343, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal(">"), button -> {
+                    this.schematicPage = Math.min(pageCount - 1, this.schematicPage + 1);
+                    this.rebuildWidgets();
+                }).bounds(left + 116, row + 338, 28, 18).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> {
+                    this.schematicPreview = null;
+                    this.rebuildWidgets();
+                }).bounds(left + this.panelWidth - 112, row + 338, 92, 18).build());
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
