@@ -16,11 +16,17 @@ public final class ClickAutomation {
     public static void toggleLeft() {
         leftEnabled = !leftEnabled;
         nextLeftClickAt = 0L;
+        if (!leftEnabled) {
+            clearQueuedClicks(Minecraft.getInstance().options.keyAttack);
+        }
     }
 
     public static void toggleRight() {
         rightEnabled = !rightEnabled;
         nextRightClickAt = 0L;
+        if (!rightEnabled) {
+            clearQueuedClicks(Minecraft.getInstance().options.keyUse);
+        }
     }
 
     public static void tick(Minecraft minecraft, long now) {
@@ -44,6 +50,16 @@ public final class ClickAutomation {
         rightEnabled = false;
         nextLeftClickAt = 0L;
         nextRightClickAt = 0L;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        clearQueuedClicks(minecraft.options.keyAttack);
+        clearQueuedClicks(minecraft.options.keyUse);
+    }
+
+    private static void clearQueuedClicks(KeyMapping mapping) {
+        while (mapping.consumeClick()) {
+            // Discard clicks queued by automation before it was disabled.
+        }
     }
 
     public static boolean isLeftEnabled() {
