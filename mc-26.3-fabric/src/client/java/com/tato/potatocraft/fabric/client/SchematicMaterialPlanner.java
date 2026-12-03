@@ -37,6 +37,22 @@ public final class SchematicMaterialPlanner {
         Map<Item, List<CraftingOption>> recipes = getCraftingOptions(minecraft);
         PlanningState state = new PlanningState();
 
+        for (Item item : recipes.keySet()) {
+            state.inventory.put(item, minecraft.player.getInventory().countItem(item));
+        }
+        for (List<CraftingOption> options : recipes.values()) {
+            for (CraftingOption option : options) {
+                for (List<Item> choices : option.ingredients()) {
+                    for (Item item : choices) {
+                        state.inventory.putIfAbsent(item, minecraft.player.getInventory().countItem(item));
+                    }
+                }
+            }
+        }
+        for (Target target : targets) {
+            state.inventory.putIfAbsent(target.item(), minecraft.player.getInventory().countItem(target.item()));
+        }
+
         for (Target target : targets) {
             if (target.item() == null || target.quantity() <= 0) {
                 continue;
