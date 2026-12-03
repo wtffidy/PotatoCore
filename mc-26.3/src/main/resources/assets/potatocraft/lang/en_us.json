@@ -7,5 +7,6 @@
   "key.potatocraft.toggle_sprint": "Toggle Sprint",
   "key.potatocraft.toggle_sneak": "Toggle Sneak",
   "key.potatocraft.toggle_hud": "Toggle PotatoCraft HUD",
-  "key.potatocraft.copy_coordinates": "Copy Coordinates"
+  "key.potatocraft.copy_coordinates": "Copy Coordinates",
+  "key.potatocraft.hold_to_zoom": "Hold to Zoom"
 }
