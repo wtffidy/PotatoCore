@@ -211,7 +211,6 @@ public final class DeathRecoveryController {
                 player
             );
         } else {
-            deathStoneInventorySlot = -1;
             deathStoneHotbarSlot = hotbarSlot;
         }
 
