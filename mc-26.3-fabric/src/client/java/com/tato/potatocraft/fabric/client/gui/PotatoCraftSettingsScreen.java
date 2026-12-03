@@ -282,33 +282,41 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 288, row + 88, 64, 22).build());
 
-                this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 118, COLOR_MUTED);
-                this.addLabel("Crafted drops and recipe chains are listed separately for the next stage.", left + 4, row + 134, COLOR_MUTED);
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 152, COLOR_TEXT);
+                this.addRenderableWidget(Button.builder(
+                    Component.literal("Auto-craft planned recipes: " + (ClientConfig.builderAutoCraftEnabled ? "ON" : "OFF")),
+                    button -> {
+                        ClientConfig.builderAutoCraftEnabled = !ClientConfig.builderAutoCraftEnabled;
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left + 200, row + 116, 152, 22).build());
+                this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 142, COLOR_MUTED);
+                this.addLabel("3x3 recipes need a crafting table open; 2x2 recipes use your inventory.", left + 4, row + 158, COLOR_MUTED);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 178, COLOR_TEXT);
                 if (this.schematicPreview != null) {
                     BaritoneFeatureController.SchematicPreview preview = this.schematicPreview;
                     this.addLabel(
                         preview.valid()
                             ? "Preview: " + preview.width() + " x " + preview.height() + " x " + preview.length() + "  |  " + preview.totalBlocks() + " blocks"
                             : preview.message(),
-                        left + 4, row + 140, preview.valid() ? COLOR_ACCENT : 0xFFFF7777
+                        left + 4, row + 198, preview.valid() ? COLOR_ACCENT : 0xFFFF7777
                     );
                     if (preview.valid()) {
                         List<BaritoneFeatureController.MaterialRequirement> materials = preview.materials();
-                        this.addLabel("MATERIALS  (top shortages)", left + 4, row + 160, COLOR_ACCENT);
+                        this.addLabel("MATERIALS  (top shortages)", left + 4, row + 218, COLOR_ACCENT);
                         for (int index = 0; index < Math.min(3, materials.size()); index++) {
                             BaritoneFeatureController.MaterialRequirement material = materials.get(index);
                             String detail = material.name() + "  " + material.available() + "/" + material.required()
                                 + (material.missing() > 0 ? "  missing " + material.missing() : "  ready");
-                            this.addLabel(detail, left + 4, row + 178 + index * 17, material.missing() > 0 ? 0xFFFFC078 : COLOR_TEXT);
+                            this.addLabel(detail, left + 4, row + 236 + index * 17, material.missing() > 0 ? 0xFFFFC078 : COLOR_TEXT);
                         }
                         if (materials.isEmpty()) {
-                            this.addLabel("This schematic contains no placeable blocks.", left + 4, row + 178, COLOR_MUTED);
+                            this.addLabel("This schematic contains no placeable blocks.", left + 4, row + 236, COLOR_MUTED);
                         }
                     }
                 }
 
-                this.addLabel("FILES IN SCHEMATICS FOLDER", left + 4, row + 236, COLOR_ACCENT);
+                this.addLabel("FILES IN SCHEMATICS FOLDER", left + 4, row + 290, COLOR_ACCENT);
                 List<java.nio.file.Path> schematics = BaritoneFeatureController.getAvailableSchematics(this.minecraft);
                 int pageSize = 4;
                 int pageCount = Math.max(1, (schematics.size() + pageSize - 1) / pageSize);
@@ -322,24 +330,24 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.schematicPreview = BaritoneFeatureController.previewSchematic(this.minecraft, fileName);
                         ClientConfig.save();
                         this.rebuildWidgets();
-                    }).bounds(left, row + 256 + (index - firstIndex) * 20, this.panelWidth - 40, 18).build());
+                    }).bounds(left, row + 310 + (index - firstIndex) * 20, this.panelWidth - 40, 18).build());
                 }
                 if (schematics.isEmpty()) {
-                    this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 258, COLOR_MUTED);
+                    this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 312, COLOR_MUTED);
                 }
                 this.addRenderableWidget(Button.builder(Component.literal("<"), button -> {
                     this.schematicPage = Math.max(0, this.schematicPage - 1);
                     this.rebuildWidgets();
-                }).bounds(left, row + 338, 28, 18).build());
-                this.addLabel("Page " + (this.schematicPage + 1) + "/" + pageCount + "  |  " + schematics.size() + " files", left + 36, row + 343, COLOR_MUTED);
+                }).bounds(left, row + 392, 28, 18).build());
+                this.addLabel("Page " + (this.schematicPage + 1) + "/" + pageCount + "  |  " + schematics.size() + " files", left + 36, row + 397, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal(">"), button -> {
                     this.schematicPage = Math.min(pageCount - 1, this.schematicPage + 1);
                     this.rebuildWidgets();
-                }).bounds(left + 116, row + 338, 28, 18).build());
+                }).bounds(left + 116, row + 392, 28, 18).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> {
                     this.schematicPreview = null;
                     this.rebuildWidgets();
-                }).bounds(left + this.panelWidth - 112, row + 338, 92, 18).build());
+                }).bounds(left + this.panelWidth - 112, row + 392, 92, 18).build());
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
@@ -616,7 +624,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.farmReplantNetherWart = false;
                 ClientConfig.farmAutoRefillEnabled = true;
             }
-            case BUILDER -> ClientConfig.builderSchematicPath = "";
+            case BUILDER -> {
+                ClientConfig.builderSchematicPath = "";
+                ClientConfig.builderAutoCraftEnabled = true;
+            }
             case EXPLORATION, WAYPOINTS -> {
                 ClientConfig.waypointName = "Home";
                 ClientConfig.waypointTarget = "Home";
