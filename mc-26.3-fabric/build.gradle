@@ -91,4 +91,7 @@ jar {
     from("LICENSE") {
         rename { name -> "${name}_${artifactName}" }
     }
+    from("THIRD_PARTY_NOTICES.md") {
+        into("META-INF")
+    }
 }
