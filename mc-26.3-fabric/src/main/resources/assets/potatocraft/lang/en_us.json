@@ -11,5 +11,8 @@
   "key.potatocraft.toggle_auto_tool": "Toggle Automatic Tool Selection",
   "key.potatocraft.zoom": "Hold to Zoom",
   "key.potatocraft.open_settings": "Open PotatoCraft Settings",
+  "key.potatocraft.start_mining": "Start Autonomous Mining",
+  "key.potatocraft.start_forestry": "Start Autonomous Forestry",
+  "key.potatocraft.stop_gathering": "Stop Autonomous Gathering",
   "menu.potatocraft.settings": "PotatoCraft"
 }
