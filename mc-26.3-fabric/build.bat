@@ -1,10 +1,61 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 cd /d "%~dp0"
+
+set "REPO_ROOT=%~dp0.."
+for %%I in ("%REPO_ROOT%") do set "REPO_ROOT=%%~fI"
 
 echo.
 echo PotatoCraft Fabric 26.3 - Build
 echo --------------------------------
+echo.
+
+where git >nul 2>nul
+if errorlevel 1 (
+    echo [ERROR] Git was not found. Install Git for Windows or run this build from GitHub Desktop's local checkout.
+    pause
+    exit /b 1
+)
+
+for /f "delims=" %%B in ('git -C "%REPO_ROOT%" branch --show-current 2^>nul') do set "CURRENT_BRANCH=%%B"
+if not "%CURRENT_BRANCH%"=="main" (
+    echo [ERROR] This build expects the repository's main branch.
+    echo [INFO] Current branch: %CURRENT_BRANCH%
+    echo [INFO] Switch to main in GitHub Desktop, then run this build again.
+    pause
+    exit /b 1
+)
+
+set "GIT_STATUS=%TEMP%\PotatoCraft-Fabric-GitStatus.txt"
+git -C "%REPO_ROOT%" status --porcelain > "%GIT_STATUS%"
+for %%A in ("%GIT_STATUS%") do if %%~zA GTR 0 (
+    del "%GIT_STATUS%" >nul 2>nul
+    echo [ERROR] Your working tree has local changes. Nothing was pulled.
+    echo [INFO] Commit or stash your changes, then run the build again.
+    pause
+    exit /b 1
+)
+del "%GIT_STATUS%" >nul 2>nul
+
+echo [INFO] Checking GitHub for PotatoCore updates...
+git -C "%REPO_ROOT%" fetch origin main
+if errorlevel 1 (
+    echo [ERROR] Could not fetch updates from origin/main.
+    pause
+    exit /b 1
+)
+
+git -C "%REPO_ROOT%" merge --ff-only origin/main
+if errorlevel 1 (
+    echo [ERROR] Could not fast-forward to origin/main.
+    echo [INFO] Resolve the local branch state in GitHub Desktop, then retry.
+    pause
+    exit /b 1
+)
+
+echo.
+echo [INFO] Repository is up to date.
+echo.
 
 set "JAVA_RESULT=%TEMP%\PotatoCraft-Fabric-Java25.txt"
 if exist "%JAVA_RESULT%" del "%JAVA_RESULT%"
