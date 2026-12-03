@@ -15,6 +15,7 @@ public final class ClientRuntime {
         }
 
         DeathRecoveryController.tick(minecraft);
+        BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (!DeathRecoveryController.isWaitingForRespawn()) {
                 ThreatHandlingController.tick(minecraft);
