@@ -12,6 +12,7 @@ public final class ClientConfig {
 
     public static int leftClickIntervalMs = 120;
     public static int rightClickIntervalMs = 250;
+    public static float zoomFactor = 4.0F;
     public static boolean showHud = true;
     public static boolean warnLowDurability = true;
     public static int durabilityWarningPercent = 15;
@@ -33,6 +34,7 @@ public final class ClientConfig {
 
             leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
             rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
+            zoomFactor = clamp(parseFloat(properties, "zoomFactor", zoomFactor), 2.0F, 10.0F);
             showHud = Boolean.parseBoolean(properties.getProperty("showHud", Boolean.toString(showHud)));
             warnLowDurability = Boolean.parseBoolean(properties.getProperty("warnLowDurability", Boolean.toString(warnLowDurability)));
             durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
@@ -53,6 +55,7 @@ public final class ClientConfig {
         Properties properties = new Properties();
         properties.setProperty("leftClickIntervalMs", Integer.toString(clamp(leftClickIntervalMs, 50, 5000)));
         properties.setProperty("rightClickIntervalMs", Integer.toString(clamp(rightClickIntervalMs, 50, 5000)));
+        properties.setProperty("zoomFactor", Float.toString(clamp(zoomFactor, 2.0F, 10.0F)));
         properties.setProperty("showHud", Boolean.toString(showHud));
         properties.setProperty("warnLowDurability", Boolean.toString(warnLowDurability));
         properties.setProperty("durabilityWarningPercent", Integer.toString(clamp(durabilityWarningPercent, 1, 100)));
@@ -77,7 +80,19 @@ public final class ClientConfig {
         }
     }
 
+    private static float parseFloat(Properties properties, String key, float fallback) {
+        try {
+            return Float.parseFloat(properties.getProperty(key, Float.toString(fallback)).trim());
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
+    }
+
     private static int clamp(int value, int minimum, int maximum) {
+        return Math.max(minimum, Math.min(maximum, value));
+    }
+
+    private static float clamp(float value, float minimum, float maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }
 }
