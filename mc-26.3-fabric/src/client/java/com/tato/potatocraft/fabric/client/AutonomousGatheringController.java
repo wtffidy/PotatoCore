@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.Settings;
 import baritone.api.process.IFarmProcess;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.client.Minecraft;
@@ -12,6 +13,8 @@ import java.util.List;
 
 /** Runs autonomous mining, forestry, and crop farming through Baritone. */
 public final class AutonomousGatheringController {
+    private static final int MINING_SCAN_INTERVAL_TICKS = 40;
+    private static final int MINING_MAX_TARGET_LOCATIONS = 64;
     private enum ActiveProcess {
         NONE,
         MINE,
@@ -30,6 +33,8 @@ public final class AutonomousGatheringController {
     private static boolean previousAllowSprint;
     private static boolean previousAllowParkour;
     private static boolean previousExploreForBlocks;
+    private static int previousMineGoalUpdateInterval;
+    private static int previousMineMaxOreLocationsCount;
 
     private AutonomousGatheringController() {
     }
@@ -110,7 +115,10 @@ public final class AutonomousGatheringController {
             captureMiningSettings();
             BaritoneAPI.getSettings().exploreForBlocks.value = true;
             BaritoneAPI.getSettings().allowParkour.value = false;
-            BaritoneAPI.getSettings().allowSprint.value = !ClientConfig.miningPrecisionMode;
+            Settings settings = BaritoneAPI.getSettings();
+            settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
+            settings.mineGoalUpdateInterval.value = MINING_SCAN_INTERVAL_TICKS;
+            settings.mineMaxOreLocationsCount.value = MINING_MAX_TARGET_LOCATIONS;
             baritone.getMineProcess().mine(
                 Math.max(0, quantity),
                 new BlockOptionalMetaLookup(targets.toArray(Block[]::new))
@@ -187,6 +195,8 @@ public final class AutonomousGatheringController {
         previousAllowSprint = settings.allowSprint.value;
         previousAllowParkour = settings.allowParkour.value;
         previousExploreForBlocks = settings.exploreForBlocks.value;
+        previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
+        previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
         miningSettingsCaptured = true;
     }
 
@@ -200,6 +210,8 @@ public final class AutonomousGatheringController {
             settings.allowSprint.value = previousAllowSprint;
             settings.allowParkour.value = previousAllowParkour;
             settings.exploreForBlocks.value = previousExploreForBlocks;
+            settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
+            settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
         } catch (RuntimeException ignored) {
             // Baritone settings may be unavailable during client shutdown.
         }
