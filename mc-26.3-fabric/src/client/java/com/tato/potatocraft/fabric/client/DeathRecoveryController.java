@@ -66,6 +66,7 @@ public final class DeathRecoveryController {
         } catch (RuntimeException exception) {
             stopPickupProcess();
             restoreSelectedSlot(minecraft.player);
+            BaritoneSettingsGuard.restore();
             state = RecoveryState.IDLE;
             status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
         }
@@ -84,7 +85,12 @@ public final class DeathRecoveryController {
             return;
         }
 
-        if (state == RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
+        if (state == RecoveryState.IDLE) {
+            restoreSelectedSlot(minecraft.player);
+            return;
+        }
+
+        if (minecraft.player == null || minecraft.level == null) {
             return;
         }
 
@@ -121,9 +127,11 @@ public final class DeathRecoveryController {
         deathStonePickupStarted = false;
         tickCounter = 0;
         deathStoneCountBeforeUse = 0;
-        originalSelectedSlot = -1;
-        deathStoneHotbarSlot = -1;
-        deathStoneInventorySlot = -1;
+        if (Minecraft.getInstance().player == null) {
+            originalSelectedSlot = -1;
+            deathStoneHotbarSlot = -1;
+            deathStoneInventorySlot = -1;
+        }
         status = "Idle";
     }
 
@@ -335,10 +343,13 @@ public final class DeathRecoveryController {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (deathStoneInventorySlot >= 9
-            && deathStoneHotbarSlot >= 0
-            && minecraft.gameMode != null
-            && player.containerMenu instanceof InventoryMenu) {
+        if (deathStoneInventorySlot >= 9) {
+            if (deathStoneHotbarSlot < 0
+                || minecraft.gameMode == null
+                || !(player.containerMenu instanceof InventoryMenu)) {
+                return;
+            }
+
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 deathStoneInventorySlot,
@@ -346,6 +357,7 @@ public final class DeathRecoveryController {
                 ContainerInput.SWAP,
                 player
             );
+            deathStoneInventorySlot = -1;
         }
 
         if (originalSelectedSlot >= 0
