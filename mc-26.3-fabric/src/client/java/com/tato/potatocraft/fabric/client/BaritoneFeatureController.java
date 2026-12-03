@@ -5,7 +5,6 @@ import baritone.api.IBaritone;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
-import baritone.api.Settings;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
@@ -27,7 +26,6 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
@@ -36,7 +34,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -53,25 +50,6 @@ public final class BaritoneFeatureController {
     private static List<MaterialGatherTask> materialGatherTasks = List.of();
     private static int materialGatherIndex;
     private static SchematicMaterialPlanner.Plan materialPlan;
-    private static boolean materialGatherSettingsCaptured;
-    private static boolean builderSettingsCaptured;
-    private static boolean previousBuilderAllowInventory;
-    private static boolean previousMaterialGatherAllowSprint;
-    private static boolean previousMaterialGatherAllowParkour;
-    private static boolean previousMaterialGatherExploreForBlocks;
-    private static boolean previousMaterialGatherScanDroppedItems;
-    private static int previousMaterialGatherScanInterval;
-    private static int previousMaterialGatherMaxLocations;
-    private static boolean previousMaterialGatherAllowDownward;
-    private static boolean previousMaterialGatherAllowDiagonalDescend;
-    private static boolean previousMaterialGatherAllowOvershootDiagonalDescend;
-    private static boolean previousMaterialGatherAllowWaterBucketFall;
-    private static boolean previousMaterialGatherStrictLiquidCheck;
-    private static boolean previousMaterialGatherAssumeWalkOnLava;
-    private static boolean previousMaterialGatherAllowParkourPlace;
-    private static boolean previousMaterialGatherAllowParkourAscend;
-    private static List<Block> previousMaterialGatherBlocksToAvoid = List.of();
-    private static List<Block> previousMaterialGatherBlocksToDisallowBreaking = List.of();
     private static IBaritone registeredGatherSafetyBaritone;
     private static GatherSafetyProcess gatherSafetyProcess;
     private static int autoEatRetryTicks;
@@ -94,14 +72,16 @@ public final class BaritoneFeatureController {
         }
 
         try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
-            baritone.getPathingBehavior().cancelEverything();
             BlockPos position = minecraft.player.blockPosition();
             baritone.getExploreProcess().explore(position.getX(), position.getZ());
             activeFeature = "Exploration";
             status = "Exploring from " + position.getX() + ", " + position.getZ();
             return true;
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Could not start exploration: " + message(exception);
             return false;
         }
@@ -114,13 +94,15 @@ public final class BaritoneFeatureController {
         }
 
         try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
-            baritone.getPathingBehavior().cancelEverything();
             baritone.getFollowProcess().follow(entity -> entity instanceof Player target && target != minecraft.player);
             activeFeature = "Follow players";
             status = "Following nearby players";
             return true;
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Could not start following: " + message(exception);
             return false;
         }
@@ -133,18 +115,24 @@ public final class BaritoneFeatureController {
         }
 
         try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
-            baritone.getPathingBehavior().cancelEverything();
             baritone.getFollowProcess().pickup(stack -> true);
             activeFeature = "Item pickup";
             status = "Collecting nearby dropped items";
             return true;
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Could not start item pickup: " + message(exception);
             return false;
         }
     }
 
+    private static void prepareForFeatureStart() {
+        AutonomousGatheringController.stop();
+        stop();
+    }
 
     /** Returns the local schematic directory, creating it when necessary. */
     public static Path getSchematicDirectory(Minecraft minecraft) {
@@ -306,7 +294,7 @@ public final class BaritoneFeatureController {
 
         if (tasks.isEmpty()) {
             if (ClientConfig.builderAutoCraftEnabled && !materialPlan.craftingSteps().isEmpty()) {
-                stop();
+                prepareForFeatureStart();
                 activeFeature = "Auto crafting";
                 boolean started = AutoCraftController.start(materialPlan.craftingSteps());
                 status = started ? AutoCraftController.getStatus() : "Could not start automatic crafting";
@@ -321,7 +309,7 @@ public final class BaritoneFeatureController {
             return false;
         }
 
-        stop();
+        prepareForFeatureStart();
         materialGatherTasks = tasks;
         materialGatherIndex = 0;
         activeFeature = "Material gathering";
@@ -359,7 +347,7 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         autoEatPauseRequested = false;
         restoreEatingSelection(Minecraft.getInstance());
-        restoreMaterialGatherSettings();
+        BaritoneSettingsGuard.restore();
         int craftingSteps = materialPlan == null ? 0 : materialPlan.craftingSteps().size();
         int unresolved = materialPlan == null ? 0 : materialPlan.unresolved().size();
         if (ClientConfig.builderAutoCraftEnabled && materialPlan != null && !materialPlan.craftingSteps().isEmpty()) {
@@ -418,23 +406,13 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyBuilderProfile();
             IBaritone baritone = primary();
-            baritone.getPathingBehavior().cancelEverything();
-
-            Settings settings = BaritoneAPI.getSettings();
-            if (!builderSettingsCaptured) {
-                previousBuilderAllowInventory = settings.allowInventory.value;
-                builderSettingsCaptured = true;
-            }
-
-            // Builder only checks the hotbar for immediate placements. Allow it to pull
-            // matching blocks from the main inventory when the hotbar has no valid block.
-            settings.allowInventory.value = true;
-
             BlockPos origin = minecraft.player.blockPosition();
             boolean accepted = baritone.getBuilderProcess().build(schematic.getName(), schematic, origin);
             if (!accepted) {
-                restoreBuilderSettings();
+                BaritoneSettingsGuard.restore();
                 status = "Baritone could not load that schematic format";
                 return false;
             }
@@ -443,6 +421,7 @@ public final class BaritoneFeatureController {
             status = "Building " + schematic.getName() + " (inventory access enabled)";
             return true;
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Could not start builder: " + message(exception);
             return false;
         }
@@ -498,13 +477,15 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
-            baritone.getPathingBehavior().cancelEverything();
             baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
             activeFeature = "Waypoint travel";
             status = "Travelling to " + waypoint.getName();
             return true;
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Could not travel to waypoint: " + message(exception);
             return false;
         }
@@ -550,7 +531,7 @@ public final class BaritoneFeatureController {
                     activeFeature = "";
                     autoEatPauseRequested = false;
                     restoreEatingSelection(minecraft);
-                    restoreMaterialGatherSettings();
+                    BaritoneSettingsGuard.restore();
                     status = "Emergency stop: lava contact detected. Get clear before restarting.";
                     return;
                 }
@@ -565,7 +546,7 @@ public final class BaritoneFeatureController {
                     activeFeature = "";
                     autoEatPauseRequested = false;
                     restoreEatingSelection(minecraft);
-                    restoreMaterialGatherSettings();
+                    BaritoneSettingsGuard.restore();
                     status = minecraft.player == null
                         ? "Gathering stopped because the player is unavailable."
                         : "Inventory full. Clear space and start gathering again.";
@@ -593,7 +574,7 @@ public final class BaritoneFeatureController {
                 }
 
                 activeFeature = "";
-                restoreBuilderSettings();
+                BaritoneSettingsGuard.restore();
                 status = "Builder finished";
                 return;
             }
@@ -608,7 +589,7 @@ public final class BaritoneFeatureController {
             if (!active) {
                 baritone.getPathingBehavior().cancelEverything();
                 activeFeature = "";
-                restoreBuilderSettings();
+                BaritoneSettingsGuard.restore();
                 status = "Task finished";
             }
         } catch (RuntimeException exception) {
@@ -620,8 +601,8 @@ public final class BaritoneFeatureController {
             activeFeature = "";
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
-            restoreMaterialGatherSettings();
-            restoreBuilderSettings();
+            BaritoneSettingsGuard.restore();
+            BaritoneSettingsGuard.restore();
             status = "Baritone task stopped: " + message(exception);
         }
     }
@@ -644,8 +625,8 @@ public final class BaritoneFeatureController {
         autoEatPauseRequested = false;
         restoreEatingSelection(Minecraft.getInstance());
         AutoCraftController.stop();
-        restoreMaterialGatherSettings();
-        restoreBuilderSettings();
+        BaritoneSettingsGuard.restore();
+        BaritoneSettingsGuard.restore();
         status = "Stopped";
     }
 
@@ -876,102 +857,7 @@ public final class BaritoneFeatureController {
     }
 
     private static void applyMaterialGatherSettings() {
-        Settings settings = BaritoneAPI.getSettings();
-
-        if (!materialGatherSettingsCaptured) {
-            previousMaterialGatherAllowSprint = settings.allowSprint.value;
-            previousMaterialGatherAllowParkour = settings.allowParkour.value;
-            previousMaterialGatherExploreForBlocks = settings.exploreForBlocks.value;
-            previousMaterialGatherAllowDownward = settings.allowDownward.value;
-            previousMaterialGatherAllowDiagonalDescend = settings.allowDiagonalDescend.value;
-            previousMaterialGatherAllowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
-            previousMaterialGatherAllowWaterBucketFall = settings.allowWaterBucketFall.value;
-            previousMaterialGatherStrictLiquidCheck = settings.strictLiquidCheck.value;
-            previousMaterialGatherAssumeWalkOnLava = settings.assumeWalkOnLava.value;
-            previousMaterialGatherAllowParkourPlace = settings.allowParkourPlace.value;
-            previousMaterialGatherAllowParkourAscend = settings.allowParkourAscend.value;
-            previousMaterialGatherBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
-            previousMaterialGatherBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
-            previousMaterialGatherScanDroppedItems = settings.mineScanDroppedItems.value;
-            previousMaterialGatherScanInterval = settings.mineGoalUpdateInterval.value;
-            previousMaterialGatherMaxLocations = settings.mineMaxOreLocationsCount.value;
-            materialGatherSettingsCaptured = true;
-        }
-
-        // Keep Builder gathering aligned with the throttled, careful mining settings.
-        settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
-        settings.allowParkour.value = false;
-        settings.exploreForBlocks.value = true;
-        settings.allowDownward.value = false;
-        settings.allowDiagonalDescend.value = false;
-        settings.allowOvershootDiagonalDescend.value = false;
-        settings.allowWaterBucketFall.value = false;
-        settings.allowParkourPlace.value = false;
-        settings.allowParkourAscend.value = false;
-        settings.strictLiquidCheck.value = true;
-        settings.assumeWalkOnLava.value = false;
-        List<Block> blocksToAvoid = new ArrayList<>(previousMaterialGatherBlocksToAvoid);
-        if (!blocksToAvoid.contains(Blocks.LAVA)) {
-            blocksToAvoid.add(Blocks.LAVA);
-        }
-        if (!blocksToAvoid.contains(Blocks.MAGMA_BLOCK)) {
-            blocksToAvoid.add(Blocks.MAGMA_BLOCK);
-        }
-        settings.blocksToAvoid.value = blocksToAvoid;
-        List<Block> blocksToDisallowBreaking = new ArrayList<>(previousMaterialGatherBlocksToDisallowBreaking);
-        if (!blocksToDisallowBreaking.contains(Blocks.LAVA)) {
-            blocksToDisallowBreaking.add(Blocks.LAVA);
-        }
-        settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
-        settings.mineGoalUpdateInterval.value = MATERIAL_GATHER_SCAN_INTERVAL_TICKS;
-        settings.mineMaxOreLocationsCount.value = MATERIAL_GATHER_MAX_TARGET_LOCATIONS;
-
-        // MineProcess otherwise scans every rendered entity for matching drops on every client tick.
-        settings.mineScanDroppedItems.value = false;
-    }
-
-    private static void restoreBuilderSettings() {
-        if (!builderSettingsCaptured) {
-            return;
-        }
-
-        try {
-            BaritoneAPI.getSettings().allowInventory.value = previousBuilderAllowInventory;
-        } catch (RuntimeException ignored) {
-            // Baritone settings may be unavailable during world shutdown.
-        }
-
-        builderSettingsCaptured = false;
-    }
-
-    private static void restoreMaterialGatherSettings() {
-        if (!materialGatherSettingsCaptured) {
-            return;
-        }
-
-        try {
-            Settings settings = BaritoneAPI.getSettings();
-            settings.allowSprint.value = previousMaterialGatherAllowSprint;
-            settings.allowParkour.value = previousMaterialGatherAllowParkour;
-            settings.exploreForBlocks.value = previousMaterialGatherExploreForBlocks;
-            settings.allowDownward.value = previousMaterialGatherAllowDownward;
-            settings.allowDiagonalDescend.value = previousMaterialGatherAllowDiagonalDescend;
-            settings.allowOvershootDiagonalDescend.value = previousMaterialGatherAllowOvershootDiagonalDescend;
-            settings.allowWaterBucketFall.value = previousMaterialGatherAllowWaterBucketFall;
-            settings.strictLiquidCheck.value = previousMaterialGatherStrictLiquidCheck;
-            settings.assumeWalkOnLava.value = previousMaterialGatherAssumeWalkOnLava;
-            settings.allowParkourPlace.value = previousMaterialGatherAllowParkourPlace;
-            settings.allowParkourAscend.value = previousMaterialGatherAllowParkourAscend;
-            settings.blocksToAvoid.value = new ArrayList<>(previousMaterialGatherBlocksToAvoid);
-            settings.blocksToDisallowBreaking.value = new ArrayList<>(previousMaterialGatherBlocksToDisallowBreaking);
-            settings.mineScanDroppedItems.value = previousMaterialGatherScanDroppedItems;
-            settings.mineGoalUpdateInterval.value = previousMaterialGatherScanInterval;
-            settings.mineMaxOreLocationsCount.value = previousMaterialGatherMaxLocations;
-        } catch (RuntimeException ignored) {
-            // Baritone settings may be unavailable during world shutdown.
-        }
-
-        materialGatherSettingsCaptured = false;
+        BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
     }
 
     private static IBaritone primary() {
