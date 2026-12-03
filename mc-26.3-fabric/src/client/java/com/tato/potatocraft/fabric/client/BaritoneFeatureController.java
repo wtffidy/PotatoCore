@@ -524,7 +524,8 @@ public final class BaritoneFeatureController {
                 }
 
                 updateAutoEating(minecraft, baritone);
-                if (!hasInventorySpace(minecraft) && !autoEatPauseRequested && !minecraft.player.isUsingItem()) {
+                if (minecraft.player == null
+                    || (!hasInventorySpace(minecraft) && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
                     baritone.getMineProcess().cancel();
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
@@ -533,7 +534,9 @@ public final class BaritoneFeatureController {
                     autoEatPauseRequested = false;
                     restoreEatingSelection(minecraft);
                     restoreMaterialGatherSettings();
-                    status = "Inventory full. Clear space and start gathering again.";
+                    status = minecraft.player == null
+                        ? "Gathering stopped because the player is unavailable."
+                        : "Inventory full. Clear space and start gathering again.";
                     return;
                 }
 
@@ -733,11 +736,14 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (swappedFoodInventorySlot >= 0
-            && swappedFoodHotbarSlot >= 0
-            && minecraft.gameMode != null
-            && minecraft.gui.screen() == null
-            && player.containerMenu == player.inventoryMenu) {
+        if (swappedFoodInventorySlot >= 0) {
+            if (swappedFoodHotbarSlot < 0
+                || minecraft.gameMode == null
+                || minecraft.gui.screen() != null
+                || player.containerMenu != player.inventoryMenu) {
+                return;
+            }
+
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 swappedFoodInventorySlot,
