@@ -34,6 +34,9 @@ public final class ClientKeyMappings {
     public static final KeyMapping COPY_COORDINATES = new KeyMapping(
         "key.potatocraft.copy_coordinates", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, CATEGORY
     );
+    public static final KeyMapping HOLD_TO_ZOOM = new KeyMapping(
+        "key.potatocraft.hold_to_zoom", InputConstants.Type.KEYBOARD, InputConstants.KEY_C, CATEGORY
+    );
 
     private ClientKeyMappings() {
     }
@@ -47,5 +50,6 @@ public final class ClientKeyMappings {
         event.register(TOGGLE_SNEAK);
         event.register(TOGGLE_HUD);
         event.register(COPY_COORDINATES);
+        event.register(HOLD_TO_ZOOM);
     }
 }
