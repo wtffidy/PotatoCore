@@ -7,8 +7,8 @@ import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.utils.BlockOptionalMetaLookup;
+import baritone.api.schematic.ISchematicSystem;
 import baritone.api.schematic.format.ISchematicFormat;
-import baritone.utils.schematic.SchematicSystem;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -114,7 +114,7 @@ public final class BaritoneFeatureController {
     /** Lists files whose extensions are registered by this Baritone build. */
     public static List<Path> getAvailableSchematics(Minecraft minecraft) {
         Path directory = getSchematicDirectory(minecraft);
-        List<String> extensions = SchematicSystem.INSTANCE.getFileExtensions().stream()
+        List<String> extensions = BaritoneAPI.getProvider().getSchematicSystem().getFileExtensions().stream()
             .map(value -> value.toLowerCase(Locale.ROOT))
             .toList();
 
@@ -151,7 +151,7 @@ public final class BaritoneFeatureController {
                 return new SchematicPreview(false, "File not found", 0, 0, 0, 0, List.of());
             }
 
-            ISchematicFormat format = SchematicSystem.INSTANCE.getByFile(schematicFile).orElse(null);
+            ISchematicFormat format = BaritoneAPI.getProvider().getSchematicSystem().getByFile(schematicFile).orElse(null);
             if (format == null) {
                 return new SchematicPreview(false, "Unsupported schematic format", 0, 0, 0, 0, List.of());
             }
