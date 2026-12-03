@@ -77,6 +77,9 @@ public final class ThreatHandlingController {
             if (minecraft.gui.screen() != null) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
+                if (retreating) {
+                    retreatGoalRefreshTicks = 0;
+                }
                 restoreSelectedSlot(player);
                 if (!ClientConfig.threatHandlingEnabled) {
                     restorePathingAvoidance();
