@@ -28,6 +28,8 @@ The output JAR is in build/libs/.
 - Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
 - Low durability warning for the held item.
 - Copy coordinates to clipboard.
+- PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, and Zoom tabs.
+- Settings screen opens from Minecraft Options or with O.
 - User-configurable Minecraft controls.
 
 ## Default keybinds
@@ -44,6 +46,7 @@ The output JAR is in build/libs/.
 | K | Copy coordinates |
 | R | Toggle automatic tool selection |
 | C (hold) | Zoom |
+| O | Open PotatoCraft settings |
 
 ## Client-only
 
@@ -53,15 +56,7 @@ Automatic tool selection currently focuses on mining blocks from the hotbar. It 
 
 ## Configuration
 
-After first launch, edit config/potatocraft-fabric-client.properties.
-
-New options:
-
-- autoToolSwitchEnabled=true
-- zoomEnabled=true
-- zoomMultiplier=0.25
-
-Set zoomMultiplier between 0.05 (strong zoom) and 1.0 (no zoom).
+After first launch, the in-game settings screen saves to config/potatocraft-fabric-client.properties. The file can still be edited manually if desired.
 
 Macro entries are comma-separated ACTION:MILLISECONDS values. For example:
 

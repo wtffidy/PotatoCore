@@ -20,6 +20,7 @@ public final class ClientKeyMappings {
     public static final KeyMapping COPY_COORDINATES = register("copy_coordinates", InputConstants.KEY_K);
     public static final KeyMapping TOGGLE_AUTO_TOOL = register("toggle_auto_tool", InputConstants.KEY_R);
     public static final KeyMapping ZOOM = register("zoom", InputConstants.KEY_C);
+    public static final KeyMapping OPEN_SETTINGS = register("open_settings", InputConstants.KEY_O);
 
     private ClientKeyMappings() {
     }

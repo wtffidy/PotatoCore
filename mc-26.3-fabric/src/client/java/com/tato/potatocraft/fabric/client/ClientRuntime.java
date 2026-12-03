@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.minecraft.client.Minecraft;
 
 import java.util.Locale;
@@ -9,6 +10,10 @@ public final class ClientRuntime {
     }
 
     public static void onClientTick(Minecraft minecraft) {
+        if (ClientKeyMappings.OPEN_SETTINGS.consumeClick() && minecraft.gui.screen() == null) {
+            minecraft.gui.setScreen(new PotatoCraftSettingsScreen(null));
+        }
+
         if (minecraft.player == null || minecraft.level == null) {
             ClickAutomation.stopAll();
             MacroEngine.stop();
