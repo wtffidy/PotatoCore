@@ -24,11 +24,17 @@ public final class ResourceTargetSelector {
         if (value.startsWith("#")) {
             return resolveTag(value.substring(1));
         }
+        if (value.startsWith("c:")) {
+            return resolveTag(value);
+        }
 
         if (value.contains(":")) {
             try {
-                Block block = BuiltInRegistries.BLOCK.get(Identifier.parse(value));
-                return block == null ? List.of() : List.of(block);
+                Identifier identifier = Identifier.parse(value);
+                if (!BuiltInRegistries.BLOCK.containsKey(identifier)) {
+                    return List.of();
+                }
+                return List.of(BuiltInRegistries.BLOCK.get(identifier));
             } catch (IllegalArgumentException exception) {
                 return List.of();
             }
