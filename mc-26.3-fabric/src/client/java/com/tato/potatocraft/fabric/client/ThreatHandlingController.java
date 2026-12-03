@@ -25,7 +25,7 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
-    private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 6.0D * 6.0D;
+    private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 6;
@@ -104,7 +104,9 @@ public final class ThreatHandlingController {
                     if (retreatGoalRefreshTicks > 0) {
                         retreatGoalRefreshTicks--;
                     }
-                    if (retreatGoalRefreshTicks == 0 && player.distanceToSqr(currentThreat) <= RETREAT_REPLAN_DISTANCE_SQUARED) {
+                    if (retreatGoalRefreshTicks == 0
+                        && player.distanceToSqr(currentThreat) < RETREAT_REPLAN_DISTANCE_SQUARED
+                        && !isRetreatPathActive()) {
                         BlockPos updatedGoal = createRetreatGoal(player, currentThreat);
                         if (!updatedGoal.equals(pauseProcess.getRetreatGoal())) {
                             pauseProcess.setRetreatGoal(updatedGoal);
@@ -323,6 +325,15 @@ public final class ThreatHandlingController {
 
         originalSelectedSlot = -1;
         weaponSelectedSlot = -1;
+    }
+
+    private static boolean isRetreatPathActive() {
+        if (registeredBaritone == null) {
+            return false;
+        }
+
+        return registeredBaritone.getPathingBehavior().isPathing()
+            || registeredBaritone.getPathingBehavior().getInProgress().isPresent();
     }
 
     private static BlockPos createRetreatGoal(LocalPlayer player, Mob threat) {
