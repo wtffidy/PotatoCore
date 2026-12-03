@@ -75,6 +75,7 @@ public final class ClientRuntime {
             minecraft.keyboardHandler.setClipboard(coordinates);
         }
 
+        AutonomousGatheringController.tick();
         ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
