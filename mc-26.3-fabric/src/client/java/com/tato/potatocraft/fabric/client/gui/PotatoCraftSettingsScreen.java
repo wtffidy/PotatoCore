@@ -276,6 +276,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left + 144, row + 82, 132, 22).build());
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 124, COLOR_TEXT);
                 this.addLabel("Exploration is client-driven. Server rules and anti-cheat may limit movement.", left + 4, row + 154, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal("Follow players"), button -> {
+                    BaritoneFeatureController.startFollowingPlayers(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 190, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Pick up items"), button -> {
+                    BaritoneFeatureController.startCollectingItems(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 190, 132, 22).build());
             }
             case WAYPOINTS -> {
                 this.addLabel("SAVE CURRENT LOCATION", left + 4, row, COLOR_ACCENT);
