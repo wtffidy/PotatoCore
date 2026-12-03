@@ -137,10 +137,15 @@ public final class BaritoneFeatureController {
 
     public static List<IWaypoint> getWaypoints() {
         try {
-            return primary().getWorldProvider().getCurrentWorld().getWaypoints().getAllWaypoints().stream()
+            var world = primary().getWorldProvider().getCurrentWorld();
+            if (world == null) {
+                return List.of();
+            }
+
+            return world.getWaypoints().getAllWaypoints().stream()
                 .sorted(Comparator.comparingLong(IWaypoint::getCreationTimestamp).reversed())
                 .toList();
-        } catch (RuntimeException | NullPointerException exception) {
+        } catch (RuntimeException exception) {
             return List.of();
         }
     }
