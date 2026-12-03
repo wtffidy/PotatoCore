@@ -6,6 +6,7 @@ import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.schematic.format.ISchematicFormat;
 import baritone.utils.schematic.SchematicSystem;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.client.Minecraft;
@@ -145,7 +146,7 @@ public final class BaritoneFeatureController {
                 return new SchematicPreview(false, "File not found", 0, 0, 0, 0, List.of());
             }
 
-            var format = SchematicSystem.INSTANCE.getByFile(schematicFile).orElse(null);
+            ISchematicFormat format = SchematicSystem.INSTANCE.getByFile(schematicFile).orElse(null);
             if (format == null) {
                 return new SchematicPreview(false, "Unsupported schematic format", 0, 0, 0, 0, List.of());
             }
@@ -394,7 +395,7 @@ public final class BaritoneFeatureController {
         return true;
     }
 
-    private static String message(RuntimeException exception) {
+    private static String message(Exception exception) {
         String message = exception.getMessage();
         return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
     }
