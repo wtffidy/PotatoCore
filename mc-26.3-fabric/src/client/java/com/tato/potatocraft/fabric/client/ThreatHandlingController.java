@@ -168,6 +168,7 @@ public final class ThreatHandlingController {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
             }
+            restoreSelectedSlot(minecraft.player);
             status = "Threat handling error: " + message(exception);
         }
     }
@@ -184,6 +185,7 @@ public final class ThreatHandlingController {
 
     /** Restores Baritone settings and releases any temporary combat state. */
     public static void reset() {
+        restoreSelectedSlot(Minecraft.getInstance().player);
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
             pauseProcess.setVehiclePaused(false);
