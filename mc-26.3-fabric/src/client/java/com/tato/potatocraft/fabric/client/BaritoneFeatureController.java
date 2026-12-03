@@ -997,6 +997,17 @@ public final class BaritoneFeatureController {
     }
 
     public static String getActiveFeature() {
+        if (activeFeature.equals("Material gathering")
+            && materialGatherIndex >= 0
+            && materialGatherIndex < materialGatherTasks.size()) {
+            MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+            return "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/" + materialGatherTasks.size() + ")";
+        }
+
+        if (activeFeature.equals("Auto crafting")) {
+            return AutoCraftController.getStatus();
+        }
+
         return activeFeature;
     }
 }
