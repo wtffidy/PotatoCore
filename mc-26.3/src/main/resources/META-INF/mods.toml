@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="@LOADER_VERSION_RANGE@"
+license="MIT"
+displayTest="IGNORE_SERVER_VERSION"
+
+[[mods]]
+modId="potatocraft"
+version="@MOD_VERSION@"
+displayName="PotatoCraft 26.3"
+authors="Tato"
+description='''
+A client-side macro and quality-of-life toolkit for Minecraft 26.3.
+'''
+
+[[dependencies.potatocraft]]
+modId="forge"
+mandatory=true
+versionRange="@FORGE_VERSION_RANGE@"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.potatocraft]]
+modId="minecraft"
+mandatory=true
+versionRange="@MC_VERSION_RANGE@"
+ordering="NONE"
+side="CLIENT"

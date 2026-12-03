@@ -99,3 +99,10 @@ Guides:
 - [Machine Block Reader transmitters](computercraft/machines/README.md)
 
 All three installers download their Lua program and matching startup.lua launcher. Each role autostarts after its computer reboots.
+
+
+## Minecraft 26.3 edition
+
+The repository also contains a separate client-only PotatoCraft project for Minecraft 26.3 / Forge 66.1.9. It has its own Gradle project, source tree, resource metadata, Java 25 setup, build script, and CI workflow so it does not interfere with the original Project Infinity 1.20.1 / Forge 47.4.28 build.
+
+See [mc-26.3/README.md](mc-26.3/README.md) for setup and run [mc-26.3/build.bat](mc-26.3/build.bat) to build the 26.3 client mod.

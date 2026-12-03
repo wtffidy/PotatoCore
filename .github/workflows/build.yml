@@ -4,8 +4,26 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    paths:
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'src/**'
+      - 'computercraft/**'
+      - 'FixAdvancedComputers.Py'
+      - 'build-and-install.bat'
+      - 'setup-java17.ps1'
   pull_request:
     branches: [ main ]
+    paths:
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'src/**'
+      - 'computercraft/**'
+      - 'FixAdvancedComputers.Py'
+      - 'build-and-install.bat'
+      - 'setup-java17.ps1'
   workflow_dispatch:
 
 permissions:
