@@ -112,9 +112,11 @@ public final class ThreatHandlingController {
                 pauseProcess.setRetreatGoal(escapeGoal);
                 pauseProcess.setActive(true);
                 restoreSelectedSlot(player);
-                status = player.isInLava()
-                    ? "Emergency escape: getting out of lava"
-                    : "Emergency escape: moving away while on fire";
+                status = escapeGoal == null
+                    ? "Emergency escape paused: no verified safe destination nearby"
+                    : player.isInLava()
+                        ? "Emergency escape: getting out of lava"
+                        : "Emergency escape: moving away while on fire";
                 return;
             }
 
@@ -218,14 +220,16 @@ public final class ThreatHandlingController {
                         && player.distanceToSqr(currentThreat) < RETREAT_REPLAN_DISTANCE_SQUARED
                         && !isRetreatPathActive()) {
                         BlockPos updatedGoal = createRetreatGoal(player, currentThreat);
-                        if (!updatedGoal.equals(pauseProcess.getRetreatGoal())) {
+                        if (updatedGoal == null || !updatedGoal.equals(pauseProcess.getRetreatGoal())) {
                             pauseProcess.setRetreatGoal(updatedGoal);
                         }
                         retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
                     }
                     pauseProcess.setActive(true);
                 }
-                status = "Retreating from " + currentThreat.getName().getString();
+                status = pauseProcess.getRetreatGoal() == null
+                    ? "Threat detected, but no verified safe retreat destination is available"
+                    : "Retreating from " + currentThreat.getName().getString();
                 return;
             }
 
@@ -638,6 +642,11 @@ public final class ThreatHandlingController {
                     BlockPos feet = BlockPos.containing(x, player.getY() + vertical, z);
                     BlockPos head = feet.above();
                     BlockPos floor = feet.below();
+                    if (!minecraft.level.hasChunkAt(feet)
+                        || !minecraft.level.hasChunkAt(head)
+                        || !minecraft.level.hasChunkAt(floor)) {
+                        continue;
+                    }
                     BlockState feetState = minecraft.level.getBlockState(feet);
                     BlockState headState = minecraft.level.getBlockState(head);
                     BlockState floorState = minecraft.level.getBlockState(floor);
@@ -653,11 +662,7 @@ public final class ThreatHandlingController {
             }
         }
 
-        return BlockPos.containing(
-            player.getX() + directionX * RETREAT_DISTANCE,
-            player.getY(),
-            player.getZ() + directionZ * RETREAT_DISTANCE
-        );
+        return null;
     }
 
     private static String message(Exception exception) {
