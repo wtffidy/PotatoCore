@@ -38,7 +38,12 @@ public final class ResourceTargetSelector {
                 continue;
             }
 
-            List<Block> matches = resolveSingle(target);
+            List<Block> matches;
+            try {
+                matches = resolveSingle(target);
+            } catch (RuntimeException exception) {
+                matches = List.of();
+            }
             if (isExcluded) {
                 excluded.addAll(matches);
             } else {
@@ -77,7 +82,7 @@ public final class ResourceTargetSelector {
                 return BuiltInRegistries.BLOCK.getOptional(identifier)
                     .map(List::of)
                     .orElseGet(List::of);
-            } catch (IllegalArgumentException exception) {
+            } catch (RuntimeException exception) {
                 return List.of();
             }
         }
@@ -112,8 +117,16 @@ public final class ResourceTargetSelector {
             return List.of();
         }
 
+        String normalizedTag = tagName.trim().toLowerCase(Locale.ROOT);
+        if (normalizedTag.endsWith(":") || normalizedTag.startsWith(":")) {
+            return List.of();
+        }
+
         try {
-            Identifier identifier = Identifier.parse(tagName.trim());
+            Identifier identifier = Identifier.parse(normalizedTag);
+            if (identifier.getPath().isBlank()) {
+                return List.of();
+            }
             TagKey<Block> tag = TagKey.create(Registries.BLOCK, identifier);
             List<Block> matches = new ArrayList<>();
 
@@ -124,7 +137,7 @@ public final class ResourceTargetSelector {
             }
 
             return List.copyOf(matches);
-        } catch (IllegalArgumentException exception) {
+        } catch (RuntimeException exception) {
             return List.of();
         }
     }

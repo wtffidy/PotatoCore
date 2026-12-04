@@ -105,3 +105,9 @@ These BuilderProcess-based excavation workflows are source-implemented but requi
 - Mining status reports the number of unique protected positions skipped during the session.
 
 This is a client-side best-effort integration. Validate on the target GriefPrevention server that the denial message arrives while the denied block is still under the crosshair and that Baritone selects a different ore afterward. It cannot detect claims whose plugin denies actions silently or uses an unrecognized message.
+
+
+## Selector input hardening (0.1.22)
+
+- Block and tag selector parsing now normalizes identifier casing and treats malformed identifiers, empty namespace paths (for example `#Minecraft:`), and parser runtime exceptions as unmatched selectors rather than allowing an exception to escape into the client tick or screen action.
+- A malformed selector resolves to no targets; mining reports that no blocks match the selector and does not start Baritone.
