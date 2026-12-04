@@ -107,6 +107,10 @@ public final class BaritoneFeatureController {
             status = "Tunnel dimensions are outside the safe limits (2-6 high, 1-5 wide, 1-64 deep; 4,096 blocks max).";
             return false;
         }
+        if (countEmptyInventorySlots(minecraft) < 2) {
+            status = "Tunnel mining needs at least two empty inventory slots.";
+            return false;
+        }
 
         try {
             prepareForFeatureStart();
@@ -171,7 +175,7 @@ public final class BaritoneFeatureController {
         }
         if (height < 2 || height > 4 || depth < 8 || depth > 48
             || branchCount < 2 || branchCount > 5 || spacing < 3 || spacing > 8
-            || (long) height * depth * branchCount > 4096L) {
+            || (long) height * (depth * branchCount + spacing * (branchCount - 1) + 1L) > 4096L) {
             status = "Branch dimensions are outside the safe limits.";
             return false;
         }
@@ -185,7 +189,30 @@ public final class BaritoneFeatureController {
             BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
             BlockPos origin = minecraft.player.blockPosition();
             Direction facing = minecraft.player.getDirection();
-            List<ExcavationRegion> regions = new java.util.ArrayList<>(branchCount);
+            List<ExcavationRegion> regions = new java.util.ArrayList<>(branchCount + 1);
+            int crosscutLength = spacing * (branchCount - 1) + 1;
+            BlockPos crosscutFirst;
+            BlockPos crosscutSecond;
+            switch (facing) {
+                case EAST -> {
+                    crosscutFirst = new BlockPos(origin.getX(), origin.getY(), origin.getZ());
+                    crosscutSecond = new BlockPos(origin.getX(), origin.getY() + height - 1, origin.getZ() + crosscutLength - 1);
+                }
+                case WEST -> {
+                    crosscutFirst = new BlockPos(origin.getX(), origin.getY(), origin.getZ() - crosscutLength + 1);
+                    crosscutSecond = new BlockPos(origin.getX(), origin.getY() + height - 1, origin.getZ());
+                }
+                case NORTH -> {
+                    crosscutFirst = new BlockPos(origin.getX() - crosscutLength + 1, origin.getY(), origin.getZ());
+                    crosscutSecond = new BlockPos(origin.getX(), origin.getY() + height - 1, origin.getZ());
+                }
+                case SOUTH -> {
+                    crosscutFirst = new BlockPos(origin.getX(), origin.getY(), origin.getZ());
+                    crosscutSecond = new BlockPos(origin.getX() + crosscutLength - 1, origin.getY() + height - 1, origin.getZ());
+                }
+                default -> throw new IllegalStateException("Unsupported facing direction");
+            }
+            regions.add(new ExcavationRegion(crosscutFirst, crosscutSecond));
             for (int branch = 0; branch < branchCount; branch++) {
                 int lateralOffset = branch * spacing;
                 BlockPos first;
@@ -229,7 +256,7 @@ public final class BaritoneFeatureController {
                 return false;
             }
             activeFeature = "Branch mining";
-            status = "Branch mining lane 1/" + branchMiningRegions.size();
+            status = "Branch mining segment 1/" + branchMiningRegions.size();
             return true;
         } catch (RuntimeException exception) {
             branchMiningRegions = List.of();
@@ -845,6 +872,14 @@ public final class BaritoneFeatureController {
                     status = "Tunnel stopped for safety: player unavailable or in lava.";
                     return;
                 }
+                if (countEmptyInventorySlots(minecraft) < 2) {
+                    baritone.getBuilderProcess().onLostControl();
+                    baritone.getPathingBehavior().cancelEverything();
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Tunnel stopped: fewer than two empty inventory slots remain.";
+                    return;
+                }
                 if (baritone.getBuilderProcess().isPaused()) {
                     status = "Tunnel paused. Check block permissions, inventory, and pathing.";
                     return;
@@ -881,12 +916,12 @@ public final class BaritoneFeatureController {
                     return;
                 }
                 if (baritone.getBuilderProcess().isPaused()) {
-                    status = "Branch lane " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size()
+                    status = "Branch segment " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size()
                         + " paused. Check block permissions and pathing.";
                     return;
                 }
                 if (baritone.getBuilderProcess().isActive()) {
-                    status = "Branch mining lane " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size();
+                    status = "Branch mining segment " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size();
                     return;
                 }
                 branchMiningIndex++;
@@ -900,7 +935,7 @@ public final class BaritoneFeatureController {
                         status = "Branch mining stopped: Baritone could not start the next lane.";
                         return;
                     }
-                    status = "Branch mining lane " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size();
+                    status = "Branch mining segment " + (branchMiningIndex + 1) + "/" + branchMiningRegions.size();
                     return;
                 }
                 branchMiningRegions = List.of();
