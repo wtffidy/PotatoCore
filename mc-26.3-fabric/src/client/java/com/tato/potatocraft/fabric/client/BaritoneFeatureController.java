@@ -53,6 +53,8 @@ public final class BaritoneFeatureController {
     private static BlockPos excavationCornerA;
     private static BlockPos excavationCornerB;
     private static String excavationDimension;
+    private static String boundedMiningDimension;
+    private static int boundedSafetyCheckTicks;
     private static BlockPos explorationOrigin;
     private static List<String> activeWaypointRoute = List.of();
     private static int activeWaypointRouteIndex;
@@ -185,52 +187,9 @@ public final class BaritoneFeatureController {
 
     /** Starts a prevalidated, bounded excavation using Baritone's clear-area process. */
     public static boolean startExcavation(Minecraft minecraft) {
-        ExcavationPreview preview = getExcavationPreview(minecraft);
-        if (!preview.valid()) {
-            status = preview.message();
-            return false;
-        }
-        if (preview.blockCount() == 0) {
-            status = "Excavation region is already empty.";
-            return false;
-        }
-        if (countEmptyInventorySlots(minecraft) < 2) {
-            status = "Excavation needs at least two empty inventory slots.";
-            return false;
-        }
-
-        BlockPos first = new BlockPos(
-            Math.min(excavationCornerA.getX(), excavationCornerB.getX()),
-            Math.min(excavationCornerA.getY(), excavationCornerB.getY()),
-            Math.min(excavationCornerA.getZ(), excavationCornerB.getZ())
-        );
-        BlockPos second = new BlockPos(
-            Math.max(excavationCornerA.getX(), excavationCornerB.getX()),
-            Math.max(excavationCornerA.getY(), excavationCornerB.getY()),
-            Math.max(excavationCornerA.getZ(), excavationCornerB.getZ())
-        );
-
-        try {
-            prepareForFeatureStart();
-            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
-            IBaritone baritone = primary();
-            baritone.getBuilderProcess().clearArea(first, second);
-            if (!baritone.getBuilderProcess().isActive()) {
-                baritone.getPathingBehavior().cancelEverything();
-                BaritoneSettingsGuard.restore();
-                status = "Baritone rejected the excavation. Check block-breaking permissions.";
-                return false;
-            }
-
-            activeFeature = "Excavation";
-            status = "Excavating " + preview.blockCount() + " blocks (" + preview.width() + "x"
-                + preview.height() + "x" + preview.length() + ")";
-            return true;
-        } catch (RuntimeException exception) {
-            BaritoneSettingsGuard.restore();
-            status = "Could not start excavation: " + message(exception);
-            return false;
-        }
+        if (!hasWorld(minecraft)) return false;
+        status = "Filtered excavation is temporarily disabled: Baritone clear-area cannot enforce the selected block filter safely.";
+        return false;
     }
 
     private static boolean isAllowedExcavationBlock(Minecraft minecraft, BlockPos position, BlockState state) {
@@ -433,6 +392,8 @@ public final class BaritoneFeatureController {
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
             BlockPos origin = minecraft.player.blockPosition();
+            boundedMiningDimension = minecraft.level.dimension().toString();
+            boundedSafetyCheckTicks = 0;
             Direction facing = minecraft.player.getDirection();
             int halfWidth = (width - 1) / 2;
             int extraWidth = (width - 1) % 2;
@@ -572,6 +533,8 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
+            boundedMiningDimension = minecraft.level.dimension().toString();
+            boundedSafetyCheckTicks = 0;
             branchMiningRegions = List.copyOf(regions);
             branchMiningIndex = 0;
             if (!startNextBranchMiningLane()) {
@@ -596,8 +559,14 @@ public final class BaritoneFeatureController {
         if (branchMiningIndex < 0 || branchMiningIndex >= branchMiningRegions.size()) {
             return false;
         }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || boundedMiningDimension == null
+            || !boundedMiningDimension.equals(minecraft.level.dimension().toString())) {
+            status = "Branch mining stopped: dimension changed.";
+            return false;
+        }
         ExcavationRegion region = branchMiningRegions.get(branchMiningIndex);
-        String safetyIssue = getRegionSafetyIssue(Minecraft.getInstance(), region.first(), region.second(), false);
+        String safetyIssue = getRegionSafetyIssue(minecraft, region.first(), region.second(), false);
         if (safetyIssue != null) {
             status = "Branch lane rejected: " + safetyIssue;
             return false;
@@ -608,6 +577,12 @@ public final class BaritoneFeatureController {
             status = "Baritone rejected branch lane " + (branchMiningIndex + 1) + ".";
             return false;
         }
+        return true;
+    }
+
+    private static boolean shouldCheckBoundedRegionSafety() {
+        if (++boundedSafetyCheckTicks < 20) return false;
+        boundedSafetyCheckTicks = 0;
         return true;
     }
 
@@ -1333,7 +1308,10 @@ public final class BaritoneFeatureController {
                     status = "Tunnel stopped: fewer than two empty inventory slots remain.";
                     return;
                 }
-                if (tunnelRegion == null || getRegionSafetyIssue(minecraft, tunnelRegion.first(), tunnelRegion.second(), false) != null) {
+                if (tunnelRegion == null || boundedMiningDimension == null
+                    || !boundedMiningDimension.equals(minecraft.level.dimension().toString())
+                    || (shouldCheckBoundedRegionSafety()
+                        && getRegionSafetyIssue(minecraft, tunnelRegion.first(), tunnelRegion.second(), false) != null)) {
                     baritone.getBuilderProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     tunnelRegion = null;
@@ -1378,8 +1356,11 @@ public final class BaritoneFeatureController {
                     return;
                 }
                 if (branchMiningIndex < 0 || branchMiningIndex >= branchMiningRegions.size()
-                    || getRegionSafetyIssue(minecraft, branchMiningRegions.get(branchMiningIndex).first(),
-                        branchMiningRegions.get(branchMiningIndex).second(), false) != null) {
+                    || boundedMiningDimension == null
+                    || !boundedMiningDimension.equals(minecraft.level.dimension().toString())
+                    || (shouldCheckBoundedRegionSafety()
+                        && getRegionSafetyIssue(minecraft, branchMiningRegions.get(branchMiningIndex).first(),
+                            branchMiningRegions.get(branchMiningIndex).second(), false) != null)) {
                     baritone.getBuilderProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     branchMiningRegions = List.of();
@@ -1530,6 +1511,8 @@ public final class BaritoneFeatureController {
         branchMiningRegions = List.of();
         branchMiningIndex = 0;
         tunnelRegion = null;
+        boundedMiningDimension = null;
+        boundedSafetyCheckTicks = 0;
         explorationOrigin = null;
         activeWaypointRoute = List.of();
         activeWaypointRouteIndex = 0;
@@ -1868,6 +1851,8 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         BaritoneSettingsGuard.restore();
         tunnelRegion = null;
+        boundedMiningDimension = null;
+        boundedSafetyCheckTicks = 0;
         branchMiningRegions = List.of();
         branchMiningIndex = 0;
         status = "Mining expansion stopped by server protection: " + ClaimProtectionTracker.getLastMessage();
