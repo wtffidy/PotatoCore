@@ -51,6 +51,9 @@ public final class BaritoneFeatureController {
     private static int materialGatherIndex;
     private static int materialGatherTargetCount;
     private static BlockOptionalMetaLookup materialGatherLookup;
+    private static int materialGatherStartingCount;
+    private static int materialGatheredBeforeDump;
+    private static boolean materialGatherDumpResumePending;
     private static SchematicMaterialPlanner.Plan materialPlan;
     private static IBaritone registeredGatherSafetyBaritone;
     private static GatherSafetyProcess gatherSafetyProcess;
@@ -337,6 +340,9 @@ public final class BaritoneFeatureController {
                 int currentCount = countMatchingItems(minecraft, lookup);
                 materialGatherTargetCount = currentCount + task.quantity();
                 materialGatherLookup = lookup;
+                materialGatherStartingCount = currentCount;
+                materialGatheredBeforeDump = 0;
+                materialGatherDumpResumePending = false;
                 baritone.getMineProcess().mine(materialGatherTargetCount, lookup);
                 if (!baritone.getMineProcess().isActive()) {
                     throw new IllegalStateException("Baritone rejected the material mining task.");
@@ -521,6 +527,13 @@ public final class BaritoneFeatureController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (InventoryDumpController.isRunning()) {
+            return;
+        }
+        if (materialGatherDumpResumePending) {
+            resumeMaterialGatherAfterDump(minecraft);
+            return;
+        }
         if (activeFeature.isBlank()) {
             if (!autoEatPauseRequested && (minecraft.player == null || !minecraft.player.isUsingItem())) {
                 restoreEatingSelection(minecraft);
@@ -579,8 +592,9 @@ public final class BaritoneFeatureController {
                     if (materialGatherIndex < materialGatherTasks.size()) {
                         MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
                         int currentCount = countMatchingItems(minecraft, materialGatherLookup);
+                        int gatheredCount = materialGatheredBeforeDump + Math.max(0, currentCount - materialGatherStartingCount);
                         status = "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/"
-                            + materialGatherTasks.size() + "): " + currentCount + "/" + materialGatherTargetCount + " items";
+                            + materialGatherTasks.size() + "): " + gatheredCount + "/" + task.quantity() + " items";
                     }
                     return;
                 }
@@ -659,6 +673,43 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Captures material-gather quota progress before Baritone loses control to the dump process. */
+    public static void pauseForInventoryDump(Minecraft minecraft) {
+        if (!activeFeature.equals("Material gathering") || minecraft == null || minecraft.player == null
+            || materialGatherLookup == null || materialGatherIndex >= materialGatherTasks.size()) {
+            return;
+        }
+        int currentCount = countMatchingItems(minecraft, materialGatherLookup);
+        materialGatheredBeforeDump += Math.max(0, currentCount - materialGatherStartingCount);
+        materialGatherStartingCount = currentCount;
+        materialGatherDumpResumePending = true;
+    }
+
+    private static void resumeMaterialGatherAfterDump(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || materialGatherLookup == null
+            || materialGatherIndex >= materialGatherTasks.size()) {
+            materialGatherDumpResumePending = false;
+            stop();
+            status = "Material gathering stopped because its task state was unavailable after inventory dump.";
+            return;
+        }
+        try {
+            MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+            int currentCount = countMatchingItems(minecraft, materialGatherLookup);
+            int remaining = Math.max(0, task.quantity() - materialGatheredBeforeDump);
+            materialGatherStartingCount = currentCount;
+            materialGatherTargetCount = currentCount + remaining;
+            primary().getMineProcess().mine(materialGatherTargetCount, materialGatherLookup);
+            materialGatherDumpResumePending = false;
+            status = "Resumed gathering " + task.name() + " (" + materialGatheredBeforeDump + "/"
+                + task.quantity() + " items collected).";
+        } catch (RuntimeException exception) {
+            materialGatherDumpResumePending = false;
+            stop();
+            status = "Could not resume material gathering after inventory dump: " + message(exception);
+        }
+    }
+
     public static void stop() {
         try {
             IBaritone baritone = primary();
@@ -678,6 +729,9 @@ public final class BaritoneFeatureController {
         materialGatherIndex = 0;
         materialGatherTargetCount = 0;
         materialGatherLookup = null;
+        materialGatherStartingCount = 0;
+        materialGatheredBeforeDump = 0;
+        materialGatherDumpResumePending = false;
         stopAutoEating(Minecraft.getInstance());
         AutoCraftController.stop();
         BaritoneSettingsGuard.restore();
