@@ -985,7 +985,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         for (ScreenLabel label : this.sidebarLabels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
         }
-        graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
+        graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
         }
