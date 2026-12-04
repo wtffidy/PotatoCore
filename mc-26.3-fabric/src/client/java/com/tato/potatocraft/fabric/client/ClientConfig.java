@@ -43,6 +43,9 @@ public final class ClientConfig {
     public static boolean autoRespawnEnabled = true;
     public static boolean deathStoneRecoveryEnabled = true;
     public static boolean deathItemPickupEnabled = true;
+    public static boolean inventoryAutoDumpEnabled = true;
+    public static int inventoryDumpFreeSlots = 3;
+    public static String inventoryDumpPoints = "";
 
     private ClientConfig() {
     }
@@ -90,6 +93,9 @@ public final class ClientConfig {
             autoRespawnEnabled = Boolean.parseBoolean(properties.getProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled)));
             deathStoneRecoveryEnabled = Boolean.parseBoolean(properties.getProperty("deathStoneRecoveryEnabled", Boolean.toString(deathStoneRecoveryEnabled)));
             deathItemPickupEnabled = Boolean.parseBoolean(properties.getProperty("deathItemPickupEnabled", Boolean.toString(deathItemPickupEnabled)));
+            inventoryAutoDumpEnabled = Boolean.parseBoolean(properties.getProperty("inventoryAutoDumpEnabled", Boolean.toString(inventoryAutoDumpEnabled)));
+            inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
+            inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -136,6 +142,9 @@ public final class ClientConfig {
         properties.setProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled));
         properties.setProperty("deathStoneRecoveryEnabled", Boolean.toString(deathStoneRecoveryEnabled));
         properties.setProperty("deathItemPickupEnabled", Boolean.toString(deathItemPickupEnabled));
+        properties.setProperty("inventoryAutoDumpEnabled", Boolean.toString(inventoryAutoDumpEnabled));
+        properties.setProperty("inventoryDumpFreeSlots", Integer.toString(clamp(inventoryDumpFreeSlots, 1, 12)));
+        properties.setProperty("inventoryDumpPoints", inventoryDumpPoints);
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
