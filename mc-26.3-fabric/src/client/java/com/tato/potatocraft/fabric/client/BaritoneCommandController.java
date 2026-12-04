@@ -161,6 +161,7 @@ public final class BaritoneCommandController {
 
                 String finishedCommand = activeCommand;
                 commandGuardActive = false;
+                startupGraceTicks = 0;
                 activeCommand = "";
                 BaritoneFeatureController.stopAutoEating(minecraft);
                 BaritoneSettingsGuard.restore();

@@ -716,7 +716,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.durabilityWarningPercent = 15;
             }
             case GATHERING -> {
-                ClientConfig.miningSelector = "c:ores";
+                ClientConfig.miningSelector = "#minecraft:ores";
                 ClientConfig.miningQuantity = 64;
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 64;
@@ -732,10 +732,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.builderAutoCraftEnabled = true;
                 ClientConfig.builderAutoEatEnabled = true;
             }
-            case EXPLORATION, WAYPOINTS, BARITONE -> {
+            case EXPLORATION, WAYPOINTS -> {
                 ClientConfig.waypointName = "Home";
                 ClientConfig.waypointTarget = "Home";
             }
+            case BARITONE -> this.baritoneCommandDraft = "";
             case ZOOM -> {
                 ClientConfig.zoomEnabled = true;
                 ClientConfig.zoomMultiplier = 0.25f;
