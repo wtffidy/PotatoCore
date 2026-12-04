@@ -642,9 +642,9 @@ public final class BaritoneFeatureController {
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
-            baritone.getFollowProcess().pickup(stack -> true);
+            baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
             activeFeature = "Item pickup";
-            status = "Collecting nearby dropped items";
+            status = "Collecting nearby dropped items (filter: " + ClientConfig.itemPickupFilter + ")";
             return true;
         } catch (RuntimeException exception) {
             BaritoneSettingsGuard.restore();
