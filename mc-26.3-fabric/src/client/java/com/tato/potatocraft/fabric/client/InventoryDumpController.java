@@ -263,17 +263,11 @@ public final class InventoryDumpController {
     }
 
     private static boolean selectNextPoint(Minecraft minecraft) {
-        List<BlockPos> points = getWorldPoints(minecraft).stream()
-            .map(InventoryDumpController::decode)
-            .filter(position -> position != null && minecraft.level.hasChunkAt(position)
-                && minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock)
-            .sorted(Comparator.comparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
-            .toList();
         targetIndex++;
-        if (targetIndex >= points.size()) {
+        if (targetIndex >= dumpTargets.size()) {
             return false;
         }
-        target = points.get(targetIndex);
+        target = dumpTargets.get(targetIndex);
         state = DumpState.PATHING;
         waitTicks = 0;
         status = "Trying next dump chest at " + format(target) + ".";
