@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.mixin.client;
 
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.FarmPickupFilterController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
@@ -80,6 +82,19 @@ public abstract class FarmProcessMixin {
         if (!ClientConfig.farmUseCocoaBeansEnabled) {
             callback.setReturnValue(false);
         }
+    }
+
+    @Redirect(
+        method = "onTick",
+        at = @At(
+            value = "INVOKE",
+            target = "Ljava/util/List;contains(Ljava/lang/Object;)Z",
+            remap = false
+        ),
+        remap = false
+    )
+    private boolean potatoCraft$filterFarmDroppedItems(List<?> defaultPickupItems, Object candidate) {
+        return FarmPickupFilterController.shouldPickup(candidate, defaultPickupItems);
     }
 
     @Unique
