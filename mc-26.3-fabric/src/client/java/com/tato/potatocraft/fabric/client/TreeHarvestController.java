@@ -61,6 +61,7 @@ public final class TreeHarvestController {
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
     private static int replantWaitTicks;
     private static boolean replantAttempted;
+    private static boolean finishingAfterCleanup;
     private static int rescanTicks;
     private static long lastClaimDenialCount;
     private static final Set<BlockPos> completedBases = new HashSet<>();
@@ -98,6 +99,7 @@ public final class TreeHarvestController {
             replantWaitTicks = 0;
             rescanTicks = 0;
             running = true;
+            finishingAfterCleanup = false;
 
             if (!selectNextTree(minecraft, allowedLogs)) {
                 stopInternal(true);
@@ -134,9 +136,14 @@ public final class TreeHarvestController {
         }
 
         if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogTypes) - startingDropCount >= requestedDrops) {
-            stopInternal(true);
-            status = "Forestry finished: collected the requested additional log drops.";
-            return;
+            requestedDrops = 0;
+            finishingAfterCleanup = true;
+            currentTree = List.of();
+            currentTarget = null;
+            currentBase = null;
+            currentSapling = null;
+            PROCESS.setTarget(null);
+            status = "Forestry quota reached. Recovering temporary climbing blocks.";
         }
 
         if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft)) {
@@ -227,14 +234,20 @@ public final class TreeHarvestController {
             status = "Forestry: recovering temporary climbing blocks.";
             return;
         }
+        if (finishingAfterCleanup) {
+            stopInternal(true);
+            status = "Forestry finished: quota reached and temporary climbing blocks recovered.";
+            return;
+        }
 
         if (rescanTicks++ < RESCAN_DELAY_TICKS) {
             return;
         }
         rescanTicks = 0;
         if (!selectNextTree(minecraft, allowedLogTypes)) {
-            stopInternal(true);
-            status = "Forestry finished: no more nearby natural trees.";
+            finishingAfterCleanup = true;
+            PROCESS.setTarget(null);
+            status = "No more nearby trees. Recovering temporary climbing blocks.";
         }
     }
 
@@ -558,6 +571,7 @@ public final class TreeHarvestController {
         resetPathProgress();
         replantWaitTicks = 0;
         replantAttempted = false;
+        finishingAfterCleanup = false;
         rescanTicks = 0;
         completedBases.clear();
     }
