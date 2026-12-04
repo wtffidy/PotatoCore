@@ -522,26 +522,27 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addToggle("Auto-refill planting items from inventory", ClientConfig.farmAutoRefillEnabled, () -> ClientConfig.farmAutoRefillEnabled = !ClientConfig.farmAutoRefillEnabled, row + 68);
                 this.addToggle("Wait and rescan for crops to grow", ClientConfig.farmWaitForGrowthEnabled, () -> ClientConfig.farmWaitForGrowthEnabled = !ClientConfig.farmWaitForGrowthEnabled, row + 102);
                 this.addToggle("Use bone meal automatically", ClientConfig.farmUseBoneMealEnabled, () -> ClientConfig.farmUseBoneMealEnabled = !ClientConfig.farmUseBoneMealEnabled, row + 136);
+                this.addToggle("Plant cocoa on exposed jungle logs", ClientConfig.farmUseCocoaBeansEnabled, () -> ClientConfig.farmUseCocoaBeansEnabled = !ClientConfig.farmUseCocoaBeansEnabled, row + 170);
                 this.addAdjuster(
                     "Farm search radius",
                     ClientConfig.farmRange + " blocks",
                     () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange - 8, 8, 256),
                     () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange + 8, 8, 256),
-                    row + 178
+                    row + 212
                 );
-                this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 222, COLOR_MUTED);
-                this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 240, COLOR_MUTED);
-                this.addLabel("Auto-refill moves planting items from inventory to hotbar.", left + 4, row + 258, COLOR_MUTED);
+                this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 256, COLOR_MUTED);
+                this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 274, COLOR_MUTED);
+                this.addLabel("Auto-refill moves planting items from inventory to hotbar.", left + 4, row + 292, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal("Start crop farming"), button -> {
                     AutonomousGatheringController.startCropFarming(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 290, 140, 22).build());
+                }).bounds(left, row + 324, 140, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 152, row + 290, 124, 22).build());
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 328, COLOR_TEXT);
+                }).bounds(left + 152, row + 324, 124, 22).build());
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 362, COLOR_TEXT);
             }
             case THREATS -> {
                 this.addToggle(
@@ -759,6 +760,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.farmAutoRefillEnabled = true;
                 ClientConfig.farmWaitForGrowthEnabled = true;
                 ClientConfig.farmUseBoneMealEnabled = true;
+                ClientConfig.farmUseCocoaBeansEnabled = false;
             }
             case BUILDER -> {
                 ClientConfig.builderSchematicPath = "";
