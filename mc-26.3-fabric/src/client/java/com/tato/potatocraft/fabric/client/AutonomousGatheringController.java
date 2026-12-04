@@ -32,8 +32,6 @@ public final class AutonomousGatheringController {
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
     private static boolean lastTaskWasTree;
-    private static final int FARM_RETRY_DELAY_TICKS = 600;
-    private static int farmRetryTicks;
     private static int activeGatheredBeforeDump;
     private static boolean inventoryDumpResumePending;
     private static BlockPos activeFarmCenter;
@@ -86,7 +84,6 @@ public final class AutonomousGatheringController {
             BaritoneAPI.getSettings().replantNetherWart.value = ClientConfig.farmReplantNetherWart;
 
             activeFarmCenter = minecraft.player.blockPosition();
-            farmRetryTicks = 0;
             farmProcess.farm(ClientConfig.farmRange, activeFarmCenter);
             activeProcess = ActiveProcess.FARM;
             activeMiningLookup = null;
@@ -217,26 +214,6 @@ public final class AutonomousGatheringController {
             }
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            if (activeProcess == ActiveProcess.FARM && !baritone.getFarmProcess().isActive()
-                && ClientConfig.farmWaitForGrowthEnabled) {
-                if (Minecraft.getInstance().gui.screen() != null) {
-                    farmRetryTicks = 1;
-                    status = "Crop farming paused while a screen is open.";
-                    return;
-                }
-                if (farmRetryTicks <= 0) {
-                    farmRetryTicks = FARM_RETRY_DELAY_TICKS;
-                }
-                if (--farmRetryTicks <= 0) {
-                    baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
-                    farmRetryTicks = 0;
-                    status = "Crop farming rescanning for mature crops and planting work.";
-                } else {
-                    status = "Crop farming waiting for crops or reachable work. Rescan in "
-                        + ((farmRetryTicks + 19) / 20) + "s.";
-                }
-                return;
-            }
             boolean active = switch (activeProcess) {
                 case MINE -> baritone.getMineProcess().isActive();
                 case FARM -> baritone.getFarmProcess().isActive();
@@ -320,7 +297,6 @@ public final class AutonomousGatheringController {
         activeGatheredBeforeDump = 0;
         inventoryDumpResumePending = false;
         activeFarmCenter = null;
-        farmRetryTicks = 0;
         activeTaskName = "";
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
@@ -415,7 +391,6 @@ public final class AutonomousGatheringController {
                     ? activeTaskName + " resumed after inventory dump (" + gathered + "/" + activeQuantity + " drops)."
                     : activeTaskName + " resumed after inventory dump.";
             } else if (activeProcess == ActiveProcess.FARM && activeFarmCenter != null) {
-                farmRetryTicks = 0;
                 baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
                 status = "Crop farming resumed after inventory dump.";
             }
