@@ -137,16 +137,18 @@ public abstract class MineProcessMixin {
     private void potatoCraft$watchMiningProgress(CallbackInfo callback) {
         Minecraft minecraft = Minecraft.getInstance();
         baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        if (minecraft.player == null || minecraft.level == null
-            || !baritone.getMineProcess().isActive()
-            || !baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+        if (minecraft.player == null || minecraft.level == null || !baritone.getMineProcess().isActive()) {
             potatoCraft$resetBreakWatchdog();
+            return;
+        }
+        if (!baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+            potatoCraft$pauseBreakWatchdog();
             return;
         }
 
         BlockPos selectedPosition = baritone.getPlayerContext().getSelectedBlock().orElse(null);
         if (selectedPosition == null || !minecraft.level.hasChunkAt(selectedPosition)) {
-            potatoCraft$resetBreakWatchdog();
+            potatoCraft$pauseBreakWatchdog();
             return;
         }
 
@@ -198,6 +200,13 @@ public abstract class MineProcessMixin {
             true
         );
         potatoCraft$resetBreakWatchdog();
+    }
+
+    @Unique
+    private void potatoCraft$pauseBreakWatchdog() {
+        potatoCraft$lastBreakPosition = null;
+        potatoCraft$lastBreakState = null;
+        potatoCraft$breakStallTicks = 0;
     }
 
     @Unique
