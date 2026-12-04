@@ -11,7 +11,7 @@ This audit follows the standalone Gathering mining path and the Builder material
 3. The guarded Baritone profile enables block breaking, applies conservative movement/liquid rules, limits the no-water fall height, and protects spawners and vaults.
 4. `IMineProcess.mine(quantity, lookup)` starts Baritone's MineProcess.
 5. Baritone scans cached and loaded chunk data, chooses reachable targets, paths to them, breaks blocks, collects matching loot, and rescans.
-6. The process ends when its matching-item quota is met or Baritone can no longer continue. With the PotatoCraft profile, `exploreForBlocks` remains enabled, so it can explore while looking for more targets.
+6. The process ends when its matching-item quota is met or Baritone can no longer continue. PotatoCraft translates the configured amount into an additional-drop quota by adding the player's starting matching-item count. Ore mining keeps `exploreForBlocks` enabled, so it can explore while looking for more targets.
 7. PotatoCraft restores the settings it temporarily changed when the task finishes or stops.
 
 ## Confirmed defects fixed
@@ -31,6 +31,10 @@ The old telemetry mixin shadowed `blocksMined`, but the bundled Baritone v1.20.0
 The invalid telemetry classes and calls have been removed. PotatoCraft now uses the same `BlockOptionalMetaLookup.has(ItemStack)` matching logic Baritone uses for its quota. The displayed count is matching loot items in the player's non-equipment inventory, not an invented block-break counter.
 
 The live status also reports whether Baritone currently has a path or is searching/waiting for a target.
+
+### Standalone mining quotas counted existing inventory as progress
+
+Baritone interprets the mine quantity as a total matching-item count. The standalone mining controller now snapshots the starting inventory count and passes the starting count plus the configured additional amount. The Gathering screen labels this as additional matching drops, so carrying ore before starting no longer causes the task to finish immediately.
 
 ### Builder material-gathering quota was too low
 
