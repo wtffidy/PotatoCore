@@ -40,6 +40,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
     private EditBox farmPickupFilterEdit;
+    private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
@@ -78,6 +79,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
         this.farmPickupFilterEdit = null;
+        this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
@@ -160,6 +162,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
+        this.saveFarmPickupFilter();
+        this.saveItemPickupFilter();
         this.rebuildWidgets();
     }
 
@@ -209,6 +213,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveGatheringSelectors();
         this.saveInventoryRestockRules();
         this.saveFarmPickupFilter();
+        this.saveItemPickupFilter();
         this.activeTab = tab;
         this.contentScrollOffset = 0;
         this.ClientConfigSave();
@@ -237,7 +242,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case ZOOM -> 252;
             case GATHERING -> 622;
             case EXCAVATION -> 230;
-            case FARMING -> 430;
+            case FARMING -> 550;
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
@@ -801,6 +806,20 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 152, row + 374, 124, 22).build());
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 408, COLOR_TEXT);
+                this.addLabel("GENERAL ITEM PICKUP FILTER", left + 4, row + 438, COLOR_ACCENT);
+                this.itemPickupFilterEdit = new EditBox(this.font, left, row + 456, this.contentWidth - 20, 22, Component.literal("* or item IDs"));
+                this.itemPickupFilterEdit.setMaxLength(512);
+                this.itemPickupFilterEdit.setValue(ClientConfig.itemPickupFilter);
+                this.itemPickupFilterEdit.setResponder(value -> ClientConfig.itemPickupFilter = value.trim());
+                this.addRenderableWidget(this.itemPickupFilterEdit);
+                this.addLabel("* = all items | minecraft:torch,minecraft:iron_ingot | minecraft:*", left + 4, row + 480, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal("Start filtered item pickup"), button -> {
+                    this.saveItemPickupFilter();
+                    BaritoneFeatureController.startCollectingItems(this.minecraft);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 504, 180, 22).build());
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 532, COLOR_TEXT);
             }
             case THREATS -> {
                 this.addToggle(
@@ -899,6 +918,13 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.farmPickupFilterEdit != null) {
             String filter = this.farmPickupFilterEdit.getValue().trim();
             ClientConfig.farmPickupFilter = filter.isEmpty() ? "DEFAULT" : filter;
+        }
+    }
+
+    private void saveItemPickupFilter() {
+        if (this.itemPickupFilterEdit != null) {
+            String filter = this.itemPickupFilterEdit.getValue().trim();
+            ClientConfig.itemPickupFilter = filter.isEmpty() ? "*" : filter;
         }
     }
 
@@ -1039,6 +1065,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case EXCAVATION -> ClientConfig.excavationFilter = "stone";
             case FARMING -> {
+                ClientConfig.farmPickupFilter = "DEFAULT";
+                ClientConfig.itemPickupFilter = "*";
                 ClientConfig.farmRange = 32;
                 ClientConfig.farmReplantCrops = true;
                 ClientConfig.farmReplantNetherWart = false;
@@ -1261,6 +1289,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveGatheringSelectors();
         this.saveInventoryRestockRules();
         this.saveFarmPickupFilter();
+        this.saveItemPickupFilter();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
