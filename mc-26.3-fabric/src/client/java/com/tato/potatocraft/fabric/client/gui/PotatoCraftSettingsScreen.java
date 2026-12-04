@@ -1004,13 +1004,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case BUILDER -> {
                 ClientConfig.builderSchematicPath = "";
+                ClientConfig.builderRotation = "NONE";
+                ClientConfig.builderOriginSet = false;
+                ClientConfig.builderOriginDimension = "";
                 ClientConfig.builderAutoCraftEnabled = true;
                 ClientConfig.builderAutoEatEnabled = true;
             }
-            case EXPLORATION, WAYPOINTS -> {
+            case EXPLORATION -> ClientConfig.explorationRadius = 256;
+            case WAYPOINTS -> {
                 ClientConfig.waypointName = "Home";
                 ClientConfig.waypointTarget = "Home";
-                ClientConfig.explorationRadius = 256;
                 ClientConfig.waypointRoute = "";
             }
             case BARITONE -> this.baritoneCommandDraft = "";
