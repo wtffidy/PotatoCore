@@ -35,6 +35,7 @@ public final class ClientConfig {
     public static boolean farmUseBoneMealEnabled = true;
     public static boolean farmUseCocoaBeansEnabled = false;
     public static String farmPickupFilter = "DEFAULT";
+    public static String itemPickupFilter = "*";
     public static String builderSchematicPath = "";
     public static String builderRotation = "NONE";
     public static boolean builderOriginSet;
@@ -105,6 +106,8 @@ public final class ClientConfig {
             farmUseCocoaBeansEnabled = Boolean.parseBoolean(properties.getProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled)));
             farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
             if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
+            itemPickupFilter = properties.getProperty("itemPickupFilter", itemPickupFilter).trim();
+            if (itemPickupFilter.isEmpty()) itemPickupFilter = "*";
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
             builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
             if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
@@ -171,6 +174,7 @@ public final class ClientConfig {
         properties.setProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled));
         properties.setProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled));
         properties.setProperty("farmPickupFilter", farmPickupFilter);
+        properties.setProperty("itemPickupFilter", itemPickupFilter);
         properties.setProperty("builderSchematicPath", builderSchematicPath);
         properties.setProperty("builderRotation", builderRotation);
         properties.setProperty("builderOriginSet", Boolean.toString(builderOriginSet));
