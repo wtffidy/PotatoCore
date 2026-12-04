@@ -89,6 +89,7 @@ public abstract class FarmProcessMixin {
         at = @At(
             value = "INVOKE",
             target = "Ljava/util/List;contains(Ljava/lang/Object;)Z",
+            ordinal = 1,
             remap = false
         ),
         remap = false
