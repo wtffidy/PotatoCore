@@ -75,6 +75,11 @@ public final class ClientRuntime {
             showGatheringFeedback(minecraft);
         }
 
+        if (ClientKeyMappings.START_ITEM_PICKUP.consumeClick()) {
+            BaritoneFeatureController.startCollectingItems(minecraft);
+            showFeatureFeedback(minecraft);
+        }
+
         if (ClientKeyMappings.STOP_GATHERING.consumeClick()) {
             AutonomousGatheringController.stop();
             showGatheringFeedback(minecraft);
@@ -132,6 +137,15 @@ public final class ClientRuntime {
         ClickAutomation.tick(minecraft, now);
         MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
+    }
+
+    private static void showFeatureFeedback(Minecraft minecraft) {
+        if (minecraft.player != null) {
+            minecraft.gui.hud.setOverlayMessage(
+                Component.literal("PotatoCraft: " + BaritoneFeatureController.getStatus()),
+                true
+            );
+        }
     }
 
     private static void showDumpFeedback(Minecraft minecraft) {
