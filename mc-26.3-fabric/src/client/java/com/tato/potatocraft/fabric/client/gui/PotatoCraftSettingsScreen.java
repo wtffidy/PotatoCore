@@ -233,9 +233,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case EXCAVATION -> 230;
             case FARMING -> 390;
             case BUILDER -> 480;
-            case EXPLORATION -> 230;
+            case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 330;
+            case WAYPOINTS -> 390;
             case THREATS -> 460;
         };
     }
@@ -600,6 +600,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
+                this.addLabel("Soft horizontal radius: " + ClientConfig.explorationRadius + " blocks", left + 4, row + 24, COLOR_TEXT);
+                this.addRenderableWidget(Button.builder(Component.literal("-"), button -> {
+                    BaritoneFeatureController.adjustExplorationRadius(-64);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 44, 42, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("+"), button -> {
+                    BaritoneFeatureController.adjustExplorationRadius(64);
+                    this.rebuildWidgets();
+                }).bounds(left + 50, row + 44, 42, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Start exploring"), button -> {
                     BaritoneFeatureController.startExploring(this.minecraft);
                     this.rebuildWidgets();
@@ -703,8 +712,23 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.save();
                     this.rebuildWidgets();
                 }).bounds(left, row + 144, 132, 22).build());
-                this.addLabel("SAVED WAYPOINTS", left + 4, row + 184, COLOR_ACCENT);
-                int waypointRow = row + 204;
+                this.addRenderableWidget(Button.builder(Component.literal("Add target to route"), button -> {
+                    ClientConfig.waypointTarget = this.waypointTargetEdit.getValue().trim();
+                    BaritoneFeatureController.addWaypointToRoute(ClientConfig.waypointTarget);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 144, 160, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Run route"), button -> {
+                    BaritoneFeatureController.startWaypointRoute();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 174, 112, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Clear route"), button -> {
+                    BaritoneFeatureController.clearWaypointRoute();
+                    this.rebuildWidgets();
+                }).bounds(left + 124, row + 174, 112, 22).build());
+                this.addLabel("ROUTE: " + BaritoneFeatureController.getWaypointRouteLabel(), left + 4, row + 202, COLOR_MUTED);
+                this.addLabel("SAVED WAYPOINTS", left + 4, row + 230, COLOR_ACCENT);
+                int waypointRow = row + 250;
                 for (IWaypoint waypoint : BaritoneFeatureController.getWaypoints().stream().limit(5).toList()) {
                     this.addLabel(waypoint.getName() + "  " + waypoint.getLocation().getX() + " " + waypoint.getLocation().getY() + " " + waypoint.getLocation().getZ(), left + 4, waypointRow, COLOR_TEXT);
                     waypointRow += 18;
@@ -712,7 +736,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 if (waypointRow == row + 204) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 304, COLOR_MUTED);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 366, COLOR_MUTED);
             }
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
