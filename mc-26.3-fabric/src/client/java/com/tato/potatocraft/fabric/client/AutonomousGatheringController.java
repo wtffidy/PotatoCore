@@ -111,10 +111,23 @@ public final class AutonomousGatheringController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
-            baritone.getMineProcess().mine(
+
+            baritone.api.process.IMineProcess mineProcess = baritone.getMineProcess();
+            mineProcess.mine(
                 Math.max(0, quantity),
                 new BlockOptionalMetaLookup(targets.toArray(Block[]::new))
             );
+
+            if (!mineProcess.isActive()) {
+                releaseBaritoneInputs();
+                BaritoneSettingsGuard.restore();
+                activeProcess = ActiveProcess.NONE;
+                activeTarget = "";
+                activeTargetItems = List.of();
+                status = "Baritone rejected " + taskName + " startup. Check allowBreak and the selected block targets.";
+                running = false;
+                return false;
+            }
 
             activeProcess = ActiveProcess.MINE;
             activeTargetItems = targets.stream()
