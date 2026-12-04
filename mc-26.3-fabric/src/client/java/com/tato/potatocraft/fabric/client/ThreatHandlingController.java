@@ -33,7 +33,7 @@ public final class ThreatHandlingController {
     private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
-    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 6;
+    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 4;
 
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
@@ -289,9 +289,9 @@ public final class ThreatHandlingController {
         }
 
         settings.avoidance.value = true;
-        settings.mobAvoidanceCoefficient.value = 3.0D;
-        // Baritone expands each mob into a 3D avoidance sphere. Keep this deliberately small,
-        // independently of the threat scan radius, to avoid expensive path calculations.
+        settings.mobAvoidanceCoefficient.value = 2.0D;
+        // Baritone expands each mob into a 3D avoidance sphere. Keep this smaller than
+        // the scan radius so crowded areas do not inflate every path search unnecessarily.
         settings.mobAvoidanceRadius.value = BARITONE_MOB_AVOIDANCE_RADIUS;
     }
 
