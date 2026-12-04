@@ -129,8 +129,7 @@ public final class InventoryDumpController {
 
         List<BlockPos> points = getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
-            .filter(position -> position != null && minecraft.level.hasChunkAt(position)
-                && minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock)
+            .filter(position -> position != null)
             .sorted(Comparator.comparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
             .toList();
         if (points.isEmpty()) {
@@ -173,8 +172,8 @@ public final class InventoryDumpController {
 
         try {
             if (state == DumpState.PATHING) {
-                if (target == null || !minecraft.level.hasChunkAt(target)
-                    || !(minecraft.level.getBlockState(target).getBlock() instanceof ChestBlock)) {
+                if (target == null || (minecraft.level.hasChunkAt(target)
+                    && !(minecraft.level.getBlockState(target).getBlock() instanceof ChestBlock))) {
                     if (!selectNextPoint(minecraft)) {
                         finish("No reachable registered dump chest remains.");
                         return;
