@@ -69,6 +69,18 @@ public final class StatusHud {
             nextStatusLineY += 12;
         }
 
+        if (InventoryDumpController.isRunning()) {
+            graphics.text(
+                minecraft.font,
+                "Inventory: " + InventoryDumpController.getStatus(),
+                8,
+                nextStatusLineY,
+                0xFFFFC078,
+                true
+            );
+            nextStatusLineY += 12;
+        }
+
         if (!BaritoneFeatureController.getActiveFeature().isBlank()) {
             graphics.text(
                 minecraft.font,
