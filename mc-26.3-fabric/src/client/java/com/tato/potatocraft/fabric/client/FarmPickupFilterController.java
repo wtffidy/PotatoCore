@@ -11,6 +11,30 @@ public final class FarmPickupFilterController {
     private FarmPickupFilterController() {
     }
 
+    /** Checks the built-in crop loot set without depending on Baritone's private list. */
+    public static boolean shouldPickupCropItem(Item item) {
+        if (item == null) {
+            return false;
+        }
+
+        String configured = ClientConfig.farmPickupFilter;
+        if (configured != null && !configured.isBlank() && !configured.equalsIgnoreCase("DEFAULT")) {
+            return shouldPickup(item, List.of());
+        }
+
+        String itemId = BuiltInRegistries.ITEM.getKey(item).toString().toLowerCase(Locale.ROOT);
+        return switch (itemId) {
+            case "minecraft:beetroot_seeds", "minecraft:beetroot",
+                "minecraft:melon_seeds", "minecraft:melon_slice", "minecraft:melon",
+                "minecraft:wheat_seeds", "minecraft:wheat",
+                "minecraft:pumpkin_seeds", "minecraft:pumpkin",
+                "minecraft:potato", "minecraft:carrot", "minecraft:nether_wart",
+                "minecraft:cocoa_beans", "minecraft:sugar_cane", "minecraft:bamboo",
+                "minecraft:cactus" -> true;
+            default -> false;
+        };
+    }
+
     /** Keeps Baritone's built-in crop list by default, or applies an explicit item-ID allowlist. */
     public static boolean shouldPickup(Object candidate, List<?> defaultPickupItems) {
         if (!(candidate instanceof Item item)) {

@@ -258,7 +258,7 @@ public final class ThreatHandlingController {
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
             boolean shouldEngage = !recoveryActive
-                && !miningAutomationActive
+                && (!miningAutomationActive || isCropFarmingActive())
                 && ClientConfig.threatAutoDefenseEnabled
                 && hasWeapon
                 && isSafeToMelee(currentThreat)
@@ -441,7 +441,8 @@ public final class ThreatHandlingController {
                     && player.distanceToSqr(mob) <= radiusSquared
                     && (mob.getTarget() == player
                         || isEmergencyRetreatThreat(mob)
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob))
+                        || (isCropFarmingActive() && mob instanceof Enemy))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
@@ -450,6 +451,11 @@ public final class ThreatHandlingController {
 
     private static boolean isMiningAutomationActive() {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
+    }
+
+    /** Allows nearby hostile mobs to be selected for defense while crop farming is active. */
+    private static boolean isCropFarmingActive() {
+        return AutonomousGatheringController.isCropFarmingActive();
     }
 
     /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
