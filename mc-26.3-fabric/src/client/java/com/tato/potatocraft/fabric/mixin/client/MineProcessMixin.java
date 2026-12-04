@@ -4,6 +4,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -20,7 +21,12 @@ import java.util.concurrent.ForkJoinPool;
  * The existing path command remains active between refreshes.
  */
 @Mixin(targets = "baritone.process.MineProcess", remap = false)
-public abstract class MineProcessMixin {
+public abstract class MineProcessMixin implements BaritoneMiningProgress {
+    @Shadow(remap = false)
+    private volatile int blocksMined;
+
+    @Unique
+    private volatile int potatoCraft$lastCompletedMinedBlocks;
     @Unique
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
@@ -42,6 +48,26 @@ public abstract class MineProcessMixin {
         potatoCraft$goalRefreshTicks = 0;
         potatoCraft$cachedGoalCommand = null;
         potatoCraft$initialScanPending = false;
+        if (filter != null) {
+            potatoCraft$lastCompletedMinedBlocks = 0;
+        }
+    }
+
+    @Inject(method = "onLostControl", at = @At("HEAD"), remap = false)
+    private void potatoCraft$captureCompletedMiningProgress(CallbackInfo callback) {
+        potatoCraft$lastCompletedMinedBlocks = Math.max(0, blocksMined);
+    }
+
+    @Override
+    @Unique
+    public int potatoCraft$getCurrentMinedBlocks() {
+        return Math.max(0, blocksMined);
+    }
+
+    @Override
+    @Unique
+    public int potatoCraft$getLastCompletedMinedBlocks() {
+        return Math.max(0, potatoCraft$lastCompletedMinedBlocks);
     }
 
     @Redirect(
