@@ -44,6 +44,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private String baritoneCommandDraft = "";
     private int panelX;
     private int panelWidth;
+    private int sidebarWidth;
+    private int contentX;
+    private int contentWidth;
+    private EditBox navigationSearch;
     private int contentY;
     private int contentScrollOffset;
     private int contentWidgetStartIndex;
@@ -64,34 +68,26 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
         this.baritoneCommandEdit = null;
+        this.navigationSearch = null;
 
-        this.panelWidth = Math.max(280, Math.min(960, this.width - 16));
+        this.panelWidth = Math.max(304, Math.min(1120, this.width - 12));
         this.panelX = (this.width - this.panelWidth) / 2;
-
-        int tabColumns = this.panelWidth >= 600 ? 4 : 3;
-        int tabGap = 6;
-        int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 64;
-        int tabRows = (SettingsTab.values().length + tabColumns - 1) / tabColumns;
-        this.contentY = tabY + tabRows * 28 + 22;
+        this.sidebarWidth = clamp(this.panelWidth / 4, 92, 224);
+        this.contentX = this.panelX + this.sidebarWidth + 18;
+        this.contentWidth = this.panelWidth - this.sidebarWidth - 30;
+        this.contentY = PANEL_TOP + 76;
         this.contentScrollOffset = clamp(this.contentScrollOffset, 0, this.getMaximumScroll());
 
-        for (int index = 0; index < SettingsTab.values().length; index++) {
-            SettingsTab tab = SettingsTab.values()[index];
-            int column = index % tabColumns;
-            int row = index / tabColumns;
-            int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
-            int currentTabY = tabY + row * 28;
-            this.addRenderableWidget(
-                Button.builder(Component.literal(tab.label), button -> this.selectTab(tab))
-                    .bounds(tabX, currentTabY, tabWidth, 24)
-                    .build()
-            );
-        }
+        int searchWidth = Math.max(64, this.sidebarWidth - 24);
+        this.navigationSearch = new EditBox(this.font, this.panelX + 12, PANEL_TOP + 62, searchWidth, 20, Component.literal("Search settings"));
+        this.navigationSearch.setHint(Component.literal("Search..."));
+        this.navigationSearch.setResponder(value -> this.rebuildNavigation());
+        this.addRenderableWidget(this.navigationSearch);
 
+        this.buildNavigation();
         this.addRenderableWidget(
             Button.builder(Component.literal("Reset tab"), button -> this.resetCurrentTab())
-                .bounds(this.panelX + 16, this.height - 30, 104, 18)
+                .bounds(this.contentX + 4, this.height - 30, 104, 18)
                 .build()
         );
         this.addRenderableWidget(
@@ -103,6 +99,45 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.contentWidgetStartIndex = this.children().size();
         this.buildTabContents();
         this.updateContentWidgetVisibility();
+    }
+
+    private void buildNavigation() {
+        int y = PANEL_TOP + 90;
+        String filter = this.navigationSearch == null ? "" : this.navigationSearch.getValue().toLowerCase(Locale.ROOT);
+        String currentGroup = "";
+        for (SettingsTab tab : SettingsTab.values()) {
+            if (!filter.isBlank() && !tab.label.toLowerCase(Locale.ROOT).contains(filter)
+                && !tab.group.toLowerCase(Locale.ROOT).contains(filter)) {
+                continue;
+            }
+            if (!tab.group.equals(currentGroup)) {
+                currentGroup = tab.group;
+                this.labels.add(new ScreenLabel(this.panelX + 14, y + 4, currentGroup.toUpperCase(Locale.ROOT), COLOR_ACCENT));
+                y += 20;
+            }
+            SettingsTab selected = tab;
+            String prefix = tab == this.activeTab ? "» " : "  ";
+            this.addRenderableWidget(
+                Button.builder(Component.literal(prefix + tab.label), button -> this.selectTab(selected))
+                    .bounds(this.panelX + 8, y, this.sidebarWidth - 16, 22)
+                    .build()
+            );
+            y += 25;
+        }
+    }
+
+    private void rebuildNavigation() {
+        if (this.navigationSearch == null) {
+            return;
+        }
+        String value = this.navigationSearch.getValue();
+        this.saveMacroText();
+        this.saveBaritoneCommandDraft();
+        this.saveGatheringSelectors();
+        this.rebuildWidgets();
+        if (this.navigationSearch != null) {
+            this.navigationSearch.setValue(value);
+        }
     }
 
     private void updateContentWidgetVisibility() {
@@ -171,7 +206,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private void buildTabContents() {
-        int left = this.panelX + 20;
+        int left = this.contentX + 10;
         int row = this.contentY - this.contentScrollOffset;
 
         switch (this.activeTab) {
@@ -221,7 +256,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.font,
                     left,
                     row + 64,
-                    this.panelWidth - 40,
+                    this.contentWidth - 20,
                     24,
                     Component.literal("Macro sequence")
                 );
@@ -272,7 +307,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case GATHERING -> {
                 this.addLabel("MINING TARGET", left + 4, row, COLOR_ACCENT);
-                this.miningSelectorEdit = new EditBox(this.font, left, row + 20, this.panelWidth - 176, 22, Component.literal("Mining selector"));
+                this.miningSelectorEdit = new EditBox(this.font, left, row + 20, this.contentWidth - 156, 22, Component.literal("Mining selector"));
                 this.miningSelectorEdit.setMaxLength(128);
                 this.miningSelectorEdit.setValue(ClientConfig.miningSelector);
                 this.miningSelectorEdit.setResponder(value -> ClientConfig.miningSelector = value);
@@ -756,7 +791,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private void addToggle(String label, boolean enabled, Runnable action, int y) {
-        int x = this.panelX + 20;
+        int x = this.contentX + 10;
         int width = this.panelWidth - 40;
         this.addRenderableWidget(
             Button.builder(Component.literal(label + ": " + (enabled ? "ON" : "OFF")), button -> {
@@ -773,12 +808,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.labels.add(new ScreenLabel(x + 4, y + 7, label + ": " + value, COLOR_TEXT));
         this.addRenderableWidget(
             Button.builder(Component.literal("-"), button -> this.updateSetting(decrease))
-                .bounds(this.panelX + this.panelWidth - 96, y, 34, 22)
+                .bounds(this.contentX + this.contentWidth - 96, y, 34, 22)
                 .build()
         );
         this.addRenderableWidget(
             Button.builder(Component.literal("+"), button -> this.updateSetting(increase))
-                .bounds(this.panelX + this.panelWidth - 56, y, 34, 22)
+                .bounds(this.contentX + this.contentWidth - 56, y, 34, 22)
                 .build()
         );
     }
@@ -893,7 +928,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, contentTop - 14, 0xFF34495B);
         graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 42, 0xFF34495B);
 
-        this.drawPotatoMascot(graphics, this.panelX + 24, PANEL_TOP + 18);
+        this.drawPotatoMascot(graphics, this.contentX + 10, PANEL_TOP + 18);
         graphics.fill(this.panelX + 78, PANEL_TOP + 17, this.panelX + 81, PANEL_TOP + 42, COLOR_ACCENT);
 
         int tabColumns = this.panelWidth >= 600 ? 4 : 3;
@@ -914,9 +949,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
         if (this.activeTab == SettingsTab.GENERAL) {
-            int left = this.panelX + 28;
+            int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
-            int cardWidth = this.panelWidth - 56;
+            int cardWidth = this.contentWidth - 28;
             graphics.fill(left, row + 48, left + cardWidth, row + 132, 0xFF1D2B37);
             graphics.outline(left, row + 48, cardWidth, 84, 0xFF34495B);
             graphics.fill(left, row + 124, left + cardWidth, row + 202, 0xFF1D2B37);
