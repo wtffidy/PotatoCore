@@ -24,6 +24,8 @@ public final class AutonomousGatheringController {
     private static boolean running;
     private static ActiveProcess activeProcess = ActiveProcess.NONE;
     private static List<Item> activeTargetItems = List.of();
+    private static int activeQuantity;
+    private static String activeTaskName = "";
     private static boolean farmSettingsCaptured;
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
@@ -71,6 +73,8 @@ public final class AutonomousGatheringController {
             farmProcess.farm(ClientConfig.farmRange);
             activeProcess = ActiveProcess.FARM;
             activeTargetItems = List.of();
+            activeQuantity = 0;
+            activeTaskName = "Crop farming";
             activeTarget = "Mature crops";
             status = "Crop farming running";
             running = true;
@@ -117,6 +121,8 @@ public final class AutonomousGatheringController {
             );
 
             activeProcess = ActiveProcess.MINE;
+            activeQuantity = Math.max(0, quantity);
+            activeTaskName = taskName;
             activeTargetItems = targets.stream()
                 .map(Block::asItem)
                 .filter(item -> item != net.minecraft.world.item.Items.AIR)
@@ -170,13 +176,36 @@ public final class AutonomousGatheringController {
                 case NONE -> false;
             };
 
+            if (activeProcess == ActiveProcess.MINE) {
+                int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(baritone);
+                if (minedBlocks >= 0) {
+                    status = activeQuantity > 0
+                        ? activeTaskName + ": " + minedBlocks + "/" + activeQuantity + " blocks"
+                        : activeTaskName + ": " + minedBlocks + " blocks mined";
+                }
+            }
+
             if (!active) {
+                int minedBlocks = activeProcess == ActiveProcess.MINE
+                    ? BaritoneMiningTelemetry.getLastCompletedMinedBlocks(baritone)
+                    : -1;
                 releaseBaritoneInputs();
                 running = false;
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
                 activeTargetItems = List.of();
-                status = "Task finished";
+                if (minedBlocks >= 0 && activeQuantity > 0 && minedBlocks < activeQuantity) {
+                    status = activeTaskName + " stopped early: " + minedBlocks + "/" + activeQuantity
+                        + " blocks mined. No reachable targets may remain.";
+                } else if (minedBlocks >= 0 && activeQuantity > 0) {
+                    status = activeTaskName + " finished: " + minedBlocks + "/" + activeQuantity + " blocks";
+                } else if (minedBlocks >= 0) {
+                    status = activeTaskName + " finished: " + minedBlocks + " blocks mined";
+                } else {
+                    status = activeProcess == ActiveProcess.FARM ? "Crop farming finished" : "Task finished";
+                }
+                activeQuantity = 0;
+                activeTaskName = "";
                 restoreFarmSettings();
                 BaritoneSettingsGuard.restore();
             }
@@ -186,6 +215,8 @@ public final class AutonomousGatheringController {
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
             activeTargetItems = List.of();
+            activeQuantity = 0;
+            activeTaskName = "";
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
             BaritoneSettingsGuard.restore();
@@ -199,6 +230,8 @@ public final class AutonomousGatheringController {
         activeProcess = ActiveProcess.NONE;
         activeTarget = "";
         activeTargetItems = List.of();
+        activeQuantity = 0;
+        activeTaskName = "";
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
         status = "Stopped";
@@ -254,6 +287,21 @@ public final class AutonomousGatheringController {
     }
 
     public static String getActiveTarget() {
+        if (activeProcess != ActiveProcess.MINE || !running) {
+            return activeTarget;
+        }
+
+        try {
+            int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(BaritoneAPI.getProvider().getPrimaryBaritone());
+            if (minedBlocks >= 0) {
+                return activeQuantity > 0
+                    ? activeTarget + " (" + minedBlocks + "/" + activeQuantity + ")"
+                    : activeTarget + " (" + minedBlocks + " blocks)";
+            }
+        } catch (RuntimeException ignored) {
+            // Baritone can be unavailable while the client is shutting down.
+        }
+
         return activeTarget;
     }
 
