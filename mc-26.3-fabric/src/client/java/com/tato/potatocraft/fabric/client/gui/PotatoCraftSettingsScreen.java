@@ -232,7 +232,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case GATHERING -> 514;
             case EXCAVATION -> 230;
             case FARMING -> 390;
-            case BUILDER -> 450;
+            case BUILDER -> 480;
             case EXPLORATION -> 230;
             case BARITONE -> 370;
             case WAYPOINTS -> 330;
@@ -492,37 +492,45 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.rebuildWidgets();
                     }
                 ).bounds(left + 200, row + 116, 152, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Origin: " + BaritoneFeatureController.getBuilderOriginLabel(this.minecraft)), button -> {
+                    BaritoneFeatureController.setBuilderOrigin(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left + 4, row + 142, 184, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Rotation: " + ClientConfig.builderRotation.replace("_", " ")), button -> {
+                    BaritoneFeatureController.cycleBuilderRotation();
+                    this.rebuildWidgets();
+                }).bounds(left + 200, row + 142, 152, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Resume paused Builder"), button -> {
                     BaritoneFeatureController.resumeBuilding();
                     this.rebuildWidgets();
-                }).bounds(left + 200, row + 142, 152, 22).build());
-                this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 170, COLOR_MUTED);
-                this.addLabel("3x3 recipes need a crafting table open; 2x2 recipes use your inventory.", left + 4, row + 188, COLOR_MUTED);
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 208, COLOR_TEXT);
+                }).bounds(left + 200, row + 170, 152, 22).build());
+                this.addLabel("Gather mines missing materials with a matching block form.", left + 4, row + 198, COLOR_MUTED);
+                this.addLabel("3x3 recipes need a crafting table open; 2x2 recipes use your inventory.", left + 4, row + 216, COLOR_MUTED);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 236, COLOR_TEXT);
                 if (this.schematicPreview != null) {
                     BaritoneFeatureController.SchematicPreview preview = this.schematicPreview;
                     this.addLabel(
                         preview.valid()
                             ? "Preview: " + preview.width() + " x " + preview.height() + " x " + preview.length() + "  |  " + preview.totalBlocks() + " blocks"
                             : preview.message(),
-                        left + 4, row + 228, preview.valid() ? COLOR_ACCENT : 0xFFFF7777
+                        left + 4, row + 256, preview.valid() ? COLOR_ACCENT : 0xFFFF7777
                     );
                     if (preview.valid()) {
                         List<BaritoneFeatureController.MaterialRequirement> materials = preview.materials();
-                        this.addLabel("MATERIALS  (top shortages)", left + 4, row + 248, COLOR_ACCENT);
+                        this.addLabel("MATERIALS  (top shortages)", left + 4, row + 276, COLOR_ACCENT);
                         for (int index = 0; index < Math.min(3, materials.size()); index++) {
                             BaritoneFeatureController.MaterialRequirement material = materials.get(index);
                             String detail = material.name() + "  " + material.available() + "/" + material.required()
                                 + (material.missing() > 0 ? "  missing " + material.missing() : "  ready");
-                            this.addLabel(detail, left + 4, row + 266 + index * 17, material.missing() > 0 ? 0xFFFFC078 : COLOR_TEXT);
+                            this.addLabel(detail, left + 4, row + 294 + index * 17, material.missing() > 0 ? 0xFFFFC078 : COLOR_TEXT);
                         }
                         if (materials.isEmpty()) {
-                            this.addLabel("This schematic contains no placeable blocks.", left + 4, row + 266, COLOR_MUTED);
+                            this.addLabel("This schematic contains no placeable blocks.", left + 4, row + 294, COLOR_MUTED);
                         }
                     }
                 }
 
-                this.addLabel("FILES IN SCHEMATICS FOLDER", left + 4, row + 320, COLOR_ACCENT);
+                this.addLabel("FILES IN SCHEMATICS FOLDER", left + 4, row + 348, COLOR_ACCENT);
                 List<java.nio.file.Path> schematics = BaritoneFeatureController.getAvailableSchematics(this.minecraft);
                 int pageSize = 4;
                 int pageCount = Math.max(1, (schematics.size() + pageSize - 1) / pageSize);
@@ -536,24 +544,24 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.schematicPreview = BaritoneFeatureController.previewSchematic(this.minecraft, fileName);
                         ClientConfig.save();
                         this.rebuildWidgets();
-                    }).bounds(left, row + 340 + (index - firstIndex) * 20, this.contentWidth - 20, 18).build());
+                    }).bounds(left, row + 368 + (index - firstIndex) * 20, this.contentWidth - 20, 18).build());
                 }
                 if (schematics.isEmpty()) {
-                    this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 342, COLOR_MUTED);
+                    this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 370, COLOR_MUTED);
                 }
                 this.addRenderableWidget(Button.builder(Component.literal("<"), button -> {
                     this.schematicPage = Math.max(0, this.schematicPage - 1);
                     this.rebuildWidgets();
-                }).bounds(left, row + 422, 28, 18).build());
-                this.addLabel("Page " + (this.schematicPage + 1) + "/" + pageCount + "  |  " + schematics.size() + " files", left + 36, row + 427, COLOR_MUTED);
+                }).bounds(left, row + 450, 28, 18).build());
+                this.addLabel("Page " + (this.schematicPage + 1) + "/" + pageCount + "  |  " + schematics.size() + " files", left + 36, row + 455, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal(">"), button -> {
                     this.schematicPage = Math.min(pageCount - 1, this.schematicPage + 1);
                     this.rebuildWidgets();
-                }).bounds(left + 116, row + 422, 28, 18).build());
+                }).bounds(left + 116, row + 450, 28, 18).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> {
                     this.schematicPreview = null;
                     this.rebuildWidgets();
-                }).bounds(left + this.contentWidth - 112, row + 422, 92, 18).build());
+                }).bounds(left + this.contentWidth - 112, row + 450, 92, 18).build());
             }
             case EXCAVATION -> {
                 this.addLabel("BOUNDED AREA CLEARING", left + 4, row, COLOR_ACCENT);
