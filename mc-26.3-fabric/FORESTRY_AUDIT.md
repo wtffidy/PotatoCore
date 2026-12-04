@@ -1,83 +1,70 @@
-# Forestry / Chopping Audit
+# Forestry / Tree Harvesting Audit
 
-## Scope
+## Implementation
 
-This audit follows the Fabric 26.3 forestry path from the settings screen and keybind through target resolution, Baritone startup, pathing, block breaking, inventory quota handling, and stop/cleanup.
+Forestry now uses a dedicated tree-aware controller instead of Baritone's generic `MineProcess`.
 
-The current implementation is a **log-targeted Baritone mining task**, not a dedicated tree-aware harvesting process.
+The controller:
+1. Resolves the configured selector and filters it to the Minecraft logs block tag.
+2. Searches a bounded area around the player for loaded matching log blocks.
+3. Groups face-, edge-, and corner-adjacent logs into connected clusters.
+4. Requires nearby leaf-tagged blocks before treating a cluster as a natural tree. This is a conservative heuristic intended to avoid ordinary wooden builds.
+5. Rejects clusters larger than 256 logs.
+6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
+7. Advances only after the current target position is no longer a matching log. A target that cannot be reached after the pathing grace period is skipped.
+8. After a tree is harvested, looks for a matching sapling or fungus in the hotbar and attempts to replant it at the original base when the soil and sapling survival checks pass.
+9. Waits for the client world to confirm the sapling placement before reporting it as replanted.
+10. Searches for another nearby tree until the additional-drop quota is met or no eligible nearby tree remains.
 
-## Current flow
+The custom process is registered with Baritone's pathing control manager and uses exact `GoalBlock` targets. It does not invoke MineProcess and does not enable the global explore-for-blocks fallback.
 
-1. The settings screen or forestry keybind calls `AutonomousGatheringController.startForestry`.
-2. Empty, `*`, and `any` selectors resolve to `#minecraft:logs`.
-3. The selector resolves registry blocks and the forestry path filters them through `BlockTags.LOGS`.
-4. The controller creates a `BlockOptionalMetaLookup` and starts Baritone's `MineProcess`.
-5. Baritone searches for matching log blocks, paths to them, switches to an appropriate tool, breaks them, and collects matching drops.
-6. The controller watches the process, reports progress, checks inventory capacity, and cancels the actual mine process plus pathing when stopped.
+## Quota and inventory behavior
 
-## Confirmed fixes in this pass
+The configured forestry quota is additional matching log drops. The controller snapshots the count of eligible log items in the player's inventory at startup and stops after the requested additional amount has been collected. A value of zero means no drop quota.
 
-### Quotas now mean newly collected drops
+The inventory guard accepts empty slots and partially filled stacks of eligible log items. It stops when there is no remaining capacity for eligible drops.
 
-Baritone's `MineProcess.mine(quantity, lookup)` treats quantity as the **total matching item count already in the player's inventory**, not the number of new items to collect.
+## Tree identification and limits
 
-The forestry controller previously passed the configured quantity directly. If the player already had that many logs, Baritone could immediately consider the task complete without chopping anything.
+This is a client-side heuristic, not a server-side tree classifier.
 
-The controller now counts matching items before starting and passes:
+- Log connectivity includes all 26 neighboring positions, allowing diagonal branches.
+- A candidate cluster must have nearby blocks in the Minecraft leaves tag.
+- Search is limited to a 12-block horizontal radius, 8 blocks below the player, and 24 blocks above.
+- The controller only examines already loaded chunks.
+- Clusters above 256 logs are rejected.
+- Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
+- Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
+- Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
+- Replanting currently requires that matching sapling/fungus to be in the hotbar. It is not moved out of the main inventory automatically.
+- The server remains authoritative. Region protections, claim rules, spawn protection, and server-side anti-cheat can reject block breaking or placement.
 
-`starting inventory count + requested additional quantity`
+## Safety and cleanup
 
-The UI now labels the setting as additional log drops. A value of zero remains unlimited.
-
-The same additional-drop behavior is applied to ordinary autonomous mining so both gathering controls use consistent quota semantics.
-
-### Forestry no longer wanders away looking for logs
-
-The shared mining profile enabled Baritone's `exploreForBlocks` behavior. When no matching logs were currently known, MineProcess could switch to its fallback runaway goal and move away from the starting point while waiting for more targets.
-
-Forestry now uses a dedicated profile that retains the mining safety settings but disables `exploreForBlocks`. It harvests matching logs in the nearby search area and stops when Baritone has no more reachable targets, instead of roaming off in search of another forest.
-
-Ore mining keeps its existing exploration behavior.
-
-### Startup and cleanup state
-
-Quota baselines are cleared on normal stop, completion, exceptions, and rejected startup. The existing stop path explicitly cancels MineProcess and FarmProcess control before cancelling Baritone pathing, preventing a still-active mine filter from silently requesting another path after the UI says stop.
-
-## Target behavior and limitations
-
-- `*`, `any`, or `#minecraft:logs` targets blocks in the Minecraft logs tag.
-- A specific registry ID such as `minecraft:oak_log` narrows the task to that block.
-- Selector exclusions are supported, for example `#minecraft:logs,!minecraft:oak_log`.
-- Forestry filters all resolved targets through the logs block tag, so arbitrary non-log blocks are rejected.
-- Baritone chooses matching log positions by its own search and pathing rules. This is not a connected-tree algorithm.
-- The current process does **not** guarantee one tree at a time, detect a tree's root, or replant a sapling.
-- A broad logs selector can include logs used in player-built structures. Use a specific selector or exclusions near builds.
-- Server protection plugins and region rules can reject otherwise valid block-breaking actions. Client-side code cannot override those rules.
-
-## Safety behavior
-
-Forestry inherits the guarded mining profile:
-
-- Lava and magma avoidance remains enabled.
-- Spawners, trial spawners, and vaults are avoided and protected from breaking.
-- The no-water fall limit is capped conservatively.
-- The player's previous Baritone settings are captured and restored when the task ends.
-- The precision setting controls whether sprinting is permitted during pathing.
-- Inventory capacity is checked against the actual matching log lookup, so a partial stack of a target log remains usable space.
+- Forestry uses the guarded movement/mining safety profile.
+- It does not explore or walk away to search for another forest.
+- It checks for lava, fire, riding, and inventory exhaustion while running.
+- Stop deactivates the custom process, cancels Baritone pathing, and restores the user's previous guarded Baritone settings.
+- The controller retains one-tree-at-a-time targeting and does not issue a broad log-mining filter.
 
 ## Live-game validation checklist
 
-The source and build can validate wiring and compilation, but only an in-game run can prove server interaction and pathing behavior.
+A successful compile validates API compatibility only. The following still require actual Minecraft testing, especially on the user's multiplayer server:
 
-1. Start forestry beside a single oak tree with no oak logs in inventory. Confirm it chops and reports additional drops.
-2. Repeat while already carrying a full stack of oak logs. Confirm it gathers the configured additional quantity rather than immediately completing.
-3. Use a specific selector such as `minecraft:birch_log`. Confirm other tree species are ignored.
-4. Use `#minecraft:logs` in a mixed forest. Confirm multiple log types are eligible.
-5. Start in an area with no nearby logs. Confirm forestry stops rather than walking away indefinitely.
-6. Stop while Baritone is travelling to a log. Confirm movement and breaking stop immediately.
-7. Fill the inventory, then start forestry. Confirm it stops cleanly when no matching stack can accept more drops.
-8. Test near a protected server region and near a trial chamber. Confirm server restrictions are respected and protected structures are not broken.
+1. Start beside a single oak tree with oak saplings in the hotbar. Confirm it selects only that tree, breaks all connected logs, and replants at the original base.
+2. Repeat with an existing stack of oak logs. Confirm the quota counts only new drops.
+3. Test birch, spruce, jungle, acacia, dark oak, cherry, pale oak, and mangrove trees.
+4. Test a mixed forest and confirm the selector restricts eligible log types.
+5. Stand near a wooden house with leaves nearby. Confirm the natural-leaf heuristic does not select it.
+6. Start where there are no nearby trees. Confirm it stops without wandering.
+7. Stop while travelling to a log. Confirm pathing ends and does not restart.
+8. Fill the inventory and confirm it stops without leaving a live process.
+9. Test with saplings in the main inventory but not the hotbar. Current behavior should skip replanting and report the limitation.
+10. Test on the target multiplayer server to verify that server protections and interaction acknowledgements behave as expected.
 
-## Next forestry milestone
+## Known follow-up work
 
-A true lumberjack mode should be implemented as a separate tree-aware workflow: identify connected log clusters, select one tree, harvest that cluster, collect its drops, then optionally replant the matching sapling at the original base when the location is still valid and a sapling is available. That behavior is not claimed by this release.
+- Add a safer inventory-to-hotbar sapling selection flow.
+- Consider per-tree distance/height limits for unusually large connected structures.
+- Add runtime telemetry for tree discovery, current target, pathing, harvested logs, and replant confirmation.
+- Validate the custom Baritone process under path calculation failures, pauses, combat interruption, world changes, and reconnects.
