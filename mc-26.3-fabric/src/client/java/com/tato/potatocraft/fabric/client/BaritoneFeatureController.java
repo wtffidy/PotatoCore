@@ -534,9 +534,6 @@ public final class BaritoneFeatureController {
             resumeMaterialGatherAfterDump(minecraft);
             return;
         }
-        if (activeFeature.equals("Material gathering") && minecraft.gui.screen() != null) {
-            return;
-        }
         if (activeFeature.isBlank()) {
             if (!autoEatPauseRequested && (minecraft.player == null || !minecraft.player.isUsingItem())) {
                 restoreEatingSelection(minecraft);
@@ -576,7 +573,8 @@ public final class BaritoneFeatureController {
                     ? materialGatherTasks.get(materialGatherIndex).item()
                     : null;
                 if (minecraft.player == null
-                    || (gatherItem != null && !hasInventorySpace(minecraft, gatherItem) && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
+                    || (minecraft.gui.screen() == null && gatherItem != null && !hasInventorySpace(minecraft, gatherItem)
+                        && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
                     baritone.getMineProcess().cancel();
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
