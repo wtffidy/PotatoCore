@@ -5,7 +5,6 @@ import baritone.api.IBaritone;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
-import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.minecraft.client.Minecraft;
 
 /** Temporarily pauses Baritone while another GUI is open, preserving the active task. */
@@ -27,9 +26,7 @@ public final class BaritoneScreenPauseController {
 
         try {
             ensureProcess();
-            boolean settingsScreenOpen = minecraft.gui.screen() instanceof PotatoCraftSettingsScreen;
-            boolean gatheringStartedFromSettings = settingsScreenOpen && AutonomousGatheringController.isRunning();
-            boolean screenOpen = minecraft.gui.screen() != null && !gatheringStartedFromSettings;
+            boolean screenOpen = minecraft.gui.screen() != null;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
             if (process != null) {
