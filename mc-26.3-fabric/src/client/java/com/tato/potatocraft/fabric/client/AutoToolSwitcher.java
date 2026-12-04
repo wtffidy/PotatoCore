@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -31,31 +32,42 @@ public final class AutoToolSwitcher {
 
     /** Rechecks the targeted block while the attack key is held, including after a tool breaks. */
     public static void tick(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null
-            || AutonomousGatheringController.isMiningActive()
-            || TreeHarvestController.isRunning()
-            || BaritoneFeatureController.isMiningFeatureActive()
-            || !minecraft.options.keyAttack.isDown()
-            || !(minecraft.hitResult instanceof BlockHitResult hit)
-            || hit.getType() != HitResult.Type.BLOCK) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+
+        boolean automatedMining = isAutomatedMiningActive();
+        if (!automatedMining && !minecraft.options.keyAttack.isDown()) {
+            return;
+        }
+        if (automatedMining && minecraft.gui.screen() != null
+            && !(minecraft.gui.screen() instanceof ChatScreen)) {
+            return;
+        }
+        if (!(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
             return;
         }
 
         switchForBlock(minecraft.player, minecraft.level, hit.getBlockPos());
     }
 
+    private static boolean isAutomatedMiningActive() {
+        return AutonomousGatheringController.isMiningActive()
+            || TreeHarvestController.isRunning()
+            || BaritoneFeatureController.isMiningFeatureActive();
+    }
+
     /** Selects the best usable tool for the targeted block, including tools in the main inventory. */
     public static void switchForBlock(LocalPlayer player, Level level, BlockPos position) {
-        if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()
-            || AutonomousGatheringController.isMiningActive()
-            || TreeHarvestController.isRunning()
-            || BaritoneFeatureController.isMiningFeatureActive()) {
+        boolean automatedMining = isAutomatedMiningActive();
+        if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()) {
             return;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gameMode == null
-            || minecraft.gui.screen() != null
+            || (minecraft.gui.screen() != null
+                && (!automatedMining || !(minecraft.gui.screen() instanceof ChatScreen)))
             || !(player.containerMenu instanceof InventoryMenu)) {
             return;
         }
