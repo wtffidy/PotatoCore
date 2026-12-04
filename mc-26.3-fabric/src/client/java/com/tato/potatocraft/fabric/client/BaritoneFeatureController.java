@@ -829,7 +829,7 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (player.isUsingItem()) {
+        if (player.isUsingItem() || minecraft.gui.screen() != null) {
             return;
         }
 
