@@ -123,3 +123,8 @@ Each edition has an independent Gradle project, dependency graph, metadata, sour
 Download from https://github.com/wtffidy/PotatoCore/releases. Each Fabric prerelease includes the versioned mod JAR for manual installation, a Windows installer (.bat and .ps1), and SHA-256 checksums. The installer checks Java 25, detects common CurseForge and Prism instances, validates Minecraft/Fabric versions, installs a compatible Fabric API, and installs PotatoCraft. Baritone is bundled; JEI is optional.
 
 Successful pushes to main publish a GitHub prerelease. Pull requests are build-checked only. No GitHub Actions build artifacts are uploaded.
+
+
+## PotatoCraft Client Pack (Fabric 26.3)
+
+A lightweight client pack containing PotatoCraft, bundled Baritone, Fabric API, Sodium, Iris, and curated shader packs. The Windows installer is available from the [GitHub Releases](https://github.com/wtffidy/PotatoCore/releases) page. It downloads the compatible graphics mods and shader archives from Modrinth, installs them into a selected Minecraft 26.3 Fabric instance, and preserves unrelated mods.
