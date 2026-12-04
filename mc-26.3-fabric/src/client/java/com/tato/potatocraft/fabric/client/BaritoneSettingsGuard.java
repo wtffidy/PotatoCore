@@ -29,6 +29,7 @@ public final class BaritoneSettingsGuard {
     private static boolean previousAllowPlaceInFluidsFlow;
     private static int previousMineGoalUpdateInterval;
     private static int previousMineMaxOreLocationsCount;
+    private static int previousMaxFallHeightNoWater;
     private static List<Block> previousBlocksToAvoid = List.of();
     private static List<Block> previousBlocksToDisallowBreaking = List.of();
 
@@ -70,6 +71,19 @@ public final class BaritoneSettingsGuard {
         settings.mineGoalUpdateInterval.value = 40;
         settings.mineMaxOreLocationsCount.value = 64;
         settings.mineScanDroppedItems.value = true;
+        settings.maxFallHeightNoWater.value = Math.min(previousMaxFallHeightNoWater, 3);
+
+        List<Block> protectedBlocks = new ArrayList<>(settings.blocksToAvoid.value);
+        addIfMissing(protectedBlocks, Blocks.SPAWNER);
+        addIfMissing(protectedBlocks, Blocks.TRIAL_SPAWNER);
+        addIfMissing(protectedBlocks, Blocks.VAULT);
+        settings.blocksToAvoid.value = protectedBlocks;
+
+        List<Block> unbreakableTargets = new ArrayList<>(settings.blocksToDisallowBreaking.value);
+        addIfMissing(unbreakableTargets, Blocks.SPAWNER);
+        addIfMissing(unbreakableTargets, Blocks.TRIAL_SPAWNER);
+        addIfMissing(unbreakableTargets, Blocks.VAULT);
+        settings.blocksToDisallowBreaking.value = unbreakableTargets;
     }
 
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
@@ -113,6 +127,7 @@ public final class BaritoneSettingsGuard {
             settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
+            settings.maxFallHeightNoWater.value = previousMaxFallHeightNoWater;
             settings.blocksToAvoid.value = new ArrayList<>(previousBlocksToAvoid);
             settings.blocksToDisallowBreaking.value = new ArrayList<>(previousBlocksToDisallowBreaking);
         } catch (RuntimeException ignored) {
@@ -146,6 +161,7 @@ public final class BaritoneSettingsGuard {
         previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
+        previousMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
         previousBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
         previousBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
         captured = true;
