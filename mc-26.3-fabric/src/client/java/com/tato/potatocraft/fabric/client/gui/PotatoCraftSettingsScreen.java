@@ -743,6 +743,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.save();
                     this.rebuildWidgets();
                 }).bounds(left, row + 52, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Delete waypoint"), button -> {
+                    ClientConfig.waypointTarget = this.waypointTargetEdit.getValue().trim();
+                    BaritoneFeatureController.deleteWaypoint(ClientConfig.waypointTarget);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 52, 144, 22).build());
                 this.addLabel("TRAVEL TO WAYPOINT", left + 4, row + 92, COLOR_ACCENT);
                 this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.contentWidth - 20, 22, Component.literal("Waypoint name"));
                 this.waypointTargetEdit.setMaxLength(64);
@@ -780,7 +786,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.addLabel(waypoint.getName() + "  " + waypoint.getLocation().getX() + " " + waypoint.getLocation().getY() + " " + waypoint.getLocation().getZ(), left + 4, waypointRow, COLOR_TEXT);
                     waypointRow += 18;
                 }
-                if (waypointRow == row + 204) {
+                if (BaritoneFeatureController.getWaypoints().isEmpty()) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 366, COLOR_MUTED);

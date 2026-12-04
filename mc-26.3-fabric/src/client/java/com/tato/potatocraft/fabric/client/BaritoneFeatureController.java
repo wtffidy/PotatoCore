@@ -1076,6 +1076,48 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Deletes every saved waypoint with the supplied name and removes it from the saved route. */
+    public static boolean deleteWaypoint(String name) {
+        if (name == null || name.isBlank()) {
+            status = "Enter the waypoint name to delete.";
+            return false;
+        }
+
+        try {
+            IWorldData world = primary().getWorldProvider().getCurrentWorld();
+            if (world == null) {
+                status = "World waypoint storage is unavailable.";
+                return false;
+            }
+
+            String targetName = name.trim();
+            List<IWaypoint> matches = world.getWaypoints().getAllWaypoints().stream()
+                .filter(waypoint -> waypoint.getName().equalsIgnoreCase(targetName))
+                .toList();
+            if (matches.isEmpty()) {
+                status = "Waypoint not found: " + targetName;
+                return false;
+            }
+
+            for (IWaypoint waypoint : matches) {
+                world.getWaypoints().removeWaypoint(waypoint);
+            }
+
+            List<String> route = getSavedWaypointRoute();
+            route.removeIf(value -> value.equalsIgnoreCase(targetName));
+            ClientConfig.waypointRoute = String.join("\\n", route);
+            if (activeWaypointRouteTarget != null && activeWaypointRouteTarget.getName().equalsIgnoreCase(targetName)) {
+                stop();
+            }
+            ClientConfig.save();
+            status = "Deleted " + matches.size() + " waypoint(s) named " + targetName + ".";
+            return true;
+        } catch (RuntimeException exception) {
+            status = "Could not delete waypoint: " + message(exception);
+            return false;
+        }
+    }
+
     /** Starts pathing to a named saved waypoint. */
     public static boolean travelToWaypoint(String name) {
         if (name == null || name.isBlank()) {
