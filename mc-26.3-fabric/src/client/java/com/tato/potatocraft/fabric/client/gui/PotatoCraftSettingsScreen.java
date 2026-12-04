@@ -230,6 +230,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case HUD -> 160;
             case ZOOM -> 252;
             case GATHERING -> 514;
+            case EXCAVATION -> 230;
             case FARMING -> 390;
             case BUILDER -> 450;
             case EXPLORATION -> 230;
@@ -554,6 +555,41 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + this.contentWidth - 112, row + 422, 92, 18).build());
             }
+            case EXCAVATION -> {
+                this.addLabel("BOUNDED AREA CLEARING", left + 4, row, COLOR_ACCENT);
+                this.addLabel("Corner A  " + BaritoneFeatureController.getExcavationCornerLabel(true), left + 4, row + 24, COLOR_TEXT);
+                this.addLabel("Corner B  " + BaritoneFeatureController.getExcavationCornerLabel(false), left + 4, row + 42, COLOR_TEXT);
+                this.addRenderableWidget(Button.builder(Component.literal("Set corner A here"), button -> {
+                    BaritoneFeatureController.setExcavationCorner(this.minecraft, true);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 62, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Set corner B here"), button -> {
+                    BaritoneFeatureController.setExcavationCorner(this.minecraft, false);
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 62, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Filter: " + BaritoneFeatureController.getExcavationFilterLabel()), button -> {
+                    BaritoneFeatureController.cycleExcavationFilter();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 92, 180, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Preview region"), button -> this.rebuildWidgets())
+                    .bounds(left + 192, row + 92, 132, 22).build());
+                BaritoneFeatureController.ExcavationPreview preview = BaritoneFeatureController.getExcavationPreview(this.minecraft);
+                this.addLabel(preview.message(), left + 4, row + 124, preview.valid() ? COLOR_ACCENT : 0xFFFF7777);
+                if (preview.valid()) {
+                    this.addLabel("Size  " + preview.width() + " x " + preview.height() + " x " + preview.length()
+                        + "  |  " + preview.blockCount() + " blocks", left + 4, row + 142, COLOR_TEXT);
+                }
+                this.addRenderableWidget(Button.builder(Component.literal("Start excavation"), button -> {
+                    BaritoneFeatureController.startExcavation(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 166, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop mining"), button -> {
+                    BaritoneFeatureController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 144, row + 166, 132, 22).build());
+                this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 198, COLOR_TEXT);
+                this.addLabel("Only loaded, breakable terrain without fluids or block entities is accepted.", left + 4, row + 216, COLOR_MUTED);
+            }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
                 this.addRenderableWidget(Button.builder(Component.literal("Start exploring"), button -> {
@@ -670,6 +706,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 304, COLOR_MUTED);
             }
+            case EXCAVATION -> ClientConfig.excavationFilter = "stone";
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
@@ -1154,6 +1191,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         MACROS("Macros", "Gameplay"),
         MOVEMENT("Movement", "Gameplay"),
         GATHERING("Gather", "Gameplay"),
+        EXCAVATION("Excavate", "Gameplay"),
         FARMING("Farming", "Gameplay"),
         BUILDER("Builder", "Gameplay"),
         EXPLORATION("Explore", "Gameplay"),
