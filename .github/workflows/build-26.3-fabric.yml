@@ -38,7 +38,7 @@ jobs:
         with:
           gradle-version: '9.8.2'
       - name: Build PotatoCraft Fabric 26.3
-        run: gradle -p mc-26.3-fabric clean build --no-daemon
+        run: gradle -p mc-26.3-fabric build --build-cache --parallel --no-daemon
       - name: Validate Windows installer PowerShell syntax
         shell: pwsh
         run: |
