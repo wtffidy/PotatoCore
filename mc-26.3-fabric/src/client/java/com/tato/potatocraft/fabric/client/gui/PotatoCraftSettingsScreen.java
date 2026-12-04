@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gui;
 
+import com.tato.potatocraft.fabric.client.AutoToolSwitcher;
+
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.BaritoneCommandController;
