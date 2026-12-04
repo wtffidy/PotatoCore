@@ -527,13 +527,14 @@ public final class InventoryDumpController {
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
         return switch (role) {
             case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
-                "netherrack", "end_stone", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
+                "netherrack", "end_stone", "bone_block", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
             case "ORES" -> path.endsWith("_ore") || path.startsWith("raw_")
                 || containsAny(path, "diamond", "emerald", "lapis", "redstone", "coal", "quartz",
                     "amethyst", "iron_ingot", "gold_ingot", "copper_ingot", "ancient_debris", "netherite");
             case "FARMING" -> containsAny(path, "wheat", "carrot", "potato", "beetroot", "seed", "sapling", "fungus",
                 "sugar_cane", "bamboo", "melon", "pumpkin", "wart", "cocoa", "hay", "bone_meal", "berry", "mushroom");
-            case "MOB_DROPS" -> containsAny(path, "rotten_flesh", "bone", "string", "gunpowder", "spider_eye", "ender_pearl",
+            case "MOB_DROPS" -> !path.equals("bone_meal") && !path.equals("bone_block")
+                && containsAny(path, "rotten_flesh", "bone", "string", "gunpowder", "spider_eye", "ender_pearl",
                 "blaze_rod", "ghast_tear", "slime_ball", "magma_cream", "phantom_membrane", "leather", "feather", "arrow",
                 "ink_sac", "prismarine_shard", "prismarine_crystals", "shulker_shell", "nautilus_shell", "turtle_scute");
             default -> true;
