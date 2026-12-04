@@ -521,6 +521,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
                 this.addToggle("Auto-refill planting items from inventory", ClientConfig.farmAutoRefillEnabled, () -> ClientConfig.farmAutoRefillEnabled = !ClientConfig.farmAutoRefillEnabled, row + 68);
                 this.addToggle("Wait and rescan for crops to grow", ClientConfig.farmWaitForGrowthEnabled, () -> ClientConfig.farmWaitForGrowthEnabled = !ClientConfig.farmWaitForGrowthEnabled, row + 102);
+                this.addToggle("Use bone meal automatically", ClientConfig.farmUseBoneMealEnabled, () -> ClientConfig.farmUseBoneMealEnabled = !ClientConfig.farmUseBoneMealEnabled, row + 136);
                 this.addAdjuster(
                     "Farm search radius",
                     ClientConfig.farmRange + " blocks",
@@ -535,12 +536,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     AutonomousGatheringController.startCropFarming(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 256, 140, 22).build());
+                }).bounds(left, row + 290, 140, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 152, row + 256, 124, 22).build());
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 294, COLOR_TEXT);
+                }).bounds(left + 152, row + 290, 124, 22).build());
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 328, COLOR_TEXT);
             }
             case THREATS -> {
                 this.addToggle(
@@ -756,7 +757,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.farmReplantCrops = true;
                 ClientConfig.farmReplantNetherWart = false;
                 ClientConfig.farmAutoRefillEnabled = true;
-                ClientConfig.farmWaitForGrowthEnabled = true;
+                ClientConfig.farmWaitForGrowthEnabled = true;\n                ClientConfig.farmUseBoneMealEnabled = true;
             }
             case BUILDER -> {
                 ClientConfig.builderSchematicPath = "";
