@@ -79,7 +79,6 @@ public final class BaritoneFeatureController {
     private static boolean autoEatPauseRequested;
     private static boolean autoEatWantsFood;
     private static boolean eatingItemStarted;
-    private static final int AUTO_EAT_START_HUNGER = 14;
     private static final int AUTO_EAT_STOP_HUNGER = 18;
     private static final int AUTO_EAT_RETRY_TICKS = 100;
 
@@ -1597,7 +1596,7 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (player.getFoodData().getFoodLevel() <= AUTO_EAT_START_HUNGER
+        if (player.getFoodData().getFoodLevel() <= ClientConfig.autoEatStartHunger
             && player.canEat(false)
             && autoEatRetryTicks == 0) {
             ensureGatherSafetyProcess(baritone);
