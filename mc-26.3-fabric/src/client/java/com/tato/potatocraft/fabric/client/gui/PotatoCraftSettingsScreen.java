@@ -444,7 +444,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     BaritoneCommandController.emergencyStop();
                     this.rebuildWidgets();
                 }).bounds(left + 140, row + 174, 132, 22).build());
-                this.addLabel("STATUS  " + BaritoneCommandController.getStatus(), left + 4, row + 214, COLOR_TEXT);
                 this.addLabel("Examples: goto X Y Z | mine diamond_ore | tunnel 3 | farm | build", left + 4, row + 246, COLOR_TEXT);
                 this.addLabel("Use 'help' for the complete command list and each command's syntax.", left + 4, row + 266, COLOR_MUTED);
                 this.addLabel("Commands that move, mine, farm, or build require a second confirmation.", left + 4, row + 296, COLOR_MUTED);
@@ -807,6 +806,17 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
+        }
+
+        if (this.activeTab == SettingsTab.BARITONE) {
+            graphics.text(
+                this.font,
+                "STATUS  " + BaritoneCommandController.getStatus(),
+                this.panelX + 24,
+                this.contentY + 214,
+                COLOR_TEXT,
+                true
+            );
         }
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

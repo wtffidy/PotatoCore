@@ -222,7 +222,7 @@ public final class BaritoneCommandController {
                 startupGraceTicks = 0;
                 activeCommand = "";
                 boolean started = AutonomousGatheringController.startCropFarming(minecraft);
-                status = started ? AutonomousGatheringController.getStatus() : AutonomousGatheringController.getStatus();
+                status = AutonomousGatheringController.getStatus();
                 return started;
             }
             if (isInformational(name)) {
