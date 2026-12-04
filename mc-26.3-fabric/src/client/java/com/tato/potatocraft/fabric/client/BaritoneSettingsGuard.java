@@ -4,6 +4,7 @@ import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,9 @@ public final class BaritoneSettingsGuard {
     private static boolean previousExploreForBlocks;
     private static boolean previousAllowInventory;
     private static boolean previousAssumeExternalAutoTool;
+    private static boolean previousBuildInLayers;
+    private static boolean previousAvoidUpdatingFallingBlocks;
+    private static Rotation previousBuildSchematicRotation;
     private static boolean previousAllowPlaceInFluidsSource;
     private static boolean previousAllowPlaceInFluidsFlow;
     private static int previousMineGoalUpdateInterval;
@@ -113,6 +117,9 @@ public final class BaritoneSettingsGuard {
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowInventory.value = true;
+        settings.buildSchematicRotation.value = Rotation.valueOf(ClientConfig.builderRotation);
+        settings.buildInLayers.value = true;
+        settings.avoidUpdatingFallingBlocks.value = true;
     }
 
     /** Restores every Baritone setting changed by this guard to its pre-task value. */
@@ -138,6 +145,9 @@ public final class BaritoneSettingsGuard {
             settings.exploreForBlocks.value = previousExploreForBlocks;
             settings.allowInventory.value = previousAllowInventory;
             settings.assumeExternalAutoTool.value = previousAssumeExternalAutoTool;
+            settings.buildInLayers.value = previousBuildInLayers;
+            settings.avoidUpdatingFallingBlocks.value = previousAvoidUpdatingFallingBlocks;
+            settings.buildSchematicRotation.value = previousBuildSchematicRotation;
             settings.allowPlaceInFluidsSource.value = previousAllowPlaceInFluidsSource;
             settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
@@ -173,6 +183,9 @@ public final class BaritoneSettingsGuard {
         previousExploreForBlocks = settings.exploreForBlocks.value;
         previousAllowInventory = settings.allowInventory.value;
         previousAssumeExternalAutoTool = settings.assumeExternalAutoTool.value;
+        previousBuildInLayers = settings.buildInLayers.value;
+        previousAvoidUpdatingFallingBlocks = settings.avoidUpdatingFallingBlocks.value;
+        previousBuildSchematicRotation = settings.buildSchematicRotation.value;
         previousAllowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
         previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
