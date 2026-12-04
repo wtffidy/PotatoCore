@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -35,24 +35,24 @@ public final class ThreatHandlingController {
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 4;
-    private static final Set<EntityType<?>> NON_MELEE_THREAT_TYPES = Set.of(
-        EntityType.CREEPER,
-        EntityType.GHAST,
-        EntityType.BLAZE,
-        EntityType.WITCH,
-        EntityType.SKELETON,
-        EntityType.STRAY,
-        EntityType.BOGGED,
-        EntityType.BREEZE,
-        EntityType.SHULKER,
-        EntityType.GUARDIAN,
-        EntityType.ELDER_GUARDIAN,
-        EntityType.WARDEN,
-        EntityType.WITHER,
-        EntityType.ENDER_DRAGON,
-        EntityType.PILLAGER,
-        EntityType.EVOKER,
-        EntityType.RAVAGER
+    private static final Set<String> NON_MELEE_THREAT_IDS = Set.of(
+        "creeper",
+        "ghast",
+        "blaze",
+        "witch",
+        "skeleton",
+        "stray",
+        "bogged",
+        "breeze",
+        "shulker",
+        "guardian",
+        "elder_guardian",
+        "warden",
+        "wither",
+        "ender_dragon",
+        "pillager",
+        "evoker",
+        "ravager"
     );
 
     private static IBaritone registeredBaritone;
@@ -367,7 +367,12 @@ public final class ThreatHandlingController {
     }
 
     private static boolean isSafeToMelee(Mob threat) {
-        return threat != null && !NON_MELEE_THREAT_TYPES.contains(threat.getType());
+        if (threat == null) {
+            return false;
+        }
+
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
+        return !NON_MELEE_THREAT_IDS.contains(entityId);
     }
 
     private static boolean hasMeleeWeaponAvailable(Minecraft minecraft, LocalPlayer player) {
