@@ -31,6 +31,7 @@ public final class ClientConfig {
     public static boolean farmAutoRefillEnabled = true;
     public static boolean farmWaitForGrowthEnabled = true;
     public static boolean farmUseBoneMealEnabled = true;
+    public static boolean farmUseCocoaBeansEnabled = false;
     public static String builderSchematicPath = "";
     public static boolean builderAutoCraftEnabled = true;
     public static boolean builderAutoEatEnabled = true;
@@ -83,6 +84,7 @@ public final class ClientConfig {
             farmAutoRefillEnabled = Boolean.parseBoolean(properties.getProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled)));
             farmWaitForGrowthEnabled = Boolean.parseBoolean(properties.getProperty("farmWaitForGrowthEnabled", Boolean.toString(farmWaitForGrowthEnabled)));
             farmUseBoneMealEnabled = Boolean.parseBoolean(properties.getProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled)));
+            farmUseCocoaBeansEnabled = Boolean.parseBoolean(properties.getProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled)));
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
             builderAutoCraftEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled)));
             builderAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled)));
@@ -134,6 +136,7 @@ public final class ClientConfig {
         properties.setProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled));
         properties.setProperty("farmWaitForGrowthEnabled", Boolean.toString(farmWaitForGrowthEnabled));
         properties.setProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled));
+        properties.setProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled));
         properties.setProperty("builderSchematicPath", builderSchematicPath);
         properties.setProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled));
         properties.setProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled));
