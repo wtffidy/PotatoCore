@@ -71,9 +71,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int tabColumns = this.panelWidth >= 600 ? 4 : 3;
         int tabGap = 6;
         int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 42;
+        int tabY = PANEL_TOP + 64;
         int tabRows = (SettingsTab.values().length + tabColumns - 1) / tabColumns;
-        this.contentY = tabY + tabRows * 26 + 30;
+        this.contentY = tabY + tabRows * 28 + 22;
         this.contentScrollOffset = clamp(this.contentScrollOffset, 0, this.getMaximumScroll());
 
         for (int index = 0; index < SettingsTab.values().length; index++) {
@@ -81,10 +81,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int column = index % tabColumns;
             int row = index / tabColumns;
             int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
-            int currentTabY = tabY + row * 26;
+            int currentTabY = tabY + row * 28;
             this.addRenderableWidget(
                 Button.builder(Component.literal(tab.label), button -> this.selectTab(tab))
-                    .bounds(tabX, currentTabY, tabWidth, 22)
+                    .bounds(tabX, currentTabY, tabWidth, 24)
                     .build()
             );
         }
@@ -899,7 +899,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int tabColumns = this.panelWidth >= 600 ? 4 : 3;
         int tabGap = 6;
         int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 42;
+        int tabY = PANEL_TOP + 64;
         for (int index = 0; index < SettingsTab.values().length; index++) {
             if (SettingsTab.values()[index] != this.activeTab) {
                 continue;
@@ -907,9 +907,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int column = index % tabColumns;
             int row = index / tabColumns;
             int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
-            int tabTop = tabY + row * 26;
-            graphics.fill(tabX, tabTop, tabX + tabWidth, tabTop + 22, 0xFF29483F);
-            graphics.outline(tabX, tabTop, tabWidth, 22, COLOR_ACCENT);
+            int tabTop = tabY + row * 28;
+            graphics.fill(tabX, tabTop, tabX + tabWidth, tabTop + 24, 0xFF29483F);
+            graphics.outline(tabX, tabTop, tabWidth, 24, COLOR_ACCENT);
         }
 
         graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
