@@ -19,7 +19,7 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
-Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md).
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](FARMING_AUDIT.md).
 
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
@@ -27,7 +27,7 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Toggle sprint and sneak.
 - Automatic hotbar tool selection when starting to mine a block. The selector compares mining speed and prioritizes tools that are correct for drops.
 - Autonomous ore mining using Baritone's mining process, plus a dedicated tree-aware forestry controller.
-- Crop farming through Baritone: harvests mature supported crops, collects drops, and replants when seeds or planting items are available.
+- Crop farming through Baritone: harvests supported mature vanilla crops, collects drops, replants when valid items are available, can wait for immature crops to grow, and has a bone-meal use toggle.
 - Schematic building through Baritone's builder process. Enter a schematic filename from `.minecraft/schematics/` or an absolute file path; Baritone validates whether the format can be loaded. The current player position is the build origin.
 - Automatic exploration from the player's current X/Z position, using Baritone's explored-chunk cache.
 - Named per-world waypoints: save the current location and path back to a saved waypoint.
