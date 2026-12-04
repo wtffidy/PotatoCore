@@ -1,0 +1,538 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Harvests one naturally-leaved connected log cluster at a time using Baritone pathing.
+ * The controller deliberately does not use MineProcess: every pathing goal is tied to a
+ * specific log position so another tree or a wooden player build is not treated as the target.
+ */
+public final class TreeHarvestController {
+    private static final int SEARCH_HORIZONTAL_RADIUS = 12;
+    private static final int SEARCH_BELOW = 8;
+    private static final int SEARCH_ABOVE = 24;
+    private static final int MAX_TREE_LOGS = 256;
+    private static final int MAX_REPLANT_WAIT_TICKS = 240;
+    private static final int RESCAN_DELAY_TICKS = 20;
+    private static final int PATH_STALL_TICKS = 240;
+
+    private static final TreeProcess PROCESS = new TreeProcess();
+    private static IBaritone registeredBaritone;
+    private static boolean running;
+    private static String status = "Idle";
+    private static String activeTarget = "";
+    private static List<BlockPos> currentTree = List.of();
+    private static int currentIndex;
+    private static BlockPos currentBase;
+    private static Block currentLogType;
+    private static Block currentSapling;
+    private static BlockPos currentTarget;
+    private static int startingDropCount;
+    private static int requestedDrops;
+    private static int noPathTicks;
+    private static int replantWaitTicks;
+    private static int rescanTicks;
+    private static final Set<BlockPos> completedBases = new HashSet<>();
+
+    private TreeHarvestController() {
+    }
+
+    /** Starts tree-aware forestry without enabling Baritone's global log exploration fallback. */
+    public static boolean start(Minecraft minecraft, String selector, int quantity, List<Block> allowedLogs) {
+        stop();
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) {
+            status = "Join a world before starting forestry.";
+            return false;
+        }
+        if (allowedLogs == null || allowedLogs.isEmpty()) {
+            status = "No log blocks match: " + selector;
+            return false;
+        }
+
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (registeredBaritone != baritone) {
+                baritone.getPathingControlManager().registerProcess(PROCESS);
+                registeredBaritone = baritone;
+            }
+
+            BaritoneSettingsGuard.applyForestryProfile(!ClientConfig.miningPrecisionMode);
+            PROCESS.activate();
+            startingDropCount = countAllowedLogs(minecraft, allowedLogs);
+            requestedDrops = Math.max(0, quantity);
+            completedBases.clear();
+            noPathTicks = 0;
+            replantWaitTicks = 0;
+            rescanTicks = 0;
+            running = true;
+
+            if (!selectNextTree(minecraft, allowedLogs)) {
+                stopInternal(false);
+                status = "No nearby natural tree found within " + SEARCH_HORIZONTAL_RADIUS + " blocks.";
+                return false;
+            }
+
+            status = "Forestry: selected tree with " + currentTree.size() + " logs.";
+            return true;
+        } catch (RuntimeException exception) {
+            stopInternal(true);
+            status = "Could not start tree harvesting: " + message(exception);
+            return false;
+        }
+    }
+
+    /** Advances exact-block harvesting, quota checks, and optional sapling replanting. */
+    public static void tick() {
+        if (!running) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || !minecraft.player.isAlive()) {
+            stopInternal(true);
+            status = "Forestry stopped because the player or world is unavailable.";
+            return;
+        }
+        if (minecraft.player.isInLava() || minecraft.player.isOnFire()) {
+            stopInternal(true);
+            status = "Emergency stop: fire or lava detected.";
+            return;
+        }
+        if (minecraft.player.isPassenger()) {
+            stopInternal(true);
+            status = "Forestry paused by safety guard: exit your vehicle first.";
+            return;
+        }
+
+        if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogBlocks()) - startingDropCount >= requestedDrops) {
+            stopInternal(true);
+            status = "Forestry finished: collected the requested additional log drops.";
+            return;
+        }
+
+        if (!hasInventorySpace(minecraft)) {
+            stopInternal(true);
+            status = "Forestry stopped: inventory full.";
+            return;
+        }
+
+        if (currentTarget != null) {
+            if (!isTargetLog(minecraft, currentTarget)) {
+                advanceTarget(minecraft);
+                return;
+            }
+
+            boolean pathExists = BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
+                || BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isPresent();
+            noPathTicks = pathExists ? 0 : noPathTicks + 1;
+            if (noPathTicks > PATH_STALL_TICKS) {
+                status = "Skipping an unreachable log at " + format(currentTarget) + ".";
+                advanceTarget(minecraft);
+                return;
+            }
+
+            status = "Chopping tree: log " + (currentIndex + 1) + "/" + currentTree.size()
+                + " at " + format(currentTarget) + ".";
+            return;
+        }
+
+        if (currentBase != null && currentSapling != null) {
+            if (tryReplant(minecraft)) {
+                finishCurrentTree(minecraft);
+                return;
+            }
+            replantWaitTicks++;
+            if (replantWaitTicks >= MAX_REPLANT_WAIT_TICKS) {
+                status = "Tree harvested. Replant skipped: couldn't safely reach or place its sapling.";
+                finishCurrentTree(minecraft);
+                return;
+            }
+            status = "Tree harvested. Returning to its base to replant.";
+            return;
+        }
+
+        if (rescanTicks++ < RESCAN_DELAY_TICKS) {
+            return;
+        }
+        rescanTicks = 0;
+        if (!selectNextTree(minecraft, allowedLogBlocks())) {
+            stopInternal(true);
+            status = "Forestry finished: no more nearby natural trees.";
+        }
+    }
+
+    /** Stops the active tree process and releases Baritone movement control. */
+    public static void stop() {
+        if (running || PROCESS.isActive()) {
+            stopInternal(true);
+        }
+    }
+
+    /** Returns whether tree-aware forestry currently owns a harvesting task. */
+    public static boolean isRunning() {
+        return running;
+    }
+
+    /** Returns the current tree-harvesting status. */
+    public static String getStatus() {
+        return status;
+    }
+
+    /** Returns the current tree or exact log target for the settings overview. */
+    public static String getActiveTarget() {
+        return running ? activeTarget : "";
+    }
+
+    private static boolean selectNextTree(Minecraft minecraft, List<Block> allowedLogs) {
+        BlockPos origin = minecraft.player.blockPosition();
+        List<BlockPos> candidates = new ArrayList<>();
+        int minY = origin.getY() - SEARCH_BELOW;
+        int maxY = origin.getY() + SEARCH_ABOVE;
+
+        for (int x = origin.getX() - SEARCH_HORIZONTAL_RADIUS; x <= origin.getX() + SEARCH_HORIZONTAL_RADIUS; x++) {
+            for (int z = origin.getZ() - SEARCH_HORIZONTAL_RADIUS; z <= origin.getZ() + SEARCH_HORIZONTAL_RADIUS; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos position = new BlockPos(x, y, z);
+                    if (!minecraft.level.hasChunkAt(position)) {
+                        continue;
+                    }
+                    BlockState state = minecraft.level.getBlockState(position);
+                    if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
+                        candidates.add(position);
+                    }
+                }
+            }
+        }
+
+        candidates.sort(Comparator.comparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
+        Set<BlockPos> visited = new HashSet<>();
+        for (BlockPos candidate : candidates) {
+            if (visited.contains(candidate)) {
+                continue;
+            }
+            List<BlockPos> cluster = collectConnectedLogs(minecraft, candidate, allowedLogs, visited);
+            if (cluster.isEmpty() || cluster.size() > MAX_TREE_LOGS || !hasNaturalLeaves(minecraft, cluster)) {
+                continue;
+            }
+
+            BlockPos base = cluster.stream().min(Comparator.comparingInt(BlockPos::getY)).orElse(candidate);
+            if (completedBases.contains(base)) {
+                continue;
+            }
+
+            Block logType = minecraft.level.getBlockState(base).getBlock();
+            cluster.sort(Comparator.comparingInt(BlockPos::getY)
+                .thenComparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
+            currentTree = List.copyOf(cluster);
+            currentIndex = 0;
+            currentBase = base;
+            currentLogType = logType;
+            currentSapling = resolveSapling(logType);
+            currentTarget = currentTree.get(0);
+            activeTarget = BuiltInRegistries.BLOCK.getKey(logType).toString() + " tree (" + currentTree.size() + " logs)";
+            noPathTicks = 0;
+            replantWaitTicks = 0;
+            PROCESS.setTarget(currentTarget);
+            return true;
+        }
+        return false;
+    }
+
+    private static List<BlockPos> collectConnectedLogs(Minecraft minecraft, BlockPos seed, List<Block> allowedLogs, Set<BlockPos> visited) {
+        List<BlockPos> cluster = new ArrayList<>();
+        ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+        pending.add(seed);
+        visited.add(seed);
+
+        while (!pending.isEmpty() && cluster.size() <= MAX_TREE_LOGS) {
+            BlockPos current = pending.removeFirst();
+            cluster.add(current);
+            for (int x = -1; x <= 1; x++) {
+                for (int y = -1; y <= 1; y++) {
+                    for (int z = -1; z <= 1; z++) {
+                        if (x == 0 && y == 0 && z == 0) {
+                            continue;
+                        }
+                        BlockPos neighbor = current.offset(x, y, z);
+                        if (visited.contains(neighbor) || !minecraft.level.hasChunkAt(neighbor)) {
+                            continue;
+                        }
+                        BlockState state = minecraft.level.getBlockState(neighbor);
+                        if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
+                            visited.add(neighbor);
+                            pending.addLast(neighbor);
+                        }
+                    }
+                }
+            }
+        }
+        return cluster;
+    }
+
+    private static boolean hasNaturalLeaves(Minecraft minecraft, List<BlockPos> logs) {
+        for (BlockPos log : logs) {
+            for (int x = -3; x <= 3; x++) {
+                for (int y = -3; y <= 3; y++) {
+                    for (int z = -3; z <= 3; z++) {
+                        BlockPos nearby = log.offset(x, y, z);
+                        if (minecraft.level.hasChunkAt(nearby)
+                            && minecraft.level.getBlockState(nearby).is(BlockTags.LEAVES)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void advanceTarget(Minecraft minecraft) {
+        currentIndex++;
+        noPathTicks = 0;
+        if (currentIndex < currentTree.size()) {
+            currentTarget = currentTree.get(currentIndex);
+            PROCESS.setTarget(currentTarget);
+            return;
+        }
+
+        currentTarget = null;
+        PROCESS.setTarget(null);
+        if (currentSapling != null) {
+            replantWaitTicks = 0;
+            status = "Tree chopped. Preparing to replant.";
+        } else {
+            finishCurrentTree(minecraft);
+        }
+    }
+
+    private static boolean tryReplant(Minecraft minecraft) {
+        if (currentBase == null || currentSapling == null || minecraft.gameMode == null) {
+            return true;
+        }
+
+        BlockPos saplingPosition = currentBase;
+        BlockPos soilPosition = saplingPosition.below();
+        BlockState saplingState = currentSapling.defaultBlockState();
+        if (!minecraft.level.getBlockState(saplingPosition).isAir()
+            || !minecraft.level.getBlockState(soilPosition).isSolid()
+            || !saplingState.canSurvive(minecraft.level, saplingPosition)) {
+            return true;
+        }
+
+        int hotbarSlot = findHotbarSapling(minecraft, currentSapling);
+        if (hotbarSlot < 0) {
+            status = "Tree harvested. No matching sapling in the hotbar.";
+            return true;
+        }
+
+        if (minecraft.player.distanceToSqr(Vec3.atCenterOf(soilPosition)) > 25.0D) {
+            PROCESS.setTarget(soilPosition);
+            return false;
+        }
+
+        int previousSlot = minecraft.player.getInventory().selected;
+        minecraft.player.getInventory().selected = hotbarSlot;
+        BlockHitResult hit = new BlockHitResult(
+            Vec3.atCenterOf(soilPosition),
+            Direction.UP,
+            soilPosition,
+            false
+        );
+        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
+        minecraft.player.getInventory().selected = previousSlot;
+        PROCESS.setTarget(null);
+        return true;
+    }
+
+    private static void finishCurrentTree(Minecraft minecraft) {
+        if (currentBase != null) {
+            completedBases.add(currentBase);
+        }
+        currentTree = List.of();
+        currentIndex = 0;
+        currentBase = null;
+        currentLogType = null;
+        currentSapling = null;
+        currentTarget = null;
+        activeTarget = "";
+        PROCESS.setTarget(null);
+        rescanTicks = 0;
+        status = "Tree harvested. Searching for the next nearby tree.";
+    }
+
+    private static Block resolveSapling(Block logBlock) {
+        String path = BuiltInRegistries.BLOCK.getKey(logBlock).getPath();
+        if (path.startsWith("stripped_")) {
+            path = path.substring("stripped_".length());
+        }
+        for (String suffix : new String[] { "_log", "_wood", "_stem", "_hyphae" }) {
+            if (path.endsWith(suffix)) {
+                path = path.substring(0, path.length() - suffix.length());
+                break;
+            }
+        }
+        String itemName = switch (path) {
+            case "crimson" -> "crimson_fungus";
+            case "warped" -> "warped_fungus";
+            case "mangrove" -> "mangrove_propagule";
+            default -> path + "_sapling";
+        };
+        try {
+            return BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:" + itemName)).orElse(null);
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static int findHotbarSapling(Minecraft minecraft, Block sapling) {
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = minecraft.player.getInventory().getItem(slot);
+            if (!stack.isEmpty() && stack.is(sapling.asItem())) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static int countAllowedLogs(Minecraft minecraft, List<Block> allowedLogs) {
+        if (minecraft.player == null) {
+            return 0;
+        }
+        Set<Block> allowed = Set.copyOf(allowedLogs);
+        int count = 0;
+        for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
+            if (!stack.isEmpty() && allowed.contains(Block.byItem(stack.getItem()))) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static boolean hasInventorySpace(Minecraft minecraft) {
+        for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
+            if (stack.isEmpty() || (currentTree.stream().anyMatch(position ->
+                minecraft.level.getBlockState(position).getBlock().asItem() == stack.getItem())
+                && stack.getCount() < stack.getMaxStackSize())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isTargetLog(Minecraft minecraft, BlockPos position) {
+        return minecraft.level.hasChunkAt(position)
+            && minecraft.level.getBlockState(position).is(BlockTags.LOGS);
+    }
+
+    private static List<Block> allowedLogBlocks() {
+        return currentLogType == null ? List.of() : List.of(currentLogType);
+    }
+
+    private static void stopInternal(boolean cancelPathing) {
+        running = false;
+        PROCESS.deactivate();
+        if (cancelPathing) {
+            try {
+                IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+                baritone.getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Baritone may already be shutting down.
+            }
+            BaritoneSettingsGuard.restore();
+        }
+        currentTree = List.of();
+        currentIndex = 0;
+        currentBase = null;
+        currentLogType = null;
+        currentSapling = null;
+        currentTarget = null;
+        activeTarget = "";
+        startingDropCount = 0;
+        requestedDrops = 0;
+        noPathTicks = 0;
+        replantWaitTicks = 0;
+        rescanTicks = 0;
+        completedBases.clear();
+    }
+
+    private static String format(BlockPos position) {
+        return position.getX() + ", " + position.getY() + ", " + position.getZ();
+    }
+
+    private static String message(RuntimeException exception) {
+        String value = exception.getMessage();
+        return value == null || value.isBlank() ? exception.getClass().getSimpleName() : value;
+    }
+
+    private static final class TreeProcess implements IBaritoneProcess {
+        private BlockPos target;
+        private boolean active;
+
+        private void activate() {
+            active = true;
+        }
+
+        private void deactivate() {
+            active = false;
+            target = null;
+        }
+
+        private void setTarget(BlockPos position) {
+            target = position;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active && target != null;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            return new PathingCommand(target == null ? null : new GoalBlock(target), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return false;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Keep the target so the process can regain control after a higher-priority safety process.
+        }
+
+        @Override
+        public double priority() {
+            return 1.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "PotatoCraft tree harvesting";
+        }
+    }
+}
