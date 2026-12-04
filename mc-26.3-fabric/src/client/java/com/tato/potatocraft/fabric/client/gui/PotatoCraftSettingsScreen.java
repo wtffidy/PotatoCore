@@ -24,7 +24,6 @@ import java.util.Locale;
 public final class PotatoCraftSettingsScreen extends Screen {
     private static final int PANEL_TOP = 8;
     private static final int PANEL_BOTTOM_MARGIN = 8;
-    private static final int CONTENT_TOP_OFFSET = 136;
     private static final int COLOR_TEXT = 0xFFF0F3F8;
     private static final int COLOR_MUTED = 0xFF9AA8B8;
     private static final int COLOR_ACCENT = 0xFF73C9A5;
@@ -45,6 +44,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int panelX;
     private int panelWidth;
     private int contentY;
+    private int contentScrollOffset;
 
     public PotatoCraftSettingsScreen(Screen parent) {
         super(Component.literal("PotatoCraft Settings"));
@@ -63,14 +63,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.waypointTargetEdit = null;
         this.baritoneCommandEdit = null;
 
-        this.panelWidth = Math.max(280, Math.min(820, this.width - 16));
+        this.panelWidth = Math.max(280, Math.min(960, this.width - 16));
         this.panelX = (this.width - this.panelWidth) / 2;
-        this.contentY = Math.min(PANEL_TOP + CONTENT_TOP_OFFSET, this.height - 330);
 
-        int tabColumns = 4;
+        int tabColumns = this.panelWidth >= 600 ? 4 : 3;
         int tabGap = 6;
         int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 34;
+        int tabY = PANEL_TOP + 42;
+        int tabRows = (SettingsTab.values().length + tabColumns - 1) / tabColumns;
+        this.contentY = tabY + tabRows * 26 + 30;
+        this.contentScrollOffset = clamp(this.contentScrollOffset, 0, this.getMaximumScroll());
 
         for (int index = 0; index < SettingsTab.values().length; index++) {
             SettingsTab tab = SettingsTab.values()[index];
@@ -78,9 +80,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int row = index / tabColumns;
             int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
             int currentTabY = tabY + row * 26;
-            String tabLabel = (tab == this.activeTab ? ">  " : "") + tab.label;
             this.addRenderableWidget(
-                Button.builder(Component.literal(tabLabel), button -> this.selectTab(tab))
+                Button.builder(Component.literal(tab.label), button -> this.selectTab(tab))
                     .bounds(tabX, currentTabY, tabWidth, 22)
                     .build()
             );
@@ -103,14 +104,61 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private void selectTab(SettingsTab tab) {
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
+        this.saveGatheringSelectors();
         this.activeTab = tab;
+        this.contentScrollOffset = 0;
         this.ClientConfigSave();
         this.rebuildWidgets();
     }
 
+    private int getContentViewportTop() {
+        return this.contentY - 8;
+    }
+
+    private int getContentViewportBottom() {
+        return this.height - 54;
+    }
+
+    private int getMaximumScroll() {
+        return Math.max(0, this.contentY + this.getActiveTabContentHeight() - this.getContentViewportBottom());
+    }
+
+    private int getActiveTabContentHeight() {
+        return switch (this.activeTab) {
+            case GENERAL -> 300;
+            case AUTOMATION -> 190;
+            case MACROS -> 230;
+            case MOVEMENT -> 160;
+            case HUD -> 160;
+            case ZOOM -> 210;
+            case GATHERING -> 514;
+            case FARMING -> 390;
+            case BUILDER -> 450;
+            case EXPLORATION -> 230;
+            case BARITONE -> 370;
+            case WAYPOINTS -> 330;
+            case THREATS -> 460;
+        };
+    }
+
+    private void drawPotatoMascot(GuiGraphicsExtractor graphics, int x, int y) {
+        graphics.fill(x + 8, y + 3, x + 39, y + 29, 0xFFE2B86F);
+        graphics.fill(x + 4, y + 8, x + 43, y + 25, 0xFFE2B86F);
+        graphics.fill(x + 10, y + 1, x + 37, y + 5, 0xFFE2B86F);
+        graphics.fill(x + 8, y + 7, x + 12, y + 11, 0xFFB98545);
+        graphics.fill(x + 34, y + 19, x + 39, y + 23, 0xFFB98545);
+        graphics.fill(x + 15, y + 12, x + 18, y + 16, 0xFF30251C);
+        graphics.fill(x + 29, y + 12, x + 32, y + 16, 0xFF30251C);
+        graphics.fill(x + 20, y + 20, x + 28, y + 22, 0xFF8D4E38);
+        graphics.fill(x + 20, y + 1, x + 23, y - 5, 0xFF73C9A5);
+        graphics.fill(x + 22, y - 5, x + 29, y - 8, 0xFF73C9A5);
+        graphics.fill(x + 12, y + 19, x + 16, y + 22, 0xFFD98E78);
+        graphics.fill(x + 31, y + 19, x + 35, y + 22, 0xFFD98E78);
+    }
+
     private void buildTabContents() {
         int left = this.panelX + 20;
-        int row = this.contentY;
+        int row = this.contentY - this.contentScrollOffset;
 
         switch (this.activeTab) {
             case GENERAL -> {
@@ -818,39 +866,47 @@ public final class PotatoCraftSettingsScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, this.width, this.height, 0xB00A1018);
-        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, this.height - PANEL_BOTTOM_MARGIN, 0xF018222E);
+        int panelBottom = this.height - PANEL_BOTTOM_MARGIN;
+        int contentTop = this.getContentViewportTop();
+        int contentBottom = this.getContentViewportBottom();
+
+        graphics.fill(0, 0, this.width, this.height, 0xC0081018);
+        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, 0xF0141E2A);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
-        graphics.fill(this.panelX + 12, PANEL_TOP + 30, this.panelX + this.panelWidth - 12, PANEL_TOP + 112, 0xFF202D3A);
-        graphics.fill(this.panelX + 12, this.contentY - 8, this.panelX + this.panelWidth - 12, this.height - 72, 0xFF131D28);
-        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, PANEL_TOP + 116, 0xFF3A4B5D);
-        graphics.fill(this.panelX + 20, PANEL_TOP + 14, this.panelX + 23, PANEL_TOP + 42, COLOR_ACCENT);
-        graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, this.height - PANEL_TOP - PANEL_BOTTOM_MARGIN, 0xFF425364);
-        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 42, 0xFF3A4B5D);
-        if (this.activeTab == SettingsTab.GENERAL) {
-            int left = this.panelX + 28;
-            int row = this.contentY;
-            int cardWidth = this.panelWidth - 56;
-            graphics.fill(left, row + 48, left + cardWidth, row + 132, 0xFF1D2B37);
-            graphics.outline(left, row + 48, cardWidth, 84, 0xFF34495B);
-            graphics.fill(left, row + 124, left + cardWidth, row + 202, 0xFF1D2B37);
-            graphics.outline(left, row + 124, cardWidth, 78, 0xFF34495B);
-            graphics.fill(left, row + 208, left + cardWidth, row + 274, 0xFF1D2B37);
-            graphics.outline(left, row + 208, cardWidth, 66, 0xFF34495B);
-        }
-        if (this.activeTab == SettingsTab.GATHERING) {
-            int left = this.panelX + 20;
-            int row = this.contentY;
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit, true);
-        }
-    }
+        graphics.fill(this.panelX + 12, PANEL_TOP + 12, this.panelX + this.panelWidth - 12, contentTop - 10, 0xFF1B2936);
+        graphics.fill(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom, 0xFF101923);
+        graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, panelBottom - PANEL_TOP, 0xFF3B5062);
+        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, contentTop - 14, 0xFF34495B);
+        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 42, 0xFF34495B);
 
-    @Override
+        drawPotatoMascot(graphics, this.panelX + 24, PANEL_TOP + 18);
+        graphics.fill(this.panelX + 78, PANEL_TOP + 17, this.panelX + 81, PANEL_TOP + 42, COLOR_ACCENT);
+
+        int tabColumns = this.panelWidth >= 600 ? 4 : 3;
+        int tabGap = 6;
+        int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
+        int tabY = PANEL_TOP + 42;
+        for (int index = 0; index < SettingsTab.values().length; index++) {
+            if (SettingsTab.values()[index] != this.activeTab) {
+                continue;
+            }
+            int column = index % tabColumns;
+            int row = index / tabColumns;
+            int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
+            int tabTop = tabY + row * 26;
+            graphics.fill(tabX, tabTop, tabX + tabWidth, tabTop + 22, 0xFF29483F);
+            graphics.outline(tabX, tabTop, tabWidth, 22, COLOR_ACCENT);
+        }
+
+        graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom    @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        graphics.centeredText(this.font, this.title, this.width / 2, PANEL_TOP + 7, COLOR_TEXT);
-        graphics.centeredText(this.font, "AUTOMATION CENTER  /  " + this.activeTab.label.toUpperCase(Locale.ROOT), this.width / 2, PANEL_TOP + 23, COLOR_MUTED);
+        graphics.text(this.font, "POTATOCRAFT", this.panelX + 88, PANEL_TOP + 15, COLOR_TEXT, true);
+        graphics.text(this.font, "AUTOMATION WORKSHOP  /  " + this.activeTab.label.toUpperCase(Locale.ROOT), this.panelX + 88, PANEL_TOP + 30, COLOR_MUTED, true);
+        graphics.text(this.font, "A little more potato in your day.", this.panelX + 88, PANEL_TOP + 43, 0xFF73C9A5, true);
 
+        int contentTop = this.getContentViewportTop();
+        int contentBottom = this.getContentViewportBottom();
+        graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
         }
@@ -860,13 +916,35 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.font,
                 "STATUS  " + BaritoneCommandController.getStatus(),
                 this.panelX + 24,
-                this.contentY + 214,
+                this.contentY - this.contentScrollOffset + 214,
                 COLOR_TEXT,
                 true
             );
         }
+        graphics.disableScissor();
 
+        graphics.text(this.font, "SCROLL TO EXPLORE", this.panelX + 132, this.height - 29, COLOR_MUTED, true);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < this.panelX || mouseX > this.panelX + this.panelWidth
+            || mouseY < this.getContentViewportTop() || mouseY > this.getContentViewportBottom()) {
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+
+        int nextOffset = clamp(this.contentScrollOffset - (int) Math.signum(scrollY) * 36, 0, this.getMaximumScroll());
+        if (nextOffset == this.contentScrollOffset) {
+            return true;
+        }
+
+        this.saveMacroText();
+        this.saveBaritoneCommandDraft();
+        this.saveGatheringSelectors();
+        this.contentScrollOffset = nextOffset;
+        this.rebuildWidgets();
+        return true;
     }
 
     @Override
