@@ -296,16 +296,14 @@ public final class TreeHarvestController {
     private static boolean selectNextTree(Minecraft minecraft, List<Block> allowedLogs) {
         BlockPos origin = minecraft.player.blockPosition();
         List<BlockPos> candidates = new ArrayList<>();
-        int minY = origin.getY() - SEARCH_BELOW;
-        int maxY = origin.getY() + SEARCH_ABOVE;
+        int minY = Math.max(minecraft.level.getMinY(), origin.getY() - SEARCH_BELOW);
+        int maxY = Math.min(minecraft.level.getMaxY() - 1, origin.getY() + SEARCH_ABOVE);
 
         for (int x = origin.getX() - SEARCH_HORIZONTAL_RADIUS; x <= origin.getX() + SEARCH_HORIZONTAL_RADIUS; x++) {
             for (int z = origin.getZ() - SEARCH_HORIZONTAL_RADIUS; z <= origin.getZ() + SEARCH_HORIZONTAL_RADIUS; z++) {
+                if (!minecraft.level.hasChunkAt(new BlockPos(x, minY, z))) continue;
                 for (int y = minY; y <= maxY; y++) {
                     BlockPos position = new BlockPos(x, y, z);
-                    if (!minecraft.level.hasChunkAt(position)) {
-                        continue;
-                    }
                     BlockState state = minecraft.level.getBlockState(position);
                     if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
                         candidates.add(position);
