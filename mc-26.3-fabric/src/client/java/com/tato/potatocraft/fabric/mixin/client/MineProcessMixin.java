@@ -2,8 +2,11 @@ package com.tato.potatocraft.fabric.mixin.client;
 
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.BaritoneAPI;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -39,6 +42,12 @@ public abstract class MineProcessMixin {
     private int potatoCraft$goalRefreshTicks;
 
     @Unique
+    private Vec3 potatoCraft$lastPathProgressPosition;
+
+    @Unique
+    private int potatoCraft$stalledPathTicks;
+
+    @Unique
     private PathingCommand potatoCraft$cachedGoalCommand;
 
     @Unique
@@ -49,6 +58,45 @@ public abstract class MineProcessMixin {
 
     @Unique
     private final Set<BlockPos> potatoCraft$failedPathTargets = ConcurrentHashMap.newKeySet();
+
+
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$replanStalledPath(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) {
+            potatoCraft$lastPathProgressPosition = null;
+            potatoCraft$stalledPathTicks = 0;
+            return;
+        }
+
+        baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        boolean pathActive = baritone.getPathingBehavior().hasPath()
+            || baritone.getPathingBehavior().getInProgress().isPresent();
+        if (!pathActive) {
+            potatoCraft$lastPathProgressPosition = player.position();
+            potatoCraft$stalledPathTicks = 0;
+            return;
+        }
+
+        Vec3 currentPosition = player.position();
+        if (potatoCraft$lastPathProgressPosition == null
+            || currentPosition.distanceToSqr(potatoCraft$lastPathProgressPosition) >= 0.04D) {
+            potatoCraft$lastPathProgressPosition = currentPosition;
+            potatoCraft$stalledPathTicks = 0;
+            return;
+        }
+
+        if (++potatoCraft$stalledPathTicks < 100) {
+            return;
+        }
+
+        // Cancel only the stale path. MineProcess remains active and recalculates its goal next tick.
+        baritone.getPathingBehavior().cancelEverything();
+        potatoCraft$cachedGoalCommand = null;
+        potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
+        potatoCraft$lastPathProgressPosition = currentPosition;
+        potatoCraft$stalledPathTicks = 0;
+    }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
@@ -107,6 +155,8 @@ public abstract class MineProcessMixin {
     private void potatoCraft$resetGoalCache(int quantity, BlockOptionalMetaLookup filter, CallbackInfo callback) {
         potatoCraft$goalRefreshTicks = 0;
         potatoCraft$cachedGoalCommand = null;
+        potatoCraft$lastPathProgressPosition = null;
+        potatoCraft$stalledPathTicks = 0;
         potatoCraft$scanGeneration++;
         potatoCraft$initialScanPending = false;
         potatoCraft$failedPathTargets.clear();
