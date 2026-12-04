@@ -492,6 +492,11 @@ public final class AutonomousGatheringController {
         return running || TreeHarvestController.isRunning();
     }
 
+    /** Returns whether the standalone Baritone mining process is currently active. */
+    public static boolean isMiningActive() {
+        return running && activeProcess == ActiveProcess.MINE;
+    }
+
     public static String getStatus() {
         return lastTaskWasTree ? TreeHarvestController.getStatus() : status;
     }
