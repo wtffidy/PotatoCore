@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 /** Coordinates Baritone features beyond gathering: building, exploration, and waypoints. */
 public final class BaritoneFeatureController {
     private static final int MATERIAL_GATHER_SCAN_INTERVAL_TICKS = 40;
+    private static final long MAX_SCHEMATIC_VOLUME = 1_000_000L;
     private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
     private static String status = "Idle";
     private static String activeFeature = "";
@@ -202,7 +203,7 @@ public final class BaritoneFeatureController {
             }
 
             long volume = (long) schematic.widthX() * schematic.heightY() * schematic.lengthZ();
-            if (volume > 1_000_000L) {
+            if (volume > MAX_SCHEMATIC_VOLUME) {
                 return new SchematicPreview(false, "Preview limited to 1,000,000 blocks; use a smaller schematic", schematic.widthX(), schematic.heightY(), schematic.lengthZ(), volume, List.of());
             }
 
@@ -403,6 +404,31 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Validates the Baritone format and volume before allowing a build to start. */
+    private static String validateSchematicForBuild(File schematicFile) throws IOException {
+        ISchematicFormat format = BaritoneAPI.getProvider().getSchematicSystem().getByFile(schematicFile).orElse(null);
+        if (format == null) {
+            return "Unsupported schematic format";
+        }
+
+        try (InputStream input = new FileInputStream(schematicFile)) {
+            baritone.api.schematic.IStaticSchematic schematic = format.parse(input);
+            int width = schematic.widthX();
+            int height = schematic.heightY();
+            int length = schematic.lengthZ();
+            if (width <= 0 || height <= 0 || length <= 0) {
+                return "Schematic has invalid dimensions";
+            }
+
+            long volume = (long) width * height * length;
+            if (volume > MAX_SCHEMATIC_VOLUME) {
+                return "Build limited to " + MAX_SCHEMATIC_VOLUME + " schematic blocks";
+            }
+        }
+
+        return null;
+    }
+
     /** Starts building a supported Baritone schematic at the player's current position. */
     public static boolean startBuilding(Minecraft minecraft, String schematicPath) {
         if (!hasWorld(minecraft)) {
@@ -423,6 +449,12 @@ public final class BaritoneFeatureController {
 
             if (!schematic.isFile()) {
                 status = "Schematic not found: " + schematic.getPath();
+                return false;
+            }
+
+            String validationError = validateSchematicForBuild(schematic);
+            if (validationError != null) {
+                status = validationError;
                 return false;
             }
 

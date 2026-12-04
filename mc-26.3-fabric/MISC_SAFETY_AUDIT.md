@@ -1,6 +1,10 @@
 # Miscellaneous Safety Fixes
 
-## Version 0.1.16
+## Version 0.1.17
+
+### Builder safety
+- The actual Builder start path now validates that Baritone recognizes the schematic format and rejects invalid dimensions or volumes above 1,000,000 blocks, matching the preview limit. The check runs even when a user starts building without opening the preview first.
+- The size check occurs after Baritone parses the schematic, so it prevents oversized builds but is not a hard memory limit on parsing unusually large or malformed source files.
 
 ### Threat handling
 - Threat detection now selects only living mobs whose current target is the player. The persistent last-attacker reference is deliberately excluded because it has no reliable short-lived freshness guarantee and could keep a previously attacked mob classified as a threat long after combat ended.
