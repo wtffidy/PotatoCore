@@ -9,6 +9,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -142,7 +143,7 @@ public final class ThreatHandlingController {
             }
 
             pauseProcess.setVehiclePaused(false);
-            if (minecraft.gui.screen() != null) {
+            if (minecraft.gui.screen() != null && !(minecraft.gui.screen() instanceof ChatScreen)) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
                 pauseProcess.setCombatGoal(null);
