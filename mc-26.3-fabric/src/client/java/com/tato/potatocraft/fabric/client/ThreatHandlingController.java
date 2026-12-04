@@ -746,6 +746,14 @@ public final class ThreatHandlingController {
         private void setActive(boolean active) {
             if (this.active && !active) {
                 DeathRecoveryController.notifyThreatPathingReleased();
+            } else if (!this.active && active) {
+                // A previous temporary process may have left a path behind.
+                goalIssued = false;
+                retryRequested = false;
+                retryCooldownTicks = 0;
+                combatGoalIssued = false;
+                combatRetryRequested = false;
+                combatRetryCooldownTicks = 0;
             }
             this.active = active;
         }
@@ -794,10 +802,16 @@ public final class ThreatHandlingController {
 
             BlockPos retreatDestination = retreatGoal;
             if (retreatDestination != null) {
+                Minecraft minecraft = Minecraft.getInstance();
+                LocalPlayer player = minecraft.player;
+                if (player == null || new GoalBlock(retreatDestination).isInGoal(player.blockPosition())) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+
                 if (retryCooldownTicks > 0) {
                     retryCooldownTicks--;
                 }
-                if (calcFailed) {
+                if (calcFailed || (goalIssued && !isRetreatPathActive())) {
                     retryRequested = true;
                 }
 
