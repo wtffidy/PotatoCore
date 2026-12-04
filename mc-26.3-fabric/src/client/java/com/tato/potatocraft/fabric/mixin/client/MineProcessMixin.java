@@ -66,8 +66,7 @@ public abstract class MineProcessMixin {
         }
 
         baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        boolean pathActive = baritone.getPathingBehavior().hasPath()
-            || baritone.getPathingBehavior().getInProgress().isPresent();
+        boolean pathActive = baritone.getPathingBehavior().hasPath();
         if (!pathActive) {
             potatoCraft$lastPathProgressPosition = player.position();
             potatoCraft$stalledPathTicks = 0;
