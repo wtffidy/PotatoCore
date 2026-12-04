@@ -175,6 +175,9 @@ public final class AutonomousGatheringController {
     }
 
     public static void tick() {
+        if (InventoryDumpController.isRunning()) {
+            return;
+        }
         if (TreeHarvestController.isRunning()) {
             TreeHarvestController.tick();
             return;
