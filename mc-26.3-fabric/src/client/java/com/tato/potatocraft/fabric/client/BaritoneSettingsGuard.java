@@ -66,6 +66,7 @@ public final class BaritoneSettingsGuard {
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
         settings.allowBreak.value = true;
+        settings.allowDownward.value = false;
 
         settings.exploreForBlocks.value = true;
         settings.mineGoalUpdateInterval.value = 40;
