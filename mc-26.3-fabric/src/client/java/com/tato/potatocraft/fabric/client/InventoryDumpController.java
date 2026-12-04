@@ -151,7 +151,6 @@ public final class InventoryDumpController {
             movedStacks = 0;
             pathStallTicks = 0;
             state = DumpState.PATHING;
-            baritone.getPathingControlManager().registerProcess(PROCESS);
             status = "Travelling to dump chest at " + format(target) + ".";
             return true;
         } catch (RuntimeException exception) {
