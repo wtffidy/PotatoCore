@@ -43,7 +43,11 @@ function Get-Java25 {
 }
 function Read-Instance([string]$path, [string]$kind) {
     $game = $path
-    if ($kind -eq "Prism" -and (Test-Path -LiteralPath (Join-Path $path ".minecraft"))) { $game = Join-Path $path ".minecraft" }
+    if ($kind -eq "Prism" -and (Test-Path -LiteralPath (Join-Path $path ".minecraft"))) {
+        $game = Join-Path $path ".minecraft"
+    } elseif ($kind -eq "CurseForge" -and (Test-Path -LiteralPath (Join-Path $path "minecraft"))) {
+        $game = Join-Path $path "minecraft"
+    }
     $mc = ""; $loader = ""
     $cf = Join-Path $path "minecraftinstance.json"
     if (Test-Path -LiteralPath $cf) {
