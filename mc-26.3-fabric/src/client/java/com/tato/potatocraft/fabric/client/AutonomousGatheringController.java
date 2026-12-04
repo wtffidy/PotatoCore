@@ -217,8 +217,11 @@ public final class AutonomousGatheringController {
 
             if (activeProcess == ActiveProcess.MINE
                 && ClaimProtectionTracker.getDenialCount() > lastClaimDenialCount) {
-                stopAfterClaimDenial(Minecraft.getInstance());
-                return;
+                lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
+                if (ClaimProtectionTracker.getLastDeniedTarget() == null) {
+                    stopAfterClaimDenial(Minecraft.getInstance());
+                    return;
+                }
             }
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
@@ -242,9 +245,12 @@ public final class AutonomousGatheringController {
                 boolean pathing = baritone.getPathingBehavior().hasPath()
                     || baritone.getPathingBehavior().getInProgress().isPresent();
                 String phase = pathing ? "pathing" : "searching / waiting for a target";
+                String claimStatus = ClaimProtectionTracker.getDeniedTargetCount() > 0
+                    ? " | skipped " + ClaimProtectionTracker.getDeniedTargetCount() + " protected blocks"
+                    : "";
                 status = activeQuantity > 0
-                    ? activeTaskName + ": " + gatheredItems + "/" + activeQuantity + " additional drops | " + phase
-                    : activeTaskName + ": " + gatheredItems + " additional drops collected | " + phase;
+                    ? activeTaskName + ": " + gatheredItems + "/" + activeQuantity + " additional drops" + claimStatus + " | " + phase
+                    : activeTaskName + ": " + gatheredItems + " additional drops collected" + claimStatus + " | " + phase;
             }
 
             if (!active) {
@@ -301,7 +307,7 @@ public final class AutonomousGatheringController {
         }
     }
 
-    /** Stops Baritone mining after a server claim denial to prevent repeated attempts at protected blocks. */
+    /** Stops mining when a claim denial arrives without an identifiable target position. */
     private static void stopAfterClaimDenial(Minecraft minecraft) {
         int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
         int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
@@ -316,7 +322,7 @@ public final class AutonomousGatheringController {
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
         status = "Mining stopped by claim protection after collecting " + gatheredItems
-            + " additional drops. Baritone's current mine process cannot safely blacklist one protected position.";
+            + " additional drops. No target block could be identified safely, so mining was stopped.";
     }
 
     public static void stop() {

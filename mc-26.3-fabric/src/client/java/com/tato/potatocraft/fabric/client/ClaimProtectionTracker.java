@@ -1,12 +1,19 @@
 package com.tato.potatocraft.fabric.client;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Recognizes server-side claim denial messages without depending on a specific protection plugin. */
 public final class ClaimProtectionTracker {
     private static long denialCount;
     private static String lastMessage = "";
+    private static volatile BlockPos lastDeniedTarget;
+    private static final Set<BlockPos> DENIED_TARGETS = ConcurrentHashMap.newKeySet();
 
     private ClaimProtectionTracker() {
     }
@@ -29,12 +36,48 @@ public final class ClaimProtectionTracker {
         if (permissionDenied || claimDenied) {
             denialCount++;
             lastMessage = value;
+            lastDeniedTarget = null;
+            try {
+                IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+                if (baritone != null && baritone.getMineProcess().isActive()) {
+                    lastDeniedTarget = baritone.getPlayerContext().getSelectedBlock().orElse(null);
+                    if (lastDeniedTarget != null) {
+                        lastDeniedTarget = lastDeniedTarget.immutable();
+                        DENIED_TARGETS.add(lastDeniedTarget);
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // A claim message can arrive while Baritone is shutting down or changing worlds.
+            }
         }
     }
 
     /** Returns the number of claim denial messages received during this client session. */
     public static long getDenialCount() {
         return denialCount;
+    }
+
+    /** Returns the block position associated with the most recent denial, when Baritone was targeting one. */
+    public static BlockPos getLastDeniedTarget() {
+        return lastDeniedTarget;
+    }
+
+    /** Returns whether Baritone should ignore a previously denied block position. */
+    public static boolean isDeniedTarget(BlockPos position) {
+        return position != null && DENIED_TARGETS.contains(position);
+    }
+
+    /** Returns the number of unique protected block positions skipped this session. */
+    public static int getDeniedTargetCount() {
+        return DENIED_TARGETS.size();
+    }
+
+    /** Clears server-specific claim positions after disconnecting. */
+    public static void resetSession() {
+        denialCount = 0;
+        lastMessage = "";
+        lastDeniedTarget = null;
+        DENIED_TARGETS.clear();
     }
 
     /** Returns the most recently recognized claim denial message. */

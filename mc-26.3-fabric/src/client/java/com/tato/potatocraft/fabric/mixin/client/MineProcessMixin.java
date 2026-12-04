@@ -3,7 +3,10 @@ package com.tato.potatocraft.fabric.mixin.client;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BlockOptionalMetaLookup;
+import net.minecraft.core.BlockPos;
+import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -21,6 +24,9 @@ import java.util.concurrent.ForkJoinPool;
  */
 @Mixin(targets = "baritone.process.MineProcess", remap = false)
 public abstract class MineProcessMixin {
+    @Shadow
+    private List<BlockPos> knownOreLocations;
+
     @Unique
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
@@ -38,6 +44,33 @@ public abstract class MineProcessMixin {
 
     @Unique
     private volatile long potatoCraft$scanGeneration;
+
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
+        potatoCraft$filterDeniedTargets();
+    }
+
+    @Inject(method = "rescan", at = @At("RETURN"), remap = false)
+    private void potatoCraft$filterDeniedTargetsAfterScan(CallbackInfo callback) {
+        potatoCraft$filterDeniedTargets();
+    }
+
+    @Unique
+    private void potatoCraft$filterDeniedTargets() {
+        if (knownOreLocations == null || knownOreLocations.isEmpty()
+            || ClaimProtectionTracker.getDeniedTargetCount() == 0) {
+            return;
+        }
+
+        List<BlockPos> filtered = knownOreLocations.stream()
+            .filter(position -> !ClaimProtectionTracker.isDeniedTarget(position))
+            .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        if (filtered.size() != knownOreLocations.size()) {
+            knownOreLocations = filtered;
+            potatoCraft$cachedGoalCommand = null;
+            potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
+        }
+    }
 
     @Inject(
         method = "mine(ILbaritone/api/utils/BlockOptionalMetaLookup;)V",

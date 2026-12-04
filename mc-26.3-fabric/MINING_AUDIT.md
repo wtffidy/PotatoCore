@@ -94,3 +94,14 @@ No source-only audit can replace those runtime tests. Server-side protection plu
 - The GUI currently exposes a fixed three-lane profile: 2 blocks high, 32 blocks long, 4 blocks apart.
 
 These BuilderProcess-based excavation workflows are source-implemented but require in-game validation. In particular, verify BuilderProcess clear-area behavior on multiplayer servers, how the process routes between parallel lanes, and whether server claim protections pause or reject excavation as expected. Claim-aware per-position skipping is not yet implemented.
+
+
+## Claim-aware ore target skipping (0.1.22 development)
+
+- When a recognized server claim-denial message arrives during an active Baritone MineProcess, PotatoCraft records the block under the player's current crosshair when one is available.
+- The MineProcess mixin filters recorded denied positions from Baritone's known ore target list before each mining tick and after each asynchronous rescan. When a target is removed, the cached goal command is invalidated so Baritone recalculates its next target.
+- The denial counter remains session-scoped, and the denied-position set is cleared on server disconnect.
+- If a denial arrives but no target position can be identified, PotatoCraft retains the conservative behavior and stops mining rather than risk repeating an unknown protected action.
+- Mining status reports the number of unique protected positions skipped during the session.
+
+This is a client-side best-effort integration. Validate on the target GriefPrevention server that the denial message arrives while the denied block is still under the crosshair and that Baritone selects a different ore afterward. It cannot detect claims whose plugin denies actions silently or uses an unrecognized message.

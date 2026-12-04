@@ -10,6 +10,7 @@ import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -30,6 +31,7 @@ public final class PotatoCraftFabricClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientRuntime::onClientTick);
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> ClaimProtectionTracker.record(message));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClaimProtectionTracker.resetSession());
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof OptionsScreen) {
                 Button settingsButton = Button.builder(
