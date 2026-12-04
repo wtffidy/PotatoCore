@@ -836,7 +836,37 @@ public final class BaritoneFeatureController {
         return null;
     }
 
-    /** Starts building a supported Baritone schematic at the player's current position. */
+    /** Saves the current block position as the persistent origin for schematic builds. */
+    public static boolean setBuilderOrigin(Minecraft minecraft) {
+        if (!hasWorld(minecraft)) return false;
+        BlockPos position = minecraft.player.blockPosition();
+        ClientConfig.builderOriginX = position.getX();
+        ClientConfig.builderOriginY = position.getY();
+        ClientConfig.builderOriginZ = position.getZ();
+        ClientConfig.builderOriginDimension = minecraft.level.dimension().toString();
+        ClientConfig.builderOriginSet = true;
+        ClientConfig.save();
+        status = "Builder origin saved at " + position.getX() + ", " + position.getY() + ", " + position.getZ();
+        return true;
+    }
+
+    /** Returns the saved build origin or indicates that the player position will be used. */
+    public static String getBuilderOriginLabel(Minecraft minecraft) {
+        if (!ClientConfig.builderOriginSet) return "Player position (not saved)";
+        if (minecraft == null || minecraft.level == null
+            || !ClientConfig.builderOriginDimension.equals(minecraft.level.dimension().toString())) return "Saved origin belongs to another dimension";
+        return ClientConfig.builderOriginX + ", " + ClientConfig.builderOriginY + ", " + ClientConfig.builderOriginZ;
+    }
+
+    /** Cycles through Baritone-supported schematic rotations. */
+    public static void cycleBuilderRotation() {
+        List<String> rotations = List.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90");
+        int index = rotations.indexOf(ClientConfig.builderRotation);
+        ClientConfig.builderRotation = rotations.get((index + 1) % rotations.size());
+        ClientConfig.save();
+    }
+
+    /** Starts building a supported Baritone schematic at the configured origin. */
     public static boolean startBuilding(Minecraft minecraft, String schematicPath) {
         if (!hasWorld(minecraft)) {
             return false;
@@ -865,10 +895,18 @@ public final class BaritoneFeatureController {
                 return false;
             }
 
+            BlockPos origin = minecraft.player.blockPosition();
+            if (ClientConfig.builderOriginSet) {
+                if (!ClientConfig.builderOriginDimension.equals(minecraft.level.dimension().toString())) {
+                    status = "Saved builder origin is in another dimension. Set the origin again here.";
+                    return false;
+                }
+                origin = new BlockPos(ClientConfig.builderOriginX, ClientConfig.builderOriginY, ClientConfig.builderOriginZ);
+            }
+
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyBuilderProfile();
             IBaritone baritone = primary();
-            BlockPos origin = minecraft.player.blockPosition();
             boolean accepted = baritone.getBuilderProcess().build(schematic.getName(), schematic, origin);
             if (!accepted) {
                 BaritoneSettingsGuard.restore();
