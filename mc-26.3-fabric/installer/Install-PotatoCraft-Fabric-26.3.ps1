@@ -255,10 +255,25 @@ try {
     Write-Host ""
     Write-Host "PotatoCraft Fabric 26.3 Installer" -ForegroundColor Magenta
     Write-Host "This installs the PotatoCraft client pack: PotatoCraft, Fabric API, Sodium, Iris, and curated shaders."
-    $java = Get-Java25
-    Ok "Java 25 runtime ready."
     $instance = Select-Instance
     if ($instance.Minecraft -ne $Mc) { Die "Minecraft $Mc is required. Selected version: $($instance.Minecraft)." }
+
+    $shaderpacks = Join-Path $instance.Game "shaderpacks"
+    Write-Host ""
+    Write-Host "Installation destination" -ForegroundColor Yellow
+    Write-Host ("Launcher:      {0}" -f $instance.Kind)
+    Write-Host ("Instance:      {0}" -f $instance.Name)
+    Write-Host ("Instance root: {0}" -f $instance.Root)
+    Write-Host ("Game folder:   {0}" -f $instance.Game) -ForegroundColor Cyan
+    Write-Host ("Mods folder:   {0}" -f $instance.Mods)
+    Write-Host ("Shaderpacks:   {0}" -f $shaderpacks)
+    Write-Host ""
+    Write-Host "The installer will update PotatoCraft and its managed dependencies in this instance." -ForegroundColor Yellow
+    $confirmation = Read-Host "Type INSTALL to confirm this exact destination"
+    if ($confirmation -cne "INSTALL") { Die "Installation cancelled. No instance files were changed." }
+
+    $java = Get-Java25
+    Ok "Java 25 runtime ready."
     if (-not (Meets $instance.Loader $LoaderMin)) { Install-Loader $instance $java }
     else { Ok "Fabric Loader $($instance.Loader) is compatible." }
     New-Item -ItemType Directory -Path $instance.Mods -Force | Out-Null
@@ -266,7 +281,6 @@ try {
     Install-Mod $instance.Mods
     Install-PinnedMod $instance.Mods "AANobbMI" "bAZQdGpg" "Sodium" "sodium-*.jar"
     Install-PinnedMod $instance.Mods "YL57xq9U" "vTN4NRGW" "Iris" "iris-*.jar"
-    $shaderpacks = Join-Path $instance.Game "shaderpacks"
     New-Item -ItemType Directory -Path $shaderpacks -Force | Out-Null
     Install-Shader $shaderpacks "complementary-reimagined" "Complementary Reimagined"
     Install-Shader $shaderpacks "complementary-unbound" "Complementary Unbound"
