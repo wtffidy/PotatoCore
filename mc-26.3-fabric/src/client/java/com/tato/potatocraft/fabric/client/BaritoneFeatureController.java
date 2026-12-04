@@ -121,6 +121,14 @@ public final class BaritoneFeatureController {
         };
     }
 
+    /** Clears both selected excavation corners and their dimension binding. */
+    public static void clearExcavationCorners() {
+        excavationCornerA = null;
+        excavationCornerB = null;
+        excavationDimension = null;
+        status = "Excavation corners cleared.";
+    }
+
     public static String getExcavationCornerLabel(boolean firstCorner) {
         BlockPos position = firstCorner ? excavationCornerA : excavationCornerB;
         return position == null ? "Not set" : position.getX() + ", " + position.getY() + ", " + position.getZ();
