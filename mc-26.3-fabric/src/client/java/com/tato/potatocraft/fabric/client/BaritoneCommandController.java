@@ -67,10 +67,22 @@ public final class BaritoneCommandController {
             }
         }
 
-        if (isProcessCommand(name) && minecraft.player.isPassenger()) {
-            status = "Exit your vehicle before starting a Baritone movement task.";
-            pendingCommand = "";
-            return false;
+        if (isProcessCommand(name)) {
+            if (!minecraft.player.isAlive() || minecraft.player.isInLava() || minecraft.player.isOnFire()) {
+                status = "Clear the current survival hazard before starting a Baritone task.";
+                pendingCommand = "";
+                return false;
+            }
+            if (minecraft.player.isPassenger()) {
+                status = "Exit your vehicle before starting a Baritone movement task.";
+                pendingCommand = "";
+                return false;
+            }
+            if (requiresInventorySpace(command) && !hasEmptyInventorySlot(minecraft)) {
+                status = "Clear an inventory slot before starting a collection task.";
+                pendingCommand = "";
+                return false;
+            }
         }
 
         if (SAFE_COMMANDS.contains(name)) {
@@ -96,6 +108,25 @@ public final class BaritoneCommandController {
         }
 
         String command = pendingCommand;
+        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        if (isProcessCommand(name)) {
+            if (!minecraft.player.isAlive() || minecraft.player.isInLava() || minecraft.player.isOnFire()) {
+                pendingCommand = "";
+                status = "Command discarded: clear the current survival hazard first.";
+                return false;
+            }
+            if (minecraft.player.isPassenger()) {
+                pendingCommand = "";
+                status = "Command discarded: exit your vehicle first.";
+                return false;
+            }
+            if (requiresInventorySpace(command) && !hasEmptyInventorySlot(minecraft)) {
+                pendingCommand = "";
+                status = "Command discarded: clear an inventory slot first.";
+                return false;
+            }
+        }
+
         pendingCommand = "";
         return executeNow(minecraft, command, false);
     }
