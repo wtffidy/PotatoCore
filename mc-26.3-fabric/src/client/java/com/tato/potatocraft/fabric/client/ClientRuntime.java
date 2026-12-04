@@ -24,17 +24,7 @@ public final class ClientRuntime {
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (!DeathRecoveryController.isWaitingForRespawn()) {
-                if (ClientKeyMappings.ADD_DUMP_POINT.consumeClick()) {
-            InventoryDumpController.addLookedAtChest(minecraft);
-            showDumpFeedback(minecraft);
-        }
-
-        InventoryDumpController.tick(minecraft);
-        if (AutonomousGatheringController.isRunning()) {
-            InventoryDumpController.requestIfNeeded(minecraft);
-        }
-
-        ThreatHandlingController.tick(minecraft);
+                ThreatHandlingController.tick(minecraft);
             }
             return;
         }
