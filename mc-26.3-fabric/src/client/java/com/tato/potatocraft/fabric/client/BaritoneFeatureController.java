@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -27,6 +28,7 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
@@ -46,6 +48,9 @@ import java.util.stream.Stream;
 public final class BaritoneFeatureController {
     private static final int MATERIAL_GATHER_SCAN_INTERVAL_TICKS = 40;
     private static final long MAX_SCHEMATIC_VOLUME = 1_000_000L;
+    private static final long MAX_EXCAVATION_VOLUME = 4096L;
+    private static BlockPos excavationCornerA;
+    private static BlockPos excavationCornerB;
     private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
     private static String status = "Idle";
     private static String activeFeature = "";
@@ -73,6 +78,150 @@ public final class BaritoneFeatureController {
     private static final int AUTO_EAT_RETRY_TICKS = 100;
 
     private BaritoneFeatureController() {
+    }
+
+    /** Captures one corner of a bounded excavation region in the current dimension. */
+    public static boolean setExcavationCorner(Minecraft minecraft, boolean firstCorner) {
+        if (!hasWorld(minecraft)) return false;
+        BlockPos position = minecraft.player.blockPosition().immutable();
+        if (firstCorner) excavationCornerA = position;
+        else excavationCornerB = position;
+        status = "Excavation corner " + (firstCorner ? "A" : "B") + " set to "
+            + position.getX() + ", " + position.getY() + ", " + position.getZ();
+        return true;
+    }
+
+    /** Cycles between the supported safe block filters. */
+    public static void cycleExcavationFilter() {
+        ClientConfig.excavationFilter = switch (ClientConfig.excavationFilter) {
+            case "stone" -> "soil";
+            case "soil" -> "all_safe";
+            default -> "stone";
+        };
+        ClientConfig.save();
+    }
+
+    public static String getExcavationFilterLabel() {
+        return switch (ClientConfig.excavationFilter) {
+            case "stone" -> "Stone";
+            case "soil" -> "Soil, sand and gravel";
+            default -> "All safe blocks";
+        };
+    }
+
+    public static String getExcavationCornerLabel(boolean firstCorner) {
+        BlockPos position = firstCorner ? excavationCornerA : excavationCornerB;
+        return position == null ? "Not set" : position.getX() + ", " + position.getY() + ", " + position.getZ();
+    }
+
+    /** Validates the selected cuboid without loading chunks or touching the world. */
+    public static ExcavationPreview getExcavationPreview(Minecraft minecraft) {
+        if (!hasWorld(minecraft)) return new ExcavationPreview(false, status, 0, 0, 0, 0);
+        if (excavationCornerA == null || excavationCornerB == null) {
+            return new ExcavationPreview(false, "Set both excavation corners first.", 0, 0, 0, 0);
+        }
+
+        int minX = Math.min(excavationCornerA.getX(), excavationCornerB.getX());
+        int minY = Math.min(excavationCornerA.getY(), excavationCornerB.getY());
+        int minZ = Math.min(excavationCornerA.getZ(), excavationCornerB.getZ());
+        int maxX = Math.max(excavationCornerA.getX(), excavationCornerB.getX());
+        int maxY = Math.max(excavationCornerA.getY(), excavationCornerB.getY());
+        int maxZ = Math.max(excavationCornerA.getZ(), excavationCornerB.getZ());
+        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        if (volume > MAX_EXCAVATION_VOLUME) {
+            return new ExcavationPreview(false, "Region exceeds the 4,096-block safety limit.", 0, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+        }
+        if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) {
+            return new ExcavationPreview(false, "Region crosses the world build-height boundary.", 0, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+        }
+
+        int blocks = 0;
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    BlockPos position = new BlockPos(x, y, z);
+                    if (!minecraft.level.hasChunkAt(position)) {
+                        return new ExcavationPreview(false, "Region contains unloaded chunks. Move closer and preview again.", blocks,
+                            maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+                    }
+                    BlockState state = minecraft.level.getBlockState(position);
+                    if (state.isAir()) continue;
+                    if (!isAllowedExcavationBlock(minecraft, position, state)) {
+                        String blockName = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+                        return new ExcavationPreview(false, "Blocked by " + blockName + " at " + x + ", " + y + ", " + z,
+                            blocks, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+                    }
+                    blocks++;
+                }
+            }
+        }
+
+        return new ExcavationPreview(true, "Preview valid: " + blocks + " blocks can be removed.", blocks,
+            maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+    }
+
+    /** Starts a prevalidated, bounded excavation using Baritone's clear-area process. */
+    public static boolean startExcavation(Minecraft minecraft) {
+        ExcavationPreview preview = getExcavationPreview(minecraft);
+        if (!preview.valid()) {
+            status = preview.message();
+            return false;
+        }
+        if (preview.blockCount() == 0) {
+            status = "Excavation region is already empty.";
+            return false;
+        }
+        if (countEmptyInventorySlots(minecraft) < 2) {
+            status = "Excavation needs at least two empty inventory slots.";
+            return false;
+        }
+
+        BlockPos first = new BlockPos(
+            Math.min(excavationCornerA.getX(), excavationCornerB.getX()),
+            Math.min(excavationCornerA.getY(), excavationCornerB.getY()),
+            Math.min(excavationCornerA.getZ(), excavationCornerB.getZ())
+        );
+        BlockPos second = new BlockPos(
+            Math.max(excavationCornerA.getX(), excavationCornerB.getX()),
+            Math.max(excavationCornerA.getY(), excavationCornerB.getY()),
+            Math.max(excavationCornerA.getZ(), excavationCornerB.getZ())
+        );
+
+        try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            IBaritone baritone = primary();
+            baritone.getBuilderProcess().clearArea(first, second);
+            if (!baritone.getBuilderProcess().isActive()) {
+                baritone.getPathingBehavior().cancelEverything();
+                BaritoneSettingsGuard.restore();
+                status = "Baritone rejected the excavation. Check block-breaking permissions.";
+                return false;
+            }
+
+            activeFeature = "Excavation";
+            status = "Excavating " + preview.blockCount() + " blocks (" + preview.width() + "x"
+                + preview.height() + "x" + preview.length() + ")";
+            return true;
+        } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
+            status = "Could not start excavation: " + message(exception);
+            return false;
+        }
+    }
+
+    private static boolean isAllowedExcavationBlock(Minecraft minecraft, BlockPos position, BlockState state) {
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()
+            || state.getDestroySpeed(minecraft.level, position) < 0.0F) return false;
+
+        return switch (ClientConfig.excavationFilter) {
+            case "stone" -> state.is(BlockTags.BASE_STONE_OVERWORLD);
+            case "soil" -> state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(Blocks.GRAVEL);
+            default -> !state.is(Blocks.BEDROCK) && !state.is(Blocks.BARRIER);
+        };
+    }
+
+    public record ExcavationPreview(boolean valid, String message, int blockCount, int width, int height, int length) {
     }
 
     /** Starts exploring outward from the player's current X/Z position. */
@@ -848,6 +997,31 @@ public final class BaritoneFeatureController {
                 return;
             }
 
+            if (activeFeature.equals("Excavation")) {
+                if (minecraft.player == null || countEmptyInventorySlots(minecraft) < 2) {
+                    baritone.getBuilderProcess().onLostControl();
+                    baritone.getPathingBehavior().cancelEverything();
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = minecraft.player == null
+                        ? "Excavation stopped: player unavailable."
+                        : "Excavation stopped: fewer than two empty inventory slots remain.";
+                    return;
+                }
+                if (baritone.getBuilderProcess().isPaused()) {
+                    status = "Excavation paused. Check claim permissions, inventory, and pathing.";
+                    return;
+                }
+                if (baritone.getBuilderProcess().isActive()) {
+                    status = "Excavating selected region";
+                    return;
+                }
+                activeFeature = "";
+                BaritoneSettingsGuard.restore();
+                status = "Excavation finished";
+                return;
+            }
+
             if (activeFeature.equals("Tunnel")) {
                 if (minecraft.player == null) {
                     baritone.getBuilderProcess().onLostControl();
@@ -1360,13 +1534,29 @@ public final class BaritoneFeatureController {
         return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
     }
 
+    /** Stops bounded excavation immediately after a server-side claim denial. */
+    public static void onClaimDenied() {
+        if (!activeFeature.equals("Excavation")) return;
+        try {
+            IBaritone baritone = primary();
+            baritone.getBuilderProcess().onLostControl();
+            baritone.getPathingBehavior().cancelEverything();
+        } catch (RuntimeException ignored) {
+            // The server denial is still enough reason to stop the local excavation.
+        }
+        activeFeature = "";
+        BaritoneSettingsGuard.restore();
+        status = "Excavation stopped by server protection: " + ClaimProtectionTracker.getLastMessage();
+    }
+
     public static String getStatus() {
         return status;
     }
 
     /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
     public static boolean isMiningFeatureActive() {
-        return activeFeature.equals("Tunnel")
+        return activeFeature.equals("Excavation")
+            || activeFeature.equals("Tunnel")
             || activeFeature.equals("Branch mining")
             || activeFeature.equals("Material gathering");
     }
