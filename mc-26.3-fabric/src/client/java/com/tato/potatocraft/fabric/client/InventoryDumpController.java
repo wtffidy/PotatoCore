@@ -520,8 +520,9 @@ public final class InventoryDumpController {
         return switch (role) {
             case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
                 "netherrack", "end_stone", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
-            case "ORES" -> containsAny(path, "ore", "raw_", "diamond", "emerald", "lapis", "redstone", "coal", "quartz",
-                "amethyst", "iron_ingot", "gold_ingot", "copper_ingot", "ancient_debris", "netherite");
+            case "ORES" -> path.endsWith("_ore") || path.startsWith("raw_")
+                || containsAny(path, "diamond", "emerald", "lapis", "redstone", "coal", "quartz",
+                    "amethyst", "iron_ingot", "gold_ingot", "copper_ingot", "ancient_debris", "netherite");
             case "FARMING" -> containsAny(path, "wheat", "carrot", "potato", "beetroot", "seed", "sapling", "fungus",
                 "sugar_cane", "bamboo", "melon", "pumpkin", "wart", "cocoa", "hay", "bone_meal", "berry", "mushroom");
             case "MOB_DROPS" -> containsAny(path, "rotten_flesh", "bone", "string", "gunpowder", "spider_eye", "ender_pearl",
@@ -578,7 +579,15 @@ public final class InventoryDumpController {
             || itemPath.endsWith("_fungus")
             || itemPath.equals("nether_wart")
             || itemPath.equals("cocoa_beans")
-            || itemPath.contains("totem");
+            || itemPath.contains("totem")
+            || itemPath.equals("bucket")
+            || itemPath.endsWith("_bucket")
+            || itemPath.contains("ender_pearl")
+            || itemPath.contains("torch")
+            || itemPath.endsWith("_arrow")
+            || itemPath.equals("arrow")
+            || itemPath.equals("firework_rocket")
+            || itemPath.endsWith("_shulker_box");
     }
 
     private static List<String> getWorldPoints(Minecraft minecraft) {
