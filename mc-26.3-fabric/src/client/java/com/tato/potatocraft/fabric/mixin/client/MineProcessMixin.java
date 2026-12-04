@@ -93,7 +93,8 @@ public abstract class MineProcessMixin {
         }
 
         baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        if (baritone.getPathingBehavior().getInProgress().isPresent()) {
+        if (baritone.getPathingBehavior().getInProgress().isPresent()
+            || baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
             potatoCraft$lastPathProgressPosition = player.position();
             potatoCraft$stalledPathTicks = 0;
             return;
@@ -107,7 +108,7 @@ public abstract class MineProcessMixin {
 
         Vec3 currentPosition = player.position();
         if (potatoCraft$lastPathProgressPosition == null
-            || currentPosition.distanceToSqr(potatoCraft$lastPathProgressPosition) >= 0.04D) {
+            || potatoCraft$horizontalDistanceSquared(currentPosition, potatoCraft$lastPathProgressPosition) >= 0.04D) {
             potatoCraft$lastPathProgressPosition = currentPosition;
             potatoCraft$stalledPathTicks = 0;
             return;
@@ -123,6 +124,13 @@ public abstract class MineProcessMixin {
         potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
         potatoCraft$lastPathProgressPosition = currentPosition;
         potatoCraft$stalledPathTicks = 0;
+    }
+
+    @Unique
+    private static double potatoCraft$horizontalDistanceSquared(Vec3 first, Vec3 second) {
+        double deltaX = first.x - second.x;
+        double deltaZ = first.z - second.z;
+        return deltaX * deltaX + deltaZ * deltaZ;
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
