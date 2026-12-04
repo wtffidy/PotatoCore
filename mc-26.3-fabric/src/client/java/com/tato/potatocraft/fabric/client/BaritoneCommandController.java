@@ -113,11 +113,15 @@ public final class BaritoneCommandController {
         startupGraceTicks = 0;
         activeCommand = "";
         try {
+            ClickAutomation.stopAll();
+            MacroEngine.stop();
+            MovementController.reset();
+            ZoomController.reset();
             AutonomousGatheringController.stop();
             BaritoneFeatureController.stop();
             BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
             BaritoneSettingsGuard.restore();
-            status = "Emergency stop sent to Baritone.";
+            status = "Emergency stop: all PotatoCraft automation and Baritone pathing stopped.";
         } catch (RuntimeException exception) {
             BaritoneSettingsGuard.restore();
             status = "Emergency stop: " + message(exception);

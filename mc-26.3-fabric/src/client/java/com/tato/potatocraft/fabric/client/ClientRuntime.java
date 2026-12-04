@@ -16,9 +16,6 @@ public final class ClientRuntime {
         }
 
         if (ClientKeyMappings.EMERGENCY_STOP.consumeClick()) {
-            ClickAutomation.stopAll();
-            MacroEngine.stop();
-            MovementController.reset();
             BaritoneCommandController.emergencyStop();
         }
 
