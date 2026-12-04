@@ -31,7 +31,7 @@ import java.util.Locale;
  */
 public final class InventoryDumpController {
     private static final int MAX_DUMP_POINTS = 16;
-    private static final int INTERACTION_DISTANCE_SQUARED = 25;
+    private static final int INTERACTION_DISTANCE_SQUARED = 16;
     private static final int MENU_SYNC_TICKS = 4;
     private static final int PATH_STALL_LIMIT_TICKS = 200;
     private static final DumpProcess PROCESS = new DumpProcess();
@@ -77,8 +77,11 @@ public final class InventoryDumpController {
 
         List<String> points = getWorldPoints(minecraft);
         String encoded = encode(position);
-        if (points.contains(encoded)) {
-            status = "That chest is already a dump point.";
+        boolean alreadyRegistered = points.stream()
+            .map(InventoryDumpController::decode)
+            .anyMatch(existing -> existing != null && existing.distManhattan(position) <= 1);
+        if (alreadyRegistered) {
+            status = "That chest or its double-chest partner is already registered.";
             return false;
         }
         if (points.size() >= MAX_DUMP_POINTS) {
@@ -451,8 +454,17 @@ public final class InventoryDumpController {
 
     private static void finish(String message) {
         PROCESS.deactivate();
+        try {
+            if (registeredBaritone != null) {
+                registeredBaritone.getPathingBehavior().cancelEverything();
+            }
+        } catch (RuntimeException ignored) {
+            // The active Baritone task will be restarted by its owning controller if needed.
+        }
         running = false;
         target = null;
+        dumpTargets = List.of();
+        targetIndex = 0;
         state = DumpState.IDLE;
         waitTicks = 0;
         pathStallTicks = 0;
