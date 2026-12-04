@@ -137,7 +137,13 @@ public final class ClientRuntime {
         MovementController.tick(minecraft);
     }
 
-    private static void showDumpFeedback(Minecraft minecraft) {\n        if (minecraft.player != null) {\n            minecraft.gui.hud.setOverlayMessage(Component.literal("PotatoCraft: " + InventoryDumpController.getStatus()), true);\n        }\n    }\n\n    private static void showGatheringFeedback(Minecraft minecraft) {
+    private static void showDumpFeedback(Minecraft minecraft) {
+        if (minecraft.player != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.literal("PotatoCraft: " + InventoryDumpController.getStatus()), true);
+        }
+    }
+
+    private static void showGatheringFeedback(Minecraft minecraft) {
         if (minecraft.player != null) {
             minecraft.gui.hud.setOverlayMessage(
                 Component.literal("PotatoCraft: " + AutonomousGatheringController.getStatus()),
