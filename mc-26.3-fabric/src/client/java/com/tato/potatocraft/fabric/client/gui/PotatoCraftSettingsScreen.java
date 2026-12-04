@@ -706,7 +706,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 304, COLOR_MUTED);
             }
-            case EXCAVATION -> ClientConfig.excavationFilter = "stone";
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
@@ -957,6 +956,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 64;
             }
+            case EXCAVATION -> ClientConfig.excavationFilter = "stone";
             case FARMING -> {
                 ClientConfig.farmRange = 32;
                 ClientConfig.farmReplantCrops = true;
