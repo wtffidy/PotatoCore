@@ -295,6 +295,7 @@ public final class TreeHarvestController {
 
     private static boolean selectNextTree(Minecraft minecraft, List<Block> allowedLogs) {
         BlockPos origin = minecraft.player.blockPosition();
+        Set<Block> allowedLogSet = Set.copyOf(allowedLogs);
         List<BlockPos> candidates = new ArrayList<>();
         int minY = Math.max(minecraft.level.getMinY(), origin.getY() - SEARCH_BELOW);
         int maxY = Math.min(minecraft.level.getMaxY() - 1, origin.getY() + SEARCH_ABOVE);
@@ -305,7 +306,7 @@ public final class TreeHarvestController {
                 for (int y = minY; y <= maxY; y++) {
                     BlockPos position = new BlockPos(x, y, z);
                     BlockState state = minecraft.level.getBlockState(position);
-                    if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
+                    if (state.is(BlockTags.LOGS) && allowedLogSet.contains(state.getBlock())) {
                         candidates.add(position);
                     }
                 }
@@ -318,7 +319,7 @@ public final class TreeHarvestController {
             if (visited.contains(candidate)) {
                 continue;
             }
-            List<BlockPos> cluster = collectConnectedLogs(minecraft, candidate, allowedLogs, visited);
+            List<BlockPos> cluster = collectConnectedLogs(minecraft, candidate, allowedLogSet, visited);
             if (cluster.isEmpty() || cluster.size() > MAX_TREE_LOGS || !hasNaturalLeaves(minecraft, cluster)) {
                 continue;
             }
@@ -346,7 +347,7 @@ public final class TreeHarvestController {
         return false;
     }
 
-    private static List<BlockPos> collectConnectedLogs(Minecraft minecraft, BlockPos seed, List<Block> allowedLogs, Set<BlockPos> visited) {
+    private static List<BlockPos> collectConnectedLogs(Minecraft minecraft, BlockPos seed, Set<Block> allowedLogs, Set<BlockPos> visited) {
         List<BlockPos> cluster = new ArrayList<>();
         ArrayDeque<BlockPos> pending = new ArrayDeque<>();
         pending.add(seed);
