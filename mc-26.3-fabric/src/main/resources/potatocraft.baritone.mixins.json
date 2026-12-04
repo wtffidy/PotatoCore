@@ -3,7 +3,8 @@
   "package": "com.tato.potatocraft.fabric.mixin.client",
   "client": [
     "MineProcessMixin",
-    "MineProcessInvoker"
+    "MineProcessInvoker",
+    "FarmProcessMixin"
   ],
   "injectors": {
     "defaultRequire": 0
