@@ -24,6 +24,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Temporarily takes Baritone control to unload non-essential main-inventory items.
@@ -50,6 +52,11 @@ public final class InventoryDumpController {
     private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
+    private static int restockWaitTicks;
+    private static int restockPendingSlot = -1;
+    private static int restockPendingCount;
+    private static int restockMenuId = -1;
+    private static final Set<Integer> RESTOCK_SKIPPED_SLOTS = new HashSet<>();
 
     private InventoryDumpController() {
     }
@@ -216,6 +223,7 @@ public final class InventoryDumpController {
     /** Advances navigation, chest interaction, and server-confirmed quick-move transfers. */
     public static void tick(Minecraft minecraft) {
         if (!running) {
+            tickRestockFromOpenChest(minecraft);
             return;
         }
         if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) {
@@ -441,6 +449,69 @@ public final class InventoryDumpController {
             }
         }
         return free;
+    }
+
+    private static void tickRestockFromOpenChest(Minecraft minecraft) {
+        if (!ClientConfig.inventoryRestockEnabled || minecraft == null || minecraft.player == null
+            || minecraft.gameMode == null || minecraft.gui.screen() == null
+            || !(minecraft.player.containerMenu instanceof ChestMenu menu)) {
+            restockMenuId = -1;
+            restockWaitTicks = 0;
+            restockPendingSlot = -1;
+            RESTOCK_SKIPPED_SLOTS.clear();
+            return;
+        }
+        if (restockMenuId != menu.containerId) {
+            restockMenuId = menu.containerId;
+            restockWaitTicks = 0;
+            restockPendingSlot = -1;
+            RESTOCK_SKIPPED_SLOTS.clear();
+        }
+        if (restockWaitTicks > 0) {
+            if (--restockWaitTicks > 0) return;
+            ItemStack pending = menu.getSlot(restockPendingSlot).getItem();
+            if (pending.getCount() >= restockPendingCount) RESTOCK_SKIPPED_SLOTS.add(restockPendingSlot);
+            restockPendingSlot = -1;
+            return;
+        }
+        for (int slot = 0; slot < menu.getContainer().getContainerSize(); slot++) {
+            if (RESTOCK_SKIPPED_SLOTS.contains(slot)) continue;
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (stack.isEmpty()) continue;
+            int targetCount = getRestockTargetCount(stack);
+            if (targetCount <= 0 || countItemInMainInventory(minecraft, stack) >= targetCount) continue;
+            restockPendingSlot = slot;
+            restockPendingCount = stack.getCount();
+            minecraft.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.QUICK_MOVE, minecraft.player);
+            restockWaitTicks = MENU_SYNC_TICKS;
+            status = "Restocking " + stack.getHoverName().getString() + " from the open chest.";
+            return;
+        }
+    }
+
+    private static int getRestockTargetCount(ItemStack stack) {
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String rules = ClientConfig.inventoryRestockRules;
+        if (rules == null || rules.isBlank()) return 0;
+        for (String entry : rules.split(",")) {
+            String[] parts = entry.trim().split("=", 2);
+            if (parts.length != 2 || !parts[0].trim().equalsIgnoreCase(itemId)) continue;
+            try {
+                return Math.max(0, Math.min(2304, Integer.parseInt(parts[1].trim())));
+            } catch (NumberFormatException exception) {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    private static int countItemInMainInventory(Minecraft minecraft, ItemStack target) {
+        int count = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = minecraft.player.getInventory().getItem(slot);
+            if (ItemStack.isSameItemSameComponents(stack, target)) count += stack.getCount();
+        }
+        return count;
     }
 
     private static boolean matchesRole(ItemStack stack, String role) {
