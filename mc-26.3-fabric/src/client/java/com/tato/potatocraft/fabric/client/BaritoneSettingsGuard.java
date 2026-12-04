@@ -25,6 +25,7 @@ public final class BaritoneSettingsGuard {
     private static boolean previousMineScanDroppedItems;
     private static boolean previousExploreForBlocks;
     private static boolean previousAllowInventory;
+    private static boolean previousAssumeExternalAutoTool;
     private static boolean previousAllowPlaceInFluidsSource;
     private static boolean previousAllowPlaceInFluidsFlow;
     private static int previousMineGoalUpdateInterval;
@@ -66,6 +67,7 @@ public final class BaritoneSettingsGuard {
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
         settings.allowBreak.value = true;
+        settings.assumeExternalAutoTool.value = ClientConfig.autoToolSwitchEnabled;
         settings.allowDownward.value = false;
 
         settings.exploreForBlocks.value = true;
@@ -135,6 +137,7 @@ public final class BaritoneSettingsGuard {
             settings.mineScanDroppedItems.value = previousMineScanDroppedItems;
             settings.exploreForBlocks.value = previousExploreForBlocks;
             settings.allowInventory.value = previousAllowInventory;
+            settings.assumeExternalAutoTool.value = previousAssumeExternalAutoTool;
             settings.allowPlaceInFluidsSource.value = previousAllowPlaceInFluidsSource;
             settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
@@ -169,6 +172,7 @@ public final class BaritoneSettingsGuard {
         previousMineScanDroppedItems = settings.mineScanDroppedItems.value;
         previousExploreForBlocks = settings.exploreForBlocks.value;
         previousAllowInventory = settings.allowInventory.value;
+        previousAssumeExternalAutoTool = settings.assumeExternalAutoTool.value;
         previousAllowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
         previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
