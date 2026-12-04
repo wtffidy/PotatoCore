@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
@@ -16,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Tracks only block changes made while a PotatoCraft gathering process owns the interaction.
@@ -24,6 +26,10 @@ import java.util.Map;
 public final class AutomationBlockTracker {
     private static final int MAX_TRACKED_BLOCKS = 512;
     private static final int MAX_SHAFT_DEPTH = 4;
+    private static final Set<String> SAFE_COVER_BLOCKS = Set.of(
+        "cobblestone", "cobbled_deepslate", "stone", "deepslate", "dirt", "coarse_dirt",
+        "rooted_dirt", "netherrack", "blackstone", "tuff", "andesite", "granite", "diorite"
+    );
     private static final Map<BlockPos, BlockState> forestryScaffolds = new LinkedHashMap<>();
     private static final Map<BlockPos, BlockState> miningHoles = new LinkedHashMap<>();
     private static BlockPos pendingBreak;
@@ -212,6 +218,8 @@ public final class AutomationBlockTracker {
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
+            String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+            if (!SAFE_COVER_BLOCKS.contains(itemPath)) continue;
             BlockState cover = blockItem.getBlock().defaultBlockState();
             if (!cover.isSolidRender() || !cover.getFluidState().isEmpty()) continue;
 
