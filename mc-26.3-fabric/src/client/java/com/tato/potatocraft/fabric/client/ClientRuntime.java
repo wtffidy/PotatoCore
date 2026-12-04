@@ -133,7 +133,9 @@ public final class ClientRuntime {
         ThreatHandlingController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
-        if (AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive()) {
+        if (AutonomousGatheringController.isMiningActive()
+            || BaritoneFeatureController.isMiningFeatureActive()
+            || AutomationBlockTracker.hasPendingMiningHoleRepairs()) {
             AutomationBlockTracker.tickMiningHoleRepair(minecraft);
         }
         ZoomController.tick(minecraft);
