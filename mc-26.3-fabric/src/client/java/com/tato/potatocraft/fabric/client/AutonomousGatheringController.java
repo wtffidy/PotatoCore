@@ -270,6 +270,7 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
+        InventoryDumpController.stop();
         TreeHarvestController.stop();
         BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
         releaseBaritoneInputs();
