@@ -14,7 +14,6 @@ public final class ItemPickupFilterController {
     private static String cachedConfiguration;
     private static Set<String> exactItemIds = Set.of();
     private static List<String> namespacePrefixes = List.of();
-    private static boolean allowAll = true;
 
     private ItemPickupFilterController() {
     }
@@ -30,7 +29,6 @@ public final class ItemPickupFilterController {
         }
 
         refreshCache(configured);
-        if (allowAll) return true;
 
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
         if (exactItemIds.contains(itemId)) return true;
@@ -55,6 +53,5 @@ public final class ItemPickupFilterController {
         cachedConfiguration = configured;
         exactItemIds = Set.copyOf(exact);
         namespacePrefixes = List.copyOf(prefixes);
-        allowAll = exactItemIds.isEmpty() && namespacePrefixes.isEmpty();
     }
 }
