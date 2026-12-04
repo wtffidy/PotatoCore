@@ -52,6 +52,7 @@ public final class BaritoneFeatureController {
     private static final long MAX_EXCAVATION_VOLUME = 4096L;
     private static BlockPos excavationCornerA;
     private static BlockPos excavationCornerB;
+    private static String excavationDimension;
     private static BlockPos explorationOrigin;
     private static List<String> activeWaypointRoute = List.of();
     private static int activeWaypointRouteIndex;
@@ -89,6 +90,12 @@ public final class BaritoneFeatureController {
     public static boolean setExcavationCorner(Minecraft minecraft, boolean firstCorner) {
         if (!hasWorld(minecraft)) return false;
         BlockPos position = minecraft.player.blockPosition().immutable();
+        String currentDimension = minecraft.level.dimension().toString();
+        if (excavationDimension != null && !excavationDimension.equals(currentDimension)) {
+            excavationCornerA = null;
+            excavationCornerB = null;
+        }
+        excavationDimension = currentDimension;
         if (firstCorner) excavationCornerA = position;
         else excavationCornerB = position;
         status = "Excavation corner " + (firstCorner ? "A" : "B") + " set to "
@@ -124,6 +131,9 @@ public final class BaritoneFeatureController {
         if (!hasWorld(minecraft)) return new ExcavationPreview(false, status, 0, 0, 0, 0);
         if (excavationCornerA == null || excavationCornerB == null) {
             return new ExcavationPreview(false, "Set both excavation corners first.", 0, 0, 0, 0);
+        }
+        if (excavationDimension == null || !excavationDimension.equals(minecraft.level.dimension().toString())) {
+            return new ExcavationPreview(false, "Excavation corners belong to another dimension. Set both corners again.", 0, 0, 0, 0);
         }
 
         int minX = Math.min(excavationCornerA.getX(), excavationCornerB.getX());
