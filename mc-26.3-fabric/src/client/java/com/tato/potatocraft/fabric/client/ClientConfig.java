@@ -34,6 +34,7 @@ public final class ClientConfig {
     public static boolean farmWaitForGrowthEnabled = true;
     public static boolean farmUseBoneMealEnabled = true;
     public static boolean farmUseCocoaBeansEnabled = false;
+    public static String farmPickupFilter = "DEFAULT";
     public static String builderSchematicPath = "";
     public static String builderRotation = "NONE";
     public static boolean builderOriginSet;
@@ -102,6 +103,8 @@ public final class ClientConfig {
             farmWaitForGrowthEnabled = Boolean.parseBoolean(properties.getProperty("farmWaitForGrowthEnabled", Boolean.toString(farmWaitForGrowthEnabled)));
             farmUseBoneMealEnabled = Boolean.parseBoolean(properties.getProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled)));
             farmUseCocoaBeansEnabled = Boolean.parseBoolean(properties.getProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled)));
+            farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
+            if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
             builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
             if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
@@ -167,6 +170,7 @@ public final class ClientConfig {
         properties.setProperty("farmWaitForGrowthEnabled", Boolean.toString(farmWaitForGrowthEnabled));
         properties.setProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled));
         properties.setProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled));
+        properties.setProperty("farmPickupFilter", farmPickupFilter);
         properties.setProperty("builderSchematicPath", builderSchematicPath);
         properties.setProperty("builderRotation", builderRotation);
         properties.setProperty("builderOriginSet", Boolean.toString(builderOriginSet));
