@@ -53,6 +53,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int contentY;
     private int contentScrollOffset;
     private int contentWidgetStartIndex;
+    private int navigationWidgetStartIndex;
+    private int navigationScrollOffset;
 
     public PotatoCraftSettingsScreen(Screen parent) {
         super(Component.literal("PotatoCraft Settings"));
@@ -91,6 +93,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         });
         this.addRenderableWidget(this.navigationSearch);
 
+        this.navigationWidgetStartIndex = this.children().size();
+        this.navigationScrollOffset = clamp(this.navigationScrollOffset, 0, this.getNavigationMaximumScroll());
         this.buildNavigation();
         this.addRenderableWidget(
             Button.builder(Component.literal("Reset tab"), button -> this.resetCurrentTab())
@@ -105,11 +109,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         this.contentWidgetStartIndex = this.children().size();
         this.buildTabContents();
+        this.updateNavigationWidgetVisibility();
         this.updateContentWidgetVisibility();
     }
 
     private void buildNavigation() {
-        int y = PANEL_TOP + 90;
+        int y = PANEL_TOP + 90 - this.navigationScrollOffset;
         String filter = this.navigationSearch == null ? "" : this.navigationSearch.getValue().toLowerCase(Locale.ROOT);
         String currentGroup = "";
         for (SettingsTab tab : SettingsTab.values()) {
@@ -147,6 +152,36 @@ public final class PotatoCraftSettingsScreen extends Screen {
             this.navigationSearch.setValue(value);
             this.restoringNavigationSearch = false;
         }
+    }
+
+    private void updateNavigationWidgetVisibility() {
+        int top = PANEL_TOP + 88;
+        int bottom = this.height - 48;
+        for (int index = this.navigationWidgetStartIndex; index < this.contentWidgetStartIndex && index < this.children().size(); index++) {
+            if (this.children().get(index) instanceof AbstractWidget widget) {
+                widget.visible = widget.getY() >= top && widget.getY() + widget.getHeight() <= bottom;
+            }
+        }
+    }
+
+    private int getNavigationMaximumScroll() {
+        int count = 0;
+        String filter = this.navigationSearch == null ? "" : this.navigationSearch.getValue().toLowerCase(Locale.ROOT);
+        String currentGroup = "";
+        int height = 0;
+        for (SettingsTab tab : SettingsTab.values()) {
+            if (!filter.isBlank() && !tab.label.toLowerCase(Locale.ROOT).contains(filter)
+                && !tab.group.toLowerCase(Locale.ROOT).contains(filter)) {
+                continue;
+            }
+            if (!tab.group.equals(currentGroup)) {
+                currentGroup = tab.group;
+                height += 20;
+            }
+            height += 25;
+            count++;
+        }
+        return Math.max(0, height - (this.height - 48 - (PANEL_TOP + 90)));
     }
 
     private void updateContentWidgetVisibility() {
@@ -813,7 +848,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private void addAdjuster(String label, String value, Runnable decrease, Runnable increase, int y) {
-        int x = this.panelX + 20;
+        int x = this.contentX + 10;
         this.labels.add(new ScreenLabel(x + 4, y + 7, label + ": " + value, COLOR_TEXT));
         this.addRenderableWidget(
             Button.builder(Component.literal("-"), button -> this.updateSetting(decrease))
@@ -835,7 +870,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private void addLabel(String value, int x, int y, int color) {
-        this.labels.add(new ScreenLabel(x, y, value, color));
+        if (color != COLOR_MUTED) {
+            this.labels.add(new ScreenLabel(x, y, value, color));
+        }
     }
 
     private void resetCurrentTab() {
@@ -982,9 +1019,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         int contentTop = this.getContentViewportTop();
         int contentBottom = this.getContentViewportBottom();
+        graphics.enableScissor(this.panelX + 8, PANEL_TOP + 88, this.contentX - 14, this.height - 48);
         for (ScreenLabel label : this.sidebarLabels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
         }
+        graphics.disableScissor();
         graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
@@ -994,7 +1033,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             graphics.text(
                 this.font,
                 "STATUS  " + BaritoneCommandController.getStatus(),
-                this.panelX + 24,
+                this.contentX + 14,
                 this.contentY - this.contentScrollOffset + 214,
                 COLOR_TEXT,
                 true
@@ -1006,7 +1045,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (mouseX < this.panelX || mouseX > this.panelX + this.panelWidth
+        if (mouseX >= this.panelX && mouseX < this.contentX - 10
+            && mouseY >= PANEL_TOP + 88 && mouseY <= this.height - 48) {
+            int nextNavigationOffset = clamp(
+                this.navigationScrollOffset - (int) Math.signum(scrollY) * 30,
+                0,
+                this.getNavigationMaximumScroll()
+            );
+            if (nextNavigationOffset != this.navigationScrollOffset) {
+                this.navigationScrollOffset = nextNavigationOffset;
+                this.rebuildWidgets();
+            }
+            return true;
+        }
+
+        if (mouseX < this.contentX - 10 || mouseX > this.panelX + this.panelWidth
             || mouseY < this.getContentViewportTop() || mouseY > this.getContentViewportBottom()) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
