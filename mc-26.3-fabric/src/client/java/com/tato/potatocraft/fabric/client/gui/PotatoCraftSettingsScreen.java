@@ -1078,7 +1078,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 64;
             }
-            case EXCAVATION -> ClientConfig.excavationFilter = "stone";
+            case EXCAVATION -> {
+                ClientConfig.excavationFilter = "stone";
+                BaritoneFeatureController.clearExcavationCorners();
+            }
             case FARMING -> {
                 ClientConfig.farmPickupFilter = "DEFAULT";
                 ClientConfig.itemPickupFilter = "*";
