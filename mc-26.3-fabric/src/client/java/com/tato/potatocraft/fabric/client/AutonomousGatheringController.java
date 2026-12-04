@@ -500,6 +500,11 @@ public final class AutonomousGatheringController {
         return running && activeProcess == ActiveProcess.MINE;
     }
 
+    /** Returns whether crop farming is currently active. */
+    public static boolean isCropFarmingActive() {
+        return running && activeProcess == ActiveProcess.FARM;
+    }
+
     public static String getStatus() {
         return lastTaskWasTree ? TreeHarvestController.getStatus() : status;
     }
