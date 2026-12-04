@@ -894,8 +894,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addAdjuster(
                     "Start eating at hunger",
                     ClientConfig.autoEatStartHunger + " / 20",
-                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger - 1, 6, 18),
-                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger + 1, 6, 18),
+                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger - 1, 6, 17),
+                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger + 1, 6, 17),
                     row + 500
                 );
                 this.addLabel("Automation pauses safely while eating, then resumes its active task.", left + 4, row + 534, COLOR_MUTED);
