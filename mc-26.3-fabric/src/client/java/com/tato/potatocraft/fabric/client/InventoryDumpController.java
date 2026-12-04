@@ -32,6 +32,7 @@ public final class InventoryDumpController {
     private static final int MAX_DUMP_POINTS = 16;
     private static final int INTERACTION_DISTANCE_SQUARED = 25;
     private static final int MENU_SYNC_TICKS = 4;
+    private static final int PATH_STALL_LIMIT_TICKS = 200;
     private static final DumpProcess PROCESS = new DumpProcess();
 
     private static IBaritone registeredBaritone;
@@ -43,6 +44,7 @@ public final class InventoryDumpController {
     private static int menuSlot;
     private static int chestSlotCount;
     private static int movedStacks;
+    private static int pathStallTicks;
     private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
@@ -123,6 +125,7 @@ public final class InventoryDumpController {
             target = dumpTargets.get(0);
             waitTicks = 0;
             movedStacks = 0;
+            pathStallTicks = 0;
             state = DumpState.PATHING;
             baritone.getPathingControlManager().registerProcess(PROCESS);
             status = "Travelling to dump chest at " + format(target) + ".";
@@ -154,6 +157,7 @@ public final class InventoryDumpController {
                 }
 
                 if (minecraft.player.blockPosition().distSqr(target) <= INTERACTION_DISTANCE_SQUARED) {
+                    pathStallTicks = 0;
                     state = DumpState.OPENING;
                     waitTicks = 0;
                     minecraft.gameMode.useItemOn(
@@ -165,6 +169,15 @@ public final class InventoryDumpController {
                     return;
                 }
 
+                boolean hasPath = BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
+                    || BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isPresent();
+                pathStallTicks = hasPath ? 0 : pathStallTicks + 1;
+                if (pathStallTicks > PATH_STALL_LIMIT_TICKS) {
+                    if (!selectNextPoint(minecraft)) {
+                        finish("No reachable registered dump chest remains.");
+                    }
+                    return;
+                }
                 status = "Travelling to dump chest at " + format(target) + ".";
                 return;
             }
@@ -226,10 +239,17 @@ public final class InventoryDumpController {
             }
 
             if (state == DumpState.CLOSING) {
+                boolean itemsRemain = hasEligibleInventoryItems(chestMenu);
                 minecraft.player.closeContainer();
-                finish(movedStacks > 0
-                    ? "Inventory dump complete. Deposited " + movedStacks + " stack transfer(s); resuming task."
-                    : "Dump chest has no available space for eligible items; resuming task.");
+                if (itemsRemain && selectNextPoint(minecraft)) {
+                    status = "Chest filled. Moving to the next registered dump point.";
+                    return;
+                }
+                finish(itemsRemain
+                    ? "All registered dump chests are full. Remaining items were kept; resuming task."
+                    : movedStacks > 0
+                        ? "Inventory dump complete. Deposited " + movedStacks + " stack transfer(s); resuming task."
+                        : "Dump chests have no available space for eligible items; resuming task.");
             }
         } catch (RuntimeException exception) {
             if (minecraft.player.containerMenu instanceof ChestMenu) {
@@ -258,6 +278,7 @@ public final class InventoryDumpController {
         dumpTargets = List.of();
         state = DumpState.IDLE;
         waitTicks = 0;
+        pathStallTicks = 0;
         status = "Inventory dump stopped.";
     }
 
@@ -271,6 +292,17 @@ public final class InventoryDumpController {
 
     public static int getDumpPointCount(Minecraft minecraft) {
         return minecraft == null || minecraft.level == null ? 0 : getWorldPoints(minecraft).size();
+    }
+
+    private static boolean hasEligibleInventoryItems(ChestMenu menu) {
+        int end = Math.min(chestSlotCount + 27, menu.slots.size());
+        for (int slot = chestSlotCount; slot < end; slot++) {
+            ItemStack stack = menu.getSlot(slot).getItem();
+            if (!stack.isEmpty() && !isProtected(stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void issueQuickMove(Minecraft minecraft, ChestMenu menu) {
@@ -394,6 +426,7 @@ public final class InventoryDumpController {
         target = null;
         state = DumpState.IDLE;
         waitTicks = 0;
+        pathStallTicks = 0;
         status = message;
     }
 
