@@ -25,6 +25,9 @@ public abstract class MineProcessMixin {
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
     @Unique
+    private static final Object POTATOCRAFT_INITIAL_SCAN_LOCK = new Object();
+
+    @Unique
     private int potatoCraft$goalRefreshTicks;
 
     @Unique
@@ -32,6 +35,9 @@ public abstract class MineProcessMixin {
 
     @Unique
     private volatile boolean potatoCraft$initialScanPending;
+
+    @Unique
+    private volatile long potatoCraft$scanGeneration;
 
     @Inject(
         method = "mine(ILbaritone/api/utils/BlockOptionalMetaLookup;)V",
@@ -41,6 +47,7 @@ public abstract class MineProcessMixin {
     private void potatoCraft$resetGoalCache(int quantity, BlockOptionalMetaLookup filter, CallbackInfo callback) {
         potatoCraft$goalRefreshTicks = 0;
         potatoCraft$cachedGoalCommand = null;
+        potatoCraft$scanGeneration++;
         potatoCraft$initialScanPending = false;
     }
 
@@ -54,12 +61,19 @@ public abstract class MineProcessMixin {
         remap = false
     )
     private void potatoCraft$scanInitialTargetsOffThread(@Coerce Object mineProcess, List<?> alreadyKnown, @Coerce Object context) {
+        long generation = potatoCraft$scanGeneration;
         potatoCraft$initialScanPending = true;
         ForkJoinPool.commonPool().execute(() -> {
             try {
-                ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context);
+                synchronized (POTATOCRAFT_INITIAL_SCAN_LOCK) {
+                    if (generation == potatoCraft$scanGeneration) {
+                        ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context);
+                    }
+                }
             } finally {
-                potatoCraft$initialScanPending = false;
+                if (generation == potatoCraft$scanGeneration) {
+                    potatoCraft$initialScanPending = false;
+                }
             }
         });
     }
