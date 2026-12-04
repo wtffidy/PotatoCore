@@ -186,7 +186,10 @@ public final class AutonomousGatheringController {
             }
 
             if (!active) {
-                int minedBlocks = activeProcess == ActiveProcess.MINE
+                ActiveProcess finishedProcess = activeProcess;
+                String finishedTaskName = activeTaskName;
+                int finishedQuantity = activeQuantity;
+                int minedBlocks = finishedProcess == ActiveProcess.MINE
                     ? BaritoneMiningTelemetry.getLastCompletedMinedBlocks(baritone)
                     : -1;
                 releaseBaritoneInputs();
@@ -194,15 +197,15 @@ public final class AutonomousGatheringController {
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
                 activeTargetItems = List.of();
-                if (minedBlocks >= 0 && activeQuantity > 0 && minedBlocks < activeQuantity) {
-                    status = activeTaskName + " stopped early: " + minedBlocks + "/" + activeQuantity
+                if (minedBlocks >= 0 && finishedQuantity > 0 && minedBlocks < finishedQuantity) {
+                    status = finishedTaskName + " stopped early: " + minedBlocks + "/" + finishedQuantity
                         + " blocks mined. No reachable targets may remain.";
-                } else if (minedBlocks >= 0 && activeQuantity > 0) {
-                    status = activeTaskName + " finished: " + minedBlocks + "/" + activeQuantity + " blocks";
+                } else if (minedBlocks >= 0 && finishedQuantity > 0) {
+                    status = finishedTaskName + " finished: " + minedBlocks + "/" + finishedQuantity + " blocks";
                 } else if (minedBlocks >= 0) {
-                    status = activeTaskName + " finished: " + minedBlocks + " blocks mined";
+                    status = finishedTaskName + " finished: " + minedBlocks + " blocks mined";
                 } else {
-                    status = activeProcess == ActiveProcess.FARM ? "Crop farming finished" : "Task finished";
+                    status = finishedProcess == ActiveProcess.FARM ? "Crop farming finished" : "Task finished";
                 }
                 activeQuantity = 0;
                 activeTaskName = "";
