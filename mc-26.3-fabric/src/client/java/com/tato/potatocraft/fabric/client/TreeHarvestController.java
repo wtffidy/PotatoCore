@@ -56,6 +56,7 @@ public final class TreeHarvestController {
     private static int requestedDrops;
     private static int noPathTicks;
     private static int replantWaitTicks;
+    private static boolean replantAttempted;
     private static int rescanTicks;
     private static final Set<BlockPos> completedBases = new HashSet<>();
 
@@ -338,6 +339,12 @@ public final class TreeHarvestController {
         }
 
         BlockPos saplingPosition = currentBase;
+        if (minecraft.level.getBlockState(saplingPosition).is(currentSapling)) {
+            return true;
+        }
+        if (replantAttempted) {
+            return replantWaitTicks >= 40;
+        }
         BlockPos soilPosition = saplingPosition.below();
         BlockState saplingState = currentSapling.defaultBlockState();
         if (!minecraft.level.getBlockState(saplingPosition).isAir()
@@ -367,11 +374,15 @@ public final class TreeHarvestController {
         );
         minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
         minecraft.player.getInventory().selected = previousSlot;
+        replantAttempted = true;
+        replantWaitTicks = 0;
         PROCESS.setTarget(null);
-        return true;
+        return false;
     }
 
     private static void finishCurrentTree(Minecraft minecraft) {
+        boolean replanted = currentBase != null && currentSapling != null
+            && minecraft.level.getBlockState(currentBase).is(currentSapling);
         if (currentBase != null) {
             completedBases.add(currentBase);
         }
@@ -475,6 +486,7 @@ public final class TreeHarvestController {
         requestedDrops = 0;
         noPathTicks = 0;
         replantWaitTicks = 0;
+        replantAttempted = false;
         rescanTicks = 0;
         completedBases.clear();
     }
