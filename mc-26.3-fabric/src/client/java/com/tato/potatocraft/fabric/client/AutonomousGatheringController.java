@@ -253,10 +253,7 @@ public final class AutonomousGatheringController {
             return false;
         }
 
-        net.minecraft.world.entity.player.Inventory inventory = minecraft.player.getInventory();
-        int inventorySlots = Math.min(36, inventory.getContainerSize());
-        for (int slot = 0; slot < inventorySlots; slot++) {
-            ItemStack stack = inventory.getItem(slot);
+        for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
             if (stack.isEmpty()
                 || (activeMiningLookup != null && activeMiningLookup.has(stack) && stack.getCount() < stack.getMaxStackSize())) {
                 return true;
