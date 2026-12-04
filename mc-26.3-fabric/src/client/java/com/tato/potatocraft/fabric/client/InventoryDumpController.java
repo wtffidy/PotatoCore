@@ -1,0 +1,443 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.goals.GoalGetToBlock;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemTags;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Temporarily takes Baritone control to unload non-essential main-inventory items.
+ * The interrupted Baritone process remains active and resumes after the chest is closed.
+ */
+public final class InventoryDumpController {
+    private static final int MAX_DUMP_POINTS = 16;
+    private static final int INTERACTION_DISTANCE_SQUARED = 25;
+    private static final int MENU_SYNC_TICKS = 4;
+    private static final DumpProcess PROCESS = new DumpProcess();
+
+    private static IBaritone registeredBaritone;
+    private static boolean running;
+    private static BlockPos target;
+    private static int targetIndex;
+    private static int waitTicks;
+    private static int sourceCountBeforeMove;
+    private static int menuSlot;
+    private static int chestSlotCount;
+    private static int movedStacks;
+    private static String status = "No dump point configured";
+    private static DumpState state = DumpState.IDLE;
+
+    private InventoryDumpController() {
+    }
+
+    private enum DumpState {
+        IDLE,
+        PATHING,
+        OPENING,
+        TRANSFERRING,
+        CLOSING
+    }
+
+    /** Adds the chest currently under the crosshair as a saved dump point. */
+    public static boolean addLookedAtChest(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+            status = "Look directly at a chest first.";
+            return false;
+        }
+
+        BlockPos position = hit.getBlockPos().immutable();
+        if (!(minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock)) {
+            status = "The targeted block is not a chest.";
+            return false;
+        }
+
+        List<String> points = getWorldPoints(minecraft);
+        String encoded = encode(position);
+        if (points.contains(encoded)) {
+            status = "That chest is already a dump point.";
+            return false;
+        }
+        if (points.size() >= MAX_DUMP_POINTS) {
+            status = "Dump point limit reached (" + MAX_DUMP_POINTS + ").";
+            return false;
+        }
+
+        points.add(encoded);
+        saveWorldPoints(minecraft, points);
+        status = "Added dump chest at " + format(position) + ".";
+        return true;
+    }
+
+    /** Starts a dump when the player's main inventory is approaching capacity. */
+    public static boolean requestIfNeeded(Minecraft minecraft) {
+        if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
+            || minecraft.player == null || minecraft.level == null) {
+            return false;
+        }
+
+        int freeSlots = countFreeMainInventorySlots(minecraft);
+        if (freeSlots > ClientConfig.inventoryDumpFreeSlots) {
+            return false;
+        }
+
+        List<BlockPos> points = getWorldPoints(minecraft).stream()
+            .map(InventoryDumpController::decode)
+            .filter(position -> position != null && minecraft.level.hasChunkAt(position)
+                && minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock)
+            .sorted(Comparator.comparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
+            .toList();
+        if (points.isEmpty()) {
+            status = "Inventory nearly full. Add a dump chest in PotatoCraft settings.";
+            return false;
+        }
+
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            ensureProcess(baritone);
+            PROCESS.activate();
+            running = true;
+            targetIndex = 0;
+            target = points.get(0);
+            waitTicks = 0;
+            movedStacks = 0;
+            state = DumpState.PATHING;
+            baritone.getPathingControlManager().registerProcess(PROCESS);
+            status = "Travelling to dump chest at " + format(target) + ".";
+            return true;
+        } catch (RuntimeException exception) {
+            reset("Could not start inventory dump: " + message(exception));
+            return false;
+        }
+    }
+
+    /** Advances navigation, chest interaction, and server-confirmed quick-move transfers. */
+    public static void tick(Minecraft minecraft) {
+        if (!running) {
+            return;
+        }
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) {
+            reset("Inventory dump stopped because the world is unavailable.");
+            return;
+        }
+
+        try {
+            if (state == DumpState.PATHING) {
+                if (target == null || !minecraft.level.hasChunkAt(target)
+                    || !(minecraft.level.getBlockState(target).getBlock() instanceof ChestBlock)) {
+                    if (!selectNextPoint(minecraft)) {
+                        finish("No reachable registered dump chest remains.");
+                        return;
+                    }
+                }
+
+                if (minecraft.player.blockPosition().distSqr(target) <= INTERACTION_DISTANCE_SQUARED) {
+                    state = DumpState.OPENING;
+                    waitTicks = 0;
+                    minecraft.gameMode.useItemOn(
+                        minecraft.player,
+                        InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false)
+                    );
+                    status = "Opening dump chest at " + format(target) + ".";
+                    return;
+                }
+
+                status = "Travelling to dump chest at " + format(target) + ".";
+                return;
+            }
+
+            if (state == DumpState.OPENING) {
+                if (minecraft.player.containerMenu instanceof ChestMenu chestMenu) {
+                    chestSlotCount = chestMenu.getContainer().getContainerSize();
+                    menuSlot = chestSlotCount;
+                    waitTicks = 0;
+                    state = DumpState.TRANSFERRING;
+                    status = "Organizing inventory into dump chest.";
+                    return;
+                }
+                if (++waitTicks > 60) {
+                    if (!selectNextPoint(minecraft)) {
+                        finish("Could not open any registered dump chest.");
+                    }
+                }
+                return;
+            }
+
+            if (state == DumpState.TRANSFERRING) {
+                if (!(minecraft.player.containerMenu instanceof ChestMenu chestMenu)) {
+                    finish("Dump chest closed before transfers completed.");
+                    return;
+                }
+
+                if (waitTicks > 0) {
+                    if (--waitTicks > 0) {
+                        return;
+                    }
+                    ItemStack current = chestMenu.getSlot(menuSlot).getItem();
+                    int currentCount = current.getCount();
+                    if (currentCount < sourceCountBeforeMove) {
+                        movedStacks++;
+                        if (!current.isEmpty() && !isProtected(current)) {
+                            sourceCountBeforeMove = currentCount;
+                            issueQuickMove(minecraft, chestMenu);
+                            return;
+                        }
+                    }
+                    menuSlot++;
+                }
+
+                while (menuSlot < chestSlotCount + 27) {
+                    ItemStack stack = chestMenu.getSlot(menuSlot).getItem();
+                    if (stack.isEmpty() || isProtected(stack)) {
+                        menuSlot++;
+                        continue;
+                    }
+                    sourceCountBeforeMove = stack.getCount();
+                    issueQuickMove(minecraft, chestMenu);
+                    status = "Depositing " + stack.getHoverName().getString() + ".";
+                    return;
+                }
+
+                state = DumpState.CLOSING;
+                return;
+            }
+
+            if (state == DumpState.CLOSING) {
+                minecraft.player.closeContainer();
+                finish(movedStacks > 0
+                    ? "Inventory dump complete. Deposited " + movedStacks + " stack transfer(s); resuming task."
+                    : "Dump chest has no available space for eligible items; resuming task.");
+            }
+        } catch (RuntimeException exception) {
+            if (minecraft.player.containerMenu instanceof ChestMenu) {
+                minecraft.player.closeContainer();
+            }
+            finish("Inventory dump failed safely: " + message(exception));
+        }
+    }
+
+    public static boolean isRunning() {
+        return running;
+    }
+
+    public static String getStatus() {
+        return status;
+    }
+
+    public static int getDumpPointCount(Minecraft minecraft) {
+        return minecraft == null || minecraft.level == null ? 0 : getWorldPoints(minecraft).size();
+    }
+
+    private static void issueQuickMove(Minecraft minecraft, ChestMenu menu) {
+        minecraft.gameMode.handleContainerInput(
+            menu.containerId,
+            menuSlot,
+            0,
+            ContainerInput.QUICK_MOVE,
+            minecraft.player
+        );
+        waitTicks = MENU_SYNC_TICKS;
+    }
+
+    private static boolean selectNextPoint(Minecraft minecraft) {
+        List<BlockPos> points = getWorldPoints(minecraft).stream()
+            .map(InventoryDumpController::decode)
+            .filter(position -> position != null && minecraft.level.hasChunkAt(position)
+                && minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock)
+            .sorted(Comparator.comparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
+            .toList();
+        targetIndex++;
+        if (targetIndex >= points.size()) {
+            return false;
+        }
+        target = points.get(targetIndex);
+        state = DumpState.PATHING;
+        waitTicks = 0;
+        status = "Trying next dump chest at " + format(target) + ".";
+        return true;
+    }
+
+    private static void ensureProcess(IBaritone baritone) {
+        if (registeredBaritone == baritone) {
+            return;
+        }
+        registeredBaritone = baritone;
+        baritone.getPathingControlManager().registerProcess(PROCESS);
+    }
+
+    private static int countFreeMainInventorySlots(Minecraft minecraft) {
+        int free = 0;
+        for (int slot = 9; slot < 36; slot++) {
+            if (minecraft.player.getInventory().getItem(slot).isEmpty()) {
+                free++;
+            }
+        }
+        return free;
+    }
+
+    private static boolean isProtected(ItemStack stack) {
+        Item item = stack.getItem();
+        return stack.isDamageableItem()
+            || stack.isEdible()
+            || stack.is(ItemTags.SEEDS)
+            || stack.is(ItemTags.SAPLINGS)
+            || stack.is(ItemTags.TOOLS)
+            || BuiltInRegistries.ITEM.getKey(item).getPath().contains("totem");
+    }
+
+    private static List<String> getWorldPoints(Minecraft minecraft) {
+        String key = worldKey(minecraft);
+        String all = ClientConfig.inventoryDumpPoints;
+        if (all == null || all.isBlank()) {
+            return new ArrayList<>();
+        }
+        List<String> points = new ArrayList<>();
+        for (String entry : all.split(";")) {
+            int separator = entry.indexOf('=');
+            if (separator > 0 && entry.substring(0, separator).equals(key)) {
+                String value = entry.substring(separator + 1);
+                if (!value.isBlank()) {
+                    points.addAll(List.of(value.split(",")));
+                }
+            }
+        }
+        return points;
+    }
+
+    private static void saveWorldPoints(Minecraft minecraft, List<String> points) {
+        String key = worldKey(minecraft);
+        List<String> entries = new ArrayList<>();
+        String all = ClientConfig.inventoryDumpPoints;
+        if (all != null && !all.isBlank()) {
+            for (String entry : all.split(";")) {
+                int separator = entry.indexOf('=');
+                if (separator > 0 && !entry.substring(0, separator).equals(key)) {
+                    entries.add(entry);
+                }
+            }
+        }
+        entries.add(key + "=" + String.join(",", points));
+        ClientConfig.inventoryDumpPoints = String.join(";", entries);
+        ClientConfig.save();
+    }
+
+    private static String worldKey(Minecraft minecraft) {
+        String server = minecraft.getCurrentServer() == null
+            ? "singleplayer"
+            : minecraft.getCurrentServer().ip;
+        String world = minecraft.getSingleplayerServer() == null
+            ? server
+            : minecraft.getSingleplayerServer().getWorldData().getLevelName();
+        return (world + "|" + minecraft.level.dimension().location()).replaceAll("[^A-Za-z0-9_.-]", "_");
+    }
+
+    private static String encode(BlockPos position) {
+        return position.getX() + ":" + position.getY() + ":" + position.getZ();
+    }
+
+    private static BlockPos decode(String value) {
+        try {
+            String[] coordinates = value.split(":");
+            return coordinates.length == 3
+                ? new BlockPos(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]), Integer.parseInt(coordinates[2]))
+                : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static String format(BlockPos position) {
+        return position.getX() + ", " + position.getY() + ", " + position.getZ();
+    }
+
+    private static void finish(String message) {
+        PROCESS.deactivate();
+        running = false;
+        target = null;
+        state = DumpState.IDLE;
+        waitTicks = 0;
+        BaritoneFeatureController.setInventoryDumpStatus(message);
+        status = message;
+    }
+
+    private static void reset(String message) {
+        finish(message);
+    }
+
+    private static String message(RuntimeException exception) {
+        String value = exception.getMessage();
+        return value == null || value.isBlank() ? exception.getClass().getSimpleName() : value;
+    }
+
+    private static final class DumpProcess implements IBaritoneProcess {
+        private BlockPos goal;
+        private boolean active;
+
+        private void activate() {
+            active = true;
+        }
+
+        private void deactivate() {
+            active = false;
+            goal = null;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            if (!active || target == null) {
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+            if (calcFailed || goal == null || !goal.equals(target)) {
+                goal = target;
+                return new PathingCommand(new GoalGetToBlock(target), PathingCommandType.SET_GOAL_AND_PATH);
+            }
+            return new PathingCommand(new GoalGetToBlock(target), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // The dump state is retained if a higher-priority safety process takes control.
+        }
+
+        @Override
+        public double priority() {
+            return 98.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "PotatoCraft inventory dump";
+        }
+    }
+}
