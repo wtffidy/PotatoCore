@@ -185,7 +185,7 @@ public final class BaritoneFeatureController {
             maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
     }
 
-    /** Starts a prevalidated, bounded excavation using Baritone's clear-area process. */
+    /** Refuses filtered excavation until a target-constrained process can enforce the selected filter. */
     public static boolean startExcavation(Minecraft minecraft) {
         if (!hasWorld(minecraft)) return false;
         status = "Filtered excavation is temporarily disabled: Baritone clear-area cannot enforce the selected block filter safely.";
