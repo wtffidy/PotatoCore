@@ -527,11 +527,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.farmRange + " blocks",
                     () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange - 8, 8, 256),
                     () -> ClientConfig.farmRange = clamp(ClientConfig.farmRange + 8, 8, 256),
-                    row + 144
+                    row + 178
                 );
-                this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 188, COLOR_MUTED);
-                this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 206, COLOR_MUTED);
-                this.addLabel("Auto-refill lets Baritone move planting items from inventory to hotbar.", left + 4, row + 224, COLOR_MUTED);
+                this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 222, COLOR_MUTED);
+                this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 240, COLOR_MUTED);
+                this.addLabel("Auto-refill moves planting items from inventory to hotbar.", left + 4, row + 258, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal("Start crop farming"), button -> {
                     AutonomousGatheringController.startCropFarming(this.minecraft);
                     ClientConfig.save();
