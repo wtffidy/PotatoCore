@@ -178,7 +178,7 @@ public final class DeathRecoveryController {
         ClickAutomation.stopAll();
         MacroEngine.stop();
         MovementController.reset();
-        AutonomousGatheringController.stop();
+        AutonomousGatheringController.suspendForDeath();
         BaritoneFeatureController.stop();
         ThreatHandlingController.reset();
 
