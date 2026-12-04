@@ -36,6 +36,9 @@ public final class AutonomousGatheringController {
     private static boolean inventoryDumpResumePending;
     private static BlockPos activeFarmCenter;
     private static long lastClaimDenialCount;
+    private static boolean resumeMiningAfterDeath;
+    private static String deathResumeSelector = "";
+    private static int deathResumeQuantity;
 
     private AutonomousGatheringController() {
     }
@@ -185,7 +188,45 @@ public final class AutonomousGatheringController {
         }
     }
 
+    /** Saves an active mining task before death cleanup cancels Baritone processes. */
+    public static void suspendForDeath() {
+        resumeMiningAfterDeath = running && activeProcess == ActiveProcess.MINE && activeMiningLookup != null;
+        if (resumeMiningAfterDeath) {
+            deathResumeSelector = activeTarget;
+            deathResumeQuantity = activeQuantity;
+        } else {
+            deathResumeSelector = "";
+            deathResumeQuantity = 0;
+        }
+        stopInternal(true);
+        if (resumeMiningAfterDeath) {
+            status = "Mining paused until respawn recovery completes";
+        }
+    }
+
+    /** Cancels a pending post-death restart when the user explicitly stops automation. */
+    public static void cancelDeathResume() {
+        resumeMiningAfterDeath = false;
+        deathResumeSelector = "";
+        deathResumeQuantity = 0;
+    }
+
     public static void tick() {
+        if (resumeMiningAfterDeath && Minecraft.getInstance().player != null && Minecraft.getInstance().level != null
+            && !DeathRecoveryController.isRunning()) {
+            String selector = deathResumeSelector;
+            int quantity = deathResumeQuantity;
+            cancelDeathResume();
+            ClientConfig.miningSelector = selector;
+            ClientConfig.miningQuantity = quantity;
+            ClientConfig.save();
+            if (start(Minecraft.getInstance(), selector, quantity, "Mining", false)) {
+                status = "Mining resumed after death";
+            } else {
+                status = "Could not resume mining after death: " + status;
+            }
+            return;
+        }
         if (InventoryDumpController.isRunning()) {
             return;
         }
@@ -321,6 +362,14 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
+        cancelDeathResume();
+        stopInternal(false);
+    }
+
+    private static void stopInternal(boolean preserveDeathResume) {
+        if (!preserveDeathResume) {
+            cancelDeathResume();
+        }
         InventoryDumpController.stop();
         TreeHarvestController.stop();
         BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
