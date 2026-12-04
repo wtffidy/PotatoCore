@@ -237,11 +237,8 @@ public abstract class MineProcessMixin {
             return;
         }
 
-        List<BlockPos> filtered = knownOreLocations.stream()
-            .filter(position -> !ClaimProtectionTracker.isDeniedTarget(position))
-            .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-        if (filtered.size() != knownOreLocations.size()) {
-            knownOreLocations = filtered;
+        boolean removedDeniedTarget = knownOreLocations.removeIf(ClaimProtectionTracker::isDeniedTarget);
+        if (removedDeniedTarget) {
             potatoCraft$cachedGoalCommand = null;
             potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
         }
