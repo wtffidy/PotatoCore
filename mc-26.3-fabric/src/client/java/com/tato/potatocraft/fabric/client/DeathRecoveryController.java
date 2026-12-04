@@ -222,7 +222,7 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            if (!deathStonePickupStarted || tickCounter % 20 == 0)
+            if (!deathStonePickupStarted || tickCounter % 20 == 0) {
                 // Opolis Utilities may drop the Death Stone after the inventory sync delay.
                 // Retry short pickup scans until the overall recovery timeout expires.
                 startPickupProcess(stack -> isDeathStone(stack), 10);
