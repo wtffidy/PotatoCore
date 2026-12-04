@@ -183,6 +183,8 @@ public final class ThreatHandlingController {
                 && !retreatSuppressed
                 && ((miningAutomationActive
                         && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
+                    || (isEmergencyRetreatThreat(currentThreat)
+                        && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
                     || healthRequiresRetreat)) {
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
@@ -435,6 +437,7 @@ public final class ThreatHandlingController {
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= radiusSquared
                     && (mob.getTarget() == player
+                        || isEmergencyRetreatThreat(mob)
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
@@ -446,6 +449,19 @@ public final class ThreatHandlingController {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
     }
 
+    /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
+    private static boolean isEmergencyRetreatThreat(Mob mob) {
+        if (!(mob instanceof Enemy)) {
+            return false;
+        }
+
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
+        return switch (entityId) {
+            case "creeper", "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> true;
+            default -> false;
+        };
+    }
+
     /** Identifies hostiles close enough to interrupt mining without reacting to every nearby mob. */
     private static boolean isCloseMiningThreat(LocalPlayer player, Mob mob) {
         if (!(mob instanceof Enemy)) {
@@ -453,13 +469,8 @@ public final class ThreatHandlingController {
         }
 
         double distanceSquared = player.distanceToSqr(mob);
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
-        double triggerDistance = switch (entityId) {
-            case "creeper" -> 6.0D;
-            case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
-            default -> 5.0D;
-        };
-        return distanceSquared <= triggerDistance * triggerDistance;
+        double triggerDistance = getMiningRetreatTriggerDistanceSquared(mob);
+        return distanceSquared <= triggerDistance;
     }
 
     /** Returns the distance at which mining should yield to an immediate hostile threat. */
