@@ -31,6 +31,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private final Screen parent;
     private final List<ScreenLabel> labels = new ArrayList<>();
+    private final List<ScreenLabel> sidebarLabels = new ArrayList<>();
     private SettingsTab activeTab = SettingsTab.GENERAL;
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
@@ -48,6 +49,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int contentX;
     private int contentWidth;
     private EditBox navigationSearch;
+    private boolean restoringNavigationSearch;
     private int contentY;
     private int contentScrollOffset;
     private int contentWidgetStartIndex;
@@ -61,6 +63,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     protected void init() {
         this.clearWidgets();
         this.labels.clear();
+        this.sidebarLabels.clear();
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
@@ -81,7 +84,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int searchWidth = Math.max(64, this.sidebarWidth - 24);
         this.navigationSearch = new EditBox(this.font, this.panelX + 12, PANEL_TOP + 62, searchWidth, 20, Component.literal("Search settings"));
         this.navigationSearch.setHint(Component.literal("Search..."));
-        this.navigationSearch.setResponder(value -> this.rebuildNavigation());
+        this.navigationSearch.setResponder(value -> {
+            if (!this.restoringNavigationSearch) {
+                this.rebuildNavigation();
+            }
+        });
         this.addRenderableWidget(this.navigationSearch);
 
         this.buildNavigation();
@@ -112,7 +119,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             if (!tab.group.equals(currentGroup)) {
                 currentGroup = tab.group;
-                this.labels.add(new ScreenLabel(this.panelX + 14, y + 4, currentGroup.toUpperCase(Locale.ROOT), COLOR_ACCENT));
+                this.sidebarLabels.add(new ScreenLabel(this.panelX + 14, y + 4, currentGroup.toUpperCase(Locale.ROOT), COLOR_ACCENT));
                 y += 20;
             }
             SettingsTab selected = tab;
@@ -136,7 +143,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveGatheringSelectors();
         this.rebuildWidgets();
         if (this.navigationSearch != null) {
+            this.restoringNavigationSearch = true;
             this.navigationSearch.setValue(value);
+            this.restoringNavigationSearch = false;
         }
     }
 
@@ -973,6 +982,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         int contentTop = this.getContentViewportTop();
         int contentBottom = this.getContentViewportBottom();
+        for (ScreenLabel label : this.sidebarLabels) {
+            graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
+        }
         graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
         for (ScreenLabel label : this.labels) {
             graphics.text(this.font, label.text(), label.x(), label.y(), label.color(), true);
