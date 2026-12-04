@@ -35,6 +35,7 @@ public final class AutonomousGatheringController {
     private static int activeGatheredBeforeDump;
     private static boolean inventoryDumpResumePending;
     private static BlockPos activeFarmCenter;
+    private static long lastClaimDenialCount;
 
     private AutonomousGatheringController() {
     }
@@ -157,6 +158,7 @@ public final class AutonomousGatheringController {
                 return false;
             }
 
+            lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
             activeProcess = ActiveProcess.MINE;
             activeQuantity = Math.max(0, quantity);
             activeStartingCount = startingCount;
@@ -210,6 +212,12 @@ public final class AutonomousGatheringController {
             if (Minecraft.getInstance().player.isInLava()) {
                 stop();
                 status = "Emergency stop: lava contact detected.";
+                return;
+            }
+
+            if (activeProcess == ActiveProcess.MINE
+                && ClaimProtectionTracker.getDenialCount() > lastClaimDenialCount) {
+                stopAfterClaimDenial(Minecraft.getInstance());
                 return;
             }
 
@@ -291,6 +299,24 @@ public final class AutonomousGatheringController {
             restoreFarmSettings();
             BaritoneSettingsGuard.restore();
         }
+    }
+
+    /** Stops Baritone mining after a server claim denial to prevent repeated attempts at protected blocks. */
+    private static void stopAfterClaimDenial(Minecraft minecraft) {
+        int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
+        int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
+        releaseBaritoneInputs();
+        running = false;
+        activeProcess = ActiveProcess.NONE;
+        activeTarget = "";
+        activeMiningLookup = null;
+        activeStartingCount = 0;
+        activeQuantity = 0;
+        activeTaskName = "";
+        restoreFarmSettings();
+        BaritoneSettingsGuard.restore();
+        status = "Mining stopped by claim protection after collecting " + gatheredItems
+            + " additional drops. Baritone's current mine process cannot safely blacklist one protected position.";
     }
 
     public static void stop() {

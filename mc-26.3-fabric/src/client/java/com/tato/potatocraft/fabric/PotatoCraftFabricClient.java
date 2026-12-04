@@ -4,10 +4,12 @@ import com.tato.potatocraft.fabric.client.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ClientKeyMappings;
 import com.tato.potatocraft.fabric.client.ClientRuntime;
+import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.StatusHud;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -27,6 +29,7 @@ public final class PotatoCraftFabricClient implements ClientModInitializer {
         ClientKeyMappings.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientRuntime::onClientTick);
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> ClaimProtectionTracker.record(message));
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof OptionsScreen) {
                 Button settingsButton = Button.builder(

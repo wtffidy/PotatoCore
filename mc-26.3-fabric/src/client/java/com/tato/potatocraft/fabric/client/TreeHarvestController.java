@@ -58,6 +58,7 @@ public final class TreeHarvestController {
     private static int replantWaitTicks;
     private static boolean replantAttempted;
     private static int rescanTicks;
+    private static long lastClaimDenialCount;
     private static final Set<BlockPos> completedBases = new HashSet<>();
 
     private TreeHarvestController() {
@@ -85,6 +86,7 @@ public final class TreeHarvestController {
             BaritoneSettingsGuard.applyForestryProfile(!ClientConfig.miningPrecisionMode);
             PROCESS.activate();
             startingDropCount = countAllowedLogs(minecraft, allowedLogs);
+            lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
             requestedDrops = Math.max(0, quantity);
             allowedLogTypes = List.copyOf(allowedLogs);
             completedBases.clear();
@@ -141,6 +143,24 @@ public final class TreeHarvestController {
             stopInternal(true);
             status = "Forestry stopped: inventory full.";
             return;
+        }
+
+        if (ClaimProtectionTracker.getDenialCount() > lastClaimDenialCount) {
+            lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
+            String denial = ClaimProtectionTracker.getLastMessage();
+            if (currentTarget != null) {
+                status = "Claim protection blocked log at " + format(currentTarget) + ". Skipping it.";
+                advanceTarget(minecraft);
+                return;
+            }
+            if (currentBase != null && currentSapling != null) {
+                replantAttempted = true;
+                replantWaitTicks = 40;
+                status = "Claim protection blocked replanting. Skipping this sapling.";
+                finishCurrentTree(minecraft);
+                return;
+            }
+            status = "Claim protection denied an action: " + denial;
         }
 
         if (currentTarget != null) {
@@ -483,6 +503,7 @@ public final class TreeHarvestController {
         currentTarget = null;
         activeTarget = "";
         startingDropCount = 0;
+        lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
         requestedDrops = 0;
         noPathTicks = 0;
         replantWaitTicks = 0;
