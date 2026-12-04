@@ -534,6 +534,9 @@ public final class BaritoneFeatureController {
             resumeMaterialGatherAfterDump(minecraft);
             return;
         }
+        if (activeFeature.equals("Material gathering") && minecraft.gui.screen() != null) {
+            return;
+        }
         if (activeFeature.isBlank()) {
             if (!autoEatPauseRequested && (minecraft.player == null || !minecraft.player.isUsingItem())) {
                 restoreEatingSelection(minecraft);
