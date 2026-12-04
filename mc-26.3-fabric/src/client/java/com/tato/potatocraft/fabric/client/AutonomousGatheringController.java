@@ -32,7 +32,7 @@ public final class AutonomousGatheringController {
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
     private static boolean lastTaskWasTree;
-    private static final int FARM_RETRY_DELAY_TICKS = 200;
+    private static final int FARM_RETRY_DELAY_TICKS = 600;
     private static int farmRetryTicks;
     private static int activeGatheredBeforeDump;
     private static boolean inventoryDumpResumePending;
@@ -219,18 +219,21 @@ public final class AutonomousGatheringController {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (activeProcess == ActiveProcess.FARM && !baritone.getFarmProcess().isActive()
                 && ClientConfig.farmWaitForGrowthEnabled) {
+                if (Minecraft.getInstance().gui.screen() != null) {
+                    farmRetryTicks = 1;
+                    status = "Crop farming paused while a screen is open.";
+                    return;
+                }
                 if (farmRetryTicks <= 0) {
                     farmRetryTicks = FARM_RETRY_DELAY_TICKS;
                 }
-                if (Minecraft.getInstance().gui.screen() == null && --farmRetryTicks <= 0) {
+                if (--farmRetryTicks <= 0) {
                     baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
                     farmRetryTicks = 0;
                     status = "Crop farming rescanning for mature crops and planting work.";
                 } else {
-                    status = Minecraft.getInstance().gui.screen() == null
-                        ? "Crop farming waiting for crops or reachable work. Rescan in "
-                            + ((farmRetryTicks + 19) / 20) + "s."
-                        : "Crop farming paused while a screen is open.";
+                    status = "Crop farming waiting for crops or reachable work. Rescan in "
+                        + ((farmRetryTicks + 19) / 20) + "s.";
                 }
                 return;
             }
