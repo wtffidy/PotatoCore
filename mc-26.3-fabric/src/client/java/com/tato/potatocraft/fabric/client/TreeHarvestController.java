@@ -49,6 +49,7 @@ public final class TreeHarvestController {
     private static int currentIndex;
     private static BlockPos currentBase;
     private static Block currentLogType;
+    private static List<Block> allowedLogTypes = List.of();
     private static Block currentSapling;
     private static BlockPos currentTarget;
     private static int startingDropCount;
@@ -84,6 +85,7 @@ public final class TreeHarvestController {
             PROCESS.activate();
             startingDropCount = countAllowedLogs(minecraft, allowedLogs);
             requestedDrops = Math.max(0, quantity);
+            allowedLogTypes = List.copyOf(allowedLogs);
             completedBases.clear();
             noPathTicks = 0;
             replantWaitTicks = 0;
@@ -91,7 +93,7 @@ public final class TreeHarvestController {
             running = true;
 
             if (!selectNextTree(minecraft, allowedLogs)) {
-                stopInternal(false);
+                stopInternal(true);
                 status = "No nearby natural tree found within " + SEARCH_HORIZONTAL_RADIUS + " blocks.";
                 return false;
             }
@@ -128,7 +130,7 @@ public final class TreeHarvestController {
             return;
         }
 
-        if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogBlocks()) - startingDropCount >= requestedDrops) {
+        if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogTypes) - startingDropCount >= requestedDrops) {
             stopInternal(true);
             status = "Forestry finished: collected the requested additional log drops.";
             return;
@@ -350,7 +352,7 @@ public final class TreeHarvestController {
         }
 
         if (minecraft.player.distanceToSqr(Vec3.atCenterOf(soilPosition)) > 25.0D) {
-            PROCESS.setTarget(soilPosition);
+            PROCESS.setTarget(saplingPosition);
             return false;
         }
 
@@ -376,6 +378,7 @@ public final class TreeHarvestController {
         currentIndex = 0;
         currentBase = null;
         currentLogType = null;
+        allowedLogTypes = List.of();
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
@@ -434,8 +437,7 @@ public final class TreeHarvestController {
 
     private static boolean hasInventorySpace(Minecraft minecraft) {
         for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
-            if (stack.isEmpty() || (currentTree.stream().anyMatch(position ->
-                minecraft.level.getBlockState(position).getBlock().asItem() == stack.getItem())
+            if (stack.isEmpty() || (allowedLogTypes.stream().anyMatch(block -> block.asItem() == stack.getItem())
                 && stack.getCount() < stack.getMaxStackSize())) {
                 return true;
             }
@@ -445,14 +447,11 @@ public final class TreeHarvestController {
 
     private static boolean isTargetLog(Minecraft minecraft, BlockPos position) {
         return minecraft.level.hasChunkAt(position)
-            && minecraft.level.getBlockState(position).is(BlockTags.LOGS);
+            && minecraft.level.getBlockState(position).is(BlockTags.LOGS)
+            && allowedLogTypes.contains(minecraft.level.getBlockState(position).getBlock());
     }
 
-    private static List<Block> allowedLogBlocks() {
-        return currentLogType == null ? List.of() : List.of(currentLogType);
-    }
-
-    private static void stopInternal(boolean cancelPathing) {
+        private static void stopInternal(boolean cancelPathing) {
         running = false;
         PROCESS.deactivate();
         if (cancelPathing) {
