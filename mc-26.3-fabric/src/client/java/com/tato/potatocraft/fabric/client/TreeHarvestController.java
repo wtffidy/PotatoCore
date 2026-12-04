@@ -137,7 +137,7 @@ public final class TreeHarvestController {
             return;
         }
 
-        if (!hasInventorySpace(minecraft)) {
+        if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft)) {
             stopInternal(true);
             status = "Forestry stopped: inventory full.";
             return;
