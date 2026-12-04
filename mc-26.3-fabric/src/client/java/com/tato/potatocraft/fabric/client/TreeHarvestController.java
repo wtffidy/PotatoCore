@@ -123,6 +123,11 @@ public final class TreeHarvestController {
             return;
         }
 
+        // Baritone requires a process to deactivate itself when it loses control.
+        // Re-arm the retained target on the next client tick so higher-priority
+        // safety processes can take over without leaving this process half-active.
+        PROCESS.activate();
+
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || !minecraft.player.isAlive()) {
             stopInternal(true);
@@ -643,7 +648,9 @@ public final class TreeHarvestController {
 
         @Override
         public void onLostControl() {
-            // Keep the target so the process can regain control after a higher-priority safety process.
+            // Baritone asserts that a process is inactive after losing control.
+            // Keep the target, but let the controller re-arm it on its next tick.
+            active = false;
         }
 
         @Override
