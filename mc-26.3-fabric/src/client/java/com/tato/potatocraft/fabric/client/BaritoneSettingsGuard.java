@@ -86,6 +86,16 @@ public final class BaritoneSettingsGuard {
         settings.blocksToDisallowBreaking.value = unbreakableTargets;
     }
 
+    /**
+     * Applies a local-only forestry profile.
+     * Unlike ore mining, tree harvesting should not run away from the starting area when no logs are found.
+     */
+    public static void applyForestryProfile(boolean allowSprint) {
+        Settings settings = capture();
+        applyMiningProfile(allowSprint);
+        settings.exploreForBlocks.value = false;
+    }
+
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
     public static void applyFarmProfile(boolean allowSprint, boolean allowInventory) {
         Settings settings = capture();
