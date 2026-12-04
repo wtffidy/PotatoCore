@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
 import java.util.Set;
@@ -11,8 +12,7 @@ import java.util.Set;
 public final class BaritoneCommandController {
     private static final int MAX_COMMAND_LENGTH = 256;
     private static final Set<String> SAFE_COMMANDS = Set.of(
-        "help", "eta", "version", "modified", "waypoints", "wp", "list", "sel", "this",
-        "proc", "blacklist", "cancel", "pause", "resume"
+        "help", "eta", "version", "modified", "proc", "pause", "resume", "cancel"
     );
     private static final Set<String> PROTECTED_SETTINGS = Set.of(
         "allowbreak", "allowbreakanyway", "allowplace", "allowdownward", "allowwaterbucketfall",
@@ -23,6 +23,8 @@ public final class BaritoneCommandController {
 
     private static String status = "Ready";
     private static String pendingCommand = "";
+    private static String activeCommand = "";
+    private static boolean commandGuardActive;
 
     private BaritoneCommandController() {
     }
@@ -55,11 +57,13 @@ public final class BaritoneCommandController {
             pendingCommand = "";
             return false;
         }
-        if (name.equals("set") && parts.length > 1
-            && PROTECTED_SETTINGS.contains(parts[1].toLowerCase(Locale.ROOT))) {
-            status = "Protected safety setting: " + parts[1] + ". Use PotatoCraft's guarded profiles instead.";
-            pendingCommand = "";
-            return false;
+        if (name.equals("set") && parts.length > 1) {
+            String setting = parts[1].split("=", 2)[0].toLowerCase(Locale.ROOT);
+            if (PROTECTED_SETTINGS.contains(setting)) {
+                status = "Protected safety setting: " + setting + ". Use PotatoCraft's guarded profiles instead.";
+                pendingCommand = "";
+                return false;
+            }
         }
 
         if (SAFE_COMMANDS.contains(name)) {
@@ -98,13 +102,72 @@ public final class BaritoneCommandController {
     /** Stops PotatoCraft-managed tasks and cancels Baritone pathing immediately. */
     public static void emergencyStop() {
         pendingCommand = "";
+        commandGuardActive = false;
+        activeCommand = "";
         try {
             AutonomousGatheringController.stop();
             BaritoneFeatureController.stop();
             BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+            BaritoneSettingsGuard.restore();
             status = "Emergency stop sent to Baritone.";
         } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
             status = "Emergency stop: " + message(exception);
+        }
+    }
+
+    /** Applies survival safeguards to commands started from the command deck. */
+    public static void tick(Minecraft minecraft) {
+        if (!commandGuardActive) {
+            return;
+        }
+
+        if (!hasWorld(minecraft) || !minecraft.player.isAlive()) {
+            stopTrackedTask("Baritone task stopped because the player or world is unavailable.");
+            return;
+        }
+
+        if (minecraft.player.isInLava() || minecraft.player.isOnFire()) {
+            stopTrackedTask("Emergency stop: fire or lava detected.");
+            return;
+        }
+
+        if (minecraft.player.isPassenger()) {
+            stopTrackedTask("Baritone task stopped while riding a vehicle. Exit the vehicle before restarting.");
+            return;
+        }
+
+        if (requiresInventorySpace(activeCommand) && !hasEmptyInventorySlot(minecraft)) {
+            stopTrackedTask("Baritone task stopped: inventory is full. Clear a slot before restarting.");
+            return;
+        }
+
+        try {
+            BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (!hasActiveProcess(baritone)) {
+                String finishedCommand = activeCommand;
+                commandGuardActive = false;
+                activeCommand = "";
+                BaritoneFeatureController.stopAutoEating(minecraft);
+                BaritoneSettingsGuard.restore();
+                status = "Baritone task finished: " + finishedCommand;
+            }
+        } catch (RuntimeException exception) {
+            stopTrackedTask("Baritone task stopped after an error: " + message(exception));
+        }
+    }
+
+    /** Returns whether a command-owned Baritone process is active, including paused paths. */
+    public static boolean isRunning() {
+        if (!commandGuardActive) {
+            return false;
+        }
+
+        try {
+            return hasActiveProcess(BaritoneAPI.getProvider().getPrimaryBaritone());
+        } catch (RuntimeException ignored) {
+            return false;
         }
     }
 
@@ -127,30 +190,100 @@ public final class BaritoneCommandController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (stopOnly) {
+                emergencyStop();
+                return true;
+            }
+
+            String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+            if (!isInformational(name)) {
                 AutonomousGatheringController.stop();
                 BaritoneFeatureController.stop();
-                baritone.getPathingBehavior().cancelEverything();
-            } else if (!isInformational(command)) {
-                // Avoid competing PotatoCraft and raw Baritone processes.
-                AutonomousGatheringController.stop();
-                BaritoneFeatureController.stop();
+                applyCommandSafetyProfile(name);
             }
 
             boolean accepted = baritone.getCommandManager().execute(command);
-            status = accepted ? "Baritone accepted: " + command : "Baritone rejected: " + command;
+            if (accepted && isProcessCommand(name)) {
+                activeCommand = command;
+                commandGuardActive = true;
+                status = "Baritone started: " + command;
+            } else {
+                commandGuardActive = false;
+                activeCommand = "";
+                BaritoneSettingsGuard.restore();
+                status = accepted ? "Baritone accepted: " + command : "Baritone rejected: " + command;
+            }
             return accepted;
         } catch (RuntimeException exception) {
+            commandGuardActive = false;
+            activeCommand = "";
+            BaritoneSettingsGuard.restore();
             status = "Baritone command failed: " + message(exception);
             return false;
         }
     }
 
-    private static boolean isInformational(String command) {
-        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+    private static void applyCommandSafetyProfile(String name) {
+        if (name.equals("mine") || name.equals("tunnel") || name.equals("cleararea")) {
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+        } else if (name.equals("farm")) {
+            BaritoneSettingsGuard.applyFarmProfile(!ClientConfig.miningPrecisionMode, ClientConfig.farmAutoRefillEnabled);
+        } else if (name.equals("build") || name.equals("buildinlayers") || name.equals("schematica") || name.equals("litematica")) {
+            BaritoneSettingsGuard.applyBuilderProfile();
+        } else {
+            BaritoneSettingsGuard.applyNavigationProfile();
+        }
+    }
+
+    private static boolean isInformational(String name) {
         return name.equals("help") || name.equals("eta") || name.equals("version")
-            || name.equals("modified") || name.equals("waypoints") || name.equals("wp")
-            || name.equals("list") || name.equals("sel") || name.equals("this")
-            || name.equals("proc") || name.equals("blacklist");
+            || name.equals("modified") || name.equals("proc") || name.equals("pause")
+            || name.equals("resume") || name.equals("cancel");
+    }
+
+    private static boolean isProcessCommand(String name) {
+        return !isInformational(name) && !name.equals("set");
+    }
+
+    private static boolean requiresInventorySpace(String command) {
+        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        return name.equals("mine") || name.equals("tunnel") || name.equals("cleararea")
+            || name.equals("farm") || name.equals("pickup");
+    }
+
+    private static boolean hasEmptyInventorySlot(Minecraft minecraft) {
+        for (int slot = 0; slot < Math.min(36, minecraft.player.getInventory().getContainerSize()); slot++) {
+            ItemStack stack = minecraft.player.getInventory().getItem(slot);
+            if (stack.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasActiveProcess(IBaritone baritone) {
+        return baritone.getMineProcess().isActive()
+            || baritone.getFarmProcess().isActive()
+            || baritone.getExploreProcess().isActive()
+            || baritone.getFollowProcess().isActive()
+            || baritone.getBuilderProcess().isActive()
+            || baritone.getCustomGoalProcess().isActive()
+            || baritone.getGetToBlockProcess().isActive()
+            || baritone.getElytraProcess().isActive()
+            || baritone.getPathingBehavior().hasPath()
+            || baritone.getPathingBehavior().getInProgress().isPresent();
+    }
+
+    private static void stopTrackedTask(String reason) {
+        commandGuardActive = false;
+        activeCommand = "";
+        try {
+            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+        } catch (RuntimeException ignored) {
+            // Baritone may already be shutting down.
+        }
+        BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
+        BaritoneSettingsGuard.restore();
+        status = reason;
     }
 
     private static String normalize(String input) {

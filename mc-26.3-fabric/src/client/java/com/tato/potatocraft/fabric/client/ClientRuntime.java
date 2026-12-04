@@ -15,7 +15,15 @@ public final class ClientRuntime {
             minecraft.gui.setScreen(new PotatoCraftSettingsScreen(null));
         }
 
+        if (ClientKeyMappings.EMERGENCY_STOP.consumeClick()) {
+            ClickAutomation.stopAll();
+            MacroEngine.stop();
+            MovementController.reset();
+            BaritoneCommandController.emergencyStop();
+        }
+
         DeathRecoveryController.tick(minecraft);
+        BaritoneCommandController.tick(minecraft);
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (!DeathRecoveryController.isWaitingForRespawn()) {
@@ -30,6 +38,7 @@ public final class ClientRuntime {
             MovementController.reset();
             ZoomController.reset();
             AutonomousGatheringController.stop();
+            BaritoneCommandController.discardPending();
             ThreatHandlingController.reset();
             BaritoneFeatureController.stop();
             return;
@@ -49,14 +58,6 @@ public final class ClientRuntime {
             } else {
                 MacroEngine.start();
             }
-        }
-
-        if (ClientKeyMappings.EMERGENCY_STOP.consumeClick()) {
-            ClickAutomation.stopAll();
-            MacroEngine.stop();
-            MovementController.reset();
-            AutonomousGatheringController.stop();
-            BaritoneFeatureController.stop();
         }
 
         if (ClientKeyMappings.START_MINING.consumeClick()) {
