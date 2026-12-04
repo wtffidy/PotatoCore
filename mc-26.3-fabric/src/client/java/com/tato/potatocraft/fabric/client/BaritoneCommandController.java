@@ -18,7 +18,7 @@ public final class BaritoneCommandController {
         "allowbreak", "allowbreakanyway", "allowplace", "allowdownward", "allowwaterbucketfall",
         "allowparkour", "allowparkourascend", "allowparkourplace", "allowdiagonaldescend",
         "allowovershootdiagonaldescend", "assumewalkonlava", "allowplaceinfluidssource",
-        "allowplaceinfluidsflow", "strictliquidcheck", "blocksavoid", "blockstodisallowbreaking"
+        "allowplaceinfluidsflow", "strictliquidcheck", "blockstoavoid", "blockstodisallowbreaking"
     );
 
     private static String status = "Ready";
@@ -157,6 +157,12 @@ public final class BaritoneCommandController {
         try {
             BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (isMiningCommand(activeCommand)) {
+                int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(baritone);
+                if (minedBlocks >= 0) {
+                    status = activeCommand + ": " + minedBlocks + " blocks mined";
+                }
+            }
             if (!hasActiveProcess(baritone)) {
                 if (startupGraceTicks > 0) {
                     startupGraceTicks--;
@@ -164,12 +170,16 @@ public final class BaritoneCommandController {
                 }
 
                 String finishedCommand = activeCommand;
+                int completedBlocks = isMiningCommand(finishedCommand)
+                    ? BaritoneMiningTelemetry.getLastCompletedMinedBlocks(baritone)
+                    : -1;
                 commandGuardActive = false;
                 startupGraceTicks = 0;
                 activeCommand = "";
                 BaritoneFeatureController.stopAutoEating(minecraft);
                 BaritoneSettingsGuard.restore();
-                status = "Baritone task finished: " + finishedCommand;
+                status = "Baritone task finished: " + finishedCommand
+                    + (completedBlocks >= 0 ? " (" + completedBlocks + " blocks mined)" : "");
             } else {
                 startupGraceTicks = 0;
             }
@@ -207,6 +217,14 @@ public final class BaritoneCommandController {
             }
 
             String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+            if (name.equals("farm") && command.equalsIgnoreCase("farm")) {
+                commandGuardActive = false;
+                startupGraceTicks = 0;
+                activeCommand = "";
+                boolean started = AutonomousGatheringController.startCropFarming(minecraft);
+                status = started ? AutonomousGatheringController.getStatus() : AutonomousGatheringController.getStatus();
+                return started;
+            }
             if (isInformational(name)) {
                 boolean accepted = baritone.getCommandManager().execute(command);
                 status = accepted ? "Baritone accepted: " + command : "Baritone rejected: " + command;
@@ -266,6 +284,11 @@ public final class BaritoneCommandController {
 
     private static boolean isProcessCommand(String name) {
         return !isInformational(name) && !name.equals("set");
+    }
+
+    private static boolean isMiningCommand(String command) {
+        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        return name.equals("mine") || name.equals("tunnel") || name.equals("cleararea");
     }
 
     private static boolean requiresInventorySpace(String command) {
