@@ -448,6 +448,13 @@ public final class BaritoneFeatureController {
             status = "Tunnelling " + height + "x" + width + "x" + depth + " toward " + facing.getName();
             return true;
         } catch (RuntimeException exception) {
+            try {
+                IBaritone baritone = primary();
+                baritone.getBuilderProcess().onLostControl();
+                baritone.getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Keep the original start failure as the reported error.
+            }
             BaritoneSettingsGuard.restore();
             status = "Could not start tunnel: " + message(exception);
             return false;
@@ -547,6 +554,13 @@ public final class BaritoneFeatureController {
             status = "Branch mining segment 1/" + branchMiningRegions.size();
             return true;
         } catch (RuntimeException exception) {
+            try {
+                IBaritone baritone = primary();
+                baritone.getBuilderProcess().onLostControl();
+                baritone.getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Keep the original start failure as the reported error.
+            }
             branchMiningRegions = List.of();
             branchMiningIndex = 0;
             BaritoneSettingsGuard.restore();
