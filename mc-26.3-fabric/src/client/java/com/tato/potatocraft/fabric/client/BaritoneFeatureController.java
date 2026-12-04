@@ -1364,6 +1364,13 @@ public final class BaritoneFeatureController {
         return status;
     }
 
+    /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
+    public static boolean isMiningFeatureActive() {
+        return activeFeature.equals("Tunnel")
+            || activeFeature.equals("Branch mining")
+            || activeFeature.equals("Material gathering");
+    }
+
     public static String getActiveFeature() {
         if (activeFeature.equals("Material gathering")
             && materialGatherIndex >= 0
