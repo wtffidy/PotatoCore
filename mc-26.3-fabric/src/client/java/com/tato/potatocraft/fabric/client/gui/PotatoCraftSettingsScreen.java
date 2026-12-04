@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.DeathRecoveryController;
+import com.tato.potatocraft.fabric.client.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -254,6 +255,30 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 );
                 this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 322, COLOR_MUTED);
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 344, COLOR_TEXT);
+                this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
+                    InventoryDumpController.addLookedAtChest(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 370, 206, 22).build());
+                this.addRenderableWidget(Button.builder(
+                    Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
+                    button -> {
+                        ClientConfig.inventoryAutoDumpEnabled = !ClientConfig.inventoryAutoDumpEnabled;
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left + 214, row + 370, 132, 22).build());
+                this.addAdjuster(
+                    "Keep this many free slots before dumping",
+                    Integer.toString(ClientConfig.inventoryDumpFreeSlots),
+                    () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots - 1, 1, 12),
+                    () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
+                    row + 398
+                );
+                this.addLabel(
+                    "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
+                        + " | " + InventoryDumpController.getStatus(),
+                    left + 4, row + 432, COLOR_MUTED
+                );
             }
             case BUILDER -> {
                 this.addLabel("SCHEMATIC LIBRARY", left + 4, row, COLOR_ACCENT);
