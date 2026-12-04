@@ -94,6 +94,73 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Starts a bounded, straight tunnel in the direction the player is facing. */
+    public static boolean startTunnel(Minecraft minecraft, int height, int width, int depth) {
+        if (!hasWorld(minecraft)) {
+            return false;
+        }
+        if (height < 2 || height > 6 || width < 1 || width > 5 || depth < 1 || depth > 64
+            || (long) height * width * depth > 4096L) {
+            status = "Tunnel dimensions are outside the safe limits (2-6 high, 1-5 wide, 1-64 deep; 4,096 blocks max).";
+            return false;
+        }
+
+        try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            BlockPos origin = minecraft.player.blockPosition();
+            Direction facing = minecraft.player.getDirection();
+            int halfWidth = (width - 1) / 2;
+            int extraWidth = (width - 1) % 2;
+            BlockPos first;
+            BlockPos second;
+            switch (facing) {
+                case EAST -> {
+                    first = new BlockPos(origin.getX(), origin.getY(), origin.getZ() - halfWidth);
+                    second = new BlockPos(origin.getX() + depth, origin.getY() + height - 1, origin.getZ() + halfWidth + extraWidth);
+                }
+                case WEST -> {
+                    first = new BlockPos(origin.getX(), origin.getY(), origin.getZ() + halfWidth + extraWidth);
+                    second = new BlockPos(origin.getX() - depth, origin.getY() + height - 1, origin.getZ() - halfWidth);
+                }
+                case NORTH -> {
+                    first = new BlockPos(origin.getX() - halfWidth, origin.getY(), origin.getZ());
+                    second = new BlockPos(origin.getX() + halfWidth + extraWidth, origin.getY() + height - 1, origin.getZ() - depth);
+                }
+                case SOUTH -> {
+                    first = new BlockPos(origin.getX() + halfWidth + extraWidth, origin.getY(), origin.getZ());
+                    second = new BlockPos(origin.getX() - halfWidth, origin.getY() + height - 1, origin.getZ() + depth);
+                }
+                default -> throw new IllegalStateException("Unsupported facing direction");
+            }
+
+            int minY = Math.min(first.getY(), second.getY());
+            int maxY = Math.max(first.getY(), second.getY());
+            if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) {
+                BaritoneSettingsGuard.restore();
+                status = "Tunnel would cross the world's build-height boundary.";
+                return false;
+            }
+
+            IBaritone baritone = primary();
+            baritone.getBuilderProcess().clearArea(first, second);
+            if (!baritone.getBuilderProcess().isActive()) {
+                baritone.getPathingBehavior().cancelEverything();
+                BaritoneSettingsGuard.restore();
+                status = "Baritone rejected the tunnel. Check block-breaking permissions.";
+                return false;
+            }
+
+            activeFeature = "Tunnel";
+            status = "Tunnelling " + height + "x" + width + "x" + depth + " toward " + facing.getName();
+            return true;
+        } catch (RuntimeException exception) {
+            BaritoneSettingsGuard.restore();
+            status = "Could not start tunnel: " + message(exception);
+            return false;
+        }
+    }
+
     /** Follows other visible players using Baritone's follow process. */
     public static boolean startFollowingPlayers(Minecraft minecraft) {
         if (!hasWorld(minecraft)) {
@@ -656,6 +723,29 @@ public final class BaritoneFeatureController {
 
                 materialGatherIndex++;
                 startNextMaterialGatherTask(minecraft);
+                return;
+            }
+
+            if (activeFeature.equals("Tunnel")) {
+                if (minecraft.player == null || minecraft.player.isInLava()) {
+                    baritone.getBuilderProcess().onLostControl();
+                    baritone.getPathingBehavior().cancelEverything();
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Tunnel stopped for safety: player unavailable or in lava.";
+                    return;
+                }
+                if (baritone.getBuilderProcess().isPaused()) {
+                    status = "Tunnel paused. Check block permissions, inventory, and pathing.";
+                    return;
+                }
+                if (baritone.getBuilderProcess().isActive()) {
+                    status = "Tunnel in progress";
+                    return;
+                }
+                activeFeature = "";
+                BaritoneSettingsGuard.restore();
+                status = "Tunnel finished";
                 return;
             }
 

@@ -225,6 +225,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left, row + 84, 124, 22).build());
 
+                this.addRenderableWidget(Button.builder(Component.literal("Start 2x3x32 tunnel"), button -> {
+                    BaritoneFeatureController.startTunnel(this.minecraft, 2, 3, 32);
+                    this.rebuildWidgets();
+                }).bounds(left + 136, row + 84, 124, 22).build());
+
                 this.addLabel("FORESTRY TARGET", left + 4, row + 124, COLOR_ACCENT);
                 this.forestrySelectorEdit = new EditBox(this.font, left, row + 144, this.panelWidth - 176, 22, Component.literal("Forestry selector"));
                 this.forestrySelectorEdit.setMaxLength(128);
