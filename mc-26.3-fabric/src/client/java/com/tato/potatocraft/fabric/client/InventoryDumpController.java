@@ -53,6 +53,7 @@ public final class InventoryDumpController {
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
     private static int restockWaitTicks;
+    private static int restockScanCooldownTicks;
     private static int restockPendingSlot = -1;
     private static int restockPendingCount;
     private static int restockMenuId = -1;
@@ -457,6 +458,7 @@ public final class InventoryDumpController {
             || !(minecraft.player.containerMenu instanceof ChestMenu menu)) {
             restockMenuId = -1;
             restockWaitTicks = 0;
+            restockScanCooldownTicks = 0;
             restockPendingSlot = -1;
             RESTOCK_SKIPPED_SLOTS.clear();
             return;
@@ -464,6 +466,7 @@ public final class InventoryDumpController {
         if (restockMenuId != menu.containerId) {
             restockMenuId = menu.containerId;
             restockWaitTicks = 0;
+            restockScanCooldownTicks = 0;
             restockPendingSlot = -1;
             RESTOCK_SKIPPED_SLOTS.clear();
         }
@@ -472,6 +475,10 @@ public final class InventoryDumpController {
             ItemStack pending = menu.getSlot(restockPendingSlot).getItem();
             if (pending.getCount() >= restockPendingCount) RESTOCK_SKIPPED_SLOTS.add(restockPendingSlot);
             restockPendingSlot = -1;
+            return;
+        }
+        if (restockScanCooldownTicks > 0) {
+            restockScanCooldownTicks--;
             return;
         }
         for (int slot = 0; slot < menu.getContainer().getContainerSize(); slot++) {
@@ -487,6 +494,7 @@ public final class InventoryDumpController {
             status = "Restocking " + stack.getHoverName().getString() + " from the open chest.";
             return;
         }
+        restockScanCooldownTicks = 10;
     }
 
     private static int getRestockTargetCount(ItemStack stack) {
