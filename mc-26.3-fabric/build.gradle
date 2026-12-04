@@ -26,7 +26,7 @@ repositories {
     mavenCentral()
 }
 
-def baritoneJar = layout.projectDirectory.file("libs/baritone-api-fabric-1.20.0.jar")
+def baritoneJar = layout.projectDirectory.file("libs/baritone-unoptimized-fabric-1.20.0.jar")
 
 tasks.register("downloadBaritone") {
     outputs.file(baritoneJar)
@@ -34,7 +34,7 @@ tasks.register("downloadBaritone") {
         File target = baritoneJar.asFile
         if (!target.exists()) {
             target.parentFile.mkdirs()
-            URI.create("https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-api-fabric-1.20.0.jar")
+            URI.create("https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar")
                 .toURL()
                 .withInputStream { input -> target.withOutputStream { output -> output << input } }
         }
@@ -43,7 +43,7 @@ tasks.register("downloadBaritone") {
             .digest(target.bytes)
             .encodeHex()
             .toString()
-        if (checksum != "49adfc063cfbfd0b6f08e9d814359807baa2d1768c0d39d6c5968268547cbca6") {
+        if (checksum != "7836a235f37339897425ec303b5c0d7f3cf9d99dbdaa1952240b5099aafd8776") {
             target.delete()
             throw new GradleException("Baritone dependency checksum mismatch.")
         }
