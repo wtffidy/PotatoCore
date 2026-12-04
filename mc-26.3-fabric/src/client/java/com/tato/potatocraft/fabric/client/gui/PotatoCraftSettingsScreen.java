@@ -214,7 +214,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.miningSelectorEdit.setValue(ClientConfig.miningSelector);
                 this.miningSelectorEdit.setResponder(value -> ClientConfig.miningSelector = value);
                 this.addRenderableWidget(this.miningSelectorEdit);
-                this.addAdjuster("Matching drops target (0 = unlimited)", Integer.toString(ClientConfig.miningQuantity),
+                this.addAdjuster("Additional matching drops (0 = unlimited)", Integer.toString(ClientConfig.miningQuantity),
                     () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity - 16, 0, 100000),
                     () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity + 16, 0, 100000), row + 54);
                 this.addRenderableWidget(Button.builder(Component.literal("Start mining"), button -> {
@@ -230,7 +230,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
                 this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
                 this.addRenderableWidget(this.forestrySelectorEdit);
-                this.addAdjuster("Log quantity (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
+                this.addAdjuster("Additional log drops (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
                     () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity - 16, 0, 100000),
                     () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 178);
                 this.addRenderableWidget(Button.builder(Component.literal("Start forestry"), button -> {
@@ -243,8 +243,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 208, 124, 22).build());
-                this.addLabel("Quota counts matching drops in inventory, not blocks broken.", left + 4, row + 244, COLOR_MUTED);
-                this.addLabel("Tags: c:ores | IDs: minecraft:diamond_ore | Names: Diamond Ore", left + 4, row + 262, COLOR_MUTED);
+                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 244, COLOR_MUTED);
+                this.addLabel("Forestry chops matching logs nearby; it does not roam to find new forests.", left + 4, row + 262, COLOR_MUTED);
+                this.addLabel("Tags: c:ores | IDs: minecraft:diamond_ore | Names: Diamond Ore", left + 4, row + 280, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
