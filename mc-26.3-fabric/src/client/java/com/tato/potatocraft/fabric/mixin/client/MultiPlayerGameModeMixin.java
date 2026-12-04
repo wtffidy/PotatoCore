@@ -19,7 +19,7 @@ public abstract class MultiPlayerGameModeMixin {
     @Inject(method = "destroyBlock", at = @At("HEAD"))
     private void potatoCraft$captureBreak(BlockPos position, CallbackInfoReturnable<Boolean> callback) {
         // The world state is captured before vanilla sends the destroy action.
-        Player player = net.minecraft.client.Minecraft.getInstance().player;
+        LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
         BlockState state = player.level().getBlockState(position);
         AutomationBlockTracker.beforeBreak(position, state);
