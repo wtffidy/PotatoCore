@@ -155,7 +155,7 @@ public final class AutomationBlockTracker {
             ItemStack stack = inventory.getItem(slot);
             if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
             BlockState cover = blockItem.getBlock().defaultBlockState();
-            if (!cover.isSolidRender(minecraft.level, hole) || !cover.getFluidState().isEmpty()) continue;
+            if (!cover.isSolidRender() || !cover.getFluidState().isEmpty()) continue;
 
             BlockPos support = null;
             Direction face = null;
