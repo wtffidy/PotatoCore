@@ -58,23 +58,19 @@ public final class ClientRuntime {
             BaritoneFeatureController.stop();
         }
 
-        if (ClientKeyMappings.isBound(ClientKeyMappings.START_MINING)
-            && ClientKeyMappings.START_MINING.consumeClick()) {
+        if (ClientKeyMappings.START_MINING.consumeClick()) {
             AutonomousGatheringController.startMining(minecraft);
         }
 
-        if (ClientKeyMappings.isBound(ClientKeyMappings.START_FORESTRY)
-            && ClientKeyMappings.START_FORESTRY.consumeClick()) {
+        if (ClientKeyMappings.START_FORESTRY.consumeClick()) {
             AutonomousGatheringController.startForestry(minecraft);
         }
 
-        if (ClientKeyMappings.isBound(ClientKeyMappings.START_CROP_FARMING)
-            && ClientKeyMappings.START_CROP_FARMING.consumeClick()) {
+        if (ClientKeyMappings.START_CROP_FARMING.consumeClick()) {
             AutonomousGatheringController.startCropFarming(minecraft);
         }
 
-        if (ClientKeyMappings.isBound(ClientKeyMappings.STOP_GATHERING)
-            && ClientKeyMappings.STOP_GATHERING.consumeClick()) {
+        if (ClientKeyMappings.STOP_GATHERING.consumeClick()) {
             AutonomousGatheringController.stop();
         }
 
