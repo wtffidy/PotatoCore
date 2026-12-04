@@ -214,7 +214,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.miningSelectorEdit.setValue(ClientConfig.miningSelector);
                 this.miningSelectorEdit.setResponder(value -> ClientConfig.miningSelector = value);
                 this.addRenderableWidget(this.miningSelectorEdit);
-                this.addAdjuster("Mining quantity (0 = unlimited)", Integer.toString(ClientConfig.miningQuantity),
+                this.addAdjuster("Matching drops target (0 = unlimited)", Integer.toString(ClientConfig.miningQuantity),
                     () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity - 16, 0, 100000),
                     () -> ClientConfig.miningQuantity = clamp(ClientConfig.miningQuantity + 16, 0, 100000), row + 54);
                 this.addRenderableWidget(Button.builder(Component.literal("Start mining"), button -> {
@@ -243,8 +243,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 208, 124, 22).build());
-                this.addLabel("Tags: c:ores or minecraft:logs | IDs: minecraft:diamond_ore", left + 4, row + 244, COLOR_MUTED);
-                this.addLabel("Names: Diamond Ore, Oak Log | * means any supported log", left + 4, row + 262, COLOR_MUTED);
+                this.addLabel("Quota counts matching drops in inventory, not blocks broken.", left + 4, row + 244, COLOR_MUTED);
+                this.addLabel("Tags: c:ores | IDs: minecraft:diamond_ore | Names: Diamond Ore", left + 4, row + 262, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
