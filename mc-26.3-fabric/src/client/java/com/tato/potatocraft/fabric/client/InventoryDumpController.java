@@ -91,6 +91,26 @@ public final class InventoryDumpController {
         return true;
     }
 
+    /** Removes the chest currently under the crosshair from the saved dump points. */
+    public static boolean removeLookedAtChest(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+            status = "Look directly at a registered chest first.";
+            return false;
+        }
+
+        String encoded = encode(hit.getBlockPos());
+        List<String> points = getWorldPoints(minecraft);
+        if (!points.remove(encoded)) {
+            status = "That chest is not a registered dump point.";
+            return false;
+        }
+
+        saveWorldPoints(minecraft, points);
+        status = "Removed dump chest at " + format(hit.getBlockPos()) + ".";
+        return true;
+    }
+
     /** Starts a dump when the player's main inventory is approaching capacity. */
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
