@@ -51,6 +51,10 @@ public final class BaritoneFeatureController {
     private static final long MAX_EXCAVATION_VOLUME = 4096L;
     private static BlockPos excavationCornerA;
     private static BlockPos excavationCornerB;
+    private static BlockPos explorationOrigin;
+    private static List<String> activeWaypointRoute = List.of();
+    private static int activeWaypointRouteIndex;
+    private static IWaypoint activeWaypointRouteTarget;
     private static ExcavationRegion tunnelRegion;
     private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
     private static String status = "Idle";
@@ -276,15 +280,120 @@ public final class BaritoneFeatureController {
             BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
             BlockPos position = minecraft.player.blockPosition();
+            explorationOrigin = position;
             baritone.getExploreProcess().explore(position.getX(), position.getZ());
             activeFeature = "Exploration";
-            status = "Exploring from " + position.getX() + ", " + position.getZ();
+            status = "Exploring within " + ClientConfig.explorationRadius + " blocks of "
+                + position.getX() + ", " + position.getZ();
             return true;
         } catch (RuntimeException exception) {
+            explorationOrigin = null;
             BaritoneSettingsGuard.restore();
             status = "Could not start exploration: " + message(exception);
             return false;
         }
+    }
+
+    /** Adjusts the soft horizontal exploration radius. */
+    public static void adjustExplorationRadius(int amount) {
+        ClientConfig.explorationRadius = Math.max(32, Math.min(2048, ClientConfig.explorationRadius + amount));
+        ClientConfig.save();
+    }
+
+    /** Adds an existing world waypoint to the saved travel route. */
+    public static boolean addWaypointToRoute(String name) {
+        if (name == null || name.isBlank()) {
+            status = "Enter a waypoint name before adding it to the route.";
+            return false;
+        }
+        IWaypoint waypoint = getWaypoints().stream()
+            .filter(value -> value.getName().equalsIgnoreCase(name.trim()))
+            .findFirst()
+            .orElse(null);
+        if (waypoint == null) {
+            status = "Waypoint not found: " + name;
+            return false;
+        }
+        List<String> route = getSavedWaypointRoute();
+        if (route.stream().anyMatch(value -> value.equalsIgnoreCase(waypoint.getName()))) {
+            status = waypoint.getName() + " is already in the route.";
+            return false;
+        }
+        route = new ArrayList<>(route);
+        route.add(waypoint.getName());
+        ClientConfig.waypointRoute = String.join("\u001F", route);
+        ClientConfig.save();
+        status = "Added " + waypoint.getName() + " to the route.";
+        return true;
+    }
+
+    /** Returns the persisted waypoint route as readable names. */
+    public static List<String> getSavedWaypointRoute() {
+        if (ClientConfig.waypointRoute == null || ClientConfig.waypointRoute.isBlank()) return List.of();
+        return java.util.Arrays.stream(ClientConfig.waypointRoute.split("\\u001F"))
+            .map(String::trim)
+            .filter(value -> !value.isEmpty())
+            .distinct()
+            .toList();
+    }
+
+    public static String getWaypointRouteLabel() {
+        List<String> route = getSavedWaypointRoute();
+        return route.isEmpty() ? "No route saved" : String.join(" -> ", route);
+    }
+
+    public static void clearWaypointRoute() {
+        ClientConfig.waypointRoute = "";
+        activeWaypointRoute = List.of();
+        activeWaypointRouteIndex = 0;
+        activeWaypointRouteTarget = null;
+        if (activeFeature.equals("Waypoint route")) stop();
+        ClientConfig.save();
+        status = "Waypoint route cleared.";
+    }
+
+    /** Starts travelling through each saved waypoint in order. */
+    public static boolean startWaypointRoute() {
+        List<String> route = getSavedWaypointRoute();
+        if (route.isEmpty()) {
+            status = "Add at least one waypoint to the route first.";
+            return false;
+        }
+        try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyNavigationProfile();
+            activeWaypointRoute = route;
+            activeWaypointRouteIndex = 0;
+            if (!startNextWaypointInRoute()) {
+                activeWaypointRoute = List.of();
+                BaritoneSettingsGuard.restore();
+                return false;
+            }
+            return true;
+        } catch (RuntimeException exception) {
+            activeWaypointRoute = List.of();
+            BaritoneSettingsGuard.restore();
+            status = "Could not start waypoint route: " + message(exception);
+            return false;
+        }
+    }
+
+    private static boolean startNextWaypointInRoute() {
+        if (activeWaypointRouteIndex < 0 || activeWaypointRouteIndex >= activeWaypointRoute.size()) return false;
+        String name = activeWaypointRoute.get(activeWaypointRouteIndex);
+        activeWaypointRouteTarget = getWaypoints().stream()
+            .filter(value -> value.getName().equalsIgnoreCase(name))
+            .max(Comparator.comparingLong(IWaypoint::getCreationTimestamp))
+            .orElse(null);
+        if (activeWaypointRouteTarget == null) {
+            status = "Route stopped: waypoint no longer exists: " + name;
+            return false;
+        }
+        primary().getCustomGoalProcess().setGoalAndPath(new GoalBlock(activeWaypointRouteTarget.getLocation()));
+        activeFeature = "Waypoint route";
+        status = "Route waypoint " + (activeWaypointRouteIndex + 1) + "/" + activeWaypointRoute.size()
+            + ": " + activeWaypointRouteTarget.getName();
+        return true;
     }
 
     /** Starts a bounded, straight tunnel in the direction the player is facing. */
@@ -1025,6 +1134,69 @@ public final class BaritoneFeatureController {
         try {
             IBaritone baritone = primary();
             updateAutoEating(minecraft, baritone);
+            if (activeFeature.equals("Exploration")) {
+                if (minecraft.player == null || explorationOrigin == null) {
+                    baritone.getExploreProcess().onLostControl();
+                    baritone.getPathingBehavior().cancelEverything();
+                    explorationOrigin = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Exploration stopped: player or origin unavailable.";
+                    return;
+                }
+                double radius = ClientConfig.explorationRadius;
+                if (minecraft.player.blockPosition().distToCenterSqr(explorationOrigin.getX() + 0.5, minecraft.player.getY(),
+                    explorationOrigin.getZ() + 0.5) >= radius * radius) {
+                    baritone.getExploreProcess().onLostControl();
+                    baritone.getPathingBehavior().cancelEverything();
+                    explorationOrigin = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Exploration radius reached (" + ClientConfig.explorationRadius + " blocks).";
+                    return;
+                }
+            }
+            if (activeFeature.equals("Waypoint route")) {
+                if (minecraft.player == null || activeWaypointRouteTarget == null) {
+                    baritone.getPathingBehavior().cancelEverything();
+                    activeWaypointRoute = List.of();
+                    activeWaypointRouteTarget = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Waypoint route stopped: player or target unavailable.";
+                    return;
+                }
+                if (baritone.getCustomGoalProcess().isActive()) return;
+                double distance = minecraft.player.blockPosition().distToCenterSqr(
+                    activeWaypointRouteTarget.getLocation().getX() + 0.5,
+                    activeWaypointRouteTarget.getLocation().getY() + 0.5,
+                    activeWaypointRouteTarget.getLocation().getZ() + 0.5
+                );
+                if (distance > 9.0) {
+                    activeWaypointRoute = List.of();
+                    activeWaypointRouteTarget = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Route stopped before reaching " + activeWaypointRoute.get(activeWaypointRouteIndex) + ".";
+                    return;
+                }
+                activeWaypointRouteIndex++;
+                if (activeWaypointRouteIndex >= activeWaypointRoute.size()) {
+                    activeWaypointRoute = List.of();
+                    activeWaypointRouteTarget = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                    status = "Waypoint route completed.";
+                    return;
+                }
+                if (!startNextWaypointInRoute()) {
+                    activeWaypointRoute = List.of();
+                    activeWaypointRouteTarget = null;
+                    activeFeature = "";
+                    BaritoneSettingsGuard.restore();
+                }
+                return;
+            }
             if (activeFeature.equals("Auto crafting")) {
                 AutoCraftController.tick(minecraft);
                 if (!AutoCraftController.isRunning()) {
@@ -1337,6 +1509,10 @@ public final class BaritoneFeatureController {
         branchMiningRegions = List.of();
         branchMiningIndex = 0;
         tunnelRegion = null;
+        explorationOrigin = null;
+        activeWaypointRoute = List.of();
+        activeWaypointRouteIndex = 0;
+        activeWaypointRouteTarget = null;
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
         materialGatherTargetCount = 0;
