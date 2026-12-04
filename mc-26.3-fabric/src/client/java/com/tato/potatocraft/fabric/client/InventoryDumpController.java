@@ -118,8 +118,9 @@ public final class InventoryDumpController {
             ensureProcess(baritone);
             PROCESS.activate();
             running = true;
+            dumpTargets = List.copyOf(points);
             targetIndex = 0;
-            target = points.get(0);
+            target = dumpTargets.get(0);
             waitTicks = 0;
             movedStacks = 0;
             state = DumpState.PATHING;
