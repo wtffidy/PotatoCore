@@ -700,6 +700,9 @@ public final class BaritoneFeatureController {
             materialGatherStartingCount = currentCount;
             materialGatherTargetCount = currentCount + remaining;
             primary().getMineProcess().mine(materialGatherTargetCount, materialGatherLookup);
+            if (!primary().getMineProcess().isActive()) {
+                throw new IllegalStateException("Baritone rejected the resumed material mining task.");
+            }
             materialGatherDumpResumePending = false;
             status = "Resumed gathering " + task.name() + " (" + materialGatheredBeforeDump + "/"
                 + task.quantity() + " items collected).";
@@ -711,6 +714,7 @@ public final class BaritoneFeatureController {
     }
 
     public static void stop() {
+        InventoryDumpController.stop();
         try {
             IBaritone baritone = primary();
             baritone.getMineProcess().cancel();
