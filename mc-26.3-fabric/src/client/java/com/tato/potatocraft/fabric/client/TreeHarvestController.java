@@ -190,9 +190,9 @@ public final class TreeHarvestController {
             }
 
             Vec3 currentPosition = minecraft.player.position();
-            double targetDistanceSquared = currentPosition.distanceToSqr(Vec3.atCenterOf(currentTarget));
+            double targetDistanceSquared = horizontalDistanceSquared(currentPosition, Vec3.atCenterOf(currentTarget));
             boolean madeProgress = lastProgressPosition == null
-                || currentPosition.distanceToSqr(lastProgressPosition) >= 0.04D
+                || horizontalDistanceSquared(currentPosition, lastProgressPosition) >= 0.04D
                 || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
             if (madeProgress) {
                 lastProgressPosition = currentPosition;
@@ -467,6 +467,12 @@ public final class TreeHarvestController {
         } catch (RuntimeException ignored) {
             return false;
         }
+    }
+
+    private static double horizontalDistanceSquared(Vec3 first, Vec3 second) {
+        double deltaX = first.x - second.x;
+        double deltaZ = first.z - second.z;
+        return deltaX * deltaX + deltaZ * deltaZ;
     }
 
     private static void resetPathProgress() {
