@@ -69,6 +69,19 @@ public abstract class FarmProcessMixin {
         }
     }
 
+    @Inject(
+        method = "isCocoa(Lnet/minecraft/world/item/ItemStack;)Z",
+        at = @At("HEAD"),
+        cancellable = true,
+        remap = false
+    )
+    private void potatoCraft$respectCocoaPlantingSetting(ItemStack stack,
+        org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> callback) {
+        if (!ClientConfig.farmUseCocoaBeansEnabled) {
+            callback.setReturnValue(false);
+        }
+    }
+
     @Unique
     private boolean potatoCraft$hasImmatureCrop() {
         Minecraft minecraft = Minecraft.getInstance();
