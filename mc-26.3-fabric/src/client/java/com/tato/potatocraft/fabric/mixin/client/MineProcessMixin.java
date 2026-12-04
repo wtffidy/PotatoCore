@@ -19,9 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ForkJoinPool;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reduces repeated client-thread pruning in Baritone's mining process.
@@ -56,8 +54,6 @@ public abstract class MineProcessMixin {
     @Unique
     private volatile long potatoCraft$scanGeneration;
 
-    @Unique
-    private final Set<BlockPos> potatoCraft$failedPathTargets = ConcurrentHashMap.newKeySet();
 
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
@@ -104,25 +100,15 @@ public abstract class MineProcessMixin {
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
-    private void potatoCraft$skipUnreachableTarget(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
-        if (!calcFailed || knownOreLocations == null || knownOreLocations.isEmpty()) {
+    private void potatoCraft$refreshFailedPathGoal(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
+        if (!calcFailed) {
             return;
         }
-        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
-        if (player == null) {
-            return;
-        }
-        BlockPos failedTarget = knownOreLocations.stream()
-            .min(java.util.Comparator.comparingDouble(position -> position.distSqr(player.blockPosition())))
-            .orElse(null);
-        if (failedTarget != null) {
-            potatoCraft$failedPathTargets.add(failedTarget.immutable());
-            knownOreLocations = knownOreLocations.stream()
-                .filter(position -> !potatoCraft$failedPathTargets.contains(position))
-                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-            potatoCraft$cachedGoalCommand = null;
-            potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
-        }
+
+        // Baritone does not expose its exact failed ore target here. Do not guess by removing
+        // the nearest ore, because that can silently blacklist a perfectly reachable block.
+        potatoCraft$cachedGoalCommand = null;
+        potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
     }
 
     @Inject(method = "rescan", at = @At("RETURN"), remap = false)
@@ -137,7 +123,6 @@ public abstract class MineProcessMixin {
         }
 
         List<BlockPos> filtered = knownOreLocations.stream()
-            .filter(position -> !potatoCraft$failedPathTargets.contains(position))
             .filter(position -> !ClaimProtectionTracker.isDeniedTarget(position))
             .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
         if (filtered.size() != knownOreLocations.size()) {
@@ -159,7 +144,6 @@ public abstract class MineProcessMixin {
         potatoCraft$stalledPathTicks = 0;
         potatoCraft$scanGeneration++;
         potatoCraft$initialScanPending = false;
-        potatoCraft$failedPathTargets.clear();
     }
 
     @Redirect(
