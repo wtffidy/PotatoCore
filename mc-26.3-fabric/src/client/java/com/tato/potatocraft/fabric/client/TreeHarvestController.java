@@ -206,10 +206,9 @@ public final class TreeHarvestController {
 
     /** Stops the active tree process and releases Baritone movement control. */
     public static void stop() {
-        if (running || PROCESS.isActive()) {
-            stopInternal(true);
-            status = "Stopped";
-        }
+        // Always clear the custom process, even while it is between targets or waiting to replant.
+        stopInternal(true);
+        status = "Stopped";
     }
 
     /** Returns whether tree-aware forestry currently owns a harvesting task. */

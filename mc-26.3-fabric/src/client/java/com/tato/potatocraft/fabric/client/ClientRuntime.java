@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client;
 
+
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -40,6 +41,8 @@ public final class ClientRuntime {
             BaritoneFeatureController.stop();
             return;
         }
+
+        AutoToolSwitcher.tick(minecraft);
 
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
             ClickAutomation.toggleLeft();

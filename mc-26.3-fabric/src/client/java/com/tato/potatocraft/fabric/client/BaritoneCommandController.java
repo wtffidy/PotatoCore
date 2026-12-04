@@ -147,6 +147,7 @@ public final class BaritoneCommandController {
         safeStop(MacroEngine::stop);
         safeStop(MovementController::reset);
         safeStop(ZoomController::reset);
+        safeStop(TreeHarvestController::stop);
         safeStop(AutonomousGatheringController::stop);
         safeStop(BaritoneFeatureController::stop);
         safeStop(() -> BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything());
