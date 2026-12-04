@@ -379,7 +379,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Three 2x1x32 lanes, spaced four blocks apart. Stops with fewer than two empty slots.", left + 4, row + 136, COLOR_MUTED);
 
                 this.addLabel("FORESTRY TARGET", left + 4, row + 156, COLOR_ACCENT);
-                this.forestrySelectorEdit = new EditBox(this.font, left, row + 176, this.panelWidth - 176, 22, Component.literal("Forestry selector"));
+                this.forestrySelectorEdit = new EditBox(this.font, left, row + 176, this.contentWidth - 156, 22, Component.literal("Forestry selector"));
                 this.forestrySelectorEdit.setMaxLength(128);
                 this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
                 this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
@@ -439,7 +439,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case BUILDER -> {
                 this.addLabel("SCHEMATIC LIBRARY", left + 4, row, COLOR_ACCENT);
-                this.schematicPathEdit = new EditBox(this.font, left, row + 20, this.panelWidth - 40, 22, Component.literal("Schematic path"));
+                this.schematicPathEdit = new EditBox(this.font, left, row + 20, this.contentWidth - 20, 22, Component.literal("Schematic path"));
                 this.schematicPathEdit.setMaxLength(512);
                 this.schematicPathEdit.setValue(ClientConfig.builderSchematicPath);
                 this.schematicPathEdit.setResponder(value -> ClientConfig.builderSchematicPath = value);
@@ -531,7 +531,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.schematicPreview = BaritoneFeatureController.previewSchematic(this.minecraft, fileName);
                         ClientConfig.save();
                         this.rebuildWidgets();
-                    }).bounds(left, row + 340 + (index - firstIndex) * 20, this.panelWidth - 40, 18).build());
+                    }).bounds(left, row + 340 + (index - firstIndex) * 20, this.contentWidth - 20, 18).build());
                 }
                 if (schematics.isEmpty()) {
                     this.addLabel("No supported files found. Drop a schematic into this folder.", left + 4, row + 342, COLOR_MUTED);
@@ -548,7 +548,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addRenderableWidget(Button.builder(Component.literal("Refresh"), button -> {
                     this.schematicPreview = null;
                     this.rebuildWidgets();
-                }).bounds(left + this.panelWidth - 112, row + 422, 92, 18).build());
+                }).bounds(left + this.contentWidth - 112, row + 422, 92, 18).build());
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
@@ -581,7 +581,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.font,
                     left,
                     row + 42,
-                    this.panelWidth - 40,
+                    this.contentWidth - 20,
                     24,
                     Component.literal("Baritone command")
                 );
@@ -635,7 +635,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case WAYPOINTS -> {
                 this.addLabel("SAVE CURRENT LOCATION", left + 4, row, COLOR_ACCENT);
-                this.waypointNameEdit = new EditBox(this.font, left, row + 22, this.panelWidth - 40, 22, Component.literal("Waypoint name"));
+                this.waypointNameEdit = new EditBox(this.font, left, row + 22, this.contentWidth - 20, 22, Component.literal("Waypoint name"));
                 this.waypointNameEdit.setMaxLength(64);
                 this.waypointNameEdit.setValue(ClientConfig.waypointName);
                 this.waypointNameEdit.setResponder(value -> ClientConfig.waypointName = value);
@@ -647,7 +647,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left, row + 52, 132, 22).build());
                 this.addLabel("TRAVEL TO WAYPOINT", left + 4, row + 92, COLOR_ACCENT);
-                this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.panelWidth - 40, 22, Component.literal("Waypoint name"));
+                this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.contentWidth - 20, 22, Component.literal("Waypoint name"));
                 this.waypointTargetEdit.setMaxLength(64);
                 this.waypointTargetEdit.setValue(ClientConfig.waypointTarget);
                 this.waypointTargetEdit.setResponder(value -> ClientConfig.waypointTarget = value);
@@ -981,6 +981,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(this.panelX + 72, PANEL_TOP + 17, this.panelX + 75, PANEL_TOP + 42, COLOR_ACCENT);
 
         graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
+        for (int index = this.contentWidgetStartIndex; index < this.children().size(); index++) {
+            if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
+                && widget.getX() >= this.contentX - 4 && widget.getY() >= contentTop
+                && widget.getY() + widget.getHeight() <= contentBottom) {
+                graphics.fill(widget.getX() - 5, widget.getY() - 4,
+                    widget.getX() + widget.getWidth() + 5, widget.getY() + widget.getHeight() + 4, 0xFF192633);
+                graphics.outline(widget.getX() - 5, widget.getY() - 4,
+                    widget.getWidth() + 10, widget.getHeight() + 8, 0xFF2C4050);
+            }
+        }
         if (this.activeTab == SettingsTab.GENERAL) {
             int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
