@@ -435,10 +435,11 @@ public final class AutonomousGatheringController {
             return -1;
         }
 
-        return minecraft.player.getInventory().getNonEquipmentItems().stream()
-            .filter(lookup::has)
-            .mapToInt(ItemStack::getCount)
-            .sum();
+        int total = 0;
+        for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
+            if (lookup.has(stack)) total += stack.getCount();
+        }
+        return total;
     }
 
     /** Captures quota progress before Baritone's mine/farm process loses control to the dump process. */
