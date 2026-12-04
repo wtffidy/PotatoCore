@@ -44,6 +44,7 @@ public final class InventoryDumpController {
     private static int menuSlot;
     private static int chestSlotCount;
     private static int movedStacks;
+    private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
 
