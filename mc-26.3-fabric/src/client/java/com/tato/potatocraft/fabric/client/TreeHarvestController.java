@@ -38,7 +38,8 @@ public final class TreeHarvestController {
     private static final int MAX_TREE_LOGS = 256;
     private static final int MAX_REPLANT_WAIT_TICKS = 240;
     private static final int RESCAN_DELAY_TICKS = 20;
-    private static final int PATH_STALL_TICKS = 240;
+    private static final int PATH_STALL_TICKS = 100;
+    private static final int MAX_PATH_REPLANS = 2;
 
     private static final TreeProcess PROCESS = new TreeProcess();
     private static IBaritone registeredBaritone;
@@ -54,7 +55,10 @@ public final class TreeHarvestController {
     private static BlockPos currentTarget;
     private static int startingDropCount;
     private static int requestedDrops;
-    private static int noPathTicks;
+    private static int pathStallTicks;
+    private static int pathReplanCount;
+    private static Vec3 lastProgressPosition;
+    private static double lastTargetDistanceSquared = Double.MAX_VALUE;
     private static int replantWaitTicks;
     private static boolean replantAttempted;
     private static int rescanTicks;
@@ -90,7 +94,7 @@ public final class TreeHarvestController {
             requestedDrops = Math.max(0, quantity);
             allowedLogTypes = List.copyOf(allowedLogs);
             completedBases.clear();
-            noPathTicks = 0;
+            resetPathProgress();
             replantWaitTicks = 0;
             rescanTicks = 0;
             running = true;
@@ -165,12 +169,31 @@ public final class TreeHarvestController {
                 return;
             }
 
-            boolean pathExists = BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
-                || BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isPresent();
-            noPathTicks = pathExists ? 0 : noPathTicks + 1;
-            if (noPathTicks > PATH_STALL_TICKS) {
-                status = "Skipping an unreachable log at " + format(currentTarget) + ".";
-                advanceTarget(minecraft);
+            Vec3 currentPosition = minecraft.player.position();
+            double targetDistanceSquared = currentPosition.distanceToSqr(Vec3.atCenterOf(currentTarget));
+            boolean madeProgress = lastProgressPosition == null
+                || currentPosition.distanceToSqr(lastProgressPosition) >= 0.04D
+                || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
+            if (madeProgress) {
+                lastProgressPosition = currentPosition;
+                lastTargetDistanceSquared = targetDistanceSquared;
+                pathStallTicks = 0;
+                pathReplanCount = 0;
+            } else if (++pathStallTicks >= PATH_STALL_TICKS) {
+                IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+                baritone.getPathingBehavior().cancelEverything();
+                if (pathReplanCount >= MAX_PATH_REPLANS) {
+                    status = "Skipping an unreachable log at " + format(currentTarget) + ".";
+                    advanceTarget(minecraft);
+                    return;
+                }
+
+                pathReplanCount++;
+                pathStallTicks = 0;
+                lastProgressPosition = currentPosition;
+                lastTargetDistanceSquared = targetDistanceSquared;
+                PROCESS.setTarget(currentTarget);
+                status = "Forestry path stalled. Replanning log " + format(currentTarget) + ".";
                 return;
             }
 
@@ -273,7 +296,7 @@ public final class TreeHarvestController {
             currentSapling = resolveSapling(logType);
             currentTarget = currentTree.get(0);
             activeTarget = BuiltInRegistries.BLOCK.getKey(logType).toString() + " tree (" + currentTree.size() + " logs)";
-            noPathTicks = 0;
+            resetPathProgress();
             replantWaitTicks = 0;
             PROCESS.setTarget(currentTarget);
             return true;
@@ -331,7 +354,7 @@ public final class TreeHarvestController {
 
     private static void advanceTarget(Minecraft minecraft) {
         currentIndex++;
-        noPathTicks = 0;
+        resetPathProgress();
         if (currentIndex < currentTree.size()) {
             currentTarget = currentTree.get(currentIndex);
             PROCESS.setTarget(currentTarget);
@@ -393,6 +416,13 @@ public final class TreeHarvestController {
         replantWaitTicks = 0;
         PROCESS.setTarget(null);
         return false;
+    }
+
+    private static void resetPathProgress() {
+        pathStallTicks = 0;
+        pathReplanCount = 0;
+        lastProgressPosition = null;
+        lastTargetDistanceSquared = Double.MAX_VALUE;
     }
 
     private static void finishCurrentTree(Minecraft minecraft) {
@@ -500,7 +530,7 @@ public final class TreeHarvestController {
         startingDropCount = 0;
         lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
         requestedDrops = 0;
-        noPathTicks = 0;
+        resetPathProgress();
         replantWaitTicks = 0;
         replantAttempted = false;
         rescanTicks = 0;
