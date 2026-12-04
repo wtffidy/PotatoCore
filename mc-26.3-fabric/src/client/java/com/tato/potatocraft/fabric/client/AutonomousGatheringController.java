@@ -184,7 +184,7 @@ public final class AutonomousGatheringController {
     }
 
     public static void tick() {
-        if (InventoryDumpController.isRunning()) {
+        if (InventoryDumpController.isRunning() || Minecraft.getInstance().gui.screen() != null) {
             return;
         }
         if (inventoryDumpResumePending) {
