@@ -39,6 +39,7 @@ public final class InventoryDumpController {
     private static IBaritone registeredBaritone;
     private static boolean running;
     private static BlockPos target;
+    private static String targetRole = "MIXED";
     private static int targetIndex;
     private static int waitTicks;
     private static int sourceCountBeforeMove;
@@ -93,6 +94,50 @@ public final class InventoryDumpController {
         saveWorldPoints(minecraft, points);
         status = "Added dump chest at " + format(position) + ".";
         return true;
+    }
+
+    /** Cycles the selected chest between mixed and category-specific storage roles. */
+    public static boolean cycleLookedAtChestRole(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+            status = "Look directly at a registered chest first.";
+            return false;
+        }
+        BlockPos position = hit.getBlockPos().immutable();
+        List<String> points = getWorldPoints(minecraft);
+        int index = -1;
+        for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
+            BlockPos saved = decode(points.get(pointIndex));
+            if (saved != null && saved.distManhattan(position) <= 1) {
+                index = pointIndex;
+                break;
+            }
+        }
+        if (index < 0) {
+            status = "Register this chest before assigning a storage category.";
+            return false;
+        }
+        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS"};
+        String current = roleOf(points.get(index));
+        int roleIndex = java.util.Arrays.asList(roles).indexOf(current);
+        String next = roles[(roleIndex + 1) % roles.length];
+        points.set(index, encode(decode(points.get(index))) + "~" + next);
+        saveWorldPoints(minecraft, points);
+        status = "Storage chest category set to " + formatRole(next) + ".";
+        return true;
+    }
+
+    /** Returns the storage category assigned to the chest under the crosshair. */
+    public static String getLookedAtChestRole(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null || !(minecraft.hitResult instanceof BlockHitResult hit)) return "No chest selected";
+        return getWorldPoints(minecraft).stream()
+            .filter(value -> {
+                BlockPos saved = decode(value);
+                return saved != null && saved.distManhattan(hit.getBlockPos()) <= 1;
+            })
+            .findFirst()
+            .map(value -> formatRole(roleOf(value)))
+            .orElse("Unregistered");
     }
 
     /** Removes the chest currently under the crosshair from the saved dump points. */
@@ -151,6 +196,7 @@ public final class InventoryDumpController {
             dumpTargets = List.copyOf(points);
             targetIndex = 0;
             target = dumpTargets.get(0);
+            targetRole = roleForPosition(minecraft, target);
             waitTicks = 0;
             movedStacks = 0;
             pathStallTicks = 0;
@@ -244,7 +290,7 @@ public final class InventoryDumpController {
                     int currentCount = current.getCount();
                     if (currentCount < sourceCountBeforeMove) {
                         movedStacks++;
-                        if (!current.isEmpty() && !isProtected(current)) {
+                        if (!current.isEmpty() && !isProtected(current) && matchesRole(current, targetRole)) {
                             sourceCountBeforeMove = currentCount;
                             issueQuickMove(minecraft, chestMenu);
                             return;
@@ -255,7 +301,7 @@ public final class InventoryDumpController {
 
                 while (menuSlot < chestSlotCount + 27) {
                     ItemStack stack = chestMenu.getSlot(menuSlot).getItem();
-                    if (stack.isEmpty() || isProtected(stack)) {
+                    if (stack.isEmpty() || isProtected(stack) || !matchesRole(stack, targetRole)) {
                         menuSlot++;
                         continue;
                     }
@@ -310,6 +356,7 @@ public final class InventoryDumpController {
         PROCESS.deactivate();
         running = false;
         target = null;
+        targetRole = "MIXED";
         dumpTargets = List.of();
         state = DumpState.IDLE;
         waitTicks = 0;
@@ -357,6 +404,7 @@ public final class InventoryDumpController {
             return false;
         }
         target = dumpTargets.get(targetIndex);
+        targetRole = roleForPosition(Minecraft.getInstance(), target);
         state = DumpState.PATHING;
         waitTicks = 0;
         status = "Trying next dump chest at " + format(target) + ".";
@@ -389,6 +437,60 @@ public final class InventoryDumpController {
             }
         }
         return free;
+    }
+
+    private static boolean matchesRole(ItemStack stack, String role) {
+        if (role == null || role.equals("MIXED")) return true;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
+        return switch (role) {
+            case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
+                "netherrack", "end_stone", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
+            case "ORES" -> containsAny(path, "ore", "raw_", "diamond", "emerald", "lapis", "redstone", "coal", "quartz",
+                "amethyst", "iron_ingot", "gold_ingot", "copper_ingot", "ancient_debris", "netherite");
+            case "FARMING" -> containsAny(path, "wheat", "carrot", "potato", "beetroot", "seed", "sapling", "fungus",
+                "sugar_cane", "bamboo", "melon", "pumpkin", "wart", "cocoa", "hay", "bone_meal", "berry", "mushroom");
+            case "MOB_DROPS" -> containsAny(path, "rotten_flesh", "bone", "string", "gunpowder", "spider_eye", "ender_pearl",
+                "blaze_rod", "ghast_tear", "slime_ball", "magma_cream", "phantom_membrane", "leather", "feather", "arrow",
+                "ink_sac", "prismarine_shard", "prismarine_crystals", "shulker_shell", "nautilus_shell", "turtle_scute");
+            default -> true;
+        };
+    }
+
+    private static boolean containsAny(String value, String... fragments) {
+        for (String fragment : fragments) {
+            if (value.contains(fragment)) return true;
+        }
+        return false;
+    }
+
+    private static String roleForPosition(Minecraft minecraft, BlockPos position) {
+        if (minecraft == null || minecraft.level == null || position == null) return "MIXED";
+        return getWorldPoints(minecraft).stream()
+            .filter(value -> {
+                BlockPos saved = decode(value);
+                return saved != null && saved.equals(position);
+            })
+            .findFirst()
+            .map(InventoryDumpController::roleOf)
+            .orElse("MIXED");
+    }
+
+    private static String roleOf(String encoded) {
+        if (encoded == null) return "MIXED";
+        int separator = encoded.lastIndexOf('~');
+        if (separator < 0 || separator == encoded.length() - 1) return "MIXED";
+        String role = encoded.substring(separator + 1).toUpperCase(Locale.ROOT);
+        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS").contains(role) ? role : "MIXED";
+    }
+
+    private static String formatRole(String role) {
+        return switch (role) {
+            case "BLOCKS" -> "Blocks";
+            case "ORES" -> "Ores and minerals";
+            case "FARMING" -> "Farm goods";
+            case "MOB_DROPS" -> "Mob drops";
+            default -> "Mixed storage";
+        };
     }
 
     private static boolean isProtected(ItemStack stack) {
@@ -456,7 +558,9 @@ public final class InventoryDumpController {
 
     private static BlockPos decode(String value) {
         try {
-            String[] coordinates = value.split(":");
+            int roleSeparator = value.lastIndexOf('~');
+            String coordinateValue = roleSeparator < 0 ? value : value.substring(0, roleSeparator);
+            String[] coordinates = coordinateValue.split(":");
             return coordinates.length == 3
                 ? new BlockPos(Integer.parseInt(coordinates[0]), Integer.parseInt(coordinates[1]), Integer.parseInt(coordinates[2]))
                 : null;
