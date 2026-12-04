@@ -6,6 +6,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 
 /** Temporarily pauses Baritone while another GUI is open, preserving the active task. */
@@ -16,7 +17,7 @@ public final class BaritoneScreenPauseController {
     private BaritoneScreenPauseController() {
     }
 
-    /** Pauses pathing during inventory/container screens and resumes it when they close. */
+    /** Pauses pathing during inventory/container screens, but allows chat to remain open. */
     public static void tick(Minecraft minecraft) {
         if (minecraft.player == null || minecraft.level == null) {
             if (process != null) {
@@ -32,7 +33,9 @@ public final class BaritoneScreenPauseController {
                 && (AutonomousGatheringController.isRunning()
                     || !BaritoneFeatureController.getActiveFeature().isBlank()
                     || BaritoneCommandController.isRunning());
-            boolean screenOpen = minecraft.gui.screen() != null && !potatoCraftTaskStartedFromSettings;
+            boolean screenOpen = minecraft.gui.screen() != null
+                && !(minecraft.gui.screen() instanceof ChatScreen)
+                && !potatoCraftTaskStartedFromSettings;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
             if (process != null) {
