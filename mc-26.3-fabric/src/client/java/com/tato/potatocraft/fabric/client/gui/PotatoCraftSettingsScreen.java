@@ -967,8 +967,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 true
             );
         }
-        graphics.disableScissor();
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        graphics.disableScissor();
     }
 
     @Override
