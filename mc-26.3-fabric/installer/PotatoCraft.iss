@@ -180,7 +180,6 @@ var
   Arguments: string;
   ErrorLog: string;
   ErrorText: string;
-  ErrorLogText: AnsiString;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -201,9 +200,8 @@ begin
     if ResultCode <> 0 then
     begin
       ErrorText := 'PotatoCraft could not finish installing.';
-      if FileExists(ErrorLog) and LoadStringFromFile(ErrorLog, ErrorLogText) then
-        ErrorText := String(ErrorLogText);
       MsgBox(ErrorText + #13#10#13#10 +
+        'Installer details: ' + ErrorLog + #13#10 +
         'No other Minecraft instances were changed. You can rerun this installer after correcting the problem.',
         mbError, MB_OK);
       RaiseException('PotatoCraft installation failed.');
