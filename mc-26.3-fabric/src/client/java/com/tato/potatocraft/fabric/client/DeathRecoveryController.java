@@ -25,11 +25,11 @@ import java.util.Set;
 /** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
 public final class DeathRecoveryController {
     private static final int RESPAWN_DELAY_TICKS = 20;
-    private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 240;
+    private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 80;
     private static final int DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS = 10;
     private static final int TELEPORT_TIMEOUT_TICKS = 160;
     private static final int DEATH_ITEM_PICKUP_RADIUS = 8;
-    private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
+    private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 20;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
     private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
     private static final int NO_WORLD_TIMEOUT_TICKS = 200;
@@ -208,27 +208,31 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            if (pickupProcess != null && pickupProcess.isActive()) {
-                status = "Picking up the Death Stone at spawn";
-                return;
-            }
-
             if (pickupProcess != null && pickupProcess.getStatus().startsWith("Inventory full")) {
                 finish(pickupProcess.getStatus());
                 return;
             }
 
-            if (!deathStonePickupStarted || tickCounter % 20 == 0) {
-                // Opolis Utilities may drop the Death Stone after the inventory sync delay.
-                // Retry short pickup scans until the overall recovery timeout expires.
-                startPickupProcess(stack -> isDeathStone(stack), 10, player.blockPosition(), minecraft.level.dimension().toString());
-                deathStonePickupStarted = true;
-                status = "Searching for the Death Stone at spawn";
-            }
-
             if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
                 finish("Death Stone not found. Check the server's Death Stone setting.");
+                return;
             }
+
+            if (pickupProcess != null && pickupProcess.isActive()) {
+                status = "Picking up the Death Stone at spawn";
+                return;
+            }
+
+            if (deathStonePickupStarted) {
+                finish("Death Stone not found. Check the server's Death Stone setting.");
+                return;
+            }
+
+            // Give the server one short inventory-sync window and one ground pickup scan.
+            // Repeated scans used to hold mining recovery hostage for the full timeout.
+            startPickupProcess(stack -> isDeathStone(stack), 10, player.blockPosition(), minecraft.level.dimension().toString());
+            deathStonePickupStarted = true;
+            status = "Searching for the Death Stone at spawn";
             return;
         }
 
