@@ -114,6 +114,11 @@ public final class AutoToolSwitcher {
         }
 
         String material = itemPath.substring(0, itemPath.length() - "_pickaxe".length());
+        material = switch (material) {
+            case "golden" -> "gold";
+            case "wooden" -> "wood";
+            default -> material;
+        };
         List<String> priorities = parsePickaxePriority();
         int index = priorities.indexOf(material);
         return index < 0 ? 0.0f : (priorities.size() - index) * 100.0f;
