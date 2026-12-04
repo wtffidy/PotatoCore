@@ -465,7 +465,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left, row + 540, 206, 22).build());
                 this.addLabel("Comma-separated exact item IDs. Applying this assigns the chest to Custom.", left + 4, row + 566, COLOR_MUTED);
-                this.addLabel("Custom and category chests are filled before Mixed storage. Unmatched items stay in inventory.", left + 4, row + 584, COLOR_MUTED);
+                this.addLabel("Custom and category chests fill first; unmatched items go to Mixed storage if configured.", left + 4, row + 584, COLOR_MUTED);
                 this.addLabel("CHEST RESTOCK RULES", left + 4, row + 612, COLOR_ACCENT);
                 this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 632, this.contentWidth - 20, 22, Component.literal("item id=count"));
                 this.inventoryRestockRulesEdit.setMaxLength(512);
