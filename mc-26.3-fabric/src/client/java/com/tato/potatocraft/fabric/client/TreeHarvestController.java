@@ -249,7 +249,7 @@ public final class TreeHarvestController {
             }
 
             Block logType = minecraft.level.getBlockState(base).getBlock();
-            cluster.sort(Comparator.comparingInt(BlockPos::getY)
+            cluster.sort(Comparator.comparingInt((BlockPos position) -> position.getY())
                 .thenComparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
             currentTree = List.copyOf(cluster);
             currentIndex = 0;
@@ -364,7 +364,7 @@ public final class TreeHarvestController {
             return false;
         }
 
-        int previousSlot = minecraft.player.getInventory().selected;
+        int previousSlot = minecraft.player.getInventory().getSelectedSlot();
         minecraft.player.getInventory().selected = hotbarSlot;
         BlockHitResult hit = new BlockHitResult(
             Vec3.atCenterOf(soilPosition),
