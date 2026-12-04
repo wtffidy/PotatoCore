@@ -1,0 +1,36 @@
+package com.tato.potatocraft.fabric.client;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+
+import java.util.List;
+import java.util.Locale;
+
+/** Applies the configured item allowlist to Baritone's crop-farm pickup goals. */
+public final class FarmPickupFilterController {
+    private FarmPickupFilterController() {
+    }
+
+    /** Keeps Baritone's built-in crop list by default, or applies an explicit item-ID allowlist. */
+    public static boolean shouldPickup(Object candidate, List<?> defaultPickupItems) {
+        if (!(candidate instanceof Item item)) {
+            return false;
+        }
+
+        String configured = ClientConfig.farmPickupFilter;
+        if (configured == null || configured.isBlank() || configured.equalsIgnoreCase("DEFAULT")) {
+            return defaultPickupItems != null && defaultPickupItems.contains(item);
+        }
+        if (configured.trim().equals("*")) {
+            return true;
+        }
+
+        String itemId = BuiltInRegistries.ITEM.getKey(item).toString().toLowerCase(Locale.ROOT);
+        for (String entry : configured.split("[,;\\s]+")) {
+            if (entry.trim().equalsIgnoreCase(itemId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
