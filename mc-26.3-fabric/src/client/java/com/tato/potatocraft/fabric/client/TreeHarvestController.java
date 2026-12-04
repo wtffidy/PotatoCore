@@ -365,7 +365,7 @@ public final class TreeHarvestController {
         }
 
         int previousSlot = minecraft.player.getInventory().getSelectedSlot();
-        minecraft.player.getInventory().selected = hotbarSlot;
+        minecraft.player.getInventory().setSelectedSlot(hotbarSlot);
         BlockHitResult hit = new BlockHitResult(
             Vec3.atCenterOf(soilPosition),
             Direction.UP,
@@ -373,7 +373,7 @@ public final class TreeHarvestController {
             false
         );
         minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
-        minecraft.player.getInventory().selected = previousSlot;
+        minecraft.player.getInventory().setSelectedSlot(previousSlot);
         replantAttempted = true;
         replantWaitTicks = 0;
         PROCESS.setTarget(null);
