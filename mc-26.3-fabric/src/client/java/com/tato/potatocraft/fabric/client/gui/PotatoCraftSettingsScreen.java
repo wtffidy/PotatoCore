@@ -110,7 +110,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int bottom = this.getContentViewportBottom();
         for (int index = this.contentWidgetStartIndex; index < this.children().size(); index++) {
             if (this.children().get(index) instanceof AbstractWidget widget) {
-                widget.visible = widget.getY() + widget.getHeight() > top && widget.getY() < bottom;
+                widget.visible = widget.getY() >= top && widget.getY() + widget.getHeight() <= bottom;
             }
         }
     }
@@ -967,8 +967,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 true
             );
         }
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         graphics.disableScissor();
+        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     }
 
     @Override
