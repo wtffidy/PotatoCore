@@ -239,6 +239,28 @@ public final class InventoryDumpController {
         }
     }
 
+    /** Cancels an active dump when the owning gathering task is explicitly stopped. */
+    public static void stop() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
+            minecraft.player.closeContainer();
+        }
+        try {
+            if (registeredBaritone != null) {
+                registeredBaritone.getPathingBehavior().cancelEverything();
+            }
+        } catch (RuntimeException ignored) {
+            // Baritone may already be shutting down.
+        }
+        PROCESS.deactivate();
+        running = false;
+        target = null;
+        dumpTargets = List.of();
+        state = DumpState.IDLE;
+        waitTicks = 0;
+        status = "Inventory dump stopped.";
+    }
+
     public static boolean isRunning() {
         return running;
     }
