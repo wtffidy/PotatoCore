@@ -838,7 +838,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int x = this.contentX + 10;
         int width = this.contentWidth - 20;
         this.settingCards.add(new ScreenRect(x, y - 2, width, 26));
-        this.labels.add(new ScreenLabel(x + 8, y + 7, label, COLOR_TEXT));
+        String visibleLabel = this.font.plainSubstrByWidth(label, Math.max(20, this.contentWidth - 98));
+        this.labels.add(new ScreenLabel(x + 8, y + 7, visibleLabel, COLOR_TEXT));
         this.addRenderableWidget(
             Button.builder(Component.literal(enabled ? "ON" : "OFF"), button -> {
                 action.run();
@@ -1002,10 +1003,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
             if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
                 && widget.getX() >= this.contentX - 4 && widget.getY() >= contentTop
                 && widget.getY() + widget.getHeight() <= contentBottom) {
-                graphics.fill(widget.getX() - 5, widget.getY() - 4,
-                    widget.getX() + widget.getWidth() + 5, widget.getY() + widget.getHeight() + 4, 0xFF192633);
-                graphics.outline(widget.getX() - 5, widget.getY() - 4,
-                    widget.getWidth() + 10, widget.getHeight() + 8, 0xFF2C4050);
+                boolean insideSettingCard = false;
+                for (ScreenRect card : this.settingCards) {
+                    if (widget.getX() >= card.x() && widget.getY() >= card.y()
+                        && widget.getX() + widget.getWidth() <= card.x() + card.width()
+                        && widget.getY() + widget.getHeight() <= card.y() + card.height()) {
+                        insideSettingCard = true;
+                        break;
+                    }
+                }
+                if (!insideSettingCard) {
+                    graphics.fill(widget.getX() - 5, widget.getY() - 4,
+                        widget.getX() + widget.getWidth() + 5, widget.getY() + widget.getHeight() + 4, 0xFF192633);
+                    graphics.outline(widget.getX() - 5, widget.getY() - 4,
+                        widget.getWidth() + 10, widget.getHeight() + 8, 0xFF2C4050);
+                }
             }
         }
         if (this.activeTab == SettingsTab.GENERAL) {
