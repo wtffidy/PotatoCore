@@ -3,31 +3,28 @@
   "id": "potatocraft",
   "version": "${version}",
   "name": "PotatoCraft Fabric 26.3",
-  "description": "Client-side macros, automatic tool selection, zoom, and quality-of-life utilities for Minecraft 26.3.",
+  "description": "Client-side automation, Baritone tools, macros, and quality-of-life utilities for Minecraft 26.3.",
   "authors": ["Tato"],
   "license": "MIT",
   "environment": "client",
   "jars": [
-    {
-      "file": "META-INF/jars/baritone-api-fabric-1.20.0.jar"
-    }
+    { "file": "META-INF/jars/baritone-api-fabric-1.20.0.jar" }
   ],
   "mixins": [
     "potatocraft.client.mixins.json",
     "potatocraft.baritone.mixins.json"
   ],
   "entrypoints": {
-    "client": [
-      "com.tato.potatocraft.fabric.PotatoCraftFabricClient"
-    ],
-    "jei_mod_plugin": [
-      "com.tato.potatocraft.fabric.client.PotatoCraftJeiPlugin"
-    ]
+    "client": ["com.tato.potatocraft.fabric.PotatoCraftFabricClient"],
+    "jei_mod_plugin": ["com.tato.potatocraft.fabric.client.PotatoCraftJeiPlugin"]
   },
   "depends": {
-    "fabricloader": "0.20.1",
+    "fabricloader": ">=0.20.1",
     "minecraft": "~26.3",
     "java": ">=25",
     "fabric-api": ">=0.167.0+26.3"
+  },
+  "suggests": {
+    "jei": "*"
   }
 }

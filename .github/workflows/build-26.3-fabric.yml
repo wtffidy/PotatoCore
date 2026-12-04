@@ -1,4 +1,4 @@
-name: Build PotatoCraft Fabric 26.3
+name: Build and Release PotatoCraft Fabric 26.3
 
 on:
   push:
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: potatocraft-fabric-26-3-${{ github.ref }}
@@ -26,24 +26,54 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
+        with:
+          fetch-depth: 0
       - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.2'
-
       - name: Build PotatoCraft Fabric 26.3
         run: gradle -p mc-26.3-fabric clean build --no-daemon
+      - name: Prepare release assets
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -n 's/^mod_version=//p' mc-26.3-fabric/gradle.properties | head -n 1)"
+          test -n "$VERSION"
+          JAR="mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-$VERSION.jar"
+          test -f "$JAR"
+          mkdir -p release-assets
+          cp "$JAR" release-assets/
+          cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1 release-assets/
+          cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.bat release-assets/
+          (cd release-assets && sha256sum *.jar *.ps1 *.bat > SHA256SUMS.txt)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=potatocraft-fabric-26.3-v$VERSION" >> "$GITHUB_ENV"
+      - name: Publish GitHub prerelease
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            "release-assets/PotatoCraft-Fabric-26.3-$VERSION.jar" \
+            "release-assets/Install-PotatoCraft-Fabric-26.3.ps1" \
+            "release-assets/Install-PotatoCraft-Fabric-26.3.bat" \
+            "release-assets/SHA256SUMS.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "PotatoCraft Fabric 26.3 v$VERSION" \
+            --prerelease \
+            --notes "PotatoCraft Fabric 26.3 prerelease v$VERSION.
 
-      - name: Upload mod JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: PotatoCraft-Fabric-26.3
-          path: mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-*.jar
-          if-no-files-found: error
+          Recommended: download and run Install-PotatoCraft-Fabric-26.3.bat on Windows. It checks Java 25, validates the selected Minecraft 26.3 Fabric instance, installs a compatible Fabric API, and installs PotatoCraft.
+
+          Direct mod download: PotatoCraft-Fabric-26.3-$VERSION.jar
+
+          Baritone is bundled. JEI is optional. SHA-256 checksums are included."
