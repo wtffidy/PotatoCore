@@ -181,7 +181,7 @@ public final class TreeHarvestController {
             return;
         }
         rescanTicks = 0;
-        if (!selectNextTree(minecraft, allowedLogBlocks())) {
+        if (!selectNextTree(minecraft, allowedLogTypes)) {
             stopInternal(true);
             status = "Forestry finished: no more nearby natural trees.";
         }
@@ -378,7 +378,6 @@ public final class TreeHarvestController {
         currentIndex = 0;
         currentBase = null;
         currentLogType = null;
-        allowedLogTypes = List.of();
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
@@ -467,6 +466,7 @@ public final class TreeHarvestController {
         currentIndex = 0;
         currentBase = null;
         currentLogType = null;
+        allowedLogTypes = List.of();
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
