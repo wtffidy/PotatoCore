@@ -36,6 +36,7 @@ public final class AutomationBlockTracker {
     private static int pendingHoleRepairWaitTicks;
     private static BlockPos pendingScaffoldCleanup;
     private static long pendingScaffoldCleanupDenialCount;
+    private static int pendingScaffoldCleanupWaitTicks;
 
     private AutomationBlockTracker() {
     }
@@ -99,12 +100,14 @@ public final class AutomationBlockTracker {
                 return true;
             }
             if (!minecraft.level.hasChunkAt(pendingScaffoldCleanup)
-                || !minecraft.level.getBlockState(pendingScaffoldCleanup).isAir()) {
+                || minecraft.level.getBlockState(pendingScaffoldCleanup).isAir()) {
                 forestryScaffolds.remove(pendingScaffoldCleanup);
                 TreeHarvestController.clearCleanupTarget(pendingScaffoldCleanup);
                 pendingScaffoldCleanup = null;
+                pendingScaffoldCleanupWaitTicks = 0;
                 return true;
             }
+            if (pendingScaffoldCleanupWaitTicks-- > 0) return true;
             pendingScaffoldCleanup = null;
         }
         if (forestryScaffolds.isEmpty()) return false;
@@ -132,6 +135,7 @@ public final class AutomationBlockTracker {
 
         pendingScaffoldCleanup = position;
         pendingScaffoldCleanupDenialCount = ClaimProtectionTracker.getDenialCount();
+        pendingScaffoldCleanupWaitTicks = 40;
         minecraft.gameMode.destroyBlock(position);
         if (minecraft.level.getBlockState(position).isAir()) {
             forestryScaffolds.remove(position);
@@ -257,6 +261,7 @@ public final class AutomationBlockTracker {
         pendingHoleRepair = null;
         pendingHoleRepairWaitTicks = 0;
         pendingScaffoldCleanup = null;
+        pendingScaffoldCleanupWaitTicks = 0;
         pendingBreak = null;
         pendingBreakState = null;
         pendingPlacement = null;
