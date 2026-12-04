@@ -27,7 +27,7 @@ The harvest and pickup lists are hard-coded in the bundled FarmProcess. This is 
 ## What the settings actually do
 
 - **Farm search radius:** Baritone filters candidate positions by squared distance from the position where farming started. It is a radius, not a square plot. The configured center is retained when the task is resumed after a chest dump.
-- **Replant harvested crops:** Enables planting on open farmland and cocoa placement on exposed jungle logs. With this disabled, sugar cane, bamboo, and cactus can be harvested from their base segments rather than being left to regrow.
+- **Replant harvested crops:** Enables planting on open farmland. With this disabled, sugar cane, bamboo, and cactus can be harvested from their base segments rather than being left to regrow. Cocoa placement is controlled separately.
 - **Replant Nether Wart:** Adds open soul sand as a planting target. It only works when normal crop replanting is enabled.
 - **Auto-refill planting items:** Maps to Baritone's `allowInventory` setting. This lets Baritone move a valid planting item from the main inventory into the hotbar. It does not fetch supplies from a chest.
 - **Wait and rescan for crops to grow:** Backports the newer Baritone farm-wait behavior into the bundled 1.20.0 process. If a scan finds immature supported crops but no actionable goals, the farm process pauses instead of declaring the farm finished. If there are no immature supported crops in range, it still ends normally.
