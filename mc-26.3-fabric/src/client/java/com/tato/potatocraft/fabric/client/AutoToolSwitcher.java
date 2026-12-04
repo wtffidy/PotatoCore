@@ -26,6 +26,8 @@ public final class AutoToolSwitcher {
     private static final int INVENTORY_END = 36;
     private static final int MINIMUM_REMAINING_DURABILITY = 2;
     private static final List<String> DEFAULT_PICKAXE_PRIORITY = List.of("stone", "iron", "diamond", "netherite", "gold", "wood");
+    private static String cachedPriorityConfiguration;
+    private static List<String> cachedPickaxePriorities = DEFAULT_PICKAXE_PRIORITY;
 
     private AutoToolSwitcher() {
     }
@@ -155,21 +157,28 @@ public final class AutoToolSwitcher {
     }
 
     private static List<String> parsePickaxePriority() {
-        List<String> priorities = new ArrayList<>();
         String configured = ClientConfig.autoToolPickaxePriority;
-        if (configured != null && !configured.isBlank()) {
+        if (configured == null) configured = "";
+
+        if (configured.equals(cachedPriorityConfiguration)) {
+            return cachedPickaxePriorities;
+        }
+
+        List<String> priorities = new ArrayList<>();
+        if (!configured.isBlank()) {
             Arrays.stream(configured.toLowerCase(java.util.Locale.ROOT).split(","))
                 .map(String::trim)
-                .filter(value -> DEFAULT_PICKAXE_PRIORITY.contains(value))
+                .filter(DEFAULT_PICKAXE_PRIORITY::contains)
                 .distinct()
                 .forEach(priorities::add);
         }
         for (String material : DEFAULT_PICKAXE_PRIORITY) {
-            if (!priorities.contains(material)) {
-                priorities.add(material);
-            }
+            if (!priorities.contains(material)) priorities.add(material);
         }
-        return priorities;
+
+        cachedPriorityConfiguration = configured;
+        cachedPickaxePriorities = List.copyOf(priorities);
+        return cachedPickaxePriorities;
     }
 
     private static float score(ItemStack stack, BlockState state) {
