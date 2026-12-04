@@ -25,6 +25,9 @@ import java.util.Set;
 /** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
 public final class DeathRecoveryController {
     private static final int RESPAWN_DELAY_TICKS = 20;
+    private static final int RESPAWN_RETRY_INTERVAL_TICKS = 40;
+    private static final int RECOVERY_SETTLE_TICKS = 10;
+    private static final int RECOVERY_SETTLE_TIMEOUT_TICKS = 100;
     private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 80;
     private static final int DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS = 10;
     private static final int TELEPORT_TIMEOUT_TICKS = 160;
@@ -40,7 +43,8 @@ public final class DeathRecoveryController {
         WAITING_FOR_RESPAWN,
         FINDING_DEATH_STONE,
         WAITING_FOR_TELEPORT,
-        PICKING_UP_DEATH_ITEMS
+        PICKING_UP_DEATH_ITEMS,
+        SETTLING_AFTER_RECOVERY
     }
 
     private static RecoveryState state = RecoveryState.IDLE;
@@ -50,6 +54,10 @@ public final class DeathRecoveryController {
     private static String deathDimension;
     private static boolean respawnRequested;
     private static boolean deathStonePickupStarted;
+    private static int respawnRetryTicks;
+    private static int stableGroundTicks;
+    private static BlockPos lastStablePosition;
+    private static String pendingFinishStatus = "Recovery complete";
     private static int tickCounter;
     private static int noWorldTicks;
     private static int originalSelectedSlot = -1;
@@ -76,12 +84,17 @@ public final class DeathRecoveryController {
     private static void tickInternal(Minecraft minecraft) {
         if (minecraft.gui.screen() instanceof DeathScreen) {
             captureDeath(minecraft);
-            if (ClientConfig.autoRespawnEnabled && !respawnRequested && ++tickCounter >= RESPAWN_DELAY_TICKS) {
-                respawnRequested = true;
-                minecraft.player.respawn();
-                minecraft.gui.setScreen(null);
-                tickCounter = 0;
-                status = "Respawning...";
+            if (ClientConfig.autoRespawnEnabled && minecraft.player != null) {
+                respawnRetryTicks++;
+                if (!respawnRequested && respawnRetryTicks >= RESPAWN_DELAY_TICKS
+                    || respawnRequested && respawnRetryTicks >= RESPAWN_RETRY_INTERVAL_TICKS) {
+                    boolean retry = respawnRequested;
+                    respawnRequested = true;
+                    respawnRetryTicks = 0;
+                    minecraft.player.respawn();
+                    minecraft.gui.setScreen(null);
+                    status = retry ? "Respawn request retried..." : "Respawning...";
+                }
             }
             return;
         }
@@ -120,9 +133,16 @@ public final class DeathRecoveryController {
         switch (state) {
             case WAITING_FOR_RESPAWN -> {
                 if (!player.isAlive() || player.getHealth() <= 0.0F) {
+                    if (ClientConfig.autoRespawnEnabled && ++respawnRetryTicks >= RESPAWN_RETRY_INTERVAL_TICKS) {
+                        respawnRetryTicks = 0;
+                        respawnRequested = true;
+                        player.respawn();
+                        status = "Respawn request retried...";
+                    }
                     return;
                 }
 
+                respawnRetryTicks = 0;
                 state = RecoveryState.FINDING_DEATH_STONE;
                 tickCounter = 0;
                 status = "Looking for the Death Stone";
@@ -130,6 +150,7 @@ public final class DeathRecoveryController {
             case FINDING_DEATH_STONE -> findAndUseDeathStone(minecraft, player);
             case WAITING_FOR_TELEPORT -> verifyDeathStoneTeleport(minecraft, player);
             case PICKING_UP_DEATH_ITEMS -> updateDeathItemPickup();
+            case SETTLING_AFTER_RECOVERY -> settleAfterRecovery(player);
             case IDLE -> {
             }
         }
@@ -145,6 +166,9 @@ public final class DeathRecoveryController {
         deathDimension = null;
         respawnRequested = false;
         deathStonePickupStarted = false;
+        respawnRetryTicks = 0;
+        stableGroundTicks = 0;
+        lastStablePosition = null;
         tickCounter = 0;
         noWorldTicks = 0;
         if (Minecraft.getInstance().player == null) {
@@ -171,10 +195,11 @@ public final class DeathRecoveryController {
     }
 
     private static void captureDeath(Minecraft minecraft) {
-        if (state != RecoveryState.IDLE || minecraft.player == null || minecraft.level == null) {
+        if (state == RecoveryState.WAITING_FOR_RESPAWN || minecraft.player == null || minecraft.level == null) {
             return;
         }
 
+        stopPickupProcess();
         ClickAutomation.stopAll();
         MacroEngine.stop();
         MovementController.reset();
@@ -188,7 +213,10 @@ public final class DeathRecoveryController {
         state = RecoveryState.WAITING_FOR_RESPAWN;
         tickCounter = 0;
         respawnRequested = false;
+        respawnRetryTicks = 0;
         deathStonePickupStarted = false;
+        stableGroundTicks = 0;
+        lastStablePosition = null;
         status = ClientConfig.autoRespawnEnabled ? "Respawning shortly..." : "Waiting for manual respawn";
     }
 
@@ -402,16 +430,56 @@ public final class DeathRecoveryController {
         Minecraft minecraft = Minecraft.getInstance();
         restoreSelectedSlot(minecraft.player);
         BaritoneSettingsGuard.restore();
-        state = RecoveryState.IDLE;
-        tickCounter = 0;
-        noWorldTicks = 0;
-        deathStonePickupStarted = false;
         if (minecraft.player == null || minecraft.level == null) {
+            state = RecoveryState.IDLE;
+            AutonomousGatheringController.cancelDeathResume();
             originalSelectedSlot = -1;
             deathStoneHotbarSlot = -1;
             deathStoneInventorySlot = -1;
+            status = finalStatus;
+            return;
         }
-        status = finalStatus;
+
+        state = RecoveryState.SETTLING_AFTER_RECOVERY;
+        tickCounter = 0;
+        stableGroundTicks = 0;
+        lastStablePosition = null;
+        pendingFinishStatus = finalStatus;
+        status = "Waiting for a stable spawn position";
+    }
+
+    /** Waits until the respawn or teleport has settled before allowing mining to restart. */
+    private static void settleAfterRecovery(LocalPlayer player) {
+        tickCounter++;
+        BlockPos currentPosition = player.blockPosition();
+        boolean stable = player.onGround()
+            && Math.abs(player.getDeltaMovement().y) <= 0.08D
+            && (lastStablePosition == null || lastStablePosition.equals(currentPosition));
+
+        if (stable) {
+            stableGroundTicks++;
+        } else {
+            stableGroundTicks = 0;
+        }
+        lastStablePosition = currentPosition;
+
+        if (stableGroundTicks >= RECOVERY_SETTLE_TICKS) {
+            state = RecoveryState.IDLE;
+            tickCounter = 0;
+            stableGroundTicks = 0;
+            lastStablePosition = null;
+            status = pendingFinishStatus;
+            return;
+        }
+
+        if (tickCounter >= RECOVERY_SETTLE_TIMEOUT_TICKS) {
+            AutonomousGatheringController.cancelDeathResume();
+            state = RecoveryState.IDLE;
+            tickCounter = 0;
+            stableGroundTicks = 0;
+            lastStablePosition = null;
+            status = "Recovery finished, but the player never reached stable ground. Mining was not restarted.";
+        }
     }
 
     private static final class ItemPickupProcess implements IBaritoneProcess {
@@ -483,6 +551,20 @@ public final class DeathRecoveryController {
             LocalPlayer player = minecraft.player;
             if (!active || player == null || minecraft.level == null) {
                 active = false;
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            boolean nearbyHostile = !minecraft.level.getEntitiesOfClass(
+                    net.minecraft.world.entity.Mob.class,
+                    player.getBoundingBox().inflate(16.0D),
+                    mob -> mob.isAlive()
+                        && !mob.isRemoved()
+                        && mob instanceof net.minecraft.world.entity.monster.Enemy
+                        && player.distanceToSqr(mob) <= 256.0D
+                ).isEmpty();
+            if (nearbyHostile) {
+                active = false;
+                status = "Death-item pickup aborted because a hostile is within 16 blocks";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
