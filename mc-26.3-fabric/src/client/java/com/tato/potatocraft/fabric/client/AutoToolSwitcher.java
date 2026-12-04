@@ -107,9 +107,9 @@ public final class AutoToolSwitcher {
     }
 
     /** Gives the configured preferred pickaxe tier a resource-saving advantage. */
-    private static float pickaxePreference(ItemStack stack) {
+    private static float pickaxePreference(ItemStack stack, BlockState state) {
         String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        if (!itemPath.endsWith("_pickaxe") || !stack.isCorrectToolForDrops(Minecraft.getInstance().level.getBlockState(Minecraft.getInstance().hitResult instanceof BlockHitResult hit ? hit.getBlockPos() : BlockPos.ZERO))) {
+        if (!itemPath.endsWith("_pickaxe") || !stack.isCorrectToolForDrops(state)) {
             return 0.0f;
         }
 
@@ -170,7 +170,7 @@ public final class AutoToolSwitcher {
             score += CORRECT_TOOL_BONUS;
         }
 
-        score += pickaxePreference(stack);
+        score += pickaxePreference(stack, state);
 
         if (stack.getMaxDamage() > 0) {
             float remainingDurability = (float) (stack.getMaxDamage() - stack.getDamageValue())
