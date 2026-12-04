@@ -39,6 +39,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
+    private EditBox farmPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
@@ -76,6 +77,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
+        this.farmPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
@@ -206,6 +208,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
         this.saveInventoryRestockRules();
+        this.saveFarmPickupFilter();
         this.activeTab = tab;
         this.contentScrollOffset = 0;
         this.ClientConfigSave();
@@ -234,7 +237,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case ZOOM -> 252;
             case GATHERING -> 622;
             case EXCAVATION -> 230;
-            case FARMING -> 390;
+            case FARMING -> 430;
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
@@ -780,16 +783,24 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 256, COLOR_MUTED);
                 this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 274, COLOR_MUTED);
                 this.addLabel("Auto-refill moves planting items from inventory to hotbar.", left + 4, row + 292, COLOR_MUTED);
+                this.addLabel("DROPPED ITEM PICKUP FILTER", left + 4, row + 310, COLOR_ACCENT);
+                this.farmPickupFilterEdit = new EditBox(this.font, left, row + 328, this.contentWidth - 20, 22, Component.literal("DEFAULT or item IDs"));
+                this.farmPickupFilterEdit.setMaxLength(512);
+                this.farmPickupFilterEdit.setValue(ClientConfig.farmPickupFilter);
+                this.farmPickupFilterEdit.setResponder(value -> ClientConfig.farmPickupFilter = value.trim());
+                this.addRenderableWidget(this.farmPickupFilterEdit);
+                this.addLabel("DEFAULT = vanilla crop drops | * = all items | comma-separated item IDs", left + 4, row + 352, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal("Start crop farming"), button -> {
+                    this.saveFarmPickupFilter();
                     AutonomousGatheringController.startCropFarming(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 324, 140, 22).build());
+                }).bounds(left, row + 374, 140, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 152, row + 324, 124, 22).build());
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 362, COLOR_TEXT);
+                }).bounds(left + 152, row + 374, 124, 22).build());
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 408, COLOR_TEXT);
             }
             case THREATS -> {
                 this.addToggle(
@@ -881,6 +892,13 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 214
                 );
             }
+        }
+    }
+
+    private void saveFarmPickupFilter() {
+        if (this.farmPickupFilterEdit != null) {
+            String filter = this.farmPickupFilterEdit.getValue().trim();
+            ClientConfig.farmPickupFilter = filter.isEmpty() ? "DEFAULT" : filter;
         }
     }
 
@@ -1230,6 +1248,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
         this.saveInventoryRestockRules();
+        this.saveFarmPickupFilter();
         this.contentScrollOffset = nextOffset;
         this.rebuildWidgets();
         return true;
@@ -1241,6 +1260,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
         this.saveInventoryRestockRules();
+        this.saveFarmPickupFilter();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
