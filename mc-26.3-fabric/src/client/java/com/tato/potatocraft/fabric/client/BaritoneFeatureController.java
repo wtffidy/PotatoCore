@@ -783,6 +783,7 @@ public final class BaritoneFeatureController {
 
         try {
             IBaritone baritone = primary();
+            updateAutoEating(minecraft, baritone);
             if (activeFeature.equals("Auto crafting")) {
                 AutoCraftController.tick(minecraft);
                 if (!AutoCraftController.isRunning()) {
@@ -793,22 +794,6 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Material gathering")) {
-                if (minecraft.player != null && minecraft.player.isInLava()) {
-                    baritone.getMineProcess().cancel();
-                    baritone.getPathingBehavior().cancelEverything();
-                    materialGatherTasks = List.of();
-                    materialGatherIndex = 0;
-                    materialGatherTargetCount = 0;
-                    materialGatherLookup = null;
-                    activeFeature = "";
-                    autoEatPauseRequested = false;
-                    restoreEatingSelection(minecraft);
-                    BaritoneSettingsGuard.restore();
-                    status = "Emergency stop: lava contact detected. Get clear before restarting.";
-                    return;
-                }
-
-                updateAutoEating(minecraft, baritone);
                 Item gatherItem = materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()
                     ? materialGatherTasks.get(materialGatherIndex).item()
                     : null;
@@ -864,12 +849,12 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Tunnel")) {
-                if (minecraft.player == null || minecraft.player.isInLava()) {
+                if (minecraft.player == null) {
                     baritone.getBuilderProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     activeFeature = "";
                     BaritoneSettingsGuard.restore();
-                    status = "Tunnel stopped for safety: player unavailable or in lava.";
+                    status = "Tunnel stopped: player unavailable.";
                     return;
                 }
                 if (countEmptyInventorySlots(minecraft) < 2) {
@@ -895,14 +880,14 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Branch mining")) {
-                if (minecraft.player == null || minecraft.player.isInLava()) {
+                if (minecraft.player == null) {
                     baritone.getBuilderProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     branchMiningRegions = List.of();
                     branchMiningIndex = 0;
                     activeFeature = "";
                     BaritoneSettingsGuard.restore();
-                    status = "Branch mining stopped for safety: player unavailable or in lava.";
+                    status = "Branch mining stopped: player unavailable.";
                     return;
                 }
                 if (countEmptyInventorySlots(minecraft) < 2) {

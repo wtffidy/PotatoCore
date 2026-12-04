@@ -11,6 +11,9 @@ import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Mob;
@@ -59,6 +62,7 @@ public final class ThreatHandlingController {
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
     private static boolean retreating;
+    private static boolean hazardRetreating;
     private static boolean retreatSuppressed;
     private static int retreatGoalRefreshTicks;
     private static int originalSelectedSlot = -1;
@@ -114,6 +118,36 @@ public final class ThreatHandlingController {
                 }
                 status = "Paused while a screen is open";
                 return;
+            }
+
+            if (player.isOnFire() || player.isInLava()) {
+                currentThreat = findThreat(minecraft);
+                Vec3 hazardSource = currentThreat != null
+                    ? currentThreat.position()
+                    : findNearestHazardPosition(minecraft, player);
+                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
+                hazardRetreating = true;
+                retreating = true;
+                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(escapeGoal);
+                pauseProcess.setActive(true);
+                restoreSelectedSlot(player);
+                status = player.isInLava()
+                    ? "Emergency escape: getting out of lava"
+                    : "Emergency escape: moving away while on fire";
+                return;
+            }
+
+            if (hazardRetreating) {
+                hazardRetreating = false;
+                retreating = false;
+                retreatGoalRefreshTicks = 0;
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setActive(false);
+                restoreSelectedSlot(player);
+                status = "Hazard cleared. Resuming survival checks.";
             }
 
             if (!ClientConfig.threatHandlingEnabled) {
@@ -263,6 +297,7 @@ public final class ThreatHandlingController {
         restorePathingAvoidance();
         currentThreat = null;
         retreating = false;
+        hazardRetreating = false;
         retreatSuppressed = false;
         retreatGoalRefreshTicks = 0;
         status = "Idle";
@@ -278,6 +313,7 @@ public final class ThreatHandlingController {
 
         restorePathingAvoidance();
         retreating = false;
+        hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
         if (minecraft.player != null) {
@@ -523,17 +559,83 @@ public final class ThreatHandlingController {
     }
 
     private static BlockPos createRetreatGoal(LocalPlayer player, Mob threat) {
-        Vec3 away = player.position().subtract(threat.position());
+        return createSafeRetreatGoal(Minecraft.getInstance(), player, threat.position());
+    }
+
+    private static Vec3 findNearestHazardPosition(Minecraft minecraft, LocalPlayer player) {
+        BlockPos center = player.blockPosition();
+        BlockPos nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (int x = -8; x <= 8; x++) {
+            for (int y = -3; y <= 3; y++) {
+                for (int z = -8; z <= 8; z++) {
+                    BlockPos position = center.offset(x, y, z);
+                    BlockState state = minecraft.level.getBlockState(position);
+                    boolean hazard = state.getFluidState().is(FluidTags.LAVA)
+                        || state.is(Blocks.FIRE)
+                        || state.is(Blocks.SOUL_FIRE);
+                    if (!hazard) {
+                        continue;
+                    }
+
+                    double distance = player.distanceToSqr(Vec3.atCenterOf(position));
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearest = position;
+                    }
+                }
+            }
+        }
+
+        return nearest == null ? null : Vec3.atCenterOf(nearest);
+    }
+
+    private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
+        Vec3 away = hazardSource == null
+            ? player.getDeltaMovement()
+            : player.position().subtract(hazardSource);
         double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        if (horizontalLength < 0.001D) {
+            Vec3 look = player.getLookAngle();
+            away = new Vec3(look.x, 0.0D, look.z);
+            horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        }
         if (horizontalLength < 0.001D) {
             double radians = Math.toRadians(player.getYRot());
             away = new Vec3(-Math.sin(radians), 0.0D, Math.cos(radians));
             horizontalLength = 1.0D;
         }
 
-        double x = player.getX() + (away.x / horizontalLength) * RETREAT_DISTANCE;
-        double z = player.getZ() + (away.z / horizontalLength) * RETREAT_DISTANCE;
-        return BlockPos.containing(x, player.getY(), z);
+        double directionX = away.x / horizontalLength;
+        double directionZ = away.z / horizontalLength;
+        for (int distance = 8; distance <= 20; distance += 4) {
+            for (int lateral = -6; lateral <= 6; lateral += 2) {
+                int x = (int) Math.round(player.getX() + directionX * distance - directionZ * lateral);
+                int z = (int) Math.round(player.getZ() + directionZ * distance + directionX * lateral);
+                for (int vertical = 1; vertical >= -2; vertical--) {
+                    BlockPos feet = BlockPos.containing(x, player.getY() + vertical, z);
+                    BlockPos head = feet.above();
+                    BlockPos floor = feet.below();
+                    BlockState feetState = minecraft.level.getBlockState(feet);
+                    BlockState headState = minecraft.level.getBlockState(head);
+                    BlockState floorState = minecraft.level.getBlockState(floor);
+                    if (feetState.isAir()
+                        && headState.isAir()
+                        && feetState.getFluidState().isEmpty()
+                        && headState.getFluidState().isEmpty()
+                        && floorState.getFluidState().isEmpty()
+                        && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()) {
+                        return feet;
+                    }
+                }
+            }
+        }
+
+        return BlockPos.containing(
+            player.getX() + directionX * RETREAT_DISTANCE,
+            player.getY(),
+            player.getZ() + directionZ * RETREAT_DISTANCE
+        );
     }
 
     private static String message(Exception exception) {

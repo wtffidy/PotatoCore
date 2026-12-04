@@ -165,11 +165,6 @@ public final class BaritoneCommandController {
             return;
         }
 
-        if (minecraft.player.isInLava() || minecraft.player.isOnFire()) {
-            stopTrackedTask("Emergency stop: fire or lava detected.");
-            return;
-        }
-
         if (minecraft.player.isPassenger()) {
             stopTrackedTask("Baritone task stopped while riding a vehicle. Exit the vehicle before restarting.");
             return;

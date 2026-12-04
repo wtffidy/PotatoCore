@@ -209,11 +209,6 @@ public final class AutonomousGatheringController {
             }
 
             BaritoneFeatureController.tickAutoEatingForGathering(Minecraft.getInstance());
-            if (Minecraft.getInstance().player.isInLava()) {
-                stop();
-                status = "Emergency stop: lava contact detected.";
-                return;
-            }
 
             if (activeProcess == ActiveProcess.MINE
                 && ClaimProtectionTracker.getDenialCount() > lastClaimDenialCount) {
