@@ -30,11 +30,13 @@ public final class AutonomousGatheringController {
     private static boolean farmSettingsCaptured;
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
+    private static boolean lastTaskWasTree;
 
     private AutonomousGatheringController() {
     }
 
     public static boolean startMining(Minecraft minecraft) {
+        lastTaskWasTree = false;
         return start(minecraft, ClientConfig.miningSelector, ClientConfig.miningQuantity, "Mining", false);
     }
 
@@ -51,10 +53,12 @@ public final class AutonomousGatheringController {
             .toList();
         BaritoneFeatureController.stop();
         stop();
+        lastTaskWasTree = true;
         return TreeHarvestController.start(minecraft, selector, ClientConfig.forestryQuantity, logs);
     }
 
     public static boolean startCropFarming(Minecraft minecraft) {
+        lastTaskWasTree = false;
         if (minecraft.player == null || minecraft.level == null) {
             status = "Join a world first";
             return false;
@@ -102,6 +106,7 @@ public final class AutonomousGatheringController {
     }
 
     private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, List<Block> targets, boolean forestry) {
+        lastTaskWasTree = false;
         if (minecraft.player == null || minecraft.level == null) {
             status = "Join a world first";
             return false;
@@ -334,11 +339,11 @@ public final class AutonomousGatheringController {
     }
 
     public static String getStatus() {
-        return TreeHarvestController.isRunning() ? TreeHarvestController.getStatus() : status;
+        return lastTaskWasTree ? TreeHarvestController.getStatus() : status;
     }
 
     public static String getActiveTarget() {
-        if (TreeHarvestController.isRunning()) {
+        if (lastTaskWasTree) {
             return TreeHarvestController.getActiveTarget();
         }
         if (activeProcess != ActiveProcess.MINE || !running) {
