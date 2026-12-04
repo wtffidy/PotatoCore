@@ -45,6 +45,7 @@ public final class ClientConfig {
     public static String builderOriginDimension = "";
     public static boolean builderAutoCraftEnabled = true;
     public static boolean builderAutoEatEnabled = true;
+    public static int autoEatStartHunger = 14;
     public static String waypointName = "Home";
     public static String waypointTarget = "Home";
     public static String waypointRoute = "";
@@ -118,6 +119,7 @@ public final class ClientConfig {
             builderOriginDimension = properties.getProperty("builderOriginDimension", builderOriginDimension).trim();
             builderAutoCraftEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled)));
             builderAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled)));
+            autoEatStartHunger = clamp(parseInt(properties, "autoEatStartHunger", autoEatStartHunger), 6, 18);
             waypointName = properties.getProperty("waypointName", waypointName).trim();
             waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
             waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
@@ -184,6 +186,7 @@ public final class ClientConfig {
         properties.setProperty("builderOriginDimension", builderOriginDimension);
         properties.setProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled));
         properties.setProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled));
+        properties.setProperty("autoEatStartHunger", Integer.toString(clamp(autoEatStartHunger, 6, 18)));
         properties.setProperty("waypointName", waypointName);
         properties.setProperty("waypointTarget", waypointTarget);
         properties.setProperty("waypointRoute", waypointRoute);
