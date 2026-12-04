@@ -42,6 +42,19 @@ function Get-Java25 {
     Die "Could not install a working Java 25 runtime."
 }
 function Read-Instance([string]$path, [string]$kind) {
+    $path = [IO.Path]::GetFullPath($path)
+    $leaf = Split-Path -Leaf $path
+    $parent = Split-Path -Parent $path
+
+    # The manual picker may target the launcher's game subfolder instead of its instance root.
+    if ($kind -eq "Manual" -and $leaf -eq "minecraft" -and (Test-Path -LiteralPath (Join-Path $parent "minecraftinstance.json"))) {
+        $path = $parent
+        $kind = "CurseForge"
+    } elseif ($kind -eq "Manual" -and $leaf -eq ".minecraft" -and (Test-Path -LiteralPath (Join-Path $parent "mmc-pack.json"))) {
+        $path = $parent
+        $kind = "Prism"
+    }
+
     $game = $path
     if ($kind -eq "Prism" -and (Test-Path -LiteralPath (Join-Path $path ".minecraft"))) {
         $game = Join-Path $path ".minecraft"
@@ -192,6 +205,9 @@ function Install-Api([string]$mods) {
 }
 function Install-PinnedMod([string]$mods, [string]$projectId, [string]$versionId, [string]$name, [string]$filePattern) {
     $version = Invoke-RestMethod -Uri "https://api.modrinth.com/v2/version/$versionId"
+    if ($version.project_id -ne $projectId) {
+        Die "$name version ID resolved to unexpected Modrinth project '$($version.project_id)'."
+    }
     if (-not ($version.game_versions -contains $Mc) -or -not ($version.loaders -contains "fabric")) {
         Die "$name release $versionId is not marked compatible with Fabric $Mc."
     }
