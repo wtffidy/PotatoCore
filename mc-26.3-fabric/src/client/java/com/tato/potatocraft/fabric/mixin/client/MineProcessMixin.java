@@ -1,6 +1,5 @@
 package com.tato.potatocraft.fabric.mixin.client;
 
-import baritone.Baritone;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.utils.BlockOptionalMetaLookup;
@@ -15,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
+import java.util.concurrent.ForkJoinPool;
 
 /**
  * Reduces repeated client-thread pruning in Baritone's mining process.
@@ -81,7 +81,7 @@ public abstract class MineProcessMixin implements BaritoneMiningProgress {
     )
     private void potatoCraft$scanInitialTargetsOffThread(@Coerce Object mineProcess, List<?> alreadyKnown, @Coerce Object context) {
         potatoCraft$initialScanPending = true;
-        Baritone.getExecutor().execute(() -> {
+        ForkJoinPool.commonPool().execute(() -> {
             try {
                 ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context);
             } finally {
