@@ -583,6 +583,7 @@ public final class BaritoneFeatureController {
                     MaterialGatherTask finishedTask = materialGatherTasks.get(materialGatherIndex);
                     int currentCount = minecraft.player.getInventory().countItem(finishedTask.item());
                     if (currentCount < materialGatherTargetCount) {
+                        int targetCount = materialGatherTargetCount;
                         materialGatherTasks = List.of();
                         materialGatherIndex = 0;
                         materialGatherTargetCount = 0;
@@ -590,7 +591,7 @@ public final class BaritoneFeatureController {
                         stopAutoEating(minecraft);
                         BaritoneSettingsGuard.restore();
                         status = "Gathering " + finishedTask.name() + " stopped early: " + currentCount + "/"
-                            + materialGatherTargetCount + " items. Check target access, drops, and pathing.";
+                            + targetCount + " items. Check target access, drops, and pathing.";
                         return;
                     }
                 }
