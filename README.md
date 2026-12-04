@@ -116,3 +116,10 @@ The repository also contains two standalone client-only projects for Minecraft 2
 - [Fabric Loader 0.20.1 / Fabric API 0.167.0+26.3 / Java 25](mc-26.3-fabric/README.md), built with `mc-26.3-fabric/build.bat`.
 
 Each edition has an independent Gradle project, dependency graph, metadata, source set, and CI workflow. Neither modifies the original Project Infinity 1.20.1 build.
+
+
+## PotatoCraft Fabric 26.3 installer and releases
+
+Download from https://github.com/wtffidy/PotatoCore/releases. Each Fabric prerelease includes the versioned mod JAR for manual installation, a Windows installer (.bat and .ps1), and SHA-256 checksums. The installer checks Java 25, detects common CurseForge and Prism instances, validates Minecraft/Fabric versions, installs a compatible Fabric API, and installs PotatoCraft. Baritone is bundled; JEI is optional.
+
+Successful pushes to main publish a GitHub prerelease. Pull requests are build-checked only. No GitHub Actions build artifacts are uploaded.
