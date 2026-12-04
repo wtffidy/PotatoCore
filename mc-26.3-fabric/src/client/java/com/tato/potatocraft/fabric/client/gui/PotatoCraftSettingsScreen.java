@@ -226,7 +226,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
-            case ZOOM -> 210;
+            case ZOOM -> 252;
             case GATHERING -> 514;
             case FARMING -> 390;
             case BUILDER -> 450;
@@ -292,8 +292,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.autoToolSwitchEnabled = !ClientConfig.autoToolSwitchEnabled,
                     row + 78
                 );
-                this.addLabel("Tool selection compares mining speed and correct-tool drop eligibility.", left + 4, row + 116, COLOR_MUTED);
-                this.addLabel("Only the hotbar is searched. The selected tool stays selected after mining.", left + 4, row + 134, COLOR_MUTED);
+                this.addLabel("Tool selection compares drop eligibility, pickaxe preference, speed, and durability.", left + 4, row + 116, COLOR_MUTED);
+                this.addLabel("Manual auto-tool switching stays out of Baritone gathering tasks.", left + 4, row + 134, COLOR_MUTED);
                 this.addLabel("F6 and F7 can run independently or at the same time.", left + 4, row + 170, COLOR_MUTED);
             }
             case MACROS -> {
@@ -777,7 +777,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 );
                 this.addLabel("Hold C to zoom. Release C to smoothly return to normal FOV.", left + 4, row + 130, COLOR_MUTED);
                 this.addLabel("Magnification can be adjusted from 1.0x to 10.0x.", left + 4, row + 148, COLOR_MUTED);
-                this.addLabel("Tool switching selects the fastest suitable tool from your hotbar.", left + 4, row + 184, COLOR_MUTED);
+                this.addLabel("Tool switching uses your preferred pickaxe tier when multiple tiers work.", left + 4, row + 184, COLOR_MUTED);
+                this.addAdjuster(
+                    "Preferred pickaxe",
+                    AutoToolSwitcher.getPreferredPickaxeName(),
+                    () -> AutoToolSwitcher.cyclePickaxePriority(-1),
+                    () -> AutoToolSwitcher.cyclePickaxePriority(1),
+                    row + 214
+                );
             }
         }
     }
