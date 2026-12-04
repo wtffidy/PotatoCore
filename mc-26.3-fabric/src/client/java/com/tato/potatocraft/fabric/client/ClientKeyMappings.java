@@ -27,6 +27,7 @@ public final class ClientKeyMappings {
     public static final KeyMapping START_ITEM_PICKUP = register("start_item_pickup", InputConstants.UNKNOWN.getValue());
     public static final KeyMapping STOP_GATHERING = register("stop_gathering", InputConstants.UNKNOWN.getValue());
     public static final KeyMapping ADD_DUMP_POINT = register("add_dump_point", InputConstants.UNKNOWN.getValue());
+    public static final KeyMapping CYCLE_DUMP_CHEST_ROLE = register("cycle_dump_chest_role", InputConstants.UNKNOWN.getValue());
 
     private ClientKeyMappings() {
     }
