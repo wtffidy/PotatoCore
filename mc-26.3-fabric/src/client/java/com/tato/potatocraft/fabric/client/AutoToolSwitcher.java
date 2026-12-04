@@ -1,21 +1,36 @@
 package com.tato.potatocraft.fabric.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class AutoToolSwitcher {
     private static final float CORRECT_TOOL_BONUS = 1000.0f;
+    private static final float DURABILITY_WEIGHT = 25.0f;
     private static final float MINIMUM_SPEED_IMPROVEMENT = 0.05f;
+    private static final int HOTBAR_SIZE = 9;
+    private static final int INVENTORY_END = 36;
+    private static final int MINIMUM_REMAINING_DURABILITY = 2;
 
     private AutoToolSwitcher() {
     }
 
+    /** Selects the best usable tool for the targeted block, including tools in the main inventory. */
     public static void switchForBlock(LocalPlayer player, Level level, BlockPos position) {
         if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gameMode == null
+            || minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof InventoryMenu)) {
             return;
         }
 
@@ -26,16 +41,18 @@ public final class AutoToolSwitcher {
 
         Inventory inventory = player.getInventory();
         int selectedSlot = inventory.getSelectedSlot();
+        ItemStack selectedStack = inventory.getItem(selectedSlot);
+        float bestScore = score(selectedStack, state);
         int bestSlot = selectedSlot;
-        float bestScore = score(inventory.getItem(selectedSlot), state);
 
-        // Only search the hotbar so the selected item can be used immediately.
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack candidate = inventory.getItem(slot);
-            if (candidate.isEmpty()) {
+        // Search the hotbar first, then the main inventory for a replacement when the current
+        // tool is broken or a better tool is stored outside the hotbar.
+        for (int slot = 0; slot < INVENTORY_END; slot++) {
+            if (slot == selectedSlot) {
                 continue;
             }
 
+            ItemStack candidate = inventory.getItem(slot);
             float candidateScore = score(candidate, state);
             if (candidateScore > bestScore + MINIMUM_SPEED_IMPROVEMENT) {
                 bestScore = candidateScore;
@@ -43,9 +60,24 @@ public final class AutoToolSwitcher {
             }
         }
 
-        if (bestSlot != selectedSlot) {
-            inventory.setSelectedSlot(bestSlot);
+        if (bestSlot < 0 || bestSlot == selectedSlot) {
+            return;
         }
+
+        if (bestSlot < HOTBAR_SIZE) {
+            inventory.setSelectedSlot(bestSlot);
+            return;
+        }
+
+        // Swap the inventory tool into the currently selected hotbar slot. This keeps the
+        // block-breaking input uninterrupted and moves the old tool into the vacated slot.
+        minecraft.gameMode.handleContainerInput(
+            player.inventoryMenu.containerId,
+            bestSlot,
+            selectedSlot,
+            ContainerInput.SWAP,
+            player
+        );
     }
 
     private static float score(ItemStack stack, BlockState state) {
@@ -53,9 +85,20 @@ public final class AutoToolSwitcher {
             return Float.NEGATIVE_INFINITY;
         }
 
+        if (stack.getMaxDamage() > 0
+            && stack.getMaxDamage() - stack.getDamageValue() < MINIMUM_REMAINING_DURABILITY) {
+            return Float.NEGATIVE_INFINITY;
+        }
+
         float score = stack.getDestroySpeed(state);
         if (stack.isCorrectToolForDrops(state)) {
             score += CORRECT_TOOL_BONUS;
+        }
+
+        if (stack.getMaxDamage() > 0) {
+            float remainingDurability = (float) (stack.getMaxDamage() - stack.getDamageValue())
+                / stack.getMaxDamage();
+            score += remainingDurability * DURABILITY_WEIGHT;
         }
 
         return score;
