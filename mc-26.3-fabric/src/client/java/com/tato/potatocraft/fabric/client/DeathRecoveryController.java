@@ -28,7 +28,7 @@ public final class DeathRecoveryController {
     private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 240;
     private static final int DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS = 10;
     private static final int TELEPORT_TIMEOUT_TICKS = 160;
-    private static final int PICKUP_SEARCH_RADIUS = 24;
+    private static final int DEATH_ITEM_PICKUP_RADIUS = 8;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
     private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
@@ -48,12 +48,10 @@ public final class DeathRecoveryController {
     private static IBaritone pickupBaritone;
     private static BlockPos deathPosition;
     private static String deathDimension;
-    private static boolean deathStoneWasDroppedAtSpawn;
     private static boolean respawnRequested;
     private static boolean deathStonePickupStarted;
     private static int tickCounter;
     private static int noWorldTicks;
-    private static int deathStoneCountBeforeUse;
     private static int originalSelectedSlot = -1;
     private static int deathStoneHotbarSlot = -1;
     private static int deathStoneInventorySlot = -1;
@@ -149,7 +147,6 @@ public final class DeathRecoveryController {
         deathStonePickupStarted = false;
         tickCounter = 0;
         noWorldTicks = 0;
-        deathStoneCountBeforeUse = 0;
         if (Minecraft.getInstance().player == null) {
             originalSelectedSlot = -1;
             deathStoneHotbarSlot = -1;
@@ -188,7 +185,6 @@ public final class DeathRecoveryController {
         noWorldTicks = 0;
         deathPosition = minecraft.player.blockPosition();
         deathDimension = minecraft.level.dimension().toString();
-        deathStoneWasDroppedAtSpawn = false;
         state = RecoveryState.WAITING_FOR_RESPAWN;
         tickCounter = 0;
         respawnRequested = false;
@@ -225,9 +221,8 @@ public final class DeathRecoveryController {
             if (!deathStonePickupStarted || tickCounter % 20 == 0) {
                 // Opolis Utilities may drop the Death Stone after the inventory sync delay.
                 // Retry short pickup scans until the overall recovery timeout expires.
-                startPickupProcess(stack -> isDeathStone(stack), 10);
+                startPickupProcess(stack -> isDeathStone(stack), 10, player.blockPosition(), minecraft.level.dimension().toString());
                 deathStonePickupStarted = true;
-                deathStoneWasDroppedAtSpawn = true;
                 status = "Searching for the Death Stone at spawn";
             }
 
@@ -272,7 +267,6 @@ public final class DeathRecoveryController {
         originalSelectedSlot = player.getInventory().getSelectedSlot();
         deathStoneHotbarSlot = hotbarSlot;
         player.getInventory().setSelectedSlot(hotbarSlot);
-        deathStoneCountBeforeUse = countDeathStones(player);
         minecraft.gameMode.useItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
 
         state = RecoveryState.WAITING_FOR_TELEPORT;
@@ -285,12 +279,11 @@ public final class DeathRecoveryController {
             && minecraft.level.dimension().toString().equals(deathDimension)
             && deathPosition != null
             && player.blockPosition().distSqr(deathPosition) <= 16.0D;
-        boolean stoneConsumed = countDeathStones(player) < deathStoneCountBeforeUse;
 
-        if (reachedDeathLocation || (stoneConsumed && tickCounter > 10)) {
+        if (reachedDeathLocation) {
             restoreSelectedSlot(player);
-            if (!deathStoneWasDroppedAtSpawn && ClientConfig.deathItemPickupEnabled) {
-                startPickupProcess(stack -> true, PICKUP_SEARCH_RADIUS);
+            if (ClientConfig.deathItemPickupEnabled && deathPosition != null) {
+                startPickupProcess(stack -> true, DEATH_ITEM_PICKUP_RADIUS, deathPosition, deathDimension);
                 state = RecoveryState.PICKING_UP_DEATH_ITEMS;
                 tickCounter = 0;
                 status = "Collecting dropped items near your death point";
@@ -306,16 +299,21 @@ public final class DeathRecoveryController {
         }
     }
 
-    private static void startPickupProcess(java.util.function.Predicate<ItemStack> filter, int radius) {
+    private static void startPickupProcess(java.util.function.Predicate<ItemStack> filter, int radius, BlockPos searchCenter, String searchDimension) {
+        if (searchCenter == null || searchDimension == null || searchDimension.isBlank()) {
+            finish("Pickup skipped because the recovery location is unavailable");
+            return;
+        }
+
         BaritoneSettingsGuard.applyNavigationProfile();
         IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (pickupProcess == null || pickupBaritone != baritone) {
             stopPickupProcess();
-            pickupProcess = new ItemPickupProcess(filter, radius);
+            pickupProcess = new ItemPickupProcess(filter, radius, searchCenter, searchDimension);
             pickupBaritone = baritone;
             baritone.getPathingControlManager().registerProcess(pickupProcess);
         } else {
-            pickupProcess.configure(filter, radius);
+            pickupProcess.configure(filter, radius, searchCenter, searchDimension);
         }
 
         pickupProcess.setActive(true);
@@ -342,17 +340,6 @@ public final class DeathRecoveryController {
             }
         }
         return -1;
-    }
-
-    private static int countDeathStones(LocalPlayer player) {
-        int count = 0;
-        for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (isDeathStone(stack)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
     }
 
     private static boolean isDeathStone(ItemStack stack) {
@@ -426,6 +413,8 @@ public final class DeathRecoveryController {
     private static final class ItemPickupProcess implements IBaritoneProcess {
         private java.util.function.Predicate<ItemStack> filter;
         private int searchRadius;
+        private BlockPos searchCenter;
+        private String searchDimension;
         private boolean active;
         private BlockPos currentGoal;
         private ItemEntity currentTarget;
@@ -435,13 +424,15 @@ public final class DeathRecoveryController {
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
         private String status = "Searching for dropped items";
 
-        private ItemPickupProcess(java.util.function.Predicate<ItemStack> filter, int searchRadius) {
-            configure(filter, searchRadius);
+        private ItemPickupProcess(java.util.function.Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
+            configure(filter, searchRadius, searchCenter, searchDimension);
         }
 
-        private void configure(java.util.function.Predicate<ItemStack> filter, int searchRadius) {
+        private void configure(java.util.function.Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
             this.filter = filter;
             this.searchRadius = searchRadius;
+            this.searchCenter = searchCenter;
+            this.searchDimension = searchDimension;
             this.currentGoal = null;
             this.currentTarget = null;
             this.targetRefreshTicks = 0;
@@ -491,7 +482,21 @@ public final class DeathRecoveryController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
+            if (searchCenter == null
+                || searchDimension == null
+                || !minecraft.level.dimension().toString().equals(searchDimension)) {
+                active = false;
+                status = "Pickup stopped because the recovery dimension changed";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
             double searchRadiusSquared = (double) searchRadius * searchRadius;
+            double allowedPlayerDistance = (double) (searchRadius + 4) * (searchRadius + 4);
+            if (player.blockPosition().distSqr(searchCenter) > allowedPlayerDistance) {
+                active = false;
+                status = "Pickup stopped because you moved away from the recovery location";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
             if (currentTarget != null
                 && (!currentTarget.isAlive()
                     || currentTarget.getItem().isEmpty()
@@ -514,6 +519,7 @@ public final class DeathRecoveryController {
                             && !entity.getItem().isEmpty()
                             && filter.test(entity.getItem())
                             && !ignoredEntityIds.contains(entity.getId())
+                            && entity.blockPosition().distSqr(searchCenter) <= searchRadiusSquared
                             && player.distanceToSqr(entity) <= searchRadiusSquared
                     )
                     .stream()

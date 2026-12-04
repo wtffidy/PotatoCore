@@ -12,8 +12,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
+import java.util.Set;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
@@ -34,6 +35,25 @@ public final class ThreatHandlingController {
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 4;
+    private static final Set<EntityType<?>> NON_MELEE_THREAT_TYPES = Set.of(
+        EntityType.CREEPER,
+        EntityType.GHAST,
+        EntityType.BLAZE,
+        EntityType.WITCH,
+        EntityType.SKELETON,
+        EntityType.STRAY,
+        EntityType.BOGGED,
+        EntityType.BREEZE,
+        EntityType.SHULKER,
+        EntityType.GUARDIAN,
+        EntityType.ELDER_GUARDIAN,
+        EntityType.WARDEN,
+        EntityType.WITHER,
+        EntityType.ENDER_DRAGON,
+        EntityType.PILLAGER,
+        EntityType.EVOKER,
+        EntityType.RAVAGER
+    );
 
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
@@ -179,6 +199,7 @@ public final class ThreatHandlingController {
             boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
             boolean shouldEngage = ClientConfig.threatAutoDefenseEnabled
                 && hasWeapon
+                && isSafeToMelee(currentThreat)
                 && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
 
             if (shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED) {
@@ -204,7 +225,9 @@ public final class ThreatHandlingController {
                 restoreSelectedSlot(player);
                 status = ClientConfig.threatAutoDefenseEnabled && !hasWeapon
                     ? "Threat nearby, but no sword or axe is in the hotbar"
-                    : "Threat nearby: " + currentThreat.getName().getString();
+                    : !isSafeToMelee(currentThreat)
+                        ? "Dangerous threat detected; keeping distance"
+                        : "Threat nearby: " + currentThreat.getName().getString();
             }
         } catch (RuntimeException exception) {
             if (pauseProcess != null) {
@@ -333,9 +356,7 @@ public final class ThreatHandlingController {
                 player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
-                    && (mob.getType().getCategory() == MobCategory.MONSTER
-                        || mob.getTarget() == player
-                        || mob.getLastHurtByMob() == player)
+                    && (mob.getTarget() == player || mob.getLastHurtByMob() == player)
                     && player.distanceToSqr(mob) <= radiusSquared
             )
             .stream()
@@ -343,6 +364,10 @@ public final class ThreatHandlingController {
                 .comparing((Mob mob) -> mob.getTarget() != player && mob.getLastHurtByMob() != player)
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
+    }
+
+    private static boolean isSafeToMelee(Mob threat) {
+        return threat != null && !NON_MELEE_THREAT_TYPES.contains(threat.getType());
     }
 
     private static boolean hasMeleeWeaponAvailable(Minecraft minecraft, LocalPlayer player) {
