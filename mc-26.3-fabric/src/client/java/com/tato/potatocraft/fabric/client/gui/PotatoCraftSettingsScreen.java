@@ -552,8 +552,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
-                this.addLabel("Baritone explores outward from your current X/Z position and", left + 4, row + 28, COLOR_TEXT);
-                this.addLabel("prioritizes chunks it has not explored before.", left + 4, row + 46, COLOR_TEXT);
                 this.addRenderableWidget(Button.builder(Component.literal("Start exploring"), button -> {
                     BaritoneFeatureController.startExploring(this.minecraft);
                     this.rebuildWidgets();
@@ -627,7 +625,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     BaritoneCommandController.emergencyStop();
                     this.rebuildWidgets();
                 }).bounds(left + 140, row + 174, 132, 22).build());
-                this.addLabel("Examples: goto X Y Z | mine diamond_ore | tunnel 3 | farm | build", left + 4, row + 246, COLOR_TEXT);
                 this.addLabel("Use 'help' for the complete command list and each command's syntax.", left + 4, row + 266, COLOR_MUTED);
                 this.addLabel("Commands that move, mine, farm, or build require a second confirmation.", left + 4, row + 296, COLOR_MUTED);
                 this.addLabel("Unsafe global setting changes and multi-command input are blocked.", left + 4, row + 314, COLOR_MUTED);
@@ -972,6 +969,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, 0xFF1B2936);
         graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, 0xFF152330);
         graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, 0xFF101923);
+        for (int index = this.navigationWidgetStartIndex; index < this.navigationWidgetEndIndex && index < this.children().size(); index++) {
+            if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
+                && widget.getMessage().getString().startsWith("»")) {
+                graphics.fill(widget.getX() - 2, widget.getY() - 1,
+                    widget.getX() + widget.getWidth() + 2, widget.getY() + widget.getHeight() + 1, 0xFF24483F);
+                graphics.fill(widget.getX() - 2, widget.getY() - 1,
+                    widget.getX() + 2, widget.getY() + widget.getHeight() + 1, COLOR_ACCENT);
+            }
+        }
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, panelBottom - PANEL_TOP, 0xFF3B5062);
         graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, PANEL_TOP + 56, 0xFF34495B);
         graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, this.height - 42, 0xFF34495B);
