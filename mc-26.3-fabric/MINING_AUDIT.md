@@ -1,0 +1,77 @@
+# PotatoCraft Fabric mining reliability audit
+
+## Scope
+
+This audit follows the standalone Gathering mining path and the Builder material-gathering path through the bundled Baritone v1.20.0 API. It distinguishes source-level findings from behavior that still requires a live Minecraft test.
+
+## Mining lifecycle
+
+1. The Gathering screen resolves the selector into registered Minecraft blocks or block tags.
+2. PotatoCraft creates a `BlockOptionalMetaLookup` from those blocks.
+3. The guarded Baritone profile enables block breaking, applies conservative movement/liquid rules, limits the no-water fall height, and protects spawners and vaults.
+4. `IMineProcess.mine(quantity, lookup)` starts Baritone's MineProcess.
+5. Baritone scans cached and loaded chunk data, chooses reachable targets, paths to them, breaks blocks, collects matching loot, and rescans.
+6. The process ends when its matching-item quota is met or Baritone can no longer continue. With the PotatoCraft profile, `exploreForBlocks` remains enabled, so it can explore while looking for more targets.
+7. PotatoCraft restores the settings it temporarily changed when the task finishes or stops.
+
+## Confirmed defects fixed
+
+### Stop only cancelled pathing
+
+The old standalone stop routine called `cancelEverything()` but did not cancel the MineProcess itself. Baritone's MineProcess remains active while its filter is non-null; cancelling its current path does not clear that filter. The process could therefore request another path after PotatoCraft reported it stopped.
+
+The stop and cleanup paths now explicitly call `getMineProcess().cancel()` and `getFarmProcess().onLostControl()` before cancelling path execution. This is applied to normal stop, process replacement, emergency cleanup, guarded-command aborts, and feature cleanup.
+
+### Mining progress used a nonexistent Baritone field
+
+The old telemetry mixin shadowed `blocksMined`, but the bundled Baritone v1.20.0 MineProcess does not declare that field. A later rollback removed the interface implementation while the controllers still expected it, making the reader return unavailable.
+
+The invalid telemetry classes and calls have been removed. PotatoCraft now uses the same `BlockOptionalMetaLookup.has(ItemStack)` matching logic Baritone uses for its quota. The displayed count is matching loot items in the player's non-equipment inventory, not an invented block-break counter.
+
+The live status also reports whether Baritone currently has a path or is searching/waiting for a target.
+
+### Builder material-gathering quota was too low
+
+The schematic planner supplies the number of missing items, but Baritone's quota is an inventory total. Passing only the missing amount could make Baritone stop immediately when the player already had that many items.
+
+Builder material gathering now computes the current matching-loot count and asks Baritone for the current count plus the missing amount. It verifies the resulting inventory count when each task ends and reports an early stop instead of silently advancing.
+
+### Trial-spawner and vault protection had been reverted
+
+A prior safety change protecting spawners, trial spawners, and vaults, plus the three-block no-water fall limit, had been removed during a later baseline rollback. The mining profile now restores those protections and restores the user's previous settings when the task ends.
+
+## Selector behavior
+
+- `#minecraft:ores` resolves the vanilla ore block tag.
+- `c:ores` resolves the common tag when present and falls back to `minecraft:ores` when it is empty.
+- Exact registry IDs and display names are supported.
+- Comma-separated selectors and `!` exclusions are supported.
+- Forestry further filters resolved blocks to the vanilla log tag.
+
+A tag can still resolve differently on a server if the server's synced tags or modded block registry differ from the local client.
+
+## Safeguards currently applied
+
+- Block breaking is explicitly enabled only for a guarded gathering task, then restored.
+- Parkour and risky diagonal/overshoot descents are disabled by the navigation profile.
+- Lava and magma are avoided and disallowed as break targets.
+- Water-bucket falls and fluid placement are disabled for this profile.
+- No-water fall height is capped at three blocks.
+- Spawners, trial spawners, and vaults are both avoided and disallowed as break targets.
+- Mining stops when no inventory space remains for matching drops.
+- Mining stops on lava contact.
+- Baritone's active mine/farm processes are explicitly cancelled on stop.
+
+## Validation still required in game
+
+CI can compile the mod and validate the installer syntax, but cannot prove that a server accepts mining actions or that a specific world provides reachable targets. A live smoke test should cover:
+
+1. Singleplayer: mine a nearby exposed coal or iron ore target to a small matching-drop quota.
+2. Multiplayer: repeat on the target server and confirm the server accepts ordinary block-breaking actions.
+3. Stop: start mining, stop it while pathing, and verify the player remains still and the process does not restart.
+4. Inventory: fill the inventory and verify mining stops before repeatedly pathing into dropped items.
+5. Safety: approach a trial spawner/vault and verify the route avoids it; verify lava and fall guards.
+6. Search: start with no matching ore visible and confirm the status shows searching/waiting rather than falsely claiming a completed quota.
+7. Builder: gather a material when some of that material is already in inventory and confirm the target is current count plus the missing amount.
+
+No source-only audit can replace those runtime tests. Server-side protection plugins, custom loot tables, and nonstandard block behavior can change what the client can successfully mine or collect.
