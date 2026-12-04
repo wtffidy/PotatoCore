@@ -1278,14 +1278,19 @@ public final class BaritoneFeatureController {
             }
 
             if (activeFeature.equals("Excavation")) {
-                if (minecraft.player == null || countEmptyInventorySlots(minecraft) < 2) {
+                if (minecraft.player == null || minecraft.level == null
+                    || excavationDimension == null
+                    || !excavationDimension.equals(minecraft.level.dimension().toString())
+                    || countEmptyInventorySlots(minecraft) < 2) {
                     baritone.getBuilderProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     activeFeature = "";
                     BaritoneSettingsGuard.restore();
-                    status = minecraft.player == null
-                        ? "Excavation stopped: player unavailable."
-                        : "Excavation stopped: fewer than two empty inventory slots remain.";
+                    status = minecraft.player == null || minecraft.level == null
+                        ? "Excavation stopped: player or world unavailable."
+                        : excavationDimension == null || !excavationDimension.equals(minecraft.level.dimension().toString())
+                            ? "Excavation stopped: dimension changed. Set both corners again."
+                            : "Excavation stopped: fewer than two empty inventory slots remain.";
                     return;
                 }
                 String safetyIssue = getRegionSafetyIssue(minecraft, excavationCornerA, excavationCornerB, true);
