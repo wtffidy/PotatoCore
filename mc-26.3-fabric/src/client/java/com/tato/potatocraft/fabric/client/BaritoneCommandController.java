@@ -183,12 +183,6 @@ public final class BaritoneCommandController {
         try {
             BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            if (isMiningCommand(activeCommand)) {
-                int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(baritone);
-                if (minedBlocks >= 0) {
-                    status = activeCommand + ": " + minedBlocks + " blocks mined";
-                }
-            }
             if (!hasActiveProcess(baritone)) {
                 if (startupGraceTicks > 0) {
                     startupGraceTicks--;
@@ -196,16 +190,12 @@ public final class BaritoneCommandController {
                 }
 
                 String finishedCommand = activeCommand;
-                int completedBlocks = isMiningCommand(finishedCommand)
-                    ? BaritoneMiningTelemetry.getLastCompletedMinedBlocks(baritone)
-                    : -1;
                 commandGuardActive = false;
                 startupGraceTicks = 0;
                 activeCommand = "";
                 BaritoneFeatureController.stopAutoEating(minecraft);
                 BaritoneSettingsGuard.restore();
-                status = "Baritone task finished: " + finishedCommand
-                    + (completedBlocks >= 0 ? " (" + completedBlocks + " blocks mined)" : "");
+                status = "Baritone task finished: " + finishedCommand;
             } else {
                 startupGraceTicks = 0;
             }
@@ -359,7 +349,10 @@ public final class BaritoneCommandController {
         startupGraceTicks = 0;
         activeCommand = "";
         try {
-            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            baritone.getMineProcess().cancel();
+            baritone.getFarmProcess().onLostControl();
+            baritone.getPathingBehavior().cancelEverything();
         } catch (RuntimeException ignored) {
             // Baritone may already be shutting down.
         }
