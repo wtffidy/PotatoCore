@@ -39,6 +39,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
+    private EditBox inventoryRestockRulesEdit;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
     private int schematicPage;
@@ -75,6 +76,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
+        this.inventoryRestockRulesEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
@@ -203,6 +205,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
+        this.saveInventoryRestockRules();
         this.activeTab = tab;
         this.contentScrollOffset = 0;
         this.ClientConfigSave();
@@ -229,7 +232,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 566;
+            case GATHERING -> 622;
             case EXCAVATION -> 230;
             case FARMING -> 390;
             case BUILDER -> 480;
@@ -441,10 +444,23 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 458
                 );
                 this.addLabel("Chest categories: Mixed, Blocks, Ores, Farm goods, Mob drops.", left + 4, row + 492, COLOR_MUTED);
+                this.addLabel("CHEST RESTOCK RULES", left + 4, row + 540, COLOR_ACCENT);
+                this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 560, this.contentWidth - 20, 22, Component.literal("item id=count"));
+                this.inventoryRestockRulesEdit.setMaxLength(512);
+                this.inventoryRestockRulesEdit.setValue(ClientConfig.inventoryRestockRules);
+                this.inventoryRestockRulesEdit.setResponder(value -> ClientConfig.inventoryRestockRules = value);
+                this.addRenderableWidget(this.inventoryRestockRulesEdit);
+                this.addToggle(
+                    "Auto-restock matching items when a chest is opened",
+                    ClientConfig.inventoryRestockEnabled,
+                    () -> ClientConfig.inventoryRestockEnabled = !ClientConfig.inventoryRestockEnabled,
+                    row + 588
+                );
+                this.addLabel("Example: minecraft:torch=64,minecraft:cooked_beef=32. Quick-moves only listed items.", left + 4, row + 614, COLOR_MUTED);
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 514, COLOR_MUTED
+                    left + 4, row + 640, COLOR_MUTED
                 );
             }
             case BUILDER -> {
@@ -868,6 +884,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         }
     }
 
+    private void saveInventoryRestockRules() {
+        if (this.inventoryRestockRulesEdit != null) {
+            ClientConfig.inventoryRestockRules = this.inventoryRestockRulesEdit.getValue().trim();
+        }
+    }
+
     private void saveBaritoneCommandDraft() {
         if (this.baritoneCommandEdit != null) {
             this.baritoneCommandDraft = this.baritoneCommandEdit.getValue().trim();
@@ -1207,6 +1229,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
+        this.saveInventoryRestockRules();
         this.contentScrollOffset = nextOffset;
         this.rebuildWidgets();
         return true;
@@ -1217,6 +1240,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
+        this.saveInventoryRestockRules();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
