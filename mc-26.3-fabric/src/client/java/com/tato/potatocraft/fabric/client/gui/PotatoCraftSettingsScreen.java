@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client.gui;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.MovementController;
@@ -38,6 +39,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int schematicPage;
     private EditBox waypointNameEdit;
     private EditBox waypointTargetEdit;
+    private EditBox baritoneCommandEdit;
+    private String baritoneCommandDraft = "";
     private int panelX;
     private int panelWidth;
     private int contentY;
@@ -57,6 +60,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
+        this.baritoneCommandEdit = null;
 
         this.panelWidth = Math.max(280, Math.min(820, this.width - 16));
         this.panelX = (this.width - this.panelWidth) / 2;
@@ -97,6 +101,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private void selectTab(SettingsTab tab) {
         this.saveMacroText();
+        this.saveBaritoneCommandDraft();
         this.activeTab = tab;
         this.ClientConfigSave();
         this.rebuildWidgets();
@@ -386,6 +391,66 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 144, row + 190, 132, 22).build());
             }
+            case BARITONE -> {
+                this.addLabel("BARITONE COMMAND DECK", left + 4, row, COLOR_ACCENT);
+                this.addLabel("Full access to the commands provided by the bundled Baritone build.", left + 4, row + 18, COLOR_MUTED);
+                this.baritoneCommandEdit = new EditBox(
+                    this.font,
+                    left,
+                    row + 42,
+                    this.panelWidth - 40,
+                    24,
+                    Component.literal("Baritone command")
+                );
+                this.baritoneCommandEdit.setMaxLength(256);
+                this.baritoneCommandEdit.setValue(this.baritoneCommandDraft);
+                this.baritoneCommandEdit.setResponder(value -> this.baritoneCommandDraft = value);
+                this.addRenderableWidget(this.baritoneCommandEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Run / review"), button -> {
+                    this.saveBaritoneCommandDraft();
+                    BaritoneCommandController.request(this.minecraft, this.baritoneCommandDraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 74, 132, 22).build());
+                if (BaritoneCommandController.hasPendingCommand()) {
+                    this.addRenderableWidget(Button.builder(Component.literal("Confirm action"), button -> {
+                        BaritoneCommandController.confirm(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left + 140, row + 74, 132, 22).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Discard"), button -> {
+                        BaritoneCommandController.discardPending();
+                        this.rebuildWidgets();
+                    }).bounds(left + 280, row + 74, 88, 22).build());
+                    this.addLabel("Pending: " + BaritoneCommandController.getPendingCommand(), left + 4, row + 108, 0xFFFFC078);
+                }
+                this.addRenderableWidget(Button.builder(Component.literal("Help / command list"), button -> {
+                    BaritoneCommandController.request(this.minecraft, "help");
+                    this.rebuildWidgets();
+                }).bounds(left, row + 142, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Come here"), button -> {
+                    this.baritoneCommandDraft = "come";
+                    BaritoneCommandController.request(this.minecraft, this.baritoneCommandDraft);
+                    this.rebuildWidgets();
+                }).bounds(left + 140, row + 142, 104, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Explore"), button -> {
+                    this.baritoneCommandDraft = "explore";
+                    BaritoneCommandController.request(this.minecraft, this.baritoneCommandDraft);
+                    this.rebuildWidgets();
+                }).bounds(left + 252, row + 142, 104, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Cancel Baritone"), button -> {
+                    BaritoneCommandController.request(this.minecraft, "cancel");
+                    this.rebuildWidgets();
+                }).bounds(left, row + 174, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Emergency stop"), button -> {
+                    BaritoneCommandController.emergencyStop();
+                    this.rebuildWidgets();
+                }).bounds(left + 140, row + 174, 132, 22).build());
+                this.addLabel("STATUS  " + BaritoneCommandController.getStatus(), left + 4, row + 214, COLOR_TEXT);
+                this.addLabel("Examples: goto X Y Z | mine diamond_ore | tunnel 3 | farm | build", left + 4, row + 246, COLOR_TEXT);
+                this.addLabel("Use 'help' for the complete command list and each command's syntax.", left + 4, row + 266, COLOR_MUTED);
+                this.addLabel("Commands that move, mine, farm, or build require a second confirmation.", left + 4, row + 296, COLOR_MUTED);
+                this.addLabel("Unsafe global setting changes and multi-command input are blocked.", left + 4, row + 314, COLOR_MUTED);
+                this.addLabel("Pause key still triggers PotatoCraft Emergency Stop.", left + 4, row + 344, COLOR_MUTED);
+            }
             case WAYPOINTS -> {
                 this.addLabel("SAVE CURRENT LOCATION", left + 4, row, COLOR_ACCENT);
                 this.waypointNameEdit = new EditBox(this.font, left, row + 22, this.panelWidth - 40, 22, Component.literal("Waypoint name"));
@@ -533,6 +598,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         }
     }
 
+    private void saveBaritoneCommandDraft() {
+        if (this.baritoneCommandEdit != null) {
+            this.baritoneCommandDraft = this.baritoneCommandEdit.getValue().trim();
+        }
+    }
+
     private void saveGatheringSelectors() {
         if (this.miningSelectorEdit != null) {
             ClientConfig.miningSelector = this.miningSelectorEdit.getValue().trim();
@@ -661,7 +732,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.builderAutoCraftEnabled = true;
                 ClientConfig.builderAutoEatEnabled = true;
             }
-            case EXPLORATION, WAYPOINTS -> {
+            case EXPLORATION, WAYPOINTS, BARITONE -> {
                 ClientConfig.waypointName = "Home";
                 ClientConfig.waypointTarget = "Home";
             }
@@ -743,6 +814,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     @Override
     public void onClose() {
         this.saveMacroText();
+        this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
@@ -767,6 +839,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         FARMING("Farming"),
         BUILDER("Builder"),
         EXPLORATION("Explore"),
+        BARITONE("Baritone"),
         WAYPOINTS("Waypoints"),
         THREATS("Threats");
 
