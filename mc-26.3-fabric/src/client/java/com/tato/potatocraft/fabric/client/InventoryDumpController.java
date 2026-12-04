@@ -126,6 +126,10 @@ public final class InventoryDumpController {
         if (freeSlots > ClientConfig.inventoryDumpFreeSlots) {
             return false;
         }
+        if (!hasEligibleMainInventoryItems(minecraft)) {
+            status = "Inventory is full of protected essentials; nothing eligible to dump.";
+            return false;
+        }
 
         List<BlockPos> points = getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
@@ -361,6 +365,16 @@ public final class InventoryDumpController {
         }
         registeredBaritone = baritone;
         baritone.getPathingControlManager().registerProcess(PROCESS);
+    }
+
+    private static boolean hasEligibleMainInventoryItems(Minecraft minecraft) {
+        for (int slot = 9; slot < 36; slot++) {
+            ItemStack stack = minecraft.player.getInventory().getItem(slot);
+            if (!stack.isEmpty() && !isProtected(stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int countFreeMainInventorySlots(Minecraft minecraft) {
