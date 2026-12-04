@@ -45,6 +45,8 @@ public final class ClientConfig {
     public static boolean builderAutoEatEnabled = true;
     public static String waypointName = "Home";
     public static String waypointTarget = "Home";
+    public static String waypointRoute = "";
+    public static int explorationRadius = 256;
     public static boolean threatHandlingEnabled = true;
     public static boolean threatAvoidanceEnabled = true;
     public static boolean threatAutoDefenseEnabled = true;
@@ -110,6 +112,8 @@ public final class ClientConfig {
             builderAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled)));
             waypointName = properties.getProperty("waypointName", waypointName).trim();
             waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
+            waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
+            explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
             threatHandlingEnabled = Boolean.parseBoolean(properties.getProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled)));
             threatAvoidanceEnabled = Boolean.parseBoolean(properties.getProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled)));
             threatAutoDefenseEnabled = Boolean.parseBoolean(properties.getProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled)));
@@ -170,6 +174,8 @@ public final class ClientConfig {
         properties.setProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled));
         properties.setProperty("waypointName", waypointName);
         properties.setProperty("waypointTarget", waypointTarget);
+        properties.setProperty("waypointRoute", waypointRoute);
+        properties.setProperty("explorationRadius", Integer.toString(clamp(explorationRadius, 32, 2048)));
         properties.setProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled));
         properties.setProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled));
         properties.setProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled));
