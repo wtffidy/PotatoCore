@@ -40,10 +40,6 @@ jobs:
         with:
           gradle-version: '9.8.2'
 
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup --yes --no-progress
-
       - name: Build PotatoCraft Fabric 26.3
         shell: pwsh
         run: gradle -p mc-26.3-fabric build --build-cache --parallel --no-daemon
@@ -52,56 +48,9 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $version = (Select-String -Path "mc-26.3-fabric/gradle.properties" -Pattern '^mod_version=(.+)        shell: pwsh
-        run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            "mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1",
-            [ref]$tokens,
-            [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | ForEach-Object { Write-Error $_ }
-            exit 1
-          }
-
-      - name: Compile single-file Windows installer
-        if: github.event_name != 'pull_request'
-        shell: pwsh
-        run: |
           $version = (Select-String -Path "mc-26.3-fabric/gradle.properties" -Pattern '^mod_version=(.+)$').Matches.Groups[1].Value
-          if ([string]::IsNullOrWhiteSpace($version)) { throw "Could not read PotatoCraft version." }
-          $jar = "mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-$version.jar"
-          if (-not (Test-Path -LiteralPath $jar)) { throw "Built mod JAR not found: $jar" }
-          New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path -LiteralPath $compiler)) { $compiler = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
-          if (-not (Test-Path -LiteralPath $compiler)) { throw "Inno Setup compiler was not installed." }
-          & $compiler "/DAppVersion=$version" "/Orelease-assets" "mc-26.3-fabric/installer/PotatoCraft.iss"
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
-          $installer = "release-assets/PotatoCraft-Setup-$version.exe"
-          if (-not (Test-Path -LiteralPath $installer)) { throw "Installer output missing: $installer" }
-          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          "SHA256  PotatoCraft-Setup-$version.exe  $hash" | Set-Content -LiteralPath "release-assets/SHA256SUMS.txt" -Encoding ASCII
-          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "RELEASE_TAG=potatocraft-fabric-26.3-v$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      - name: Publish GitHub prerelease
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          gh release create "$env:RELEASE_TAG" "release-assets/PotatoCraft-Setup-$env:VERSION.exe" --repo "$env:GITHUB_REPOSITORY" --title "PotatoCraft Fabric 26.3 v$env:VERSION" --prerelease --notes "PotatoCraft Fabric 26.3 v$env:VERSION.
-
-          **Recommended download: PotatoCraft-Setup-$env:VERSION.exe**
-
-          One Windows installer. It detects Minecraft instances, lets you choose the destination, installs the required Java 25 runtime when needed, validates or installs Fabric where supported, and installs PotatoCraft with its managed dependencies and shader packs.
-
-          Select your instance in the setup wizard, finish installation, then launch Minecraft 26.3 Fabric."
-).Matches.Groups[1].Value
           $modJar = "mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-$version.jar"
+          if (-not (Test-Path -LiteralPath $modJar)) { throw "Built mod JAR not found: $modJar" }
           $nestedPath = Join-Path $env:RUNNER_TEMP "baritone-unoptimized-fabric-1.20.0.jar"
           $outer = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $modJar))
           try {
@@ -138,6 +87,11 @@ jobs:
             exit 1
           }
 
+      - name: Install Inno Setup
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
       - name: Compile single-file Windows installer
         if: github.event_name != 'pull_request'
         shell: pwsh
@@ -169,6 +123,4 @@ jobs:
 
           **Recommended download: PotatoCraft-Setup-$env:VERSION.exe**
 
-          One Windows installer. It detects Minecraft instances, lets you choose the destination, installs the required Java 25 runtime when needed, validates or installs Fabric where supported, and installs PotatoCraft with its managed dependencies and shader packs.
-
-          Select your instance in the setup wizard, finish installation, then launch Minecraft 26.3 Fabric."
+          One Windows installer. Select a detected Minecraft instance in the setup wizard, finish installation, then launch Minecraft 26.3 Fabric."
