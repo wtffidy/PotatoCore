@@ -5,6 +5,7 @@ import baritone.api.IBaritone;
 import baritone.api.process.IFarmProcess;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
@@ -31,6 +32,9 @@ public final class AutonomousGatheringController {
     private static boolean previousReplantCrops;
     private static boolean previousReplantNetherWart;
     private static boolean lastTaskWasTree;
+    private static int activeGatheredBeforeDump;
+    private static boolean inventoryDumpResumePending;
+    private static BlockPos activeFarmCenter;
 
     private AutonomousGatheringController() {
     }
@@ -79,10 +83,13 @@ public final class AutonomousGatheringController {
             BaritoneAPI.getSettings().replantCrops.value = ClientConfig.farmReplantCrops;
             BaritoneAPI.getSettings().replantNetherWart.value = ClientConfig.farmReplantNetherWart;
 
-            farmProcess.farm(ClientConfig.farmRange);
+            activeFarmCenter = minecraft.player.blockPosition();
+            farmProcess.farm(ClientConfig.farmRange, activeFarmCenter);
             activeProcess = ActiveProcess.FARM;
             activeMiningLookup = null;
             activeQuantity = 0;
+            activeGatheredBeforeDump = 0;
+            inventoryDumpResumePending = false;
             activeTaskName = "Crop farming";
             activeTarget = "Mature crops";
             status = "Crop farming running";
@@ -153,6 +160,8 @@ public final class AutonomousGatheringController {
             activeProcess = ActiveProcess.MINE;
             activeQuantity = Math.max(0, quantity);
             activeStartingCount = startingCount;
+            activeGatheredBeforeDump = 0;
+            inventoryDumpResumePending = false;
             activeTaskName = taskName;
             activeMiningLookup = lookup;
             activeTarget = selector;
@@ -176,6 +185,10 @@ public final class AutonomousGatheringController {
 
     public static void tick() {
         if (InventoryDumpController.isRunning()) {
+            return;
+        }
+        if (inventoryDumpResumePending) {
+            resumeAfterInventoryDump();
             return;
         }
         if (TreeHarvestController.isRunning()) {
@@ -209,7 +222,7 @@ public final class AutonomousGatheringController {
 
             if (activeProcess == ActiveProcess.MINE) {
                 int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
-                int gatheredItems = Math.max(0, matchingItems - activeStartingCount);
+                int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
                 boolean pathing = baritone.getPathingBehavior().hasPath()
                     || baritone.getPathingBehavior().getInProgress().isPresent();
                 String phase = pathing ? "pathing" : "searching / waiting for a target";
@@ -226,7 +239,7 @@ public final class AutonomousGatheringController {
                 int matchingItems = finishedProcess == ActiveProcess.MINE
                     ? countMatchingItems(Minecraft.getInstance(), activeMiningLookup)
                     : -1;
-                int gatheredItems = matchingItems < 0 ? -1 : Math.max(0, matchingItems - finishedStartingCount);
+                int gatheredItems = matchingItems < 0 ? -1 : activeGatheredBeforeDump + Math.max(0, matchingItems - finishedStartingCount);
                 releaseBaritoneInputs();
                 running = false;
                 activeProcess = ActiveProcess.NONE;
@@ -280,6 +293,9 @@ public final class AutonomousGatheringController {
         activeMiningLookup = null;
         activeQuantity = 0;
         activeStartingCount = 0;
+        activeGatheredBeforeDump = 0;
+        inventoryDumpResumePending = false;
+        activeFarmCenter = null;
         activeTaskName = "";
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
@@ -338,6 +354,53 @@ public final class AutonomousGatheringController {
             .sum();
     }
 
+    /** Captures quota progress before Baritone's mine/farm process loses control to the dump process. */
+    public static void pauseForInventoryDump(Minecraft minecraft) {
+        if (!running || minecraft == null || minecraft.player == null) {
+            return;
+        }
+        if (activeProcess == ActiveProcess.MINE) {
+            int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
+            if (matchingItems >= 0) {
+                activeGatheredBeforeDump += Math.max(0, matchingItems - activeStartingCount);
+                activeStartingCount = matchingItems;
+            }
+            inventoryDumpResumePending = true;
+        } else if (activeProcess == ActiveProcess.FARM) {
+            inventoryDumpResumePending = true;
+        }
+    }
+
+    private static void resumeAfterInventoryDump() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null) {
+            stop();
+            status = "Gathering stopped because the world is unavailable after inventory dump.";
+            return;
+        }
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (activeProcess == ActiveProcess.MINE && activeMiningLookup != null) {
+                int currentCount = countMatchingItems(minecraft, activeMiningLookup);
+                int gathered = activeGatheredBeforeDump;
+                int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - gathered) : 0;
+                activeStartingCount = currentCount;
+                baritone.getMineProcess().mine(activeQuantity > 0 ? currentCount + remaining : 0, activeMiningLookup);
+                status = activeQuantity > 0
+                    ? activeTaskName + " resumed after inventory dump (" + gathered + "/" + activeQuantity + " drops)."
+                    : activeTaskName + " resumed after inventory dump.";
+            } else if (activeProcess == ActiveProcess.FARM && activeFarmCenter != null) {
+                baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
+                status = "Crop farming resumed after inventory dump.";
+            }
+            inventoryDumpResumePending = false;
+        } catch (RuntimeException exception) {
+            inventoryDumpResumePending = false;
+            stop();
+            status = "Could not resume gathering after inventory dump: " + exception.getMessage();
+        }
+    }
+
     public static boolean isRunning() {
         return running || TreeHarvestController.isRunning();
     }
@@ -357,7 +420,7 @@ public final class AutonomousGatheringController {
         try {
             int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
             if (matchingItems >= 0) {
-                int gatheredItems = Math.max(0, matchingItems - activeStartingCount);
+                int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
                 return activeQuantity > 0
                     ? activeTarget + " (" + gatheredItems + "/" + activeQuantity + " additional drops)"
                     : activeTarget + " (" + gatheredItems + " additional drops)";
