@@ -170,12 +170,6 @@ public final class AutonomousGatheringController {
                 return;
             }
 
-            if (activeProcess == ActiveProcess.MINE && !hasInventorySpace(Minecraft.getInstance())) {
-                stop();
-                status = "Inventory full. Clear space and restart gathering.";
-                return;
-            }
-
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             boolean active = switch (activeProcess) {
                 case MINE -> baritone.getMineProcess().isActive();
@@ -219,6 +213,12 @@ public final class AutonomousGatheringController {
                 activeTaskName = "";
                 restoreFarmSettings();
                 BaritoneSettingsGuard.restore();
+            }
+
+            if (active && activeProcess == ActiveProcess.MINE && !hasInventorySpace(Minecraft.getInstance())) {
+                stop();
+                status = "Inventory full. Clear space and restart gathering.";
+                return;
             }
         } catch (RuntimeException exception) {
             releaseBaritoneInputs();
