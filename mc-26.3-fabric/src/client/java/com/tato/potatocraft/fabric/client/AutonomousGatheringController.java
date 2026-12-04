@@ -184,7 +184,7 @@ public final class AutonomousGatheringController {
     }
 
     public static void tick() {
-        if (InventoryDumpController.isRunning() || Minecraft.getInstance().gui.screen() != null) {
+        if (InventoryDumpController.isRunning()) {
             return;
         }
         if (inventoryDumpResumePending) {
@@ -262,7 +262,8 @@ public final class AutonomousGatheringController {
                 BaritoneSettingsGuard.restore();
             }
 
-            if (active && activeProcess == ActiveProcess.MINE && !hasInventorySpace(Minecraft.getInstance())) {
+            if (active && activeProcess == ActiveProcess.MINE && Minecraft.getInstance().gui.screen() == null
+                && !hasInventorySpace(Minecraft.getInstance())) {
                 stop();
                 status = "Inventory full. Clear space and restart gathering.";
                 return;
