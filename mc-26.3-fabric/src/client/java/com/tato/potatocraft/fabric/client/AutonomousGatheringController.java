@@ -25,6 +25,7 @@ public final class AutonomousGatheringController {
     private static ActiveProcess activeProcess = ActiveProcess.NONE;
     private static BlockOptionalMetaLookup activeMiningLookup;
     private static int activeQuantity;
+    private static int activeStartingCount;
     private static String activeTaskName = "";
     private static boolean farmSettingsCaptured;
     private static boolean previousReplantCrops;
@@ -34,19 +35,21 @@ public final class AutonomousGatheringController {
     }
 
     public static boolean startMining(Minecraft minecraft) {
-        return start(minecraft, ClientConfig.miningSelector, ClientConfig.miningQuantity, "Mining");
+        return start(minecraft, ClientConfig.miningSelector, ClientConfig.miningQuantity, "Mining", false);
     }
 
     public static boolean startForestry(Minecraft minecraft) {
         String selector = ClientConfig.forestrySelector;
-        if (selector.equals("*") || selector.equalsIgnoreCase("any")) {
+        if (selector == null || selector.isBlank() || selector.trim().equals("*") || selector.trim().equalsIgnoreCase("any")) {
             selector = "#minecraft:logs";
+        } else {
+            selector = selector.trim();
         }
 
         List<Block> logs = ResourceTargetSelector.resolve(selector).stream()
             .filter(block -> block.defaultBlockState().is(BlockTags.LOGS))
             .toList();
-        return start(minecraft, selector, ClientConfig.forestryQuantity, "Forestry", logs);
+        return start(minecraft, selector, ClientConfig.forestryQuantity, "Forestry", logs, true);
     }
 
     public static boolean startCropFarming(Minecraft minecraft) {
@@ -92,11 +95,11 @@ public final class AutonomousGatheringController {
         }
     }
 
-    private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName) {
-        return start(minecraft, selector, quantity, taskName, ResourceTargetSelector.resolve(selector));
+    private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, boolean forestry) {
+        return start(minecraft, selector, quantity, taskName, ResourceTargetSelector.resolve(selector), forestry);
     }
 
-    private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, List<Block> targets) {
+    private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, List<Block> targets, boolean forestry) {
         if (minecraft.player == null || minecraft.level == null) {
             status = "Join a world first";
             return false;
@@ -114,10 +117,16 @@ public final class AutonomousGatheringController {
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            if (forestry) {
+                BaritoneSettingsGuard.applyForestryProfile(!ClientConfig.miningPrecisionMode);
+            } else {
+                BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            }
             baritone.api.process.IMineProcess mineProcess = baritone.getMineProcess();
             BlockOptionalMetaLookup lookup = new BlockOptionalMetaLookup(targets.toArray(Block[]::new));
-            mineProcess.mine(Math.max(0, quantity), lookup);
+            int startingCount = countMatchingItems(minecraft, lookup);
+            int targetCount = quantity > 0 ? startingCount + quantity : 0;
+            mineProcess.mine(targetCount, lookup);
 
             if (!mineProcess.isActive()) {
                 mineProcess.cancel();
@@ -133,6 +142,7 @@ public final class AutonomousGatheringController {
 
             activeProcess = ActiveProcess.MINE;
             activeQuantity = Math.max(0, quantity);
+            activeStartingCount = startingCount;
             activeTaskName = taskName;
             activeMiningLookup = lookup;
             activeTarget = selector;
@@ -179,33 +189,37 @@ public final class AutonomousGatheringController {
 
             if (activeProcess == ActiveProcess.MINE) {
                 int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
+                int gatheredItems = Math.max(0, matchingItems - activeStartingCount);
                 boolean pathing = baritone.getPathingBehavior().hasPath()
                     || baritone.getPathingBehavior().getInProgress().isPresent();
                 String phase = pathing ? "pathing" : "searching / waiting for a target";
                 status = activeQuantity > 0
-                    ? activeTaskName + ": " + matchingItems + "/" + activeQuantity + " matching drops | " + phase
-                    : activeTaskName + ": " + matchingItems + " matching drops collected | " + phase;
+                    ? activeTaskName + ": " + gatheredItems + "/" + activeQuantity + " additional drops | " + phase
+                    : activeTaskName + ": " + gatheredItems + " additional drops collected | " + phase;
             }
 
             if (!active) {
                 ActiveProcess finishedProcess = activeProcess;
                 String finishedTaskName = activeTaskName;
                 int finishedQuantity = activeQuantity;
+                int finishedStartingCount = activeStartingCount;
                 int matchingItems = finishedProcess == ActiveProcess.MINE
                     ? countMatchingItems(Minecraft.getInstance(), activeMiningLookup)
                     : -1;
+                int gatheredItems = matchingItems < 0 ? -1 : Math.max(0, matchingItems - finishedStartingCount);
                 releaseBaritoneInputs();
                 running = false;
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
                 activeMiningLookup = null;
-                if (matchingItems >= 0 && finishedQuantity > 0 && matchingItems < finishedQuantity) {
-                    status = finishedTaskName + " stopped early: " + matchingItems + "/" + finishedQuantity
-                        + " matching drops collected. No reachable targets may remain.";
-                } else if (matchingItems >= 0 && finishedQuantity > 0) {
-                    status = finishedTaskName + " finished: " + matchingItems + "/" + finishedQuantity + " matching drops";
-                } else if (matchingItems >= 0) {
-                    status = finishedTaskName + " finished: " + matchingItems + " matching drops collected";
+                activeStartingCount = 0;
+                if (gatheredItems >= 0 && finishedQuantity > 0 && gatheredItems < finishedQuantity) {
+                    status = finishedTaskName + " stopped early: " + gatheredItems + "/" + finishedQuantity
+                        + " additional drops collected. No reachable targets may remain.";
+                } else if (gatheredItems >= 0 && finishedQuantity > 0) {
+                    status = finishedTaskName + " finished: " + gatheredItems + "/" + finishedQuantity + " additional drops";
+                } else if (gatheredItems >= 0) {
+                    status = finishedTaskName + " finished: " + gatheredItems + " additional drops collected";
                 } else {
                     status = finishedProcess == ActiveProcess.FARM ? "Crop farming finished" : "Task finished";
                 }
@@ -227,6 +241,7 @@ public final class AutonomousGatheringController {
             activeTarget = "";
             activeMiningLookup = null;
             activeQuantity = 0;
+            activeStartingCount = 0;
             activeTaskName = "";
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
@@ -242,6 +257,7 @@ public final class AutonomousGatheringController {
         activeTarget = "";
         activeMiningLookup = null;
         activeQuantity = 0;
+        activeStartingCount = 0;
         activeTaskName = "";
         restoreFarmSettings();
         BaritoneSettingsGuard.restore();
@@ -316,9 +332,10 @@ public final class AutonomousGatheringController {
         try {
             int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
             if (matchingItems >= 0) {
+                int gatheredItems = Math.max(0, matchingItems - activeStartingCount);
                 return activeQuantity > 0
-                    ? activeTarget + " (" + matchingItems + "/" + activeQuantity + " drops)"
-                    : activeTarget + " (" + matchingItems + " drops)";
+                    ? activeTarget + " (" + gatheredItems + "/" + activeQuantity + " additional drops)"
+                    : activeTarget + " (" + gatheredItems + " additional drops)";
             }
         } catch (RuntimeException ignored) {
             // Baritone can be unavailable while the client is shutting down.
