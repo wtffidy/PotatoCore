@@ -17,8 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Reduces repeated client-thread pruning in Baritone's mining process.
@@ -48,7 +48,7 @@ public abstract class MineProcessMixin {
     private volatile long potatoCraft$scanGeneration;
 
     @Unique
-    private final Set<BlockPos> potatoCraft$failedPathTargets = new HashSet<>();
+    private final Set<BlockPos> potatoCraft$failedPathTargets = ConcurrentHashMap.newKeySet();
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
@@ -84,12 +84,12 @@ public abstract class MineProcessMixin {
 
     @Unique
     private void potatoCraft$filterDeniedTargets() {
-        if (knownOreLocations == null || knownOreLocations.isEmpty()
-            || ClaimProtectionTracker.getDeniedTargetCount() == 0) {
+        if (knownOreLocations == null || knownOreLocations.isEmpty()) {
             return;
         }
 
         List<BlockPos> filtered = knownOreLocations.stream()
+            .filter(position -> !potatoCraft$failedPathTargets.contains(position))
             .filter(position -> !ClaimProtectionTracker.isDeniedTarget(position))
             .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
         if (filtered.size() != knownOreLocations.size()) {
