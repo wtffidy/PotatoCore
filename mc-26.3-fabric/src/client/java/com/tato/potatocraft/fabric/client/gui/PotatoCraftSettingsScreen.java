@@ -726,6 +726,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     BaritoneFeatureController.clearWaypointRoute();
                     this.rebuildWidgets();
                 }).bounds(left + 124, row + 174, 112, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Return Home"), button -> {
+                    BaritoneFeatureController.travelToWaypoint("Home");
+                    this.rebuildWidgets();
+                }).bounds(left + 248, row + 174, 104, 22).build());
                 this.addLabel("ROUTE: " + BaritoneFeatureController.getWaypointRouteLabel(), left + 4, row + 202, COLOR_MUTED);
                 this.addLabel("SAVED WAYPOINTS", left + 4, row + 230, COLOR_ACCENT);
                 int waypointRow = row + 250;
@@ -1006,6 +1010,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case EXPLORATION, WAYPOINTS -> {
                 ClientConfig.waypointName = "Home";
                 ClientConfig.waypointTarget = "Home";
+                ClientConfig.explorationRadius = 256;
+                ClientConfig.waypointRoute = "";
             }
             case BARITONE -> this.baritoneCommandDraft = "";
             case ZOOM -> {
