@@ -54,6 +54,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int contentScrollOffset;
     private int contentWidgetStartIndex;
     private int navigationWidgetStartIndex;
+    private int navigationWidgetEndIndex;
+    private String navigationSearchDraft = "";
     private int navigationScrollOffset;
 
     public PotatoCraftSettingsScreen(Screen parent) {
@@ -86,6 +88,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int searchWidth = Math.max(64, this.sidebarWidth - 24);
         this.navigationSearch = new EditBox(this.font, this.panelX + 12, PANEL_TOP + 62, searchWidth, 20, Component.literal("Search settings"));
         this.navigationSearch.setHint(Component.literal("Search..."));
+        this.restoringNavigationSearch = true;
+        this.navigationSearch.setValue(this.navigationSearchDraft);
+        this.restoringNavigationSearch = false;
         this.navigationSearch.setResponder(value -> {
             if (!this.restoringNavigationSearch) {
                 this.rebuildNavigation();
@@ -96,6 +101,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.navigationWidgetStartIndex = this.children().size();
         this.navigationScrollOffset = clamp(this.navigationScrollOffset, 0, this.getNavigationMaximumScroll());
         this.buildNavigation();
+        this.navigationWidgetEndIndex = this.children().size();
         this.addRenderableWidget(
             Button.builder(Component.literal("Reset tab"), button -> this.resetCurrentTab())
                 .bounds(this.contentX + 4, this.height - 30, 104, 18)
@@ -142,22 +148,17 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.navigationSearch == null) {
             return;
         }
-        String value = this.navigationSearch.getValue();
+        this.navigationSearchDraft = this.navigationSearch.getValue();
         this.saveMacroText();
         this.saveBaritoneCommandDraft();
         this.saveGatheringSelectors();
         this.rebuildWidgets();
-        if (this.navigationSearch != null) {
-            this.restoringNavigationSearch = true;
-            this.navigationSearch.setValue(value);
-            this.restoringNavigationSearch = false;
-        }
     }
 
     private void updateNavigationWidgetVisibility() {
         int top = PANEL_TOP + 88;
         int bottom = this.height - 48;
-        for (int index = this.navigationWidgetStartIndex; index < this.contentWidgetStartIndex && index < this.children().size(); index++) {
+        for (int index = this.navigationWidgetStartIndex; index < this.navigationWidgetEndIndex && index < this.children().size(); index++) {
             if (this.children().get(index) instanceof AbstractWidget widget) {
                 widget.visible = widget.getY() >= top && widget.getY() + widget.getHeight() <= bottom;
             }
