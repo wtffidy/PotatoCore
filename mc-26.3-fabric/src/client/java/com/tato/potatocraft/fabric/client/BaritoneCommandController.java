@@ -66,6 +66,12 @@ public final class BaritoneCommandController {
             }
         }
 
+        if (!SAFE_COMMANDS.contains(name) && minecraft.player.isPassenger()) {
+            status = "Exit your vehicle before starting a Baritone movement task.";
+            pendingCommand = "";
+            return false;
+        }
+
         if (SAFE_COMMANDS.contains(name)) {
             pendingCommand = "";
             return executeNow(minecraft, command, name.equals("cancel"));
@@ -195,21 +201,30 @@ public final class BaritoneCommandController {
             }
 
             String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-            if (!isInformational(name)) {
-                AutonomousGatheringController.stop();
-                BaritoneFeatureController.stop();
+            if (isInformational(name)) {
+                boolean accepted = baritone.getCommandManager().execute(command);
+                status = accepted ? "Baritone accepted: " + command : "Baritone rejected: " + command;
+                return accepted;
+            }
+
+            AutonomousGatheringController.stop();
+            BaritoneFeatureController.stop();
+            boolean guardedProcessCommand = isProcessCommand(name);
+            if (guardedProcessCommand) {
                 applyCommandSafetyProfile(name);
             }
 
             boolean accepted = baritone.getCommandManager().execute(command);
-            if (accepted && isProcessCommand(name)) {
+            if (accepted && guardedProcessCommand) {
                 activeCommand = command;
                 commandGuardActive = true;
                 status = "Baritone started: " + command;
             } else {
                 commandGuardActive = false;
                 activeCommand = "";
-                BaritoneSettingsGuard.restore();
+                if (guardedProcessCommand) {
+                    BaritoneSettingsGuard.restore();
+                }
                 status = accepted ? "Baritone accepted: " + command : "Baritone rejected: " + command;
             }
             return accepted;
