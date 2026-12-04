@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -53,6 +54,19 @@ public abstract class FarmProcessMixin {
             null,
             baritone.api.process.PathingCommandType.REQUEST_PAUSE
         ));
+    }
+
+    @Inject(
+        method = "isBoneMeal(Lnet/minecraft/world/item/ItemStack;)Z",
+        at = @At("HEAD"),
+        cancellable = true,
+        remap = false
+    )
+    private void potatoCraft$respectBoneMealSetting(ItemStack stack,
+        org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> callback) {
+        if (!ClientConfig.farmUseBoneMealEnabled) {
+            callback.setReturnValue(false);
+        }
     }
 
     @Unique
