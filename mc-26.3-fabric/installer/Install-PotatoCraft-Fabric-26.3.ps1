@@ -162,18 +162,25 @@ function Get-ApiVersion([string]$mods) {
 }
 function Install-Api([string]$mods) {
     $installed = Get-ApiVersion $mods
-    if ($installed -match '\+26\.3
+    if (($installed -match '\+26\.3$') -and (Meets $installed $ApiMin)) {
+        Ok "Fabric API $installed already meets the requirement."
+        return
+    }
     $versions = Invoke-RestMethod -Uri "https://api.modrinth.com/v2/project/fabric-api/version?game_versions=%5B%2226.3%22%5D&loaders=%5B%22fabric%22%5D"
     $v = $versions | Where-Object { (Meets $_.version_number $ApiMin) -and $_.files } | Sort-Object { [datetime]$_.date_published } -Descending | Select-Object -First 1
     if (-not $v) { Die "No Fabric API version meeting $ApiMin was found for Minecraft 26.3." }
     $file = $v.files | Where-Object { $_.primary } | Select-Object -First 1
     if (-not $file) { $file = $v.files | Select-Object -First 1 }
+    if (-not $file) { Die "The selected Fabric API release has no downloadable file." }
     $temp = Join-Path $env:TEMP $file.filename
     Say "Downloading Fabric API $($v.version_number)..."
     Invoke-WebRequest -Uri $file.url -OutFile $temp
     if ($file.hashes.sha512) {
         $hash = (Get-FileHash -LiteralPath $temp -Algorithm SHA512).Hash.ToLowerInvariant()
-        if ($hash -ne ([string]$file.hashes.sha512).ToLowerInvariant()) { Remove-Item $temp -Force; Die "Fabric API SHA-512 check failed." }
+        if ($hash -ne ([string]$file.hashes.sha512).ToLowerInvariant()) {
+            Remove-Item $temp -Force
+            Die "Fabric API SHA-512 check failed."
+        }
     }
     Get-ChildItem -LiteralPath $mods -Filter "fabric-api-*.jar" -File -ErrorAction SilentlyContinue | Remove-Item -Force
     Move-Item -LiteralPath $temp -Destination (Join-Path $mods $file.filename) -Force
