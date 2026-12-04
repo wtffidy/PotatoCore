@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -34,6 +35,7 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 20;
     private static final double RETREAT_DISTANCE = 10.0D;
+    private static final double MINING_THREAT_DISTANCE_SQUARED = 10.0D * 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
     private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
@@ -169,11 +171,13 @@ public final class ThreatHandlingController {
                 retreatSuppressed = false;
             }
 
+            boolean miningAutomationActive = isMiningAutomationActive();
+            boolean healthRequiresRetreat = player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth;
             if (!retreating
                 && currentThreat != null
                 && ClientConfig.threatEmergencyRetreatEnabled
                 && !retreatSuppressed
-                && player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth) {
+                && (miningAutomationActive || healthRequiresRetreat)) {
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
                 if (pauseProcess != null) {
@@ -184,7 +188,7 @@ public final class ThreatHandlingController {
 
             if (retreating && currentThreat != null && player.distanceToSqr(currentThreat) >= 64.0D) {
                 retreating = false;
-                retreatSuppressed = true;
+                retreatSuppressed = !miningAutomationActive;
                 if (pauseProcess != null) {
                     pauseProcess.setRetreatGoal(null);
                     pauseProcess.setCombatGoal(null);
@@ -194,7 +198,7 @@ public final class ThreatHandlingController {
 
             if (retreating && currentThreat == null) {
                 retreating = false;
-                retreatSuppressed = true;
+                retreatSuppressed = !miningAutomationActive;
                 if (pauseProcess != null) {
                     pauseProcess.setRetreatGoal(null);
                     pauseProcess.setCombatGoal(null);
@@ -239,7 +243,8 @@ public final class ThreatHandlingController {
 
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
-            boolean shouldEngage = ClientConfig.threatAutoDefenseEnabled
+            boolean shouldEngage = !miningAutomationActive
+                && ClientConfig.threatAutoDefenseEnabled
                 && hasWeapon
                 && isSafeToMelee(currentThreat)
                 && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
@@ -406,6 +411,10 @@ public final class ThreatHandlingController {
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
+    }
+
+    private static boolean isMiningAutomationActive() {
+        return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
     }
 
     private static boolean isSafeToMelee(Mob threat) {
