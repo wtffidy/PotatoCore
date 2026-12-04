@@ -176,6 +176,7 @@ public final class ThreatHandlingController {
             }
 
             boolean miningAutomationActive = isMiningAutomationActive();
+            boolean recoveryActive = DeathRecoveryController.isRunning();
             boolean healthRequiresRetreat = player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth;
             if (!retreating
                 && currentThreat != null
@@ -185,6 +186,7 @@ public final class ThreatHandlingController {
                         && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
                     || (isEmergencyRetreatThreat(currentThreat)
                         && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
+                    || (recoveryActive && currentThreat.getTarget() == player)
                     || healthRequiresRetreat)) {
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
@@ -255,7 +257,8 @@ public final class ThreatHandlingController {
 
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
-            boolean shouldEngage = !miningAutomationActive
+            boolean shouldEngage = !recoveryActive
+                && !miningAutomationActive
                 && ClientConfig.threatAutoDefenseEnabled
                 && hasWeapon
                 && isSafeToMelee(currentThreat)
@@ -477,7 +480,7 @@ public final class ThreatHandlingController {
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
         double triggerDistance = switch (entityId) {
-            case "creeper" -> 6.0D;
+            case "creeper" -> 8.0D;
             case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
             default -> 5.0D;
         };
@@ -741,6 +744,9 @@ public final class ThreatHandlingController {
         private int combatRetryCooldownTicks;
 
         private void setActive(boolean active) {
+            if (this.active && !active) {
+                DeathRecoveryController.notifyThreatPathingReleased();
+            }
             this.active = active;
         }
 

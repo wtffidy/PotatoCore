@@ -196,6 +196,13 @@ public final class DeathRecoveryController {
         return state == RecoveryState.WAITING_FOR_RESPAWN;
     }
 
+    /** Forces item recovery to replace any path left behind by a higher-priority threat process. */
+    public static void notifyThreatPathingReleased() {
+        if (pickupProcess != null && pickupProcess.isActive()) {
+            pickupProcess.requestPathRefresh();
+        }
+    }
+
     private static void captureDeath(Minecraft minecraft) {
         if (state == RecoveryState.WAITING_FOR_RESPAWN || minecraft.player == null || minecraft.level == null) {
             return;
@@ -497,6 +504,7 @@ public final class DeathRecoveryController {
         private int targetWaitTicks;
         private int stableGroundTicks;
         private int pathRetryCooldownTicks;
+        private boolean pathNeedsRefresh = true;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
         private String status = "Searching for dropped items";
 
@@ -516,6 +524,7 @@ public final class DeathRecoveryController {
             this.targetWaitTicks = 0;
             this.stableGroundTicks = 0;
             this.pathRetryCooldownTicks = 0;
+            this.pathNeedsRefresh = true;
             this.ignoredEntityIds.clear();
             this.status = "Searching for dropped items";
         }
@@ -528,7 +537,13 @@ public final class DeathRecoveryController {
                 targetRefreshTicks = 0;
                 stableGroundTicks = 0;
                 pathRetryCooldownTicks = 0;
+                pathNeedsRefresh = true;
             }
+        }
+
+        private void requestPathRefresh() {
+            pathNeedsRefresh = true;
+            pathRetryCooldownTicks = 0;
         }
 
         private String getStatus() {
@@ -571,6 +586,7 @@ public final class DeathRecoveryController {
                         && player.distanceToSqr(mob) <= 256.0D
                 ).isEmpty();
             if (nearbyHostile) {
+                pathNeedsRefresh = true;
                 status = "Waiting for nearby hostiles to move away before collecting items";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
@@ -591,6 +607,7 @@ public final class DeathRecoveryController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
             if (!player.onGround() || Math.abs(player.getDeltaMovement().y) > 0.08D) {
+                pathNeedsRefresh = true;
                 stableGroundTicks = 0;
                 status = "Waiting for stable ground before item recovery";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
@@ -634,6 +651,7 @@ public final class DeathRecoveryController {
             ItemEntity target = currentTarget;
             if (target == null) {
                 currentGoal = null;
+                pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
                 targetWaitTicks = 0;
                 if (++emptyTicks >= PICKUP_EMPTY_TIMEOUT_TICKS) {
@@ -651,6 +669,7 @@ public final class DeathRecoveryController {
             }
             if (player.distanceToSqr(target) <= PICKUP_REACH_DISTANCE_SQUARED) {
                 currentGoal = null;
+                pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
                 if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
                     ignoredEntityIds.add(target.getId());
@@ -666,7 +685,11 @@ public final class DeathRecoveryController {
             boolean goalChanged = currentGoal == null || !currentGoal.equals(goal);
             if (goalChanged) {
                 currentGoal = goal;
+                pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
+            }
+            if (calcFailed) {
+                pathNeedsRefresh = true;
             }
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
@@ -676,15 +699,16 @@ public final class DeathRecoveryController {
                 pathRetryCooldownTicks--;
             }
 
-            if (goalChanged || (!pathActive && pathRetryCooldownTicks == 0)) {
+            if ((pathNeedsRefresh || !pathActive) && pathRetryCooldownTicks == 0) {
                 pathRetryCooldownTicks = PICKUP_PATH_RETRY_COOLDOWN_TICKS;
+                pathNeedsRefresh = false;
                 status = calcFailed
                     ? "Path to a dropped item failed; retrying after a short pause"
                     : "Moving toward dropped items";
                 return new PathingCommand(new GoalNear(goal, 1), PathingCommandType.SET_GOAL_AND_PATH);
             }
 
-            if (!pathActive && pathRetryCooldownTicks > 0) {
+            if (pathNeedsRefresh || !pathActive) {
                 status = "Waiting before retrying the path to a dropped item";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
