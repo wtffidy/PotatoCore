@@ -41,9 +41,9 @@ public final class AutomationBlockTracker {
     }
 
     public static void afterBreak(BlockPos position, boolean succeeded) {
-        if (!succeeded || pendingBreak == null || !pendingBreak.equals(position)) return;
+        if (pendingBreak == null || !pendingBreak.equals(position)) return;
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != null && minecraft.level.getBlockState(position).isAir()) {
+        if (succeeded && minecraft.level != null && minecraft.level.getBlockState(position).isAir()) {
             miningHoles.put(position.immutable(), pendingBreakState);
             trim(miningHoles);
         }
@@ -61,9 +61,9 @@ public final class AutomationBlockTracker {
     }
 
     public static void afterPlace(BlockPos position, boolean succeeded) {
-        if (!succeeded || pendingPlacement == null || !pendingPlacement.equals(position)) return;
+        if (pendingPlacement == null || !pendingPlacement.equals(position)) return;
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level != null) {
+        if (succeeded && minecraft.level != null) {
             BlockState placed = minecraft.level.getBlockState(position);
             if (!placed.isAir()) {
                 forestryScaffolds.put(position.immutable(), placed);
@@ -92,14 +92,19 @@ public final class AutomationBlockTracker {
             return true;
         }
 
-        if (!minecraft.level.getBlockState(position.above()).getCollisionShape(minecraft.level, position.above()).isEmpty()
+        if (minecraft.player.blockPosition().equals(position)
+            || minecraft.player.blockPosition().equals(position.above())
+            || !minecraft.level.getBlockState(position.above()).getCollisionShape(minecraft.level, position.above()).isEmpty()
             || !minecraft.level.getBlockState(position).getFluidState().isEmpty()) {
             forestryScaffolds.remove(position);
             return true;
         }
 
-        minecraft.gameMode.destroyBlock(position);
-        if (minecraft.level.getBlockState(position).isAir()) forestryScaffolds.remove(position);
+        boolean destroyed = minecraft.gameMode.destroyBlock(position);
+        if (destroyed || minecraft.level.getBlockState(position).isAir()) {
+            forestryScaffolds.remove(position);
+            TreeHarvestController.clearCleanupTarget(position);
+        }
         return true;
     }
 
@@ -141,7 +146,7 @@ public final class AutomationBlockTracker {
             ItemStack stack = inventory.getItem(slot);
             if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
             BlockState cover = blockItem.getBlock().defaultBlockState();
-            if (!cover.isSolid() || !cover.getFluidState().isEmpty()) continue;
+            if (!cover.isSolidRender(minecraft.level, hole) || !cover.getFluidState().isEmpty()) continue;
 
             BlockPos support = null;
             Direction face = null;
@@ -149,7 +154,7 @@ public final class AutomationBlockTracker {
                 BlockPos candidate = hole.relative(direction);
                 if (!minecraft.level.hasChunkAt(candidate)) continue;
                 BlockState supportState = minecraft.level.getBlockState(candidate);
-                if (supportState.isSolid() && supportState.getFluidState().isEmpty()) {
+                if (!supportState.getCollisionShape(minecraft.level, candidate).isEmpty() && supportState.getFluidState().isEmpty()) {
                     support = candidate;
                     face = direction.getOpposite();
                     break;
@@ -161,7 +166,7 @@ public final class AutomationBlockTracker {
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
             minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
             inventory.setSelectedSlot(selected);
-            return true;
+            return !minecraft.level.getBlockState(hole).isAir();
         }
         return false;
     }
