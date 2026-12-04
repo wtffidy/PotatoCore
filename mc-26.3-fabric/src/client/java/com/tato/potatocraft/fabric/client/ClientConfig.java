@@ -59,6 +59,8 @@ public final class ClientConfig {
     public static boolean inventoryAutoDumpEnabled = true;
     public static int inventoryDumpFreeSlots = 3;
     public static String inventoryDumpPoints = "";
+    public static boolean inventoryRestockEnabled;
+    public static String inventoryRestockRules = "minecraft:torch=64,minecraft:cooked_beef=32";
 
     private ClientConfig() {
     }
@@ -126,6 +128,8 @@ public final class ClientConfig {
             inventoryAutoDumpEnabled = Boolean.parseBoolean(properties.getProperty("inventoryAutoDumpEnabled", Boolean.toString(inventoryAutoDumpEnabled)));
             inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
             inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
+            inventoryRestockEnabled = Boolean.parseBoolean(properties.getProperty("inventoryRestockEnabled", Boolean.toString(inventoryRestockEnabled)));
+            inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -188,6 +192,8 @@ public final class ClientConfig {
         properties.setProperty("inventoryAutoDumpEnabled", Boolean.toString(inventoryAutoDumpEnabled));
         properties.setProperty("inventoryDumpFreeSlots", Integer.toString(clamp(inventoryDumpFreeSlots, 1, 12)));
         properties.setProperty("inventoryDumpPoints", inventoryDumpPoints);
+        properties.setProperty("inventoryRestockEnabled", Boolean.toString(inventoryRestockEnabled));
+        properties.setProperty("inventoryRestockRules", inventoryRestockRules);
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
