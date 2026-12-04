@@ -44,13 +44,26 @@ public final class StatusHud {
         graphics.text(minecraft.font, secondLine, 8, 20, 0xFFFFFFFF, true);
 
         int nextStatusLineY = 32;
+        String gatheringStatus = AutonomousGatheringController.getStatus();
         if (AutonomousGatheringController.isRunning()) {
             graphics.text(
                 minecraft.font,
-                "Gathering: " + AutonomousGatheringController.getActiveTarget(),
+                "Gathering: " + gatheringStatus + " | " + AutonomousGatheringController.getActiveTarget(),
                 8,
                 nextStatusLineY,
                 0xFF73C9A5,
+                true
+            );
+            nextStatusLineY += 12;
+        } else if (!gatheringStatus.equals("Idle") && !gatheringStatus.equals("Stopped")) {
+            graphics.text(
+                minecraft.font,
+                "Gathering: " + gatheringStatus,
+                8,
+                nextStatusLineY,
+                gatheringStatus.startsWith("Could not") || gatheringStatus.startsWith("No blocks match")
+                    ? 0xFFFF7777
+                    : 0xFF73C9A5,
                 true
             );
             nextStatusLineY += 12;
