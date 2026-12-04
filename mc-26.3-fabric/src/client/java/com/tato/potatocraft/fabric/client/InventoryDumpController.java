@@ -23,7 +23,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Temporarily takes Baritone control to unload non-essential main-inventory items.
@@ -93,7 +92,7 @@ public final class InventoryDumpController {
     /** Starts a dump when the player's main inventory is approaching capacity. */
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
-            || minecraft.player == null || minecraft.level == null) {
+            || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null) {
             return false;
         }
 
