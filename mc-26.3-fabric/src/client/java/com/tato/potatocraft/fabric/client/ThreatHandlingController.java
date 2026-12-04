@@ -4,7 +4,6 @@ import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
 import baritone.api.pathing.goals.GoalBlock;
-import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -15,8 +14,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -25,15 +22,14 @@ import java.util.Comparator;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
-    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 6.0D * 6.0D;
+    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
-    private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 20;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
     private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
-    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 4;
+    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 6;
 
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
@@ -43,8 +39,6 @@ public final class ThreatHandlingController {
     private static int retreatGoalRefreshTicks;
     private static int originalSelectedSlot = -1;
     private static int weaponSelectedSlot = -1;
-    private static int weaponInventorySlot = -1;
-    private static int weaponHotbarSlot = -1;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -70,7 +64,6 @@ public final class ThreatHandlingController {
             if (player.isPassenger()) {
                 pauseProcess.setVehiclePaused(true);
                 pauseProcess.setRetreatGoal(null);
-                pauseProcess.setCombatGoal(null);
                 pauseProcess.setActive(true);
                 retreating = false;
                 retreatGoalRefreshTicks = 0;
@@ -84,7 +77,6 @@ public final class ThreatHandlingController {
             if (minecraft.gui.screen() != null) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
-                pauseProcess.setCombatGoal(null);
                 if (retreating) {
                     retreatGoalRefreshTicks = 0;
                 }
@@ -115,7 +107,6 @@ public final class ThreatHandlingController {
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
                 if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
                     pauseProcess.setRetreatGoal(createRetreatGoal(player, currentThreat));
                 }
             }
@@ -125,7 +116,6 @@ public final class ThreatHandlingController {
                 retreatSuppressed = true;
                 if (pauseProcess != null) {
                     pauseProcess.setRetreatGoal(null);
-                    pauseProcess.setCombatGoal(null);
                 }
                 restoreSelectedSlot(player);
             }
@@ -135,14 +125,12 @@ public final class ThreatHandlingController {
                 retreatSuppressed = true;
                 if (pauseProcess != null) {
                     pauseProcess.setRetreatGoal(null);
-                    pauseProcess.setCombatGoal(null);
                 }
                 restoreSelectedSlot(player);
             }
 
             if (retreating && currentThreat != null) {
                 if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
                     if (retreatGoalRefreshTicks > 0) {
                         retreatGoalRefreshTicks--;
                     }
@@ -167,7 +155,6 @@ public final class ThreatHandlingController {
 
             if (currentThreat == null) {
                 if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
                     pauseProcess.setActive(false);
                 }
                 restoreSelectedSlot(player);
@@ -176,41 +163,24 @@ public final class ThreatHandlingController {
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
-            boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
-            boolean shouldEngage = ClientConfig.threatAutoDefenseEnabled
-                && hasWeapon
-                && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
-
-            if (shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED) {
-                applyCombatPathingAvoidance();
-            }
-
+            boolean shouldPause = ClientConfig.threatAutoDefenseEnabled && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
             if (pauseProcess != null) {
-                pauseProcess.setActive(shouldEngage);
-                pauseProcess.setCombatGoal(
-                    shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED
-                        ? currentThreat.blockPosition()
-                        : null
-                );
+                pauseProcess.setActive(shouldPause);
             }
 
-            if (shouldEngage && distanceSquared <= ATTACK_DISTANCE_SQUARED) {
+            if (ClientConfig.threatAutoDefenseEnabled && distanceSquared <= ATTACK_DISTANCE_SQUARED) {
                 attackThreat(minecraft, currentThreat);
-                status = "Defending against " + currentThreat.getName().getString();
-            } else if (shouldEngage) {
-                restoreSelectedSlot(player);
-                status = "Closing on " + currentThreat.getName().getString();
             } else {
                 restoreSelectedSlot(player);
-                status = ClientConfig.threatAutoDefenseEnabled && !hasWeapon
-                    ? "Threat nearby, but no sword or axe is in the hotbar"
-                    : "Threat nearby: " + currentThreat.getName().getString();
             }
+
+            status = shouldPause
+                ? "Defending against " + currentThreat.getName().getString()
+                : "Threat nearby: " + currentThreat.getName().getString();
         } catch (RuntimeException exception) {
             if (pauseProcess != null) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
-                pauseProcess.setCombatGoal(null);
             }
             restoreSelectedSlot(minecraft.player);
             status = "Threat handling error: " + message(exception);
@@ -234,7 +204,6 @@ public final class ThreatHandlingController {
             pauseProcess.setActive(false);
             pauseProcess.setVehiclePaused(false);
             pauseProcess.setRetreatGoal(null);
-            pauseProcess.setCombatGoal(null);
         }
 
         restorePathingAvoidance();
@@ -242,6 +211,8 @@ public final class ThreatHandlingController {
         retreating = false;
         retreatSuppressed = false;
         retreatGoalRefreshTicks = 0;
+        originalSelectedSlot = -1;
+        weaponSelectedSlot = -1;
         status = "Idle";
     }
 
@@ -250,7 +221,6 @@ public final class ThreatHandlingController {
             pauseProcess.setActive(false);
             pauseProcess.setVehiclePaused(false);
             pauseProcess.setRetreatGoal(null);
-            pauseProcess.setCombatGoal(null);
         }
 
         restorePathingAvoidance();
@@ -289,22 +259,10 @@ public final class ThreatHandlingController {
         }
 
         settings.avoidance.value = true;
-        settings.mobAvoidanceCoefficient.value = 2.0D;
-        // Baritone expands each mob into a 3D avoidance sphere. Keep this smaller than
-        // the scan radius so crowded areas do not inflate every path search unnecessarily.
+        settings.mobAvoidanceCoefficient.value = 3.0D;
+        // Baritone expands each mob into a 3D avoidance sphere. Keep this deliberately small,
+        // independently of the threat scan radius, to avoid expensive path calculations.
         settings.mobAvoidanceRadius.value = BARITONE_MOB_AVOIDANCE_RADIUS;
-    }
-
-    private static void applyCombatPathingAvoidance() {
-        if (!ClientConfig.threatAvoidanceEnabled || !settingsCaptured) {
-            return;
-        }
-
-        Settings settings = BaritoneAPI.getSettings();
-        // The target mob is inside Baritone's normal avoidance radius. Reduce avoidance
-        // while closing the gap, otherwise its own safety field can fight the combat goal.
-        settings.mobAvoidanceCoefficient.value = 1.0D;
-        settings.mobAvoidanceRadius.value = 1;
     }
 
     private static void restorePathingAvoidance() {
@@ -345,30 +303,6 @@ public final class ThreatHandlingController {
             .orElse(null);
     }
 
-    private static boolean hasMeleeWeaponAvailable(Minecraft minecraft, LocalPlayer player) {
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
-                return true;
-            }
-        }
-
-        if (minecraft.gui.screen() != null
-            || minecraft.gameMode == null
-            || !(player.containerMenu instanceof InventoryMenu)) {
-            return false;
-        }
-
-        for (int slot = 9; slot < 36; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private static void attackThreat(Minecraft minecraft, Mob target) {
         LocalPlayer player = minecraft.player;
         if (minecraft.gameMode == null || !target.isAlive()) {
@@ -385,44 +319,14 @@ public final class ThreatHandlingController {
     }
 
     private static void selectWeapon(LocalPlayer player) {
-        Minecraft minecraft = Minecraft.getInstance();
         Inventory inventory = player.getInventory();
         if (originalSelectedSlot < 0) {
             originalSelectedSlot = inventory.getSelectedSlot();
         }
 
-        int bestSlot = findBestWeaponSlot(inventory, 0, 9);
-        if (bestSlot < 0
-            && weaponInventorySlot < 0
-            && minecraft.gui.screen() == null
-            && minecraft.gameMode != null
-            && player.containerMenu instanceof InventoryMenu) {
-            int inventoryWeaponSlot = findBestWeaponSlot(inventory, 9, 36);
-            int hotbarSlot = inventory.getSelectedSlot();
-            if (inventoryWeaponSlot >= 9) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    inventoryWeaponSlot,
-                    hotbarSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
-                weaponInventorySlot = inventoryWeaponSlot;
-                weaponHotbarSlot = hotbarSlot;
-                bestSlot = hotbarSlot;
-            }
-        }
-
-        if (bestSlot >= 0) {
-            inventory.setSelectedSlot(bestSlot);
-            weaponSelectedSlot = bestSlot;
-        }
-    }
-
-    private static int findBestWeaponSlot(Inventory inventory, int startSlot, int endSlot) {
         int bestSlot = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
-        for (int slot = startSlot; slot < endSlot; slot++) {
+        for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.isEmpty() || !(stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
                 continue;
@@ -439,50 +343,24 @@ public final class ThreatHandlingController {
             }
         }
 
-        return bestSlot;
+        if (bestSlot >= 0) {
+            inventory.setSelectedSlot(bestSlot);
+            weaponSelectedSlot = bestSlot;
+        }
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (player == null) {
-            originalSelectedSlot = -1;
-            weaponSelectedSlot = -1;
-            weaponInventorySlot = -1;
-            weaponHotbarSlot = -1;
-            return;
-        }
-
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui.screen() != null) {
+        if (originalSelectedSlot < 0) {
             return;
         }
 
         Inventory inventory = player.getInventory();
-        if (weaponInventorySlot >= 9) {
-            if (weaponHotbarSlot < 0
-                || minecraft.gameMode == null
-                || !(player.containerMenu instanceof InventoryMenu)) {
-                return;
-            }
-
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                weaponInventorySlot,
-                weaponHotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
-        }
-
-        if (originalSelectedSlot >= 0
-            && weaponSelectedSlot >= 0
-            && inventory.getSelectedSlot() == weaponSelectedSlot) {
+        if (weaponSelectedSlot >= 0 && inventory.getSelectedSlot() == weaponSelectedSlot) {
             inventory.setSelectedSlot(originalSelectedSlot);
         }
 
         originalSelectedSlot = -1;
         weaponSelectedSlot = -1;
-        weaponInventorySlot = -1;
-        weaponHotbarSlot = -1;
     }
 
     private static boolean isRetreatPathActive() {
@@ -517,13 +395,9 @@ public final class ThreatHandlingController {
         private volatile boolean active;
         private volatile boolean vehiclePaused;
         private volatile BlockPos retreatGoal;
-        private volatile BlockPos combatGoal;
         private boolean goalIssued;
         private boolean retryRequested;
         private int retryCooldownTicks;
-        private boolean combatGoalIssued;
-        private boolean combatRetryRequested;
-        private int combatRetryCooldownTicks;
 
         private void setActive(boolean active) {
             this.active = active;
@@ -544,18 +418,6 @@ public final class ThreatHandlingController {
             this.retryCooldownTicks = 0;
         }
 
-        private void setCombatGoal(BlockPos combatGoal) {
-            if (this.combatGoal == null ? combatGoal == null
-                : combatGoal != null && this.combatGoal.distSqr(combatGoal) < 4.0D) {
-                return;
-            }
-
-            this.combatGoal = combatGoal;
-            this.combatGoalIssued = false;
-            this.combatRetryRequested = false;
-            this.combatRetryCooldownTicks = 0;
-        }
-
         private BlockPos getRetreatGoal() {
             return retreatGoal;
         }
@@ -571,61 +433,27 @@ public final class ThreatHandlingController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            BlockPos retreatDestination = retreatGoal;
-            if (retreatDestination != null) {
-                if (retryCooldownTicks > 0) {
-                    retryCooldownTicks--;
-                }
-                if (calcFailed) {
-                    retryRequested = true;
-                }
-
-                if (!goalIssued || (retryRequested && retryCooldownTicks == 0)) {
-                    goalIssued = true;
-                    retryRequested = false;
-                    retryCooldownTicks = RETREAT_PATH_RETRY_INTERVAL_TICKS;
-                    return new PathingCommand(new GoalBlock(retreatDestination), PathingCommandType.SET_GOAL_AND_PATH);
-                }
-
-                return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
-            }
-
-            BlockPos combatDestination = combatGoal;
-            if (combatDestination == null) {
+            BlockPos destination = retreatGoal;
+            if (destination == null) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            Minecraft minecraft = Minecraft.getInstance();
-            LocalPlayer player = minecraft.player;
-            if (player == null) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            GoalNear nearGoal = new GoalNear(combatDestination, 1);
-            BlockPos playerPosition = player.blockPosition();
-            if (nearGoal.isInGoal(playerPosition.getX(), playerPosition.getY(), playerPosition.getZ())) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            if (combatRetryCooldownTicks > 0) {
-                combatRetryCooldownTicks--;
+            if (retryCooldownTicks > 0) {
+                retryCooldownTicks--;
             }
             if (calcFailed) {
-                combatRetryRequested = true;
+                retryRequested = true;
             }
 
-            boolean pathActive = registeredBaritone != null
-                && (registeredBaritone.getPathingBehavior().hasPath()
-                    || registeredBaritone.getPathingBehavior().getInProgress().isPresent());
-            if (!combatGoalIssued
-                || (combatRetryRequested && combatRetryCooldownTicks == 0)
-                || (!pathActive && combatRetryCooldownTicks == 0)) {
-                combatGoalIssued = true;
-                combatRetryRequested = false;
-                combatRetryCooldownTicks = COMBAT_PATH_RETRY_INTERVAL_TICKS;
-                return new PathingCommand(nearGoal, PathingCommandType.SET_GOAL_AND_PATH);
+            if (!goalIssued || (retryRequested && retryCooldownTicks == 0)) {
+                goalIssued = true;
+                retryRequested = false;
+                retryCooldownTicks = RETREAT_PATH_RETRY_INTERVAL_TICKS;
+                return new PathingCommand(new GoalBlock(destination), PathingCommandType.SET_GOAL_AND_PATH);
             }
 
+            // A null goal leaves Baritone's current retreat goal and path untouched.
+            // Re-sending a non-null goal here would restart path calculation every tick.
             return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
         }
 
@@ -646,9 +474,7 @@ public final class ThreatHandlingController {
 
         @Override
         public String displayName0() {
-            return retreatGoal != null
-                ? "PotatoCraft Retreat"
-                : combatGoal != null ? "PotatoCraft Combat" : "PotatoCraft Defense";
+            return retreatGoal == null ? "PotatoCraft Defense" : "PotatoCraft Retreat";
         }
     }
 }

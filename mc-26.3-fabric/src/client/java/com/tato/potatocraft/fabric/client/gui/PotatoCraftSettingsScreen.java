@@ -490,7 +490,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
                 this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
                 this.addLabel("Auto-defense attacks mobs targeting you or recently hit by you.", left + 4, row + 294, COLOR_MUTED);
-                this.addLabel("Path avoidance is capped at 4 blocks; passive mobs may also be avoided.", left + 4, row + 312, COLOR_MUTED);
+                this.addLabel("Path avoidance is capped at 6 blocks; passive mobs may also be avoided.", left + 4, row + 312, COLOR_MUTED);
                 this.addToggle(
                     "Automatic respawn",
                     ClientConfig.autoRespawnEnabled,

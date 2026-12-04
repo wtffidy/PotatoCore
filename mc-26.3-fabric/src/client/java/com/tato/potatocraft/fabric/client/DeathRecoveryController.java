@@ -31,7 +31,6 @@ public final class DeathRecoveryController {
     private static final int PICKUP_SEARCH_RADIUS = 24;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 40;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
-    private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
     private static final int NO_WORLD_TIMEOUT_TICKS = 200;
     private static final double PICKUP_REACH_DISTANCE_SQUARED = 2.25D;
 
@@ -217,11 +216,6 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            if (pickupProcess != null && pickupProcess.getStatus().startsWith("Inventory full")) {
-                finish(pickupProcess.getStatus());
-                return;
-            }
-
             if (!deathStonePickupStarted || tickCounter % 20 == 0) {
                 // Opolis Utilities may drop the Death Stone after the inventory sync delay.
                 // Retry short pickup scans until the overall recovery timeout expires.
@@ -323,7 +317,7 @@ public final class DeathRecoveryController {
 
     private static void updateDeathItemPickup() {
         if (pickupProcess == null || !pickupProcess.isActive()) {
-            finish(pickupProcess == null ? "Death-item pickup finished" : pickupProcess.getStatus());
+            finish("Death-item pickup finished");
         } else {
             status = pickupProcess.getStatus();
         }
@@ -374,10 +368,6 @@ public final class DeathRecoveryController {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui.screen() != null) {
-            return;
-        }
-
         if (deathStoneInventorySlot >= 9) {
             if (deathStoneHotbarSlot < 0
                 || minecraft.gameMode == null
@@ -428,8 +418,6 @@ public final class DeathRecoveryController {
         private int searchRadius;
         private boolean active;
         private BlockPos currentGoal;
-        private ItemEntity currentTarget;
-        private int targetRefreshTicks;
         private int emptyTicks;
         private int targetWaitTicks;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
@@ -443,8 +431,6 @@ public final class DeathRecoveryController {
             this.filter = filter;
             this.searchRadius = searchRadius;
             this.currentGoal = null;
-            this.currentTarget = null;
-            this.targetRefreshTicks = 0;
             this.emptyTicks = 0;
             this.targetWaitTicks = 0;
             this.ignoredEntityIds.clear();
@@ -455,26 +441,11 @@ public final class DeathRecoveryController {
             this.active = active;
             if (!active) {
                 currentGoal = null;
-                currentTarget = null;
-                targetRefreshTicks = 0;
             }
         }
 
         private String getStatus() {
             return status;
-        }
-
-        private boolean hasInventorySpace(LocalPlayer player, ItemStack targetStack) {
-            for (int slot = 0; slot < 36; slot++) {
-                ItemStack inventoryStack = player.getInventory().getItem(slot);
-                if (inventoryStack.isEmpty()
-                    || (ItemStack.isSameItemSameComponents(inventoryStack, targetStack)
-                        && inventoryStack.getCount() < inventoryStack.getMaxStackSize())) {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         @Override
@@ -491,38 +462,19 @@ public final class DeathRecoveryController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            double searchRadiusSquared = (double) searchRadius * searchRadius;
-            if (currentTarget != null
-                && (!currentTarget.isAlive()
-                    || currentTarget.getItem().isEmpty()
-                    || ignoredEntityIds.contains(currentTarget.getId())
-                    || player.distanceToSqr(currentTarget) > searchRadiusSquared
-                    || !filter.test(currentTarget.getItem()))) {
-                currentTarget = null;
-                currentGoal = null;
-                targetRefreshTicks = 0;
-            }
+            ItemEntity target = minecraft.level.getEntitiesOfClass(
+                    ItemEntity.class,
+                    player.getBoundingBox().inflate(searchRadius),
+                    entity -> entity.isAlive()
+                        && !entity.getItem().isEmpty()
+                        && filter.test(entity.getItem())
+                        && !ignoredEntityIds.contains(entity.getId())
+                        && player.distanceToSqr(entity) <= (double) searchRadius * searchRadius
+                )
+                .stream()
+                .min(Comparator.comparingDouble(player::distanceToSqr))
+                .orElse(null);
 
-            if (targetRefreshTicks > 0) {
-                targetRefreshTicks--;
-            }
-            if (targetRefreshTicks == 0) {
-                currentTarget = minecraft.level.getEntitiesOfClass(
-                        ItemEntity.class,
-                        player.getBoundingBox().inflate(searchRadius),
-                        entity -> entity.isAlive()
-                            && !entity.getItem().isEmpty()
-                            && filter.test(entity.getItem())
-                            && !ignoredEntityIds.contains(entity.getId())
-                            && player.distanceToSqr(entity) <= searchRadiusSquared
-                    )
-                    .stream()
-                    .min(Comparator.comparingDouble(player::distanceToSqr))
-                    .orElse(null);
-                targetRefreshTicks = PICKUP_REFRESH_INTERVAL_TICKS;
-            }
-
-            ItemEntity target = currentTarget;
             if (target == null) {
                 currentGoal = null;
                 targetWaitTicks = 0;
@@ -534,17 +486,10 @@ public final class DeathRecoveryController {
             }
 
             emptyTicks = 0;
-            if (!hasInventorySpace(player, target.getItem())) {
-                active = false;
-                status = "Inventory full. Free a slot to continue death recovery.";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
             if (player.distanceToSqr(target) <= PICKUP_REACH_DISTANCE_SQUARED) {
                 currentGoal = null;
                 if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
                     ignoredEntityIds.add(target.getId());
-                    currentTarget = null;
-                    targetRefreshTicks = 0;
                     targetWaitTicks = 0;
                 }
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);

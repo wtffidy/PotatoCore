@@ -2,7 +2,6 @@ package com.tato.potatocraft.fabric.client;
 
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
 
@@ -59,24 +58,24 @@ public final class ClientRuntime {
             BaritoneFeatureController.stop();
         }
 
-        if (ClientKeyMappings.START_MINING.consumeClick()) {
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_MINING)
+            && ClientKeyMappings.START_MINING.consumeClick()) {
             AutonomousGatheringController.startMining(minecraft);
-            showGatheringFeedback(minecraft);
         }
 
-        if (ClientKeyMappings.START_FORESTRY.consumeClick()) {
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_FORESTRY)
+            && ClientKeyMappings.START_FORESTRY.consumeClick()) {
             AutonomousGatheringController.startForestry(minecraft);
-            showGatheringFeedback(minecraft);
         }
 
-        if (ClientKeyMappings.START_CROP_FARMING.consumeClick()) {
+        if (ClientKeyMappings.isBound(ClientKeyMappings.START_CROP_FARMING)
+            && ClientKeyMappings.START_CROP_FARMING.consumeClick()) {
             AutonomousGatheringController.startCropFarming(minecraft);
-            showGatheringFeedback(minecraft);
         }
 
-        if (ClientKeyMappings.STOP_GATHERING.consumeClick()) {
+        if (ClientKeyMappings.isBound(ClientKeyMappings.STOP_GATHERING)
+            && ClientKeyMappings.STOP_GATHERING.consumeClick()) {
             AutonomousGatheringController.stop();
-            showGatheringFeedback(minecraft);
         }
 
         if (ClientKeyMappings.TOGGLE_SPRINT.consumeClick()) {
@@ -117,14 +116,5 @@ public final class ClientRuntime {
         ClickAutomation.tick(minecraft, now);
         MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
-    }
-
-    private static void showGatheringFeedback(Minecraft minecraft) {
-        if (minecraft.player != null) {
-            minecraft.gui.hud.setOverlayMessage(
-                Component.literal("PotatoCraft: " + AutonomousGatheringController.getStatus()),
-                true
-            );
-        }
     }
 }
