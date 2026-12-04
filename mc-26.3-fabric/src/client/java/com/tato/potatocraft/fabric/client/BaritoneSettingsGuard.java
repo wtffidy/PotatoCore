@@ -63,7 +63,15 @@ public final class BaritoneSettingsGuard {
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
-        settings.allowDownward.value = false;
+
+        // Mining and forestry must retain Baritone's configured descent capabilities.
+        // Disabling every downward movement makes MineProcess unable to reach many targets,
+        // even though FarmProcess and ExploreProcess continue to work.
+        settings.allowDownward.value = previousAllowDownward;
+        settings.allowDiagonalDescend.value = previousAllowDiagonalDescend;
+        settings.allowOvershootDiagonalDescend.value = previousAllowOvershootDiagonalDescend;
+        settings.allowWaterBucketFall.value = previousAllowWaterBucketFall;
+
         settings.exploreForBlocks.value = true;
         settings.mineGoalUpdateInterval.value = 40;
         settings.mineMaxOreLocationsCount.value = 64;
