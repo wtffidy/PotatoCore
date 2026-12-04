@@ -12,6 +12,7 @@ import java.util.List;
 public final class BaritoneSettingsGuard {
     private static boolean captured;
     private static boolean previousAllowSprint;
+    private static boolean previousAllowBreak;
     private static boolean previousAllowParkour;
     private static boolean previousAllowParkourAscend;
     private static boolean previousAllowParkourPlace;
@@ -63,14 +64,7 @@ public final class BaritoneSettingsGuard {
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
-
-        // Mining and forestry must retain Baritone's configured descent capabilities.
-        // Disabling every downward movement makes MineProcess unable to reach many targets,
-        // even though FarmProcess and ExploreProcess continue to work.
-        settings.allowDownward.value = previousAllowDownward;
-        settings.allowDiagonalDescend.value = previousAllowDiagonalDescend;
-        settings.allowOvershootDiagonalDescend.value = previousAllowOvershootDiagonalDescend;
-        settings.allowWaterBucketFall.value = previousAllowWaterBucketFall;
+        settings.allowBreak.value = true;
 
         settings.exploreForBlocks.value = true;
         settings.mineGoalUpdateInterval.value = 40;
@@ -102,6 +96,7 @@ public final class BaritoneSettingsGuard {
         try {
             Settings settings = BaritoneAPI.getSettings();
             settings.allowSprint.value = previousAllowSprint;
+            settings.allowBreak.value = previousAllowBreak;
             settings.allowParkour.value = previousAllowParkour;
             settings.allowParkourAscend.value = previousAllowParkourAscend;
             settings.allowParkourPlace.value = previousAllowParkourPlace;
@@ -134,6 +129,7 @@ public final class BaritoneSettingsGuard {
         }
 
         previousAllowSprint = settings.allowSprint.value;
+        previousAllowBreak = settings.allowBreak.value;
         previousAllowParkour = settings.allowParkour.value;
         previousAllowParkourAscend = settings.allowParkourAscend.value;
         previousAllowParkourPlace = settings.allowParkourPlace.value;
