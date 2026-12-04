@@ -1,3 +1,5 @@
+param([string]$InstancePath, [string]$JarPath, [string]$LogPath)
+
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $Repo = "wtffidy/PotatoCore"
@@ -112,6 +114,13 @@ function Find-Instances {
     return @($items | Where-Object { $_.Minecraft -eq $Mc })
 }
 function Select-Instance {
+    if (-not [string]::IsNullOrWhiteSpace($InstancePath)) {
+        $path = [IO.Path]::GetFullPath($InstancePath)
+        $kind = "Manual"
+        if (Test-Path -LiteralPath (Join-Path $path "minecraftinstance.json")) { $kind = "CurseForge" }
+        if (Test-Path -LiteralPath (Join-Path $path "mmc-pack.json")) { $kind = "Prism" }
+        return (Read-Instance $path $kind)
+    }
     $items = @(Find-Instances)
     if ($items.Count -gt 0) {
         Write-Host ""
@@ -250,6 +259,99 @@ function Install-Shader([string]$shaderpacks, [string]$projectSlug, [string]$dis
     Ok "$displayName installed."
 }
 function Install-Mod([string]$mods) {
+    if (-not [string]::IsNullOrWhiteSpace($JarPath)) {
+        if (-not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { Die "The bundled PotatoCraft JAR is missing." }
+        $jarName = Split-Path -Leaf $JarPath
+        if ($jarName -notmatch '^PotatoCraft-Fabric-26\.3-.*\.jar = @{ Accept="application/vnd.github+json"; "User-Agent"="PotatoCraft-Installer" }
+    $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" -Headers $headers
+    $release = $releases | Where-Object { -not $_.draft -and $_.tag_name.StartsWith($TagPrefix, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
+    if (-not $release) { Die "No published PotatoCraft Fabric 26.3 release found." }
+    $asset = $release.assets | Where-Object { $_.name -match '^PotatoCraft-Fabric-26\.3-.*\.jar$' -and $_.name -notmatch '(sources|javadoc|dev)\.jar$' } | Select-Object -First 1
+    if (-not $asset) { Die "The latest release does not contain the mod JAR." }
+    $temp = Join-Path $env:TEMP $asset.name
+    Say "Downloading PotatoCraft $($release.tag_name)..."
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $temp
+    if ($asset.digest -match '^sha256:(?<hash>[a-fA-F0-9]{64})$') {
+        $actual = (Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actual -ne $Matches.hash.ToLowerInvariant()) { Remove-Item $temp -Force; Die "PotatoCraft SHA-256 check failed." }
+    }
+    Get-ChildItem -LiteralPath $mods -Filter "PotatoCraft-Fabric-26.3-*.jar" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    Move-Item -LiteralPath $temp -Destination (Join-Path $mods $asset.name) -Force
+    Ok "PotatoCraft $($release.tag_name) installed."
+}
+try {
+    Write-Host ""
+    Write-Host "PotatoCraft Fabric 26.3 Installer" -ForegroundColor Magenta
+    Write-Host "This installs the PotatoCraft client pack: PotatoCraft, Fabric API, Sodium, Iris, and curated shaders."
+    $instance = Select-Instance
+    if ($instance.Minecraft -ne $Mc) { Die "Minecraft $Mc is required. Selected version: $($instance.Minecraft)." }
+
+    $shaderpacks = Join-Path $instance.Game "shaderpacks"
+    Write-Host ""
+    Write-Host "Installation destination" -ForegroundColor Yellow
+    Write-Host ("Launcher:      {0}" -f $instance.Kind)
+    Write-Host ("Instance:      {0}" -f $instance.Name)
+    Write-Host ("Instance root: {0}" -f $instance.Root)
+    Write-Host ("Game folder:   {0}" -f $instance.Game) -ForegroundColor Cyan
+    Write-Host ("Mods folder:   {0}" -f $instance.Mods)
+    Write-Host ("Shaderpacks:   {0}" -f $shaderpacks)
+    Write-Host ""
+    Write-Host "The installer will update PotatoCraft and its managed dependencies in this instance." -ForegroundColor Yellow
+    if ([string]::IsNullOrWhiteSpace($InstancePath)) {
+        $confirmation = Read-Host "Type INSTALL to confirm this exact destination"
+        if ($confirmation -cne "INSTALL") { Die "Installation cancelled. No instance files were changed." }
+    }
+
+    $java = Get-Java25
+    Ok "Java 25 runtime ready."
+    if (-not (Meets $instance.Loader $LoaderMin)) { Install-Loader $instance $java }
+    else { Ok "Fabric Loader $($instance.Loader) is compatible." }
+    New-Item -ItemType Directory -Path $instance.Mods -Force | Out-Null
+    Install-Api $instance.Mods
+    Install-Mod $instance.Mods
+    Install-PinnedMod $instance.Mods "AANobbMI" "bAZQdGpg" "Sodium" "sodium-*.jar"
+    Install-PinnedMod $instance.Mods "YL57xq9U" "vTN4NRGW" "Iris" "iris-*.jar"
+    New-Item -ItemType Directory -Path $shaderpacks -Force | Out-Null
+    Install-Shader $shaderpacks "complementary-reimagined" "Complementary Reimagined"
+    Install-Shader $shaderpacks "complementary-unbound" "Complementary Unbound"
+    Install-Shader $shaderpacks "bsl-shaders" "BSL Shaders"
+    Install-Shader $shaderpacks "makeup-ultra-fast-shaders" "MakeUp Ultra Fast"
+    if ($instance.Kind -eq "Prism") {
+        $cfg = Join-Path $instance.Root "instance.cfg"
+        if (Test-Path -LiteralPath $cfg) {
+            $cfgText = Get-Content -LiteralPath $cfg -Raw
+            $javaValue = $java.Replace("\", "/")
+            if ($cfgText -match '(?m)^JavaPath=.*$') { $cfgText = [regex]::Replace($cfgText, '(?m)^JavaPath=.*$', "JavaPath=$javaValue") } else { $cfgText += [Environment]::NewLine + "JavaPath=$javaValue" + [Environment]::NewLine }
+            if ($cfgText -match '(?m)^OverrideJavaLocation=.*$') { $cfgText = [regex]::Replace($cfgText, '(?m)^OverrideJavaLocation=.*$', "OverrideJavaLocation=true") } else { $cfgText += "OverrideJavaLocation=true" + [Environment]::NewLine }
+            Set-Content -LiteralPath $cfg -Value $cfgText -Encoding UTF8
+            Say "Configured Prism to use Java 25."
+        }
+    }
+    Write-Host ""
+    Ok "Installation completed."
+    Write-Host "Instance: $($instance.Name)"
+    Write-Host "Mods: $($instance.Mods)"
+    Write-Host "Java 25: $java"
+    Write-Host "Launch the Minecraft 26.3 Fabric profile. Baritone is bundled; JEI is optional."
+    Write-Host "Graphics: Sodium + Iris. Shader packs are available in Video Settings > Shader Packs."
+}
+catch {
+    Write-Host ""
+    Write-Host "[ERROR] $($_.Exception.Message)" -ForegroundColor Red
+    if (-not [string]::IsNullOrWhiteSpace($LogPath)) { $_ | Out-String | Set-Content -LiteralPath $LogPath -Encoding UTF8 }
+    if ([string]::IsNullOrWhiteSpace($InstancePath)) { Read-Host "Press Enter to close" }
+    exit 1
+}
+if ([string]::IsNullOrWhiteSpace($InstancePath)) { Read-Host "Press Enter to close" }
+exit 0
+) { Die "The bundled PotatoCraft JAR has an unexpected filename." }
+        $temp = Join-Path $env:TEMP $jarName
+        Copy-Item -LiteralPath $JarPath -Destination $temp -Force
+        Get-ChildItem -LiteralPath $mods -Filter "PotatoCraft-Fabric-26.3-*.jar" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+        Move-Item -LiteralPath $temp -Destination (Join-Path $mods $jarName) -Force
+        Ok "Bundled PotatoCraft JAR installed."
+        return
+    }
     $headers = @{ Accept="application/vnd.github+json"; "User-Agent"="PotatoCraft-Installer" }
     $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" -Headers $headers
     $release = $releases | Where-Object { -not $_.draft -and $_.tag_name.StartsWith($TagPrefix, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { [datetime]$_.published_at } -Descending | Select-Object -First 1
