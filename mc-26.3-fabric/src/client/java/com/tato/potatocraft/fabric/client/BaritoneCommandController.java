@@ -25,6 +25,7 @@ public final class BaritoneCommandController {
     private static String pendingCommand = "";
     private static String activeCommand = "";
     private static boolean commandGuardActive;
+    private static int startupGraceTicks;
 
     private BaritoneCommandController() {
     }
@@ -109,6 +110,7 @@ public final class BaritoneCommandController {
     public static void emergencyStop() {
         pendingCommand = "";
         commandGuardActive = false;
+        startupGraceTicks = 0;
         activeCommand = "";
         try {
             AutonomousGatheringController.stop();
@@ -152,12 +154,19 @@ public final class BaritoneCommandController {
             BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (!hasActiveProcess(baritone)) {
+                if (startupGraceTicks > 0) {
+                    startupGraceTicks--;
+                    return;
+                }
+
                 String finishedCommand = activeCommand;
                 commandGuardActive = false;
                 activeCommand = "";
                 BaritoneFeatureController.stopAutoEating(minecraft);
                 BaritoneSettingsGuard.restore();
                 status = "Baritone task finished: " + finishedCommand;
+            } else {
+                startupGraceTicks = 0;
             }
         } catch (RuntimeException exception) {
             stopTrackedTask("Baritone task stopped after an error: " + message(exception));
@@ -166,15 +175,7 @@ public final class BaritoneCommandController {
 
     /** Returns whether a command-owned Baritone process is active, including paused paths. */
     public static boolean isRunning() {
-        if (!commandGuardActive) {
-            return false;
-        }
-
-        try {
-            return hasActiveProcess(BaritoneAPI.getProvider().getPrimaryBaritone());
-        } catch (RuntimeException ignored) {
-            return false;
-        }
+        return commandGuardActive;
     }
 
     /** Returns whether a command is waiting for the user's explicit confirmation. */
@@ -218,9 +219,11 @@ public final class BaritoneCommandController {
             if (accepted && guardedProcessCommand) {
                 activeCommand = command;
                 commandGuardActive = true;
+                startupGraceTicks = 40;
                 status = "Baritone started: " + command;
             } else {
                 commandGuardActive = false;
+                startupGraceTicks = 0;
                 activeCommand = "";
                 if (guardedProcessCommand) {
                     BaritoneSettingsGuard.restore();
@@ -230,6 +233,7 @@ public final class BaritoneCommandController {
             return accepted;
         } catch (RuntimeException exception) {
             commandGuardActive = false;
+            startupGraceTicks = 0;
             activeCommand = "";
             BaritoneSettingsGuard.restore();
             status = "Baritone command failed: " + message(exception);
@@ -290,6 +294,7 @@ public final class BaritoneCommandController {
 
     private static void stopTrackedTask(String reason) {
         commandGuardActive = false;
+        startupGraceTicks = 0;
         activeCommand = "";
         try {
             BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
