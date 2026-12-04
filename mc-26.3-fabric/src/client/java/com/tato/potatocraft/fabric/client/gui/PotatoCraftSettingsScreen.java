@@ -240,7 +240,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 622;
+            case GATHERING -> 700;
             case EXCAVATION -> 230;
             case FARMING -> 550;
             case BUILDER -> 480;
@@ -452,6 +452,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 458
                 );
                 this.addLabel("Chest categories: Mixed, Blocks, Ores, Farm goods, Mob drops.", left + 4, row + 492, COLOR_MUTED);
+                this.addLabel("Aim at a registered chest and use the category button or its keybind to cycle roles.", left + 4, row + 514, COLOR_MUTED);
                 this.addLabel("CHEST RESTOCK RULES", left + 4, row + 540, COLOR_ACCENT);
                 this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 560, this.contentWidth - 20, 22, Component.literal("item id=count"));
                 this.inventoryRestockRulesEdit.setMaxLength(512);
