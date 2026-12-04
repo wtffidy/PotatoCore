@@ -274,6 +274,12 @@ public final class BaritoneCommandController {
             commandGuardActive = false;
             startupGraceTicks = 0;
             activeCommand = "";
+            safeStop(() -> {
+                IBaritone failedBaritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+                failedBaritone.getMineProcess().cancel();
+                failedBaritone.getFarmProcess().onLostControl();
+                failedBaritone.getPathingBehavior().cancelEverything();
+            });
             BaritoneSettingsGuard.restore();
             status = "Baritone command failed: " + message(exception);
             return false;
@@ -300,11 +306,6 @@ public final class BaritoneCommandController {
 
     private static boolean isProcessCommand(String name) {
         return !isInformational(name) && !name.equals("set");
-    }
-
-    private static boolean isMiningCommand(String command) {
-        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        return name.equals("mine") || name.equals("tunnel") || name.equals("cleararea");
     }
 
     private static boolean requiresInventorySpace(String command) {
