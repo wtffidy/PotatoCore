@@ -190,14 +190,16 @@ public final class AutonomousGatheringController {
 
     /** Saves an active mining task before death cleanup cancels Baritone processes. */
     public static void suspendForDeath() {
-        resumeMiningAfterDeath = running && activeProcess == ActiveProcess.MINE && activeMiningLookup != null;
-        if (resumeMiningAfterDeath) {
+        boolean miningWasActive = running && activeProcess == ActiveProcess.MINE && activeMiningLookup != null;
+        if (miningWasActive) {
+            resumeMiningAfterDeath = true;
             deathResumeSelector = activeTarget;
             deathResumeQuantity = activeQuantity;
-        } else {
+        } else if (!resumeMiningAfterDeath) {
             deathResumeSelector = "";
             deathResumeQuantity = 0;
         }
+
         stopInternal(true);
         if (resumeMiningAfterDeath) {
             status = "Mining paused until respawn recovery completes";
