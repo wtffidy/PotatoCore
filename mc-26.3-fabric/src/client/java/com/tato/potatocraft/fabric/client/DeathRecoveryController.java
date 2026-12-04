@@ -368,6 +368,10 @@ public final class DeathRecoveryController {
         }
 
         Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() != null) {
+            return;
+        }
+
         if (deathStoneInventorySlot >= 9) {
             if (deathStoneHotbarSlot < 0
                 || minecraft.gameMode == null
