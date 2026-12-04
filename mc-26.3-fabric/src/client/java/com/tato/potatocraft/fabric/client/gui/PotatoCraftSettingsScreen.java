@@ -1042,24 +1042,26 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private enum SettingsTab {
-        GENERAL("General"),
-        AUTOMATION("Automation"),
-        MACROS("Macros"),
-        MOVEMENT("Movement"),
-        HUD("HUD"),
-        ZOOM("Zoom"),
-        GATHERING("Gather"),
-        FARMING("Farming"),
-        BUILDER("Builder"),
-        EXPLORATION("Explore"),
-        BARITONE("Baritone"),
-        WAYPOINTS("Waypoints"),
-        THREATS("Threats");
+        GENERAL("General", "General"),
+        HUD("HUD", "General"),
+        WAYPOINTS("Waypoints", "General"),
+        AUTOMATION("Automation", "Gameplay"),
+        MACROS("Macros", "Gameplay"),
+        MOVEMENT("Movement", "Gameplay"),
+        GATHERING("Gather", "Gameplay"),
+        FARMING("Farming", "Gameplay"),
+        BUILDER("Builder", "Gameplay"),
+        EXPLORATION("Explore", "Gameplay"),
+        BARITONE("Baritone", "Gameplay"),
+        ZOOM("Zoom", "Utilities"),
+        THREATS("Threats", "Utilities");
 
         private final String label;
+        private final String group;
 
-        SettingsTab(String label) {
+        SettingsTab(String label, String group) {
             this.label = label;
+            this.group = group;
         }
     }
 
