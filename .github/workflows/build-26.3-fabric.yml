@@ -66,7 +66,8 @@ jobs:
           cp "$JAR" release-assets/
           cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1 release-assets/
           cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.bat release-assets/
-          (cd release-assets && sha256sum *.jar *.ps1 *.bat > SHA256SUMS.txt)
+          cp mc-26.3-fabric/pack-manifest.json release-assets/
+          (cd release-assets && sha256sum *.jar *.ps1 *.bat *.json > SHA256SUMS.txt)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=potatocraft-fabric-26.3-v$VERSION" >> "$GITHUB_ENV"
       - name: Publish GitHub prerelease
@@ -80,14 +81,15 @@ jobs:
             "release-assets/PotatoCraft-Fabric-26.3-$VERSION.jar" \
             "release-assets/Install-PotatoCraft-Fabric-26.3.ps1" \
             "release-assets/Install-PotatoCraft-Fabric-26.3.bat" \
+            "release-assets/pack-manifest.json" \
             "release-assets/SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "PotatoCraft Fabric 26.3 v$VERSION" \
             --prerelease \
             --notes "PotatoCraft Fabric 26.3 prerelease v$VERSION.
 
-          Recommended: download and run Install-PotatoCraft-Fabric-26.3.bat on Windows. It checks Java 25, validates the selected Minecraft 26.3 Fabric instance, installs a compatible Fabric API, and installs PotatoCraft.
+          Recommended: download and run Install-PotatoCraft-Fabric-26.3.bat on Windows. It checks Java 25, validates the selected Minecraft 26.3 Fabric instance, installs a compatible Fabric API, PotatoCraft, Sodium + Iris, and four curated shader packs.
 
           Direct mod download: PotatoCraft-Fabric-26.3-$VERSION.jar
 
-          Baritone is bundled. JEI is optional. SHA-256 checksums are included."
+          Baritone is bundled. JEI is optional. The client-pack manifest and SHA-256 checksums are included."
