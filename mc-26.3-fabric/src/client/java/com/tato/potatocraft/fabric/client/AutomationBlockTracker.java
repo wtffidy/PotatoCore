@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.utils.input.Input;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,7 +36,8 @@ public final class AutomationBlockTracker {
     public static void beforeBreak(BlockPos position, BlockState state) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || state.isAir()) return;
-        if (AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive()) {
+        if ((AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive())
+            && isBaritoneInputForced(Input.CLICK_LEFT)) {
             pendingBreak = position.immutable();
             pendingBreakState = state;
         }
@@ -54,7 +57,7 @@ public final class AutomationBlockTracker {
     public static void beforePlace(BlockPos position, BlockState state) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || !state.isAir()) return;
-        if (TreeHarvestController.isRunning()) {
+        if (TreeHarvestController.isRunning() && isBaritoneInputForced(Input.CLICK_RIGHT)) {
             pendingPlacement = position.immutable();
             pendingPlacementState = state;
         }
@@ -169,6 +172,15 @@ public final class AutomationBlockTracker {
             return !minecraft.level.getBlockState(hole).isAir();
         }
         return false;
+    }
+
+    private static boolean isBaritoneInputForced(Input input) {
+        try {
+            return BaritoneAPI.getProvider().getPrimaryBaritone()
+                .getInputOverrideHandler().isInputForcedDown(input);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     private static <T> void trim(Map<BlockPos, T> tracked) {
