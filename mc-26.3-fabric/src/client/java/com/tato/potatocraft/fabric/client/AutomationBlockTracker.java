@@ -1,0 +1,184 @@
+package com.tato.potatocraft.fabric.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.Inventory;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * Tracks only block changes made while a PotatoCraft gathering process owns the interaction.
+ * Records are verified against the live world before any later cleanup action is attempted.
+ */
+public final class AutomationBlockTracker {
+    private static final int MAX_TRACKED_BLOCKS = 512;
+    private static final int MAX_SHAFT_DEPTH = 4;
+    private static final Map<BlockPos, BlockState> forestryScaffolds = new LinkedHashMap<>();
+    private static final Map<BlockPos, BlockState> miningHoles = new LinkedHashMap<>();
+    private static BlockPos pendingBreak;
+    private static BlockState pendingBreakState;
+    private static BlockPos pendingPlacement;
+    private static BlockState pendingPlacementState;
+
+    private AutomationBlockTracker() {
+    }
+
+    public static void beforeBreak(BlockPos position, BlockState state) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || state.isAir()) return;
+        if (AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive()) {
+            pendingBreak = position.immutable();
+            pendingBreakState = state;
+        }
+    }
+
+    public static void afterBreak(BlockPos position, boolean succeeded) {
+        if (!succeeded || pendingBreak == null || !pendingBreak.equals(position)) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null && minecraft.level.getBlockState(position).isAir()) {
+            miningHoles.put(position.immutable(), pendingBreakState);
+            trim(miningHoles);
+        }
+        pendingBreak = null;
+        pendingBreakState = null;
+    }
+
+    public static void beforePlace(BlockPos position, BlockState state) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || !state.isAir()) return;
+        if (TreeHarvestController.isRunning()) {
+            pendingPlacement = position.immutable();
+            pendingPlacementState = state;
+        }
+    }
+
+    public static void afterPlace(BlockPos position, boolean succeeded) {
+        if (!succeeded || pendingPlacement == null || !pendingPlacement.equals(position)) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level != null) {
+            BlockState placed = minecraft.level.getBlockState(position);
+            if (!placed.isAir()) {
+                forestryScaffolds.put(position.immutable(), placed);
+                trim(forestryScaffolds);
+            }
+        }
+        pendingPlacement = null;
+        pendingPlacementState = null;
+    }
+
+    /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
+    public static boolean tickForestryCleanup(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return false;
+        if (forestryScaffolds.isEmpty()) return false;
+
+        Map.Entry<BlockPos, BlockState> entry = forestryScaffolds.entrySet().iterator().next();
+        BlockPos position = entry.getKey();
+        BlockState expected = entry.getValue();
+        if (!minecraft.level.hasChunkAt(position) || !minecraft.level.getBlockState(position).equals(expected)) {
+            forestryScaffolds.remove(position);
+            return true;
+        }
+
+        if (minecraft.player.distanceToSqr(Vec3.atCenterOf(position)) > 25.0D) {
+            TreeHarvestController.setCleanupTarget(position);
+            return true;
+        }
+
+        if (!minecraft.level.getBlockState(position.above()).getCollisionShape(minecraft.level, position.above()).isEmpty()
+            || !minecraft.level.getBlockState(position).getFluidState().isEmpty()) {
+            forestryScaffolds.remove(position);
+            return true;
+        }
+
+        minecraft.gameMode.destroyBlock(position);
+        if (minecraft.level.getBlockState(position).isAir()) forestryScaffolds.remove(position);
+        return true;
+    }
+
+    /** Covers only tracked openings with a verified four-block-or-deeper drop below them. */
+    public static void tickMiningHoleRepair(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null
+            || miningHoles.isEmpty()) return;
+
+        for (Map.Entry<BlockPos, BlockState> entry : miningHoles.entrySet()) {
+            BlockPos hole = entry.getKey();
+            if (!minecraft.level.hasChunkAt(hole) || !minecraft.level.getBlockState(hole).isAir()) {
+                miningHoles.remove(hole);
+                return;
+            }
+            if (minecraft.player.distanceToSqr(Vec3.atCenterOf(hole)) > 36.0D || !hasDeepDrop(minecraft, hole)) continue;
+            if (placeCover(minecraft, hole)) {
+                miningHoles.remove(hole);
+                return;
+            }
+        }
+    }
+
+    private static boolean hasDeepDrop(Minecraft minecraft, BlockPos hole) {
+        int airDepth = 0;
+        for (int offset = 1; offset <= MAX_SHAFT_DEPTH; offset++) {
+            BlockPos below = hole.below(offset);
+            if (!minecraft.level.hasChunkAt(below)) return false;
+            BlockState state = minecraft.level.getBlockState(below);
+            if (!state.isAir() && state.getFluidState().isEmpty()) return false;
+            airDepth++;
+        }
+        return airDepth >= MAX_SHAFT_DEPTH;
+    }
+
+    private static boolean placeCover(Minecraft minecraft, BlockPos hole) {
+        Inventory inventory = minecraft.player.getInventory();
+        int selected = inventory.getSelectedSlot();
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
+            BlockState cover = blockItem.getBlock().defaultBlockState();
+            if (!cover.isSolid() || !cover.getFluidState().isEmpty()) continue;
+
+            BlockPos support = null;
+            Direction face = null;
+            for (Direction direction : Direction.values()) {
+                BlockPos candidate = hole.relative(direction);
+                if (!minecraft.level.hasChunkAt(candidate)) continue;
+                BlockState supportState = minecraft.level.getBlockState(candidate);
+                if (supportState.isSolid() && supportState.getFluidState().isEmpty()) {
+                    support = candidate;
+                    face = direction.getOpposite();
+                    break;
+                }
+            }
+            if (support == null || face == null) continue;
+
+            inventory.setSelectedSlot(slot);
+            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
+            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
+            inventory.setSelectedSlot(selected);
+            return true;
+        }
+        return false;
+    }
+
+    private static <T> void trim(Map<BlockPos, T> tracked) {
+        while (tracked.size() > MAX_TRACKED_BLOCKS) {
+            BlockPos first = tracked.keySet().iterator().next();
+            tracked.remove(first);
+        }
+    }
+
+    public static void clear() {
+        forestryScaffolds.clear();
+        miningHoles.clear();
+        pendingBreak = null;
+        pendingBreakState = null;
+        pendingPlacement = null;
+        pendingPlacementState = null;
+    }
+}

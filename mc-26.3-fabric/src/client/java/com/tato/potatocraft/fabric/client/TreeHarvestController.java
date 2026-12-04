@@ -223,6 +223,11 @@ public final class TreeHarvestController {
             return;
         }
 
+        if (AutomationBlockTracker.tickForestryCleanup(minecraft)) {
+            status = "Forestry: recovering temporary climbing blocks.";
+            return;
+        }
+
         if (rescanTicks++ < RESCAN_DELAY_TICKS) {
             return;
         }
@@ -238,6 +243,20 @@ public final class TreeHarvestController {
         // Always clear the custom process, even while it is between targets or waiting to replant.
         stopInternal(true);
         status = "Stopped";
+    }
+
+    /** Sets a temporary cleanup destination for a block placed by this forestry task. */
+    public static void setCleanupTarget(BlockPos position) {
+        if (running && currentTarget == null && position != null) {
+            PROCESS.setTarget(position);
+        }
+    }
+
+    /** Clears the temporary cleanup destination after its block has been recovered. */
+    public static void clearCleanupTarget(BlockPos position) {
+        if (currentTarget == null && PROCESS.targetEquals(position)) {
+            PROCESS.setTarget(null);
+        }
     }
 
     /** Returns whether tree-aware forestry currently owns a harvesting task. */
@@ -567,6 +586,10 @@ public final class TreeHarvestController {
 
         private void setTarget(BlockPos position) {
             target = position;
+        }
+
+        private boolean targetEquals(BlockPos position) {
+            return target != null && target.equals(position);
         }
 
         @Override
