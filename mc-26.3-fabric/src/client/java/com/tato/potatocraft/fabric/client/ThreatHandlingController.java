@@ -64,6 +64,8 @@ public final class ThreatHandlingController {
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
+    private static int threatScanCooldownTicks;
+    private static final int THREAT_SCAN_INTERVAL_TICKS = 5;
     private static boolean retreating;
     private static boolean hazardRetreating;
     private static boolean retreatSuppressed;
@@ -93,7 +95,7 @@ public final class ThreatHandlingController {
             LocalPlayer player = minecraft.player;
 
             if (player.isOnFire() || player.isInLava()) {
-                currentThreat = findThreat(minecraft);
+                currentThreat = refreshThreat(minecraft, true);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
@@ -168,7 +170,7 @@ public final class ThreatHandlingController {
             }
 
             applyPathingAvoidance();
-            currentThreat = findThreat(minecraft);
+            currentThreat = refreshThreat(minecraft, false);
             if (retreatSuppressed && player.getHealth() + player.getAbsorptionAmount() > ClientConfig.threatRetreatHealth + RETREAT_HEALTH_BUFFER) {
                 retreatSuppressed = false;
             }
@@ -315,6 +317,7 @@ public final class ThreatHandlingController {
 
         restorePathingAvoidance();
         currentThreat = null;
+        threatScanCooldownTicks = 0;
         retreating = false;
         hazardRetreating = false;
         retreatSuppressed = false;
@@ -335,6 +338,7 @@ public final class ThreatHandlingController {
         hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
+        threatScanCooldownTicks = 0;
         if (minecraft.player != null) {
             restoreSelectedSlot(minecraft.player);
         }
@@ -400,6 +404,22 @@ public final class ThreatHandlingController {
         }
 
         settingsCaptured = false;
+    }
+
+    private static Mob refreshThreat(Minecraft minecraft, boolean force) {
+        LocalPlayer player = minecraft.player;
+        if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
+            || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius)) {
+            currentThreat = null;
+        }
+
+        if (force || threatScanCooldownTicks <= 0) {
+            currentThreat = findThreat(minecraft);
+            threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
+        } else {
+            threatScanCooldownTicks--;
+        }
+        return currentThreat;
     }
 
     private static Mob findThreat(Minecraft minecraft) {
