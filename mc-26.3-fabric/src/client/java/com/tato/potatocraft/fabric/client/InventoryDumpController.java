@@ -8,6 +8,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
@@ -15,7 +16,6 @@ import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemTags;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Temporarily takes Baritone control to unload non-essential main-inventory items.
@@ -372,11 +373,15 @@ public final class InventoryDumpController {
 
     private static boolean isProtected(ItemStack stack) {
         Item item = stack.getItem();
+        String itemPath = BuiltInRegistries.ITEM.getKey(item).getPath().toLowerCase(Locale.ROOT);
         return stack.isDamageableItem()
-            || stack.isEdible()
-            || stack.is(ItemTags.SEEDS)
-            || stack.is(ItemTags.SAPLINGS)
-            || BuiltInRegistries.ITEM.getKey(item).getPath().contains("totem");
+            || (stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE))
+            || itemPath.contains("seed")
+            || itemPath.endsWith("_sapling")
+            || itemPath.endsWith("_fungus")
+            || itemPath.equals("nether_wart")
+            || itemPath.equals("cocoa_beans")
+            || itemPath.contains("totem");
     }
 
     private static List<String> getWorldPoints(Minecraft minecraft) {
@@ -422,7 +427,7 @@ public final class InventoryDumpController {
         String world = minecraft.getSingleplayerServer() == null
             ? server
             : minecraft.getSingleplayerServer().getWorldData().getLevelName();
-        return (world + "|" + minecraft.level.dimension().location()).replaceAll("[^A-Za-z0-9_.-]", "_");
+        return (world + "|" + minecraft.level.dimension().toString()).replaceAll("[^A-Za-z0-9_.-]", "_");
     }
 
     private static String encode(BlockPos position) {
