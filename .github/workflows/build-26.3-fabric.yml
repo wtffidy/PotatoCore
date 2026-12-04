@@ -67,7 +67,12 @@ jobs:
           cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1 release-assets/
           cp mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.bat release-assets/
           cp mc-26.3-fabric/pack-manifest.json release-assets/
-          (cd release-assets && sha256sum *.jar *.ps1 *.bat *.json > SHA256SUMS.txt)
+          python3 -m py_compile mc-26.3-fabric/scripts/build-curseforge-pack.py
+          python3 mc-26.3-fabric/scripts/build-curseforge-pack.py \
+            --manifest mc-26.3-fabric/pack-manifest.json \
+            --jar "$JAR" \
+            --output "release-assets/PotatoCraft-Fabric-26.3-CurseForge-$VERSION.zip"
+          (cd release-assets && sha256sum *.jar *.ps1 *.bat *.json *.zip > SHA256SUMS.txt)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=potatocraft-fabric-26.3-v$VERSION" >> "$GITHUB_ENV"
       - name: Publish GitHub prerelease
@@ -82,6 +87,7 @@ jobs:
             "release-assets/Install-PotatoCraft-Fabric-26.3.ps1" \
             "release-assets/Install-PotatoCraft-Fabric-26.3.bat" \
             "release-assets/pack-manifest.json" \
+            "release-assets/PotatoCraft-Fabric-26.3-CurseForge-$VERSION.zip" \
             "release-assets/SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
             --title "PotatoCraft Fabric 26.3 v$VERSION" \
@@ -92,4 +98,6 @@ jobs:
 
           Direct mod download: PotatoCraft-Fabric-26.3-$VERSION.jar
 
-          Baritone is bundled. JEI is optional. The client-pack manifest and SHA-256 checksums are included."
+          Baritone is bundled. JEI is optional. The client-pack manifest and SHA-256 checksums are included.
+
+          CurseForge users: import PotatoCraft-Fabric-26.3-CurseForge-$VERSION.zip using Import Profile .zip in the CurseForge app. The ZIP contains the PotatoCraft JAR, Fabric API, Sodium, Iris, and four shader packs."
