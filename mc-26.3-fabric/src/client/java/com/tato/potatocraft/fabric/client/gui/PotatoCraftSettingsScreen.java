@@ -247,7 +247,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case EXPLORATION -> 260;
             case BARITONE -> 370;
             case WAYPOINTS -> 390;
-            case THREATS -> 460;
+            case THREATS -> 560;
         };
     }
 
@@ -885,6 +885,20 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 408
                 );
                 this.addLabel("RECOVERY  " + DeathRecoveryController.getStatus(), left + 4, row + 438, COLOR_TEXT);
+                this.addToggle(
+                    "Auto-eat during automation",
+                    ClientConfig.builderAutoEatEnabled,
+                    () -> ClientConfig.builderAutoEatEnabled = !ClientConfig.builderAutoEatEnabled,
+                    row + 466
+                );
+                this.addAdjuster(
+                    "Start eating at hunger",
+                    ClientConfig.autoEatStartHunger + " / 20",
+                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger - 1, 6, 18),
+                    () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger + 1, 6, 18),
+                    row + 500
+                );
+                this.addLabel("Automation pauses safely while eating, then resumes its active task.", left + 4, row + 534, COLOR_MUTED);
             }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
@@ -1106,6 +1120,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.autoRespawnEnabled = true;
                 ClientConfig.deathStoneRecoveryEnabled = true;
                 ClientConfig.deathItemPickupEnabled = true;
+                ClientConfig.builderAutoEatEnabled = true;
+                ClientConfig.autoEatStartHunger = 14;
             }
         }
 
