@@ -39,6 +39,20 @@ jobs:
           gradle-version: '9.8.2'
       - name: Build PotatoCraft Fabric 26.3
         run: gradle -p mc-26.3-fabric clean build --no-daemon
+      - name: Validate Windows installer PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
       - name: Prepare release assets
         if: github.event_name != 'pull_request'
         shell: bash
