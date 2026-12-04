@@ -24,6 +24,7 @@ public final class ClientConfig {
     public static String miningSelector = "#minecraft:ores";
     public static int miningQuantity = 64;
     public static boolean miningPrecisionMode = true;
+    public static String excavationFilter = "stone";
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
     public static int farmRange = 32;
@@ -78,6 +79,10 @@ public final class ClientConfig {
             miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
             miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
             miningPrecisionMode = Boolean.parseBoolean(properties.getProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode)));
+            excavationFilter = properties.getProperty("excavationFilter", excavationFilter).trim().toLowerCase(java.util.Locale.ROOT);
+            if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
+                excavationFilter = "stone";
+            }
             forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
             forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
             farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
@@ -131,6 +136,7 @@ public final class ClientConfig {
         properties.setProperty("miningSelector", miningSelector);
         properties.setProperty("miningQuantity", Integer.toString(clamp(miningQuantity, 0, 100000)));
         properties.setProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode));
+        properties.setProperty("excavationFilter", excavationFilter);
         properties.setProperty("forestrySelector", forestrySelector);
         properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
         properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
