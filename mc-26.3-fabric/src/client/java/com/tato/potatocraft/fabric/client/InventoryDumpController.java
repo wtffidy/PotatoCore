@@ -163,7 +163,7 @@ public final class InventoryDumpController {
                 return saved != null && saved.equals(hit.getBlockPos());
             })
             .findFirst()
-            .map(InventoryDumpController::customFilterOf)
+            .map(value -> customFilterOf(value).replace('|', ','))
             .orElse("");
     }
 
@@ -676,7 +676,7 @@ public final class InventoryDumpController {
         int firstSeparator = encoded.indexOf('~');
         if (firstSeparator < 0) return "";
         int secondSeparator = encoded.indexOf('~', firstSeparator + 1);
-        return secondSeparator < 0 ? "" : encoded.substring(secondSeparator + 1).replace('|', ',');
+        return secondSeparator < 0 ? "" : encoded.substring(secondSeparator + 1);
     }
 
     private static String formatRole(String role) {
