@@ -267,17 +267,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.rebuildWidgets();
                     }
                 ).bounds(left + 214, row + 370, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
+                    InventoryDumpController.removeLookedAtChest(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left + 214, row + 398, 132, 22).build());
                 this.addAdjuster(
                     "Keep this many free slots before dumping",
                     Integer.toString(ClientConfig.inventoryDumpFreeSlots),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots - 1, 1, 12),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
-                    row + 398
+                    row + 426
                 );
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 432, COLOR_MUTED
+                    left + 4, row + 460, COLOR_MUTED
                 );
             }
             case BUILDER -> {
