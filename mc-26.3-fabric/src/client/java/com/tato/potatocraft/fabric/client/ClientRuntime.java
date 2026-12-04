@@ -119,6 +119,11 @@ public final class ClientRuntime {
             showDumpFeedback(minecraft);
         }
 
+        if (ClientKeyMappings.CYCLE_DUMP_CHEST_ROLE.consumeClick()) {
+            InventoryDumpController.cycleLookedAtChestRole(minecraft);
+            showDumpFeedback(minecraft);
+        }
+
         InventoryDumpController.tick(minecraft);
         if (AutonomousGatheringController.isRunning()
             || BaritoneFeatureController.getActiveFeature().equals("Material gathering")) {
