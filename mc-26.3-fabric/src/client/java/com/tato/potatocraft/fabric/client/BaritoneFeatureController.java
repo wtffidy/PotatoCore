@@ -321,7 +321,7 @@ public final class BaritoneFeatureController {
         }
         route = new ArrayList<>(route);
         route.add(waypoint.getName());
-        ClientConfig.waypointRoute = String.join("\u001F", route);
+        ClientConfig.waypointRoute = String.join("\n", route);
         ClientConfig.save();
         status = "Added " + waypoint.getName() + " to the route.";
         return true;
@@ -330,7 +330,7 @@ public final class BaritoneFeatureController {
     /** Returns the persisted waypoint route as readable names. */
     public static List<String> getSavedWaypointRoute() {
         if (ClientConfig.waypointRoute == null || ClientConfig.waypointRoute.isBlank()) return List.of();
-        return java.util.Arrays.stream(ClientConfig.waypointRoute.split("\\u001F"))
+        return java.util.Arrays.stream(ClientConfig.waypointRoute.split("\\R"))
             .map(String::trim)
             .filter(value -> !value.isEmpty())
             .distinct()
@@ -1145,8 +1145,9 @@ public final class BaritoneFeatureController {
                     return;
                 }
                 double radius = ClientConfig.explorationRadius;
-                if (minecraft.player.blockPosition().distToCenterSqr(explorationOrigin.getX() + 0.5, minecraft.player.getY(),
-                    explorationOrigin.getZ() + 0.5) >= radius * radius) {
+                double deltaX = minecraft.player.getX() - explorationOrigin.getX() - 0.5;
+                double deltaZ = minecraft.player.getZ() - explorationOrigin.getZ() - 0.5;
+                if (deltaX * deltaX + deltaZ * deltaZ >= radius * radius) {
                     baritone.getExploreProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
                     explorationOrigin = null;
@@ -1167,17 +1168,14 @@ public final class BaritoneFeatureController {
                     return;
                 }
                 if (baritone.getCustomGoalProcess().isActive()) return;
-                double distance = minecraft.player.blockPosition().distToCenterSqr(
-                    activeWaypointRouteTarget.getLocation().getX() + 0.5,
-                    activeWaypointRouteTarget.getLocation().getY() + 0.5,
-                    activeWaypointRouteTarget.getLocation().getZ() + 0.5
-                );
+                double distance = minecraft.player.blockPosition().distSqr(activeWaypointRouteTarget.getLocation());
                 if (distance > 9.0) {
+                    String missedWaypoint = activeWaypointRouteTarget.getName();
                     activeWaypointRoute = List.of();
                     activeWaypointRouteTarget = null;
                     activeFeature = "";
                     BaritoneSettingsGuard.restore();
-                    status = "Route stopped before reaching " + activeWaypointRoute.get(activeWaypointRouteIndex) + ".";
+                    status = "Route stopped before reaching " + missedWaypoint + ".";
                     return;
                 }
                 activeWaypointRouteIndex++;
