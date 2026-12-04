@@ -148,9 +148,13 @@ public final class InventoryDumpController {
             return false;
         }
 
-        String encoded = encode(hit.getBlockPos());
+        BlockPos selected = hit.getBlockPos().immutable();
         List<String> points = getWorldPoints(minecraft);
-        if (!points.remove(encoded)) {
+        boolean removed = points.removeIf(value -> {
+            BlockPos saved = decode(value);
+            return saved != null && saved.equals(selected);
+        });
+        if (!removed) {
             status = "That chest is not a registered dump point.";
             return false;
         }
