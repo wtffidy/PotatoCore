@@ -633,7 +633,10 @@ public final class BaritoneFeatureController {
             }
         } catch (RuntimeException exception) {
             try {
-                primary().getPathingBehavior().cancelEverything();
+                IBaritone baritone = primary();
+                baritone.getMineProcess().cancel();
+                baritone.getFarmProcess().onLostControl();
+                baritone.getPathingBehavior().cancelEverything();
             } catch (RuntimeException ignored) {
                 // Ignore cleanup failures while handling a Baritone task failure.
             }
@@ -648,6 +651,8 @@ public final class BaritoneFeatureController {
     public static void stop() {
         try {
             IBaritone baritone = primary();
+            baritone.getMineProcess().cancel();
+            baritone.getFarmProcess().onLostControl();
             baritone.getExploreProcess().onLostControl();
             baritone.getBuilderProcess().onLostControl();
             baritone.getFollowProcess().cancel();
@@ -660,6 +665,7 @@ public final class BaritoneFeatureController {
         activeFeature = "";
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
+        materialGatherTargetCount = 0;
         stopAutoEating(Minecraft.getInstance());
         AutoCraftController.stop();
         BaritoneSettingsGuard.restore();
