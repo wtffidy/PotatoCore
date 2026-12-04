@@ -18,6 +18,7 @@ public final class ClientConfig {
     public static boolean loopMacro = true;
     public static String macroSequence = "ATTACK:150,WAIT:350,USE:150,WAIT:500";
     public static boolean autoToolSwitchEnabled = true;
+    public static String autoToolPickaxePriority = "stone,iron,diamond,netherite,gold,wood";
     public static boolean zoomEnabled = true;
     public static float zoomMultiplier = 0.25f;
     public static String miningSelector = "#minecraft:ores";
@@ -71,6 +72,7 @@ public final class ClientConfig {
             loopMacro = Boolean.parseBoolean(properties.getProperty("loopMacro", Boolean.toString(loopMacro)));
             macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
             autoToolSwitchEnabled = Boolean.parseBoolean(properties.getProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled)));
+            autoToolPickaxePriority = properties.getProperty("autoToolPickaxePriority", autoToolPickaxePriority).trim();
             zoomEnabled = Boolean.parseBoolean(properties.getProperty("zoomEnabled", Boolean.toString(zoomEnabled)));
             zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
             miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
@@ -123,6 +125,7 @@ public final class ClientConfig {
         properties.setProperty("loopMacro", Boolean.toString(loopMacro));
         properties.setProperty("macroSequence", macroSequence);
         properties.setProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled));
+        properties.setProperty("autoToolPickaxePriority", autoToolPickaxePriority);
         properties.setProperty("zoomEnabled", Boolean.toString(zoomEnabled));
         properties.setProperty("zoomMultiplier", Float.toString(clamp(zoomMultiplier, 0.05f, 1.0f)));
         properties.setProperty("miningSelector", miningSelector);
