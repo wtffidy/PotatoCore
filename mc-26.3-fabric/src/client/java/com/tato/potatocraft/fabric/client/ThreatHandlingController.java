@@ -186,7 +186,9 @@ public final class ThreatHandlingController {
                 }
             }
 
-            if (retreating && currentThreat != null && player.distanceToSqr(currentThreat) >= 64.0D) {
+            double retreatClearDistance = ClientConfig.threatDetectionRadius + 1.0D;
+            if (retreating && currentThreat != null
+                && player.distanceToSqr(currentThreat) >= retreatClearDistance * retreatClearDistance) {
                 retreating = false;
                 retreatSuppressed = !miningAutomationActive;
                 if (pauseProcess != null) {
@@ -405,8 +407,11 @@ public final class ThreatHandlingController {
                 player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
-                    && mob.getTarget() == player
                     && player.distanceToSqr(mob) <= radiusSquared
+                    && (mob.getTarget() == player
+                        || (isMiningAutomationActive()
+                            && mob instanceof Enemy
+                            && player.distanceToSqr(mob) <= MINING_THREAT_DISTANCE_SQUARED))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
