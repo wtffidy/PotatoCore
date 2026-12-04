@@ -239,6 +239,10 @@ public final class InventoryDumpController {
             }
 
             if (state == DumpState.CLOSING) {
+                if (!(minecraft.player.containerMenu instanceof ChestMenu chestMenu)) {
+                    finish("Dump chest closed before transfers completed.");
+                    return;
+                }
                 boolean itemsRemain = hasEligibleInventoryItems(chestMenu);
                 minecraft.player.closeContainer();
                 if (itemsRemain && selectNextPoint(minecraft)) {
