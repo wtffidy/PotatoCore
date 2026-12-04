@@ -177,6 +177,10 @@ public final class ThreatHandlingController {
                 && hasWeapon
                 && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
 
+            if (shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED) {
+                applyCombatPathingAvoidance();
+            }
+
             if (pauseProcess != null) {
                 pauseProcess.setActive(shouldEngage);
                 pauseProcess.setCombatGoal(
@@ -202,6 +206,7 @@ public final class ThreatHandlingController {
             if (pauseProcess != null) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
+                pauseProcess.setCombatGoal(null);
             }
             restoreSelectedSlot(minecraft.player);
             status = "Threat handling error: " + message(exception);
@@ -286,6 +291,18 @@ public final class ThreatHandlingController {
         // Baritone expands each mob into a 3D avoidance sphere. Keep this deliberately small,
         // independently of the threat scan radius, to avoid expensive path calculations.
         settings.mobAvoidanceRadius.value = BARITONE_MOB_AVOIDANCE_RADIUS;
+    }
+
+    private static void applyCombatPathingAvoidance() {
+        if (!ClientConfig.threatAvoidanceEnabled || !settingsCaptured) {
+            return;
+        }
+
+        Settings settings = BaritoneAPI.getSettings();
+        // The target mob is inside Baritone's normal avoidance radius. Reduce avoidance
+        // while closing the gap, otherwise its own safety field can fight the combat goal.
+        settings.mobAvoidanceCoefficient.value = 1.0D;
+        settings.mobAvoidanceRadius.value = 1;
     }
 
     private static void restorePathingAvoidance() {
