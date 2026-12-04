@@ -356,13 +356,11 @@ public final class ThreatHandlingController {
                 player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
-                    && (mob.getTarget() == player || mob.getLastHurtByMob() == player)
+                    && mob.getTarget() == player
                     && player.distanceToSqr(mob) <= radiusSquared
             )
             .stream()
-            .min(Comparator
-                .comparing((Mob mob) -> mob.getTarget() != player && mob.getLastHurtByMob() != player)
-                .thenComparingDouble(player::distanceToSqr))
+            .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
     }
 

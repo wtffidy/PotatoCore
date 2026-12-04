@@ -1,9 +1,10 @@
 # Miscellaneous Safety Fixes
 
-## Version 0.1.15
+## Version 0.1.16
 
 ### Threat handling
-- Threat detection now selects mobs that are targeting the player or were last hurt by the player. Nearby monsters that are not engaging the player no longer trigger combat behavior.
+- Threat detection now selects only living mobs whose current target is the player. The persistent last-attacker reference is deliberately excluded because it has no reliable short-lived freshness guarantee and could keep a previously attacked mob classified as a threat long after combat ended.
+- Nearby monsters that are not currently targeting the player do not trigger combat behavior. This intentionally favors avoiding false-positive combat over reacting to a mob that was hit by the player but has not targeted them.
 - Automatic melee engagement is blocked for explosive, ranged, flying, and high-risk mob types, including creepers, ghasts, blazes, skeleton variants, witches, breezes, shulkers, guardians, wardens, bosses, pillagers, evokers, and ravagers.
 - Threat avoidance remains active for nearby mobs. Emergency retreat remains available when health is at or below the configured threshold.
 - Runtime validation is still required on a live world/server. In particular, confirm hostile targeting behavior and ensure Baritone's interrupted process resumes correctly.
