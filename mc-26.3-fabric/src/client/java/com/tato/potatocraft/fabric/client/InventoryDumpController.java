@@ -142,6 +142,7 @@ public final class InventoryDumpController {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             ensureProcess(baritone);
             AutonomousGatheringController.pauseForInventoryDump(minecraft);
+            BaritoneFeatureController.pauseForInventoryDump(minecraft);
             PROCESS.activate();
             running = true;
             dumpTargets = List.copyOf(points);
