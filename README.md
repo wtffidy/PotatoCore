@@ -118,13 +118,18 @@ The repository also contains two standalone client-only projects for Minecraft 2
 Each edition has an independent Gradle project, dependency graph, metadata, source set, and CI workflow. Neither modifies the original Project Infinity 1.20.1 build.
 
 
-## PotatoCraft Fabric 26.3 installer and releases
+## PotatoCraft Fabric 26.3
 
-Download from https://github.com/wtffidy/PotatoCore/releases. Each Fabric prerelease includes the versioned mod JAR for manual installation, a Windows installer (.bat and .ps1), and SHA-256 checksums. The installer checks Java 25, detects common CurseForge and Prism instances, validates Minecraft/Fabric versions, installs a compatible Fabric API, and installs PotatoCraft. Baritone is bundled; JEI is optional.
+**Recommended install: one Windows setup file.** Download the latest `PotatoCraft-Setup-<version>.exe` from the [GitHub Releases](https://github.com/wtffidy/PotatoCore/releases) page. The installer includes PotatoCraft and its installation engine, then downloads and verifies the required compatible dependencies.
 
-Successful pushes to main publish a GitHub prerelease. Pull requests are build-checked only. No GitHub Actions build artifacts are uploaded.
+- Minecraft **26.3**
+- Fabric Loader **0.20.1 or newer**
+- Fabric API **0.167.0+26.3 or newer**
+- Java **25**
+- Windows 10/11 x64
 
+The installer supports CurseForge, Prism Launcher, MultiMC, the official Minecraft Launcher, and manually selected instance folders. It installs PotatoCraft, Fabric API, the pinned Sodium + Iris versions, and four shader packs. Baritone is bundled inside PotatoCraft; JEI is optional.
 
-## PotatoCraft Client Pack (Fabric 26.3)
+**New to installing?** Follow the [PotatoCraft Fabric 26.3 installation guide](INSTALLATION.md) for the step-by-step launcher instructions, Java setup, and troubleshooting.
 
-A lightweight client pack containing PotatoCraft, bundled Baritone, Fabric API, Sodium, Iris, and curated shader packs. The Windows installer is available from the [GitHub Releases](https://github.com/wtffidy/PotatoCore/releases) page. It downloads the compatible graphics mods and shader archives from Modrinth, installs them into a selected Minecraft 26.3 Fabric instance, and preserves unrelated mods.
+Successful pushes to `main` publish a GitHub prerelease with the standalone Windows installer. Pull requests are build-checked without publishing. GitHub Actions build artifacts are not published separately.
