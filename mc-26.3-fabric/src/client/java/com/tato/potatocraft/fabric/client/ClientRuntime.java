@@ -116,6 +116,16 @@ public final class ClientRuntime {
             minecraft.keyboardHandler.setClipboard(coordinates);
         }
 
+        if (ClientKeyMappings.ADD_DUMP_POINT.consumeClick()) {
+            InventoryDumpController.addLookedAtChest(minecraft);
+            showDumpFeedback(minecraft);
+        }
+
+        InventoryDumpController.tick(minecraft);
+        if (AutonomousGatheringController.isRunning()) {
+            InventoryDumpController.requestIfNeeded(minecraft);
+        }
+
         ThreatHandlingController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
