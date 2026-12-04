@@ -122,7 +122,13 @@ public final class AutomationBlockTracker {
                 miningHoles.remove(hole);
                 return;
             }
-            if (minecraft.player.distanceToSqr(Vec3.atCenterOf(hole)) > 36.0D || !hasDeepDrop(minecraft, hole)) continue;
+            double horizontalDistanceSquared = minecraft.player.getX() - (hole.getX() + 0.5D);
+            double horizontalZDistance = minecraft.player.getZ() - (hole.getZ() + 0.5D);
+            horizontalDistanceSquared = horizontalDistanceSquared * horizontalDistanceSquared
+                + horizontalZDistance * horizontalZDistance;
+            int verticalDistance = minecraft.player.getBlockY() - hole.getY();
+            if (horizontalDistanceSquared > 2.25D || verticalDistance < 1 || verticalDistance > MAX_SHAFT_DEPTH
+                || !hasDeepDrop(minecraft, hole)) continue;
             if (placeCover(minecraft, hole)) {
                 miningHoles.remove(hole);
                 return;
