@@ -169,6 +169,13 @@ public final class TreeHarvestController {
                 return;
             }
 
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (baritone.getPathingBehavior().getInProgress().isPresent()) {
+                resetPathProgress();
+                status = "Forestry: calculating a route to " + format(currentTarget) + ".";
+                return;
+            }
+
             Vec3 currentPosition = minecraft.player.position();
             double targetDistanceSquared = currentPosition.distanceToSqr(Vec3.atCenterOf(currentTarget));
             boolean madeProgress = lastProgressPosition == null
@@ -180,7 +187,6 @@ public final class TreeHarvestController {
                 pathStallTicks = 0;
                 pathReplanCount = 0;
             } else if (++pathStallTicks >= PATH_STALL_TICKS) {
-                IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
                 baritone.getPathingBehavior().cancelEverything();
                 if (pathReplanCount >= MAX_PATH_REPLANS) {
                     status = "Skipping an unreachable log at " + format(currentTarget) + ".";
