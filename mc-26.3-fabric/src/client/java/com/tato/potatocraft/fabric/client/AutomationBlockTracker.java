@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -29,12 +30,19 @@ public final class AutomationBlockTracker {
     private static BlockState pendingBreakState;
     private static BlockPos pendingPlacement;
     private static BlockState pendingPlacementState;
+    private static ClientLevel trackedLevel;
+    private static BlockPos pendingHoleRepair;
+    private static long pendingHoleRepairDenialCount;
+    private static int pendingHoleRepairWaitTicks;
+    private static BlockPos pendingScaffoldCleanup;
+    private static long pendingScaffoldCleanupDenialCount;
 
     private AutomationBlockTracker() {
     }
 
     public static void beforeBreak(BlockPos position, BlockState state) {
         Minecraft minecraft = Minecraft.getInstance();
+        ensureWorld(minecraft);
         if (minecraft.player == null || minecraft.level == null || state.isAir()) return;
         if ((AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive())
             && isBaritoneInputForced(Input.CLICK_LEFT)) {
@@ -56,6 +64,7 @@ public final class AutomationBlockTracker {
 
     public static void beforePlace(BlockPos position, BlockState state) {
         Minecraft minecraft = Minecraft.getInstance();
+        ensureWorld(minecraft);
         if (minecraft.player == null || minecraft.level == null || !state.isAir()) return;
         if (TreeHarvestController.isRunning() && isBaritoneInputForced(Input.CLICK_RIGHT)) {
             pendingPlacement = position.immutable();
@@ -75,11 +84,29 @@ public final class AutomationBlockTracker {
         }
         pendingPlacement = null;
         pendingPlacementState = null;
+        trackedLevel = null;
     }
 
     /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
     public static boolean tickForestryCleanup(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return false;
+        ensureWorld(minecraft);
+        if (pendingScaffoldCleanup != null) {
+            if (ClaimProtectionTracker.getDenialCount() > pendingScaffoldCleanupDenialCount) {
+                forestryScaffolds.remove(pendingScaffoldCleanup);
+                TreeHarvestController.clearCleanupTarget(pendingScaffoldCleanup);
+                pendingScaffoldCleanup = null;
+                return true;
+            }
+            if (!minecraft.level.hasChunkAt(pendingScaffoldCleanup)
+                || !minecraft.level.getBlockState(pendingScaffoldCleanup).isAir()) {
+                forestryScaffolds.remove(pendingScaffoldCleanup);
+                TreeHarvestController.clearCleanupTarget(pendingScaffoldCleanup);
+                pendingScaffoldCleanup = null;
+                return true;
+            }
+            pendingScaffoldCleanup = null;
+        }
         if (forestryScaffolds.isEmpty()) return false;
 
         Map.Entry<BlockPos, BlockState> entry = forestryScaffolds.entrySet().iterator().next();
@@ -103,18 +130,38 @@ public final class AutomationBlockTracker {
             return true;
         }
 
-        boolean destroyed = minecraft.gameMode.destroyBlock(position);
-        if (destroyed || minecraft.level.getBlockState(position).isAir()) {
+        pendingScaffoldCleanup = position;
+        pendingScaffoldCleanupDenialCount = ClaimProtectionTracker.getDenialCount();
+        minecraft.gameMode.destroyBlock(position);
+        if (minecraft.level.getBlockState(position).isAir()) {
             forestryScaffolds.remove(position);
             TreeHarvestController.clearCleanupTarget(position);
+            pendingScaffoldCleanup = null;
         }
         return true;
     }
 
     /** Covers only tracked openings with a verified four-block-or-deeper drop below them. */
     public static void tickMiningHoleRepair(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null
-            || miningHoles.isEmpty()) return;
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
+        ensureWorld(minecraft);
+        if (pendingHoleRepair != null) {
+            if (ClaimProtectionTracker.getDenialCount() > pendingHoleRepairDenialCount) {
+                miningHoles.remove(pendingHoleRepair);
+                pendingHoleRepair = null;
+                pendingHoleRepairWaitTicks = 0;
+            } else if (!minecraft.level.hasChunkAt(pendingHoleRepair)
+                || !minecraft.level.getBlockState(pendingHoleRepair).isAir()) {
+                miningHoles.remove(pendingHoleRepair);
+                pendingHoleRepair = null;
+                pendingHoleRepairWaitTicks = 0;
+            } else if (pendingHoleRepairWaitTicks-- > 0) {
+                return;
+            } else {
+                pendingHoleRepair = null;
+            }
+        }
+        if (miningHoles.isEmpty()) return;
 
         for (Map.Entry<BlockPos, BlockState> entry : miningHoles.entrySet()) {
             BlockPos hole = entry.getKey();
@@ -130,7 +177,9 @@ public final class AutomationBlockTracker {
             if (horizontalDistanceSquared > 2.25D || verticalDistance < 1 || verticalDistance > MAX_SHAFT_DEPTH
                 || !hasDeepDrop(minecraft, hole)) continue;
             if (placeCover(minecraft, hole)) {
-                miningHoles.remove(hole);
+                pendingHoleRepair = hole;
+                pendingHoleRepairDenialCount = ClaimProtectionTracker.getDenialCount();
+                pendingHoleRepairWaitTicks = 40;
                 return;
             }
         }
@@ -175,7 +224,7 @@ public final class AutomationBlockTracker {
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
             minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
             inventory.setSelectedSlot(selected);
-            return !minecraft.level.getBlockState(hole).isAir();
+            return true;
         }
         return false;
     }
@@ -196,9 +245,18 @@ public final class AutomationBlockTracker {
         }
     }
 
+    private static void ensureWorld(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null || trackedLevel == minecraft.level) return;
+        clear();
+        trackedLevel = minecraft.level;
+    }
+
     public static void clear() {
         forestryScaffolds.clear();
         miningHoles.clear();
+        pendingHoleRepair = null;
+        pendingHoleRepairWaitTicks = 0;
+        pendingScaffoldCleanup = null;
         pendingBreak = null;
         pendingBreakState = null;
         pendingPlacement = null;
