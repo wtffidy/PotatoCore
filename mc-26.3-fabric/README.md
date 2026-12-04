@@ -80,3 +80,15 @@ Macro entries are comma-separated ACTION:MILLISECONDS values. For example:
     macroSequence=FORWARD:1200,ATTACK:100,WAIT:500,USE:150
 
 Movement, jump, sprint, and sneak actions are held for their duration. Attack, use, drop, and offhand are taps followed by the specified delay. Delays and macro lengths are clamped to safe bounds.
+
+## GitHub Release installer
+
+For Windows users, download both `Install-PotatoCraft-Fabric-26.3.bat` and `Install-PotatoCraft-Fabric-26.3.ps1` from the same GitHub prerelease and run the BAT file. It checks for Java 25, finds Minecraft 26.3 instances in common CurseForge, Prism, MultiMC, and vanilla locations, verifies Fabric Loader, installs a compatible Fabric API build from Modrinth, and installs the latest PotatoCraft release. Downloads are hash-verified and unrelated mods are preserved.
+
+For the official Minecraft Launcher, it can install Fabric Loader 0.20.1 if missing. For CurseForge and Prism, create a Fabric 26.3 instance in the launcher first if Fabric is missing. The installer intentionally does not rewrite launcher-managed modpack metadata. It configures Prism's Java override to use the private Java 25 runtime it installs.
+
+The mod JAR is also available directly in every prerelease for manual installation. Required versions: Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.167.0+26.3+, and Java 25+. Baritone is bundled. JEI is optional. The installer is currently Windows-only.
+
+## Release process
+
+Successful pushes to `main` build and publish a GitHub prerelease containing the versioned JAR, Windows installer, and SHA-256 checksums. Pull requests are build-checked without publishing. No GitHub Actions build artifacts are uploaded.
