@@ -19,14 +19,14 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
-Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md).
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior and its validation checklist are documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md).
 
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
 - Macro looping and emergency stop.
 - Toggle sprint and sneak.
 - Automatic hotbar tool selection when starting to mine a block. The selector compares mining speed and prioritizes tools that are correct for drops.
-- Autonomous mining and forestry using the bundled Baritone pathfinding engine.
+- Autonomous ore mining using Baritone's mining process, plus local log harvesting for forestry.
 - Crop farming through Baritone: harvests mature supported crops, collects drops, and replants when seeds or planting items are available.
 - Schematic building through Baritone's builder process. Enter a schematic filename from `.minecraft/schematics/` or an absolute file path; Baritone validates whether the format can be loaded. The current player position is the build origin.
 - Automatic exploration from the player's current X/Z position, using Baritone's explored-chunk cache.
@@ -35,7 +35,7 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Gathering and Baritone tasks release pathing controls when they finish or are stopped.
 - Crop farming can use planting items in the offhand and automatically refill from the main inventory when enabled.
 - Mining selectors accept common tags such as `c:ores`, exact block IDs such as `minecraft:diamond_ore`, or display names such as `Diamond Ore`.
-- Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID.
+- Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID. It stays in the nearby search area and counts newly collected log drops; it is not yet a connected-tree or sapling-replanting system.
 - Cycling block-item previews show the resolved targets beside each selector. A tag preview rotates through its matching blocks.
 - Smooth hold-to-zoom using the C key. Zoom is applied to the rendered FOV without changing the saved Minecraft FOV setting.
 - Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
@@ -69,7 +69,7 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 
 The Fabric mod metadata uses the client environment and a client initializer only. There are no blocks, items, entities, recipes, world generation, or server entrypoints. Baritone is bundled as a nested Fabric mod and remains client-side. It uses normal client input APIs; it does not bypass server plugin restrictions or server-side validation. No AutoSwitch or Ok Zoomer dependency is required.
 
-Autonomous gathering uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching target is currently known. Crop farming uses Baritone's dedicated farm process for supported vanilla crops and farmable plants. Replanting and inventory refills are configurable. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks. Builder formats are limited to those supported by the bundled Baritone loader. Exploration, waypoint travel, following, and item pickup all use ordinary client-side pathing. Chest sorting, bulk storage management, automatic tool repair, and general-purpose supply restocking are separate custom systems. They are not native Baritone processes and remain the next custom automation layer.
+Autonomous ore mining uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching ore target is currently known. Forestry uses the same mining process with a local-only log profile, so it does not wander away when no nearby logs remain. Both quota controls count additional matching drops gathered during the task, not items already in inventory. Crop farming uses Baritone's dedicated farm process for supported vanilla crops and farmable plants. Replanting and inventory refills are configurable. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks. Builder formats are limited to those supported by the bundled Baritone loader. Exploration, waypoint travel, following, and item pickup all use ordinary client-side pathing. Chest sorting, bulk storage management, automatic tool repair, and general-purpose supply restocking are separate custom systems. They are not native Baritone processes and remain the next custom automation layer.
 
 Automatic tool selection currently focuses on mining blocks from the hotbar. It does not reproduce AutoSwitch's full rule-expression system for custom entity, interaction, enchantment, or potion selectors. The chosen tool remains selected after the block-breaking action.
 
