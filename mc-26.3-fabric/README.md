@@ -19,6 +19,8 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md).
+
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
 - Macro looping and emergency stop.
