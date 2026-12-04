@@ -230,40 +230,46 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 84, 124, 22).build());
 
-                this.addLabel("FORESTRY TARGET", left + 4, row + 124, COLOR_ACCENT);
-                this.forestrySelectorEdit = new EditBox(this.font, left, row + 144, this.panelWidth - 176, 22, Component.literal("Forestry selector"));
+                this.addRenderableWidget(Button.builder(Component.literal("3 parallel branches"), button -> {
+                    BaritoneFeatureController.startBranchMining(this.minecraft, 2, 32, 3, 4);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 112, 124, 22).build());
+                this.addLabel("Three 2x1x32 lanes, spaced four blocks apart. Stops with fewer than two empty slots.", left + 4, row + 136, COLOR_MUTED);
+
+                this.addLabel("FORESTRY TARGET", left + 4, row + 156, COLOR_ACCENT);
+                this.forestrySelectorEdit = new EditBox(this.font, left, row + 176, this.panelWidth - 176, 22, Component.literal("Forestry selector"));
                 this.forestrySelectorEdit.setMaxLength(128);
                 this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
                 this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
                 this.addRenderableWidget(this.forestrySelectorEdit);
                 this.addAdjuster("Additional log drops (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
                     () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity - 16, 0, 100000),
-                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 178);
+                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 210);
                 this.addRenderableWidget(Button.builder(Component.literal("Start forestry"), button -> {
                     this.saveGatheringSelectors();
                     AutonomousGatheringController.startForestry(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 208, 124, 22).build());
+                }).bounds(left, row + 240, 124, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 136, row + 208, 124, 22).build());
-                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 244, COLOR_MUTED);
-                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 262, COLOR_MUTED);
-                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 280, COLOR_MUTED);
+                }).bounds(left + 136, row + 240, 124, 22).build());
+                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 276, COLOR_MUTED);
+                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 294, COLOR_MUTED);
+                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 312, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
                     () -> ClientConfig.miningPrecisionMode = !ClientConfig.miningPrecisionMode,
-                    row + 292
+                    row + 324
                 );
-                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 322, COLOR_MUTED);
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 344, COLOR_TEXT);
+                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 354, COLOR_MUTED);
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 376, COLOR_TEXT);
                 this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
                     InventoryDumpController.addLookedAtChest(this.minecraft);
                     this.rebuildWidgets();
-                }).bounds(left, row + 370, 206, 22).build());
+                }).bounds(left, row + 402, 206, 22).build());
                 this.addRenderableWidget(Button.builder(
                     Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
                     button -> {
@@ -271,22 +277,22 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         ClientConfig.save();
                         this.rebuildWidgets();
                     }
-                ).bounds(left + 214, row + 370, 132, 22).build());
+                ).bounds(left + 214, row + 402, 132, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
                     InventoryDumpController.removeLookedAtChest(this.minecraft);
                     this.rebuildWidgets();
-                }).bounds(left + 214, row + 398, 132, 22).build());
+                }).bounds(left + 214, row + 430, 132, 22).build());
                 this.addAdjuster(
                     "Keep this many free slots before dumping",
                     Integer.toString(ClientConfig.inventoryDumpFreeSlots),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots - 1, 1, 12),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
-                    row + 426
+                    row + 458
                 );
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 460, COLOR_MUTED
+                    left + 4, row + 492, COLOR_MUTED
                 );
             }
             case BUILDER -> {

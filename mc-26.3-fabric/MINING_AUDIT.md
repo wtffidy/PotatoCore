@@ -81,3 +81,16 @@ CI can compile the mod and validate the installer syntax, but cannot prove that 
 7. Builder: gather a material when some of that material is already in inventory and confirm the target is current count plus the missing amount.
 
 No source-only audit can replace those runtime tests. Server-side protection plugins, custom loot tables, and nonstandard block behavior can change what the client can successfully mine or collect.
+
+
+## Tunnel and branch excavation workflows (0.1.20 development)
+
+- Tunnel excavation uses Baritone's BuilderProcess `clearArea` with a bounded cuboid oriented to the player's horizontal facing direction.
+- Tunnel dimensions are validated before starting; the total excavation volume is capped at 4,096 blocks and world build-height boundaries are checked.
+- Branch excavation runs a fixed sequence of parallel, one-block-wide lanes. Each lane is a separate BuilderProcess clear-area task, and PotatoCraft advances only after the previous lane becomes inactive.
+- Branch dimensions are bounded to 2-4 blocks high, 8-48 blocks long, 2-5 lanes, and 3-8 blocks of lateral spacing. Total planned volume is capped at 4,096 blocks.
+- Branch mining requires at least two empty inventory slots before starting and stops if fewer than two remain. It does not yet automatically dump branch-mining drops into configured chests.
+- Both workflows stop on lava contact, restore temporary Baritone settings, and are cancelled by the global stop routine.
+- The GUI currently exposes a fixed three-lane profile: 2 blocks high, 32 blocks long, 4 blocks apart.
+
+These BuilderProcess-based excavation workflows are source-implemented but require in-game validation. In particular, verify BuilderProcess clear-area behavior on multiplayer servers, how the process routes between parallel lanes, and whether server claim protections pause or reject excavation as expected. Claim-aware per-position skipping is not yet implemented.
