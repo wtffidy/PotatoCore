@@ -561,7 +561,28 @@ public final class BaritoneFeatureController {
                 }
 
                 if (baritone.getMineProcess().isActive()) {
+                    int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(baritone);
+                    if (minedBlocks >= 0 && materialGatherIndex < materialGatherTasks.size()) {
+                        MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+                        status = "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/"
+                            + materialGatherTasks.size() + "): " + minedBlocks + "/" + task.quantity() + " blocks";
+                    }
                     return;
+                }
+
+                if (materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()) {
+                    MaterialGatherTask finishedTask = materialGatherTasks.get(materialGatherIndex);
+                    int minedBlocks = BaritoneMiningTelemetry.getLastCompletedMinedBlocks(baritone);
+                    if (minedBlocks >= 0 && finishedTask.quantity() > 0 && minedBlocks < finishedTask.quantity()) {
+                        materialGatherTasks = List.of();
+                        materialGatherIndex = 0;
+                        activeFeature = "";
+                        stopAutoEating(minecraft);
+                        BaritoneSettingsGuard.restore();
+                        status = "Gathering " + finishedTask.name() + " stopped early: " + minedBlocks + "/"
+                            + finishedTask.quantity() + " blocks mined. Check nearby targets and path access.";
+                        return;
+                    }
                 }
 
                 materialGatherIndex++;
@@ -808,7 +829,7 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (player.isUsingItem()) {
+        if (player.isUsingItem() || minecraft.gui.screen() != null) {
             return;
         }
 
@@ -939,7 +960,9 @@ public final class BaritoneFeatureController {
             && materialGatherIndex >= 0
             && materialGatherIndex < materialGatherTasks.size()) {
             MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
-            return "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/" + materialGatherTasks.size() + ")";
+            int minedBlocks = BaritoneMiningTelemetry.getCurrentMinedBlocks(primary());
+            String progress = minedBlocks >= 0 ? ", " + minedBlocks + "/" + task.quantity() + " blocks" : "";
+            return "Gathering " + task.name() + " (" + (materialGatherIndex + 1) + "/" + materialGatherTasks.size() + progress + ")";
         }
 
         if (activeFeature.equals("Auto crafting")) {
