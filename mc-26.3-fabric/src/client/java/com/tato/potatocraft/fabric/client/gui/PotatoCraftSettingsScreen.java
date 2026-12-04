@@ -32,6 +32,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private final Screen parent;
     private final List<ScreenLabel> labels = new ArrayList<>();
     private final List<ScreenLabel> sidebarLabels = new ArrayList<>();
+    private final List<ScreenRect> settingCards = new ArrayList<>();
     private SettingsTab activeTab = SettingsTab.GENERAL;
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
@@ -68,6 +69,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.clearWidgets();
         this.labels.clear();
         this.sidebarLabels.clear();
+        this.settingCards.clear();
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
@@ -835,19 +837,22 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private void addToggle(String label, boolean enabled, Runnable action, int y) {
         int x = this.contentX + 10;
         int width = this.contentWidth - 20;
+        this.settingCards.add(new ScreenRect(x, y - 2, width, 26));
+        this.labels.add(new ScreenLabel(x + 8, y + 7, label, COLOR_TEXT));
         this.addRenderableWidget(
-            Button.builder(Component.literal(label + ": " + (enabled ? "ON" : "OFF")), button -> {
+            Button.builder(Component.literal(enabled ? "ON" : "OFF"), button -> {
                 action.run();
                 this.saveMacroText();
                 ClientConfig.save();
                 this.rebuildWidgets();
-            }).bounds(x, y, width, 22).build()
+            }).bounds(this.contentX + this.contentWidth - 70, y, 58, 22).build()
         );
     }
 
     private void addAdjuster(String label, String value, Runnable decrease, Runnable increase, int y) {
         int x = this.contentX + 10;
-        this.labels.add(new ScreenLabel(x + 4, y + 7, label + ": " + value, COLOR_TEXT));
+        this.settingCards.add(new ScreenRect(x, y - 2, this.contentWidth - 20, 26));
+        this.labels.add(new ScreenLabel(x + 8, y + 7, label + ": " + value, COLOR_TEXT));
         this.addRenderableWidget(
             Button.builder(Component.literal("-"), button -> this.updateSetting(decrease))
                 .bounds(this.contentX + this.contentWidth - 96, y, 34, 22)
@@ -987,6 +992,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(this.panelX + 72, PANEL_TOP + 17, this.panelX + 75, PANEL_TOP + 42, COLOR_ACCENT);
 
         graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
+        for (ScreenRect card : this.settingCards) {
+            if (card.y() + card.height() >= contentTop && card.y() <= contentBottom) {
+                graphics.fill(card.x(), card.y(), card.x() + card.width(), card.y() + card.height(), 0xFF192633);
+                graphics.outline(card.x(), card.y(), card.width(), card.height(), 0xFF2C4050);
+            }
+        }
         for (int index = this.contentWidgetStartIndex; index < this.children().size(); index++) {
             if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
                 && widget.getX() >= this.contentX - 4 && widget.getY() >= contentTop
@@ -1136,5 +1147,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private record ScreenLabel(int x, int y, String text, int color) {
+    }
+
+    private record ScreenRect(int x, int y, int width, int height) {
     }
 }
