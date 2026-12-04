@@ -244,8 +244,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 208, 124, 22).build());
                 this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 244, COLOR_MUTED);
-                this.addLabel("Forestry chops matching logs nearby; it does not roam to find new forests.", left + 4, row + 262, COLOR_MUTED);
-                this.addLabel("Tags: c:ores | IDs: minecraft:diamond_ore | Names: Diamond Ore", left + 4, row + 280, COLOR_MUTED);
+                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 262, COLOR_MUTED);
+                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 280, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
