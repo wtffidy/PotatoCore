@@ -175,6 +175,10 @@ public final class InventoryDumpController {
 
         try {
             if (state == DumpState.PATHING) {
+                if (minecraft.gui.screen() != null) {
+                    status = "Waiting for the open screen to close before travelling to storage.";
+                    return;
+                }
                 if (target == null || (minecraft.level.hasChunkAt(target)
                     && !(minecraft.level.getBlockState(target).getBlock() instanceof ChestBlock))) {
                     if (!selectNextPoint(minecraft)) {
@@ -513,7 +517,7 @@ public final class InventoryDumpController {
 
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-            if (!active || target == null || state != DumpState.PATHING) {
+            if (!active || target == null || state != DumpState.PATHING || Minecraft.getInstance().gui.screen() != null) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
             if (calcFailed || goal == null || !goal.equals(target)) {
