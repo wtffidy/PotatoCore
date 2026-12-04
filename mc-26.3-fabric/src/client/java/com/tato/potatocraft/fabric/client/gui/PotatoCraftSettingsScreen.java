@@ -229,7 +229,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 514;
+            case GATHERING -> 566;
             case EXCAVATION -> 230;
             case FARMING -> 390;
             case BUILDER -> 480;
@@ -425,6 +425,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.rebuildWidgets();
                     }
                 ).bounds(left + 214, row + 402, 132, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Chest category: " + InventoryDumpController.getLookedAtChestRole(this.minecraft)), button -> {
+                    InventoryDumpController.cycleLookedAtChestRole(this.minecraft);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 430, 206, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
                     InventoryDumpController.removeLookedAtChest(this.minecraft);
                     this.rebuildWidgets();
@@ -436,10 +440,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
                     row + 458
                 );
+                this.addLabel("Chest categories: Mixed, Blocks, Ores, Farm goods, Mob drops.", left + 4, row + 492, COLOR_MUTED);
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 492, COLOR_MUTED
+                    left + 4, row + 514, COLOR_MUTED
                 );
             }
             case BUILDER -> {
