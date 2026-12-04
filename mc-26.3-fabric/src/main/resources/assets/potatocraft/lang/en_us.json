@@ -14,6 +14,7 @@
   "key.potatocraft.start_mining": "Start Autonomous Mining",
   "key.potatocraft.start_forestry": "Start Autonomous Forestry",
   "key.potatocraft.start_crop_farming": "Start Crop Farming",
+  "key.potatocraft.start_item_pickup": "Start Filtered Item Pickup",
   "key.potatocraft.stop_gathering": "Stop Autonomous Gathering",
   "menu.potatocraft.settings": "PotatoCraft"
 }
