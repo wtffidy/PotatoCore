@@ -792,7 +792,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private void addToggle(String label, boolean enabled, Runnable action, int y) {
         int x = this.contentX + 10;
-        int width = this.panelWidth - 40;
+        int width = this.contentWidth - 20;
         this.addRenderableWidget(
             Button.builder(Component.literal(label + ": " + (enabled ? "ON" : "OFF")), button -> {
                 action.run();
@@ -922,48 +922,34 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.fill(0, 0, this.width, this.height, 0xC0081018);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, 0xF0141E2A);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
-        graphics.fill(this.panelX + 12, PANEL_TOP + 12, this.panelX + this.panelWidth - 12, contentTop - 10, 0xFF1B2936);
-        graphics.fill(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom, 0xFF101923);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, 0xFF1B2936);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, 0xFF152330);
+        graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, 0xFF101923);
         graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, panelBottom - PANEL_TOP, 0xFF3B5062);
-        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, contentTop - 14, 0xFF34495B);
-        graphics.horizontalLine(this.panelX + 16, this.panelX + this.panelWidth - 16, this.height - 42, 0xFF34495B);
+        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, PANEL_TOP + 56, 0xFF34495B);
+        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, this.height - 42, 0xFF34495B);
+        graphics.verticalLine(this.contentX - 10, PANEL_TOP + 60, contentBottom, 0xFF34495B);
 
-        this.drawPotatoMascot(graphics, this.contentX + 10, PANEL_TOP + 18);
-        graphics.fill(this.panelX + 78, PANEL_TOP + 17, this.panelX + 81, PANEL_TOP + 42, COLOR_ACCENT);
+        this.drawPotatoMascot(graphics, this.panelX + 20, PANEL_TOP + 18);
+        graphics.fill(this.panelX + 72, PANEL_TOP + 17, this.panelX + 75, PANEL_TOP + 42, COLOR_ACCENT);
 
-        int tabColumns = this.panelWidth >= 600 ? 4 : 3;
-        int tabGap = 6;
-        int tabWidth = (this.panelWidth - 32 - (tabGap * (tabColumns - 1))) / tabColumns;
-        int tabY = PANEL_TOP + 64;
-        for (int index = 0; index < SettingsTab.values().length; index++) {
-            if (SettingsTab.values()[index] != this.activeTab) {
-                continue;
-            }
-            int column = index % tabColumns;
-            int row = index / tabColumns;
-            int tabX = this.panelX + 16 + column * (tabWidth + tabGap);
-            int tabTop = tabY + row * 28;
-            graphics.fill(tabX, tabTop, tabX + tabWidth, tabTop + 24, 0xFF29483F);
-            graphics.outline(tabX, tabTop, tabWidth, 24, COLOR_ACCENT);
-        }
-
-        graphics.enableScissor(this.panelX + 12, contentTop, this.panelX + this.panelWidth - 12, contentBottom);
+        graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
         if (this.activeTab == SettingsTab.GENERAL) {
             int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
             int cardWidth = this.contentWidth - 28;
             graphics.fill(left, row + 48, left + cardWidth, row + 132, 0xFF1D2B37);
             graphics.outline(left, row + 48, cardWidth, 84, 0xFF34495B);
-            graphics.fill(left, row + 124, left + cardWidth, row + 202, 0xFF1D2B37);
-            graphics.outline(left, row + 124, cardWidth, 78, 0xFF34495B);
-            graphics.fill(left, row + 208, left + cardWidth, row + 274, 0xFF1D2B37);
-            graphics.outline(left, row + 208, cardWidth, 66, 0xFF34495B);
+            graphics.fill(left, row + 140, left + cardWidth, row + 218, 0xFF1D2B37);
+            graphics.outline(left, row + 140, cardWidth, 78, 0xFF34495B);
+            graphics.fill(left, row + 226, left + cardWidth, row + 292, 0xFF1D2B37);
+            graphics.outline(left, row + 226, cardWidth, 66, 0xFF34495B);
         }
         if (this.activeTab == SettingsTab.GATHERING) {
-            int left = this.panelX + 20;
+            int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
-            this.drawPreview(graphics, left + this.panelWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit, true);
+            this.drawPreview(graphics, left + this.contentWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
+            this.drawPreview(graphics, left + this.contentWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit, true);
         }
         graphics.disableScissor();
 
