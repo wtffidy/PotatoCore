@@ -377,7 +377,6 @@ public final class InventoryDumpController {
         target = null;
         state = DumpState.IDLE;
         waitTicks = 0;
-        BaritoneFeatureController.setInventoryDumpStatus(message);
         status = message;
     }
 
@@ -410,7 +409,7 @@ public final class InventoryDumpController {
 
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-            if (!active || target == null) {
+            if (!active || target == null || state != DumpState.PATHING) {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
             if (calcFailed || goal == null || !goal.equals(target)) {
