@@ -102,6 +102,7 @@ public final class BaritoneSettingsGuard {
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
         settings.allowInventory.value = allowInventory;
+        settings.mineGoalUpdateInterval.value = 40;
     }
 
     /** Enables Builder inventory pulls while keeping fluid placement disabled. */
