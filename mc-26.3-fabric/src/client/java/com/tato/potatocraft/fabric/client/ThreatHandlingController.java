@@ -95,7 +95,7 @@ public final class ThreatHandlingController {
             LocalPlayer player = minecraft.player;
 
             if (player.isOnFire() || player.isInLava()) {
-                currentThreat = refreshThreat(minecraft, true);
+                currentThreat = refreshThreat(minecraft, false);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
