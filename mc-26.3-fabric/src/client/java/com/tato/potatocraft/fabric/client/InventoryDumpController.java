@@ -87,7 +87,7 @@ public final class InventoryDumpController {
         String encoded = encode(position);
         boolean alreadyRegistered = points.stream()
             .map(InventoryDumpController::decode)
-            .anyMatch(existing -> existing != null && existing.distManhattan(position) <= 1);
+            .anyMatch(existing -> existing != null && existing.equals(position));
         if (alreadyRegistered) {
             status = "That chest or its double-chest partner is already registered.";
             return false;
@@ -115,7 +115,7 @@ public final class InventoryDumpController {
         int index = -1;
         for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
             BlockPos saved = decode(points.get(pointIndex));
-            if (saved != null && saved.distManhattan(position) <= 1) {
+            if (saved != null && saved.equals(position)) {
                 index = pointIndex;
                 break;
             }
@@ -140,7 +140,7 @@ public final class InventoryDumpController {
         return getWorldPoints(minecraft).stream()
             .filter(value -> {
                 BlockPos saved = decode(value);
-                return saved != null && saved.distManhattan(hit.getBlockPos()) <= 1;
+                return saved != null && saved.equals(hit.getBlockPos());
             })
             .findFirst()
             .map(value -> formatRole(roleOf(value)))
