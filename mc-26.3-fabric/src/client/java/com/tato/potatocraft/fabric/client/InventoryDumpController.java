@@ -366,7 +366,7 @@ public final class InventoryDumpController {
                     int currentCount = current.getCount();
                     if (currentCount < sourceCountBeforeMove) {
                         movedStacks++;
-                        if (!current.isEmpty() && !isProtected(current) && matchesRole(current, targetRole, target)) {
+                        if (!current.isEmpty() && isEligibleForTarget(current, targetRole, target) && matchesRole(current, targetRole, target)) {
                             sourceCountBeforeMove = currentCount;
                             issueQuickMove(minecraft, chestMenu);
                             return;
@@ -377,7 +377,7 @@ public final class InventoryDumpController {
 
                 while (menuSlot < chestSlotCount + 27) {
                     ItemStack stack = chestMenu.getSlot(menuSlot).getItem();
-                    if (stack.isEmpty() || isProtected(stack) || !matchesRole(stack, targetRole, target)) {
+                    if (stack.isEmpty() || !isEligibleForTarget(stack, targetRole, target) || !matchesRole(stack, targetRole, target)) {
                         menuSlot++;
                         continue;
                     }
@@ -456,7 +456,7 @@ public final class InventoryDumpController {
         int end = Math.min(chestSlotCount + 27, menu.slots.size());
         for (int slot = chestSlotCount; slot < end; slot++) {
             ItemStack stack = menu.getSlot(slot).getItem();
-            if (!stack.isEmpty() && !isProtected(stack)) {
+            if (!stack.isEmpty() && isEligibleForAnyDump(stack, Minecraft.getInstance())) {
                 return true;
             }
         }
@@ -498,7 +498,7 @@ public final class InventoryDumpController {
     private static boolean hasEligibleMainInventoryItems(Minecraft minecraft) {
         for (int slot = 9; slot < 36; slot++) {
             ItemStack stack = minecraft.player.getInventory().getItem(slot);
-            if (!stack.isEmpty() && !isProtected(stack)) {
+            if (!stack.isEmpty() && isEligibleForAnyDump(stack, minecraft)) {
                 return true;
             }
         }
@@ -688,6 +688,21 @@ public final class InventoryDumpController {
             case "CUSTOM" -> "Custom item filter";
             default -> "Mixed storage";
         };
+    }
+
+    private static boolean isEligibleForTarget(ItemStack stack, String role, BlockPos chestPosition) {
+        return !isProtected(stack) || (role != null && role.equals("CUSTOM") && matchesCustomFilter(stack, chestPosition));
+    }
+
+    private static boolean isEligibleForAnyDump(ItemStack stack, Minecraft minecraft) {
+        if (!isProtected(stack)) return true;
+        if (minecraft == null || minecraft.level == null) return false;
+        for (String encoded : getWorldPoints(minecraft)) {
+            if (!roleOf(encoded).equals("CUSTOM")) continue;
+            BlockPos position = decode(encoded);
+            if (position != null && matchesCustomFilter(stack, position)) return true;
+        }
+        return false;
     }
 
     private static boolean isProtected(ItemStack stack) {
