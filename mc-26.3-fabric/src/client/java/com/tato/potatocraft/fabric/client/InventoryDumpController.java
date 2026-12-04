@@ -62,6 +62,8 @@ public final class InventoryDumpController {
     private static final Set<Integer> RESTOCK_SKIPPED_SLOTS = new HashSet<>();
     private static String cachedRestockRules;
     private static Map<String, Integer> cachedRestockTargets = Map.of();
+    private static String cachedCustomFilter;
+    private static Set<String> cachedCustomFilterItems = Set.of();
 
     private InventoryDumpController() {
     }
@@ -129,7 +131,7 @@ public final class InventoryDumpController {
             status = "Register this chest before assigning a storage category.";
             return false;
         }
-        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS"};
+        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM"};
         String current = roleOf(points.get(index));
         int roleIndex = java.util.Arrays.asList(roles).indexOf(current);
         String next = roles[(roleIndex + 1) % roles.length];
@@ -150,6 +152,61 @@ public final class InventoryDumpController {
             .findFirst()
             .map(value -> formatRole(roleOf(value)))
             .orElse("Unregistered");
+    }
+
+    /** Returns the custom item IDs assigned to the registered chest under the crosshair. */
+    public static String getLookedAtChestFilter(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null || !(minecraft.hitResult instanceof BlockHitResult hit)) return "";
+        return getWorldPoints(minecraft).stream()
+            .filter(value -> {
+                BlockPos saved = decode(value);
+                return saved != null && saved.equals(hit.getBlockPos());
+            })
+            .findFirst()
+            .map(InventoryDumpController::customFilterOf)
+            .orElse("");
+    }
+
+    /** Assigns an exact item-ID allowlist to the registered chest under the crosshair. */
+    public static boolean setLookedAtChestFilter(Minecraft minecraft, String rawFilter) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || !(minecraft.hitResult instanceof BlockHitResult hit)) {
+            status = "Look directly at a registered chest first.";
+            return false;
+        }
+        BlockPos selected = hit.getBlockPos().immutable();
+        List<String> points = getWorldPoints(minecraft);
+        for (int index = 0; index < points.size(); index++) {
+            BlockPos saved = decode(points.get(index));
+            if (saved == null || !saved.equals(selected)) continue;
+
+            Set<String> itemIds = new java.util.LinkedHashSet<>();
+            if (rawFilter != null && !rawFilter.isBlank()) {
+                for (String token : rawFilter.split(",")) {
+                    String itemId = normalizeItemId(token);
+                    if (itemId != null) itemIds.add(itemId);
+                }
+            }
+            if (itemIds.isEmpty()) {
+                status = "Enter at least one valid item ID for this custom chest filter.";
+                return false;
+            }
+
+            points.set(index, encode(selected) + "~CUSTOM~" + String.join("|", itemIds));
+            saveWorldPoints(minecraft, points);
+            status = "Custom chest filter saved for " + itemIds.size() + " item type(s).";
+            return true;
+        }
+        status = "Register this chest before assigning a custom item filter.";
+        return false;
+    }
+
+    private static String normalizeItemId(String value) {
+        if (value == null) return null;
+        String itemId = value.trim().toLowerCase(Locale.ROOT);
+        if (itemId.isEmpty()) return null;
+        if (!itemId.contains(":")) itemId = "minecraft:" + itemId;
+        return itemId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+") ? itemId : null;
     }
 
     /** Removes the chest currently under the crosshair from the saved dump points. */
@@ -195,7 +252,9 @@ public final class InventoryDumpController {
         List<BlockPos> points = getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
             .filter(position -> position != null)
-            .sorted(Comparator.comparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
+            .sorted(Comparator
+                .comparingInt((BlockPos position) -> rolePriority(roleForPosition(minecraft, position)))
+                .thenComparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
             .toList();
         if (points.isEmpty()) {
             status = "Inventory nearly full. Add a dump chest in PotatoCraft settings.";
@@ -307,7 +366,7 @@ public final class InventoryDumpController {
                     int currentCount = current.getCount();
                     if (currentCount < sourceCountBeforeMove) {
                         movedStacks++;
-                        if (!current.isEmpty() && !isProtected(current) && matchesRole(current, targetRole)) {
+                        if (!current.isEmpty() && !isProtected(current) && matchesRole(current, targetRole, target)) {
                             sourceCountBeforeMove = currentCount;
                             issueQuickMove(minecraft, chestMenu);
                             return;
@@ -318,7 +377,7 @@ public final class InventoryDumpController {
 
                 while (menuSlot < chestSlotCount + 27) {
                     ItemStack stack = chestMenu.getSlot(menuSlot).getItem();
-                    if (stack.isEmpty() || isProtected(stack) || !matchesRole(stack, targetRole)) {
+                    if (stack.isEmpty() || isProtected(stack) || !matchesRole(stack, targetRole, target)) {
                         menuSlot++;
                         continue;
                     }
@@ -534,8 +593,13 @@ public final class InventoryDumpController {
         return count;
     }
 
-    private static boolean matchesRole(ItemStack stack, String role) {
+    private static int rolePriority(String role) {
+        return role == null || role.equals("MIXED") ? 1 : 0;
+    }
+
+    private static boolean matchesRole(ItemStack stack, String role, BlockPos chestPosition) {
         if (role == null || role.equals("MIXED")) return true;
+        if (role.equals("CUSTOM")) return matchesCustomFilter(stack, chestPosition);
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
         return switch (role) {
             case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
@@ -551,6 +615,30 @@ public final class InventoryDumpController {
                 "ink_sac", "prismarine_shard", "prismarine_crystals", "shulker_shell", "nautilus_shell", "turtle_scute");
             default -> true;
         };
+    }
+
+    private static boolean matchesCustomFilter(ItemStack stack, BlockPos chestPosition) {
+        if (chestPosition == null) return false;
+        String encoded = getWorldPoints(Minecraft.getInstance()).stream()
+            .filter(value -> {
+                BlockPos saved = decode(value);
+                return saved != null && saved.equals(chestPosition);
+            })
+            .findFirst()
+            .orElse(null);
+        String rawFilter = customFilterOf(encoded);
+        if (rawFilter.isBlank()) return false;
+        if (!rawFilter.equals(cachedCustomFilter)) {
+            Set<String> parsed = new HashSet<>();
+            for (String itemId : rawFilter.split("\\|")) {
+                String normalized = normalizeItemId(itemId);
+                if (normalized != null) parsed.add(normalized);
+            }
+            cachedCustomFilter = rawFilter;
+            cachedCustomFilterItems = Set.copyOf(parsed);
+        }
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
+        return cachedCustomFilterItems.contains(itemId);
     }
 
     private static boolean containsAny(String value, String... fragments) {
@@ -574,10 +662,21 @@ public final class InventoryDumpController {
 
     private static String roleOf(String encoded) {
         if (encoded == null) return "MIXED";
-        int separator = encoded.lastIndexOf('~');
+        int separator = encoded.indexOf('~');
         if (separator < 0 || separator == encoded.length() - 1) return "MIXED";
-        String role = encoded.substring(separator + 1).toUpperCase(Locale.ROOT);
-        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS").contains(role) ? role : "MIXED";
+        int filterSeparator = encoded.indexOf('~', separator + 1);
+        String role = (filterSeparator < 0
+            ? encoded.substring(separator + 1)
+            : encoded.substring(separator + 1, filterSeparator)).toUpperCase(Locale.ROOT);
+        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM").contains(role) ? role : "MIXED";
+    }
+
+    private static String customFilterOf(String encoded) {
+        if (encoded == null) return "";
+        int firstSeparator = encoded.indexOf('~');
+        if (firstSeparator < 0) return "";
+        int secondSeparator = encoded.indexOf('~', firstSeparator + 1);
+        return secondSeparator < 0 ? "" : encoded.substring(secondSeparator + 1).replace('|', ',');
     }
 
     private static String formatRole(String role) {
@@ -586,6 +685,7 @@ public final class InventoryDumpController {
             case "ORES" -> "Ores and minerals";
             case "FARMING" -> "Farm goods";
             case "MOB_DROPS" -> "Mob drops";
+            case "CUSTOM" -> "Custom item filter";
             default -> "Mixed storage";
         };
     }
@@ -663,7 +763,7 @@ public final class InventoryDumpController {
 
     private static BlockPos decode(String value) {
         try {
-            int roleSeparator = value.lastIndexOf('~');
+            int roleSeparator = value.indexOf('~');
             String coordinateValue = roleSeparator < 0 ? value : value.substring(0, roleSeparator);
             String[] coordinates = coordinateValue.split(":");
             return coordinates.length == 3

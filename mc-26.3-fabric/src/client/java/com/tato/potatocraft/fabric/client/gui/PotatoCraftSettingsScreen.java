@@ -42,6 +42,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox farmPickupFilterEdit;
     private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
+    private EditBox inventoryDumpChestFilterEdit;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
     private int schematicPage;
@@ -81,6 +82,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.farmPickupFilterEdit = null;
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
+        this.inventoryDumpChestFilterEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
@@ -451,10 +453,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
                     row + 458
                 );
-                this.addLabel("Chest categories: Mixed, Blocks, Ores, Farm goods, Mob drops.", left + 4, row + 492, COLOR_MUTED);
-                this.addLabel("Aim at a registered chest and use the category button or its keybind to cycle roles.", left + 4, row + 514, COLOR_MUTED);
-                this.addLabel("CHEST RESTOCK RULES", left + 4, row + 540, COLOR_ACCENT);
-                this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 560, this.contentWidth - 20, 22, Component.literal("item id=count"));
+                this.addLabel("CUSTOM CHEST ITEM FILTER", left + 4, row + 492, COLOR_ACCENT);
+                this.inventoryDumpChestFilterEdit = new EditBox(this.font, left, row + 512, this.contentWidth - 20, 22, Component.literal("minecraft:rotten_flesh,minecraft:spider_eye"));
+                this.inventoryDumpChestFilterEdit.setMaxLength(1024);
+                this.inventoryDumpChestFilterEdit.setValue(InventoryDumpController.getLookedAtChestFilter(this.minecraft));
+                this.addRenderableWidget(this.inventoryDumpChestFilterEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Apply filter to looked-at chest"), button -> {
+                    if (this.inventoryDumpChestFilterEdit != null) {
+                        InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterEdit.getValue());
+                    }
+                    this.rebuildWidgets();
+                }).bounds(left, row + 540, 206, 22).build());
+                this.addLabel("Comma-separated exact item IDs. Applying this assigns the chest to Custom.", left + 4, row + 566, COLOR_MUTED);
+                this.addLabel("Custom and category chests are filled before Mixed storage. Unmatched items stay in inventory.", left + 4, row + 584, COLOR_MUTED);
+                this.addLabel("CHEST RESTOCK RULES", left + 4, row + 612, COLOR_ACCENT);
+                this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 632, this.contentWidth - 20, 22, Component.literal("item id=count"));
                 this.inventoryRestockRulesEdit.setMaxLength(512);
                 this.inventoryRestockRulesEdit.setValue(ClientConfig.inventoryRestockRules);
                 this.inventoryRestockRulesEdit.setResponder(value -> ClientConfig.inventoryRestockRules = value);
@@ -463,13 +476,13 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     "Auto-restock matching items when a chest is opened",
                     ClientConfig.inventoryRestockEnabled,
                     () -> ClientConfig.inventoryRestockEnabled = !ClientConfig.inventoryRestockEnabled,
-                    row + 588
+                    row + 660
                 );
-                this.addLabel("Example: minecraft:torch=64,minecraft:cooked_beef=32. Quick-moves only listed items.", left + 4, row + 614, COLOR_MUTED);
+                this.addLabel("Example: minecraft:torch=64,minecraft:cooked_beef=32. Quick-moves only listed items.", left + 4, row + 686, COLOR_MUTED);
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 640, COLOR_MUTED
+                    left + 4, row + 712, COLOR_MUTED
                 );
             }
             case BUILDER -> {
@@ -946,6 +959,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private void saveInventoryRestockRules() {
         if (this.inventoryRestockRulesEdit != null) {
             ClientConfig.inventoryRestockRules = this.inventoryRestockRulesEdit.getValue().trim();
+        }
+        if (this.inventoryDumpChestFilterEdit != null) {
+            InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterEdit.getValue());
         }
     }
 
