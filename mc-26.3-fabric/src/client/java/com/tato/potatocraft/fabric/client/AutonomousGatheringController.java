@@ -49,7 +49,9 @@ public final class AutonomousGatheringController {
         List<Block> logs = ResourceTargetSelector.resolve(selector).stream()
             .filter(block -> block.defaultBlockState().is(BlockTags.LOGS))
             .toList();
-        return start(minecraft, selector, ClientConfig.forestryQuantity, "Forestry", logs, true);
+        BaritoneFeatureController.stop();
+        stop();
+        return TreeHarvestController.start(minecraft, selector, ClientConfig.forestryQuantity, logs);
     }
 
     public static boolean startCropFarming(Minecraft minecraft) {
@@ -168,6 +170,10 @@ public final class AutonomousGatheringController {
     }
 
     public static void tick() {
+        if (TreeHarvestController.isRunning()) {
+            TreeHarvestController.tick();
+            return;
+        }
         if (!running) {
             return;
         }
@@ -256,6 +262,7 @@ public final class AutonomousGatheringController {
     }
 
     public static void stop() {
+        TreeHarvestController.stop();
         BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
         releaseBaritoneInputs();
         running = false;
@@ -323,14 +330,17 @@ public final class AutonomousGatheringController {
     }
 
     public static boolean isRunning() {
-        return running;
+        return running || TreeHarvestController.isRunning();
     }
 
     public static String getStatus() {
-        return status;
+        return TreeHarvestController.isRunning() ? TreeHarvestController.getStatus() : status;
     }
 
     public static String getActiveTarget() {
+        if (TreeHarvestController.isRunning()) {
+            return TreeHarvestController.getActiveTarget();
+        }
         if (activeProcess != ActiveProcess.MINE || !running) {
             return activeTarget;
         }
