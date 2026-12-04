@@ -262,7 +262,9 @@ public final class AutonomousGatheringController {
                 } else if (gatheredItems >= 0) {
                     status = finishedTaskName + " finished: " + gatheredItems + " additional drops collected";
                 } else {
-                    status = finishedProcess == ActiveProcess.FARM\n                        ? "Crop farming stopped: no reachable work or immature crops remain in range."\n                        : "Task finished";
+                    status = finishedProcess == ActiveProcess.FARM
+                        ? "Crop farming stopped: no reachable work or immature crops remain in range."
+                        : "Task finished";
                 }
                 activeQuantity = 0;
                 activeTaskName = "";
