@@ -135,6 +135,9 @@ public final class AutonomousGatheringController {
                 activeProcess = ActiveProcess.NONE;
                 activeTarget = "";
                 activeMiningLookup = null;
+                activeQuantity = 0;
+                activeStartingCount = 0;
+                activeTaskName = "";
                 status = "Baritone rejected " + taskName + " startup. Check allowBreak and the selected block targets.";
                 running = false;
                 return false;
@@ -155,6 +158,9 @@ public final class AutonomousGatheringController {
             activeProcess = ActiveProcess.NONE;
             activeTarget = "";
             activeMiningLookup = null;
+            activeQuantity = 0;
+            activeStartingCount = 0;
+            activeTaskName = "";
             status = "Could not start " + taskName + ": " + exception.getMessage();
             running = false;
             return false;
