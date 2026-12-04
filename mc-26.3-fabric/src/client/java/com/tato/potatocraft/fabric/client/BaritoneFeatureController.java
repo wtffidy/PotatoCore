@@ -472,6 +472,10 @@ public final class BaritoneFeatureController {
             activeFeature = "Builder";
             status = "Building " + schematic.getName() + " (inventory access enabled)";
             return true;
+        } catch (IOException exception) {
+            BaritoneSettingsGuard.restore();
+            status = "Could not read builder schematic: " + message(exception);
+            return false;
         } catch (RuntimeException exception) {
             BaritoneSettingsGuard.restore();
             status = "Could not start builder: " + message(exception);
