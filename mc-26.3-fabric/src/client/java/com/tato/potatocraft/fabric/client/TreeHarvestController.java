@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
+import baritone.api.utils.input.Input;
 import baritone.api.IBaritone;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.process.IBaritoneProcess;
@@ -180,6 +181,11 @@ public final class TreeHarvestController {
             if (baritone.getPathingBehavior().getInProgress().isPresent()) {
                 resetPathProgress();
                 status = "Forestry: calculating a route to " + format(currentTarget) + ".";
+                return;
+            }
+            if (isBaritoneBreaking()) {
+                resetPathProgress();
+                status = "Forestry: harvesting log at " + format(currentTarget) + ".";
                 return;
             }
 
@@ -454,6 +460,15 @@ public final class TreeHarvestController {
         replantWaitTicks = 0;
         PROCESS.setTarget(null);
         return false;
+    }
+
+    private static boolean isBaritoneBreaking() {
+        try {
+            return BaritoneAPI.getProvider().getPrimaryBaritone()
+                .getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     private static void resetPathProgress() {
