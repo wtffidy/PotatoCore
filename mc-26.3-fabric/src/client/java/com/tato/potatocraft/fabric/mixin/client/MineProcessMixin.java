@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.mixin.client;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.BaritoneAPI;
+import baritone.api.utils.input.Input;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
@@ -66,6 +67,12 @@ public abstract class MineProcessMixin {
         }
 
         baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (baritone.getPathingBehavior().getInProgress().isPresent()
+            || baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+            potatoCraft$lastPathProgressPosition = player.position();
+            potatoCraft$stalledPathTicks = 0;
+            return;
+        }
         boolean pathActive = baritone.getPathingBehavior().hasPath();
         if (!pathActive) {
             potatoCraft$lastPathProgressPosition = player.position();
