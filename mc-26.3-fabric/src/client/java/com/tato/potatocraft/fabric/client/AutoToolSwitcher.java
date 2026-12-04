@@ -9,6 +9,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.registries.BuiltInRegistries;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -19,6 +24,7 @@ public final class AutoToolSwitcher {
     private static final int HOTBAR_SIZE = 9;
     private static final int INVENTORY_END = 36;
     private static final int MINIMUM_REMAINING_DURABILITY = 2;
+    private static final List<String> DEFAULT_PICKAXE_PRIORITY = List.of("stone", "iron", "diamond", "netherite", "gold", "wood");
 
     private AutoToolSwitcher() {
     }
@@ -26,6 +32,9 @@ public final class AutoToolSwitcher {
     /** Rechecks the targeted block while the attack key is held, including after a tool breaks. */
     public static void tick(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || AutonomousGatheringController.isMiningActive()
+            || TreeHarvestController.isRunning()
+            || BaritoneFeatureController.isMiningFeatureActive()
             || !minecraft.options.keyAttack.isDown()
             || !(minecraft.hitResult instanceof BlockHitResult hit)
             || hit.getType() != HitResult.Type.BLOCK) {
@@ -37,7 +46,10 @@ public final class AutoToolSwitcher {
 
     /** Selects the best usable tool for the targeted block, including tools in the main inventory. */
     public static void switchForBlock(LocalPlayer player, Level level, BlockPos position) {
-        if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()) {
+        if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()
+            || AutonomousGatheringController.isMiningActive()
+            || TreeHarvestController.isRunning()
+            || BaritoneFeatureController.isMiningFeatureActive()) {
             return;
         }
 
@@ -94,6 +106,55 @@ public final class AutoToolSwitcher {
         );
     }
 
+    /** Gives the configured preferred pickaxe tier a resource-saving advantage. */
+    private static float pickaxePreference(ItemStack stack) {
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        if (!itemPath.endsWith("_pickaxe")) {
+            return 0.0f;
+        }
+
+        String material = itemPath.substring(0, itemPath.length() - "_pickaxe".length());
+        List<String> priorities = parsePickaxePriority();
+        int index = priorities.indexOf(material);
+        return index < 0 ? 0.0f : (priorities.size() - index) * 100.0f;
+    }
+
+    /** Rotates the preferred pickaxe tier while retaining the remaining priority order. */
+    public static void cyclePickaxePriority(int direction) {
+        List<String> priorities = new ArrayList<>(parsePickaxePriority());
+        if (priorities.isEmpty()) {
+            priorities.addAll(DEFAULT_PICKAXE_PRIORITY);
+        }
+        int rotation = direction >= 0 ? -1 : 1;
+        java.util.Collections.rotate(priorities, rotation);
+        ClientConfig.autoToolPickaxePriority = String.join(",", priorities);
+        ClientConfig.save();
+    }
+
+    /** Returns the configured first-choice pickaxe tier for the settings screen. */
+    public static String getPreferredPickaxeName() {
+        String preferred = parsePickaxePriority().get(0);
+        return Character.toUpperCase(preferred.charAt(0)) + preferred.substring(1);
+    }
+
+    private static List<String> parsePickaxePriority() {
+        List<String> priorities = new ArrayList<>();
+        String configured = ClientConfig.autoToolPickaxePriority;
+        if (configured != null && !configured.isBlank()) {
+            Arrays.stream(configured.toLowerCase(java.util.Locale.ROOT).split(","))
+                .map(String::trim)
+                .filter(value -> DEFAULT_PICKAXE_PRIORITY.contains(value))
+                .distinct()
+                .forEach(priorities::add);
+        }
+        for (String material : DEFAULT_PICKAXE_PRIORITY) {
+            if (!priorities.contains(material)) {
+                priorities.add(material);
+            }
+        }
+        return priorities;
+    }
+
     private static float score(ItemStack stack, BlockState state) {
         if (stack.isEmpty()) {
             return Float.NEGATIVE_INFINITY;
@@ -108,6 +169,8 @@ public final class AutoToolSwitcher {
         if (stack.isCorrectToolForDrops(state)) {
             score += CORRECT_TOOL_BONUS;
         }
+
+        score += pickaxePreference(stack);
 
         if (stack.getMaxDamage() > 0) {
             float remainingDurability = (float) (stack.getMaxDamage() - stack.getDamageValue())
