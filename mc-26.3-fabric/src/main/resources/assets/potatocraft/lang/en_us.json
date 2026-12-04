@@ -15,6 +15,7 @@
   "key.potatocraft.start_forestry": "Start Autonomous Forestry",
   "key.potatocraft.start_crop_farming": "Start Crop Farming",
   "key.potatocraft.start_item_pickup": "Start Filtered Item Pickup",
+  "key.potatocraft.cycle_dump_chest_role": "Cycle Dump Chest Category",
   "key.potatocraft.stop_gathering": "Stop Autonomous Gathering",
   "menu.potatocraft.settings": "PotatoCraft"
 }
