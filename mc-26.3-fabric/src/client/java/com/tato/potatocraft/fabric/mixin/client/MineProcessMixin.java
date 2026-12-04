@@ -6,6 +6,8 @@ import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
@@ -31,6 +33,12 @@ public abstract class MineProcessMixin {
     @Shadow
     private List<BlockPos> knownOreLocations;
 
+    @Shadow
+    private List<BlockPos> blacklist;
+
+    @Shadow
+    private BlockOptionalMetaLookup filter;
+
     @Unique
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
@@ -55,6 +63,24 @@ public abstract class MineProcessMixin {
     @Unique
     private volatile long potatoCraft$scanGeneration;
 
+    @Unique
+    private static final int POTATOCRAFT_BREAK_STALL_TICKS = 400;
+
+    @Unique
+    private BlockPos potatoCraft$lastBreakPosition;
+
+    @Unique
+    private BlockState potatoCraft$lastBreakState;
+
+    @Unique
+    private int potatoCraft$breakStallTicks;
+
+    @Unique
+    private BlockPos potatoCraft$breakRetryPosition;
+
+    @Unique
+    private int potatoCraft$breakRetryCount;
+
 
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
@@ -67,8 +93,7 @@ public abstract class MineProcessMixin {
         }
 
         baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        if (baritone.getPathingBehavior().getInProgress().isPresent()
-            || baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+        if (baritone.getPathingBehavior().getInProgress().isPresent()) {
             potatoCraft$lastPathProgressPosition = player.position();
             potatoCraft$stalledPathTicks = 0;
             return;
@@ -98,6 +123,82 @@ public abstract class MineProcessMixin {
         potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
         potatoCraft$lastPathProgressPosition = currentPosition;
         potatoCraft$stalledPathTicks = 0;
+    }
+
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$watchMiningProgress(CallbackInfo callback) {
+        Minecraft minecraft = Minecraft.getInstance();
+        baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (minecraft.player == null || minecraft.level == null
+            || !baritone.getMineProcess().isActive()
+            || !baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+            potatoCraft$resetBreakWatchdog();
+            return;
+        }
+
+        BlockPos selectedPosition = baritone.getPlayerContext().getSelectedBlock().orElse(null);
+        if (selectedPosition == null || !minecraft.level.hasChunkAt(selectedPosition)) {
+            potatoCraft$resetBreakWatchdog();
+            return;
+        }
+
+        BlockState selectedState = minecraft.level.getBlockState(selectedPosition);
+        if (selectedState.isAir()) {
+            potatoCraft$resetBreakWatchdog();
+            return;
+        }
+
+        if (!selectedPosition.equals(potatoCraft$lastBreakPosition)
+            || !selectedState.equals(potatoCraft$lastBreakState)) {
+            potatoCraft$lastBreakPosition = selectedPosition.immutable();
+            potatoCraft$lastBreakState = selectedState;
+            potatoCraft$breakStallTicks = 0;
+            if (!selectedPosition.equals(potatoCraft$breakRetryPosition)) {
+                potatoCraft$breakRetryPosition = selectedPosition.immutable();
+                potatoCraft$breakRetryCount = 0;
+            }
+            return;
+        }
+
+        if (++potatoCraft$breakStallTicks < POTATOCRAFT_BREAK_STALL_TICKS) return;
+
+        potatoCraft$breakStallTicks = 0;
+        baritone.getPathingBehavior().cancelEverything();
+        potatoCraft$cachedGoalCommand = null;
+        potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
+        potatoCraft$lastPathProgressPosition = minecraft.player.position();
+        potatoCraft$stalledPathTicks = 0;
+
+        // If the selected block is itself a requested target, skip only that exact failed target.
+        if (filter != null && filter.has(selectedState) && knownOreLocations != null
+            && knownOreLocations.contains(selectedPosition)) {
+            if (blacklist != null && !blacklist.contains(selectedPosition)) blacklist.add(selectedPosition);
+            knownOreLocations.remove(selectedPosition);
+            potatoCraft$breakRetryCount = 0;
+            potatoCraft$breakRetryPosition = null;
+            return;
+        }
+
+        if (selectedPosition.equals(potatoCraft$breakRetryPosition)) potatoCraft$breakRetryCount++;
+        if (potatoCraft$breakRetryCount < 3) return;
+
+        baritone.getMineProcess().cancel();
+        minecraft.gui.hud.setOverlayMessage(
+            Component.literal("PotatoCraft: Mining stopped. Block at "
+                + selectedPosition.getX() + ", " + selectedPosition.getY() + ", " + selectedPosition.getZ()
+                + " did not break after repeated attempts."),
+            true
+        );
+        potatoCraft$resetBreakWatchdog();
+    }
+
+    @Unique
+    private void potatoCraft$resetBreakWatchdog() {
+        potatoCraft$lastBreakPosition = null;
+        potatoCraft$lastBreakState = null;
+        potatoCraft$breakStallTicks = 0;
+        potatoCraft$breakRetryPosition = null;
+        potatoCraft$breakRetryCount = 0;
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
@@ -148,6 +249,7 @@ public abstract class MineProcessMixin {
         potatoCraft$cachedGoalCommand = null;
         potatoCraft$lastPathProgressPosition = null;
         potatoCraft$stalledPathTicks = 0;
+        potatoCraft$resetBreakWatchdog();
         potatoCraft$scanGeneration++;
         potatoCraft$initialScanPending = false;
     }
