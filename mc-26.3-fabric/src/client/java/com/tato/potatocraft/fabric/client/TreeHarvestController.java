@@ -191,6 +191,7 @@ public final class TreeHarvestController {
     public static void stop() {
         if (running || PROCESS.isActive()) {
             stopInternal(true);
+            status = "Stopped";
         }
     }
 
