@@ -186,6 +186,49 @@ function Install-Api([string]$mods) {
     Move-Item -LiteralPath $temp -Destination (Join-Path $mods $file.filename) -Force
     Ok "Fabric API $($v.version_number) installed."
 }
+function Install-PinnedMod([string]$mods, [string]$projectId, [string]$versionId, [string]$name, [string]$filePattern) {
+    $version = Invoke-RestMethod -Uri "https://api.modrinth.com/v2/version/$versionId"
+    if (-not ($version.game_versions -contains $Mc) -or -not ($version.loaders -contains "fabric")) {
+        Die "$name release $versionId is not marked compatible with Fabric $Mc."
+    }
+    $file = $version.files | Where-Object { $_.primary } | Select-Object -First 1
+    if (-not $file) { $file = $version.files | Select-Object -First 1 }
+    if (-not $file) { Die "$name release has no downloadable file." }
+    $temp = Join-Path $env:TEMP $file.filename
+    Say "Downloading $name $($version.version_number)..."
+    Invoke-WebRequest -Uri $file.url -OutFile $temp
+    if ($file.hashes.sha512) {
+        $hash = (Get-FileHash -LiteralPath $temp -Algorithm SHA512).Hash.ToLowerInvariant()
+        if ($hash -ne ([string]$file.hashes.sha512).ToLowerInvariant()) {
+            Remove-Item $temp -Force
+            Die "$name SHA-512 check failed."
+        }
+    }
+    Get-ChildItem -LiteralPath $mods -Filter $filePattern -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    Move-Item -LiteralPath $temp -Destination (Join-Path $mods $file.filename) -Force
+    Ok "$name $($version.version_number) installed."
+}
+function Install-Shader([string]$shaderpacks, [string]$projectSlug, [string]$displayName) {
+    $uri = "https://api.modrinth.com/v2/project/$projectSlug/version?game_versions=%5B%2226.3%22%5D&loaders=%5B%22iris%22%5D"
+    $versions = Invoke-RestMethod -Uri $uri
+    $version = $versions | Where-Object { $_.files } | Sort-Object { [datetime]$_.date_published } -Descending | Select-Object -First 1
+    if (-not $version) { Die "No Iris-compatible $displayName release was found for Minecraft 26.3." }
+    $file = $version.files | Where-Object { $_.primary } | Select-Object -First 1
+    if (-not $file) { $file = $version.files | Select-Object -First 1 }
+    if (-not $file) { Die "$displayName has no downloadable shader archive." }
+    $temp = Join-Path $env:TEMP $file.filename
+    Say "Downloading shader: $displayName $($version.version_number)..."
+    Invoke-WebRequest -Uri $file.url -OutFile $temp
+    if ($file.hashes.sha512) {
+        $hash = (Get-FileHash -LiteralPath $temp -Algorithm SHA512).Hash.ToLowerInvariant()
+        if ($hash -ne ([string]$file.hashes.sha512).ToLowerInvariant()) {
+            Remove-Item $temp -Force
+            Die "$displayName SHA-512 check failed."
+        }
+    }
+    Move-Item -LiteralPath $temp -Destination (Join-Path $shaderpacks $file.filename) -Force
+    Ok "$displayName installed."
+}
 function Install-Mod([string]$mods) {
     $headers = @{ Accept="application/vnd.github+json"; "User-Agent"="PotatoCraft-Installer" }
     $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases?per_page=100" -Headers $headers
@@ -207,7 +250,7 @@ function Install-Mod([string]$mods) {
 try {
     Write-Host ""
     Write-Host "PotatoCraft Fabric 26.3 Installer" -ForegroundColor Magenta
-    Write-Host "This installs PotatoCraft and its required Fabric API. Unrelated mods are not changed."
+    Write-Host "This installs the PotatoCraft client pack: PotatoCraft, Fabric API, Sodium, Iris, and curated shaders."
     $java = Get-Java25
     Ok "Java 25 runtime ready."
     $instance = Select-Instance
@@ -217,6 +260,14 @@ try {
     New-Item -ItemType Directory -Path $instance.Mods -Force | Out-Null
     Install-Api $instance.Mods
     Install-Mod $instance.Mods
+    Install-PinnedMod $instance.Mods "AANobbMI" "bAZQdGpg" "Sodium" "sodium-*.jar"
+    Install-PinnedMod $instance.Mods "YL57xq9U" "vTN4NRGW" "Iris" "iris-*.jar"
+    $shaderpacks = Join-Path $instance.Game "shaderpacks"
+    New-Item -ItemType Directory -Path $shaderpacks -Force | Out-Null
+    Install-Shader $shaderpacks "complementary-reimagined" "Complementary Reimagined"
+    Install-Shader $shaderpacks "complementary-unbound" "Complementary Unbound"
+    Install-Shader $shaderpacks "bsl-shaders" "BSL Shaders"
+    Install-Shader $shaderpacks "makeup-ultra-fast-shaders" "MakeUp Ultra Fast"
     if ($instance.Kind -eq "Prism") {
         $cfg = Join-Path $instance.Root "instance.cfg"
         if (Test-Path -LiteralPath $cfg) {
@@ -234,6 +285,7 @@ try {
     Write-Host "Mods: $($instance.Mods)"
     Write-Host "Java 25: $java"
     Write-Host "Launch the Minecraft 26.3 Fabric profile. Baritone is bundled; JEI is optional."
+    Write-Host "Graphics: Sodium + Iris. Shader packs are available in Video Settings > Shader Packs."
 }
 catch {
     Write-Host ""
@@ -243,7 +295,7 @@ catch {
 }
 Read-Host "Press Enter to close"
 exit 0
- -and (Meets $installed $ApiMin)) { Ok "Fabric API $installed already meets the requirement."; return }
+
     $versions = Invoke-RestMethod -Uri "https://api.modrinth.com/v2/project/fabric-api/version?game_versions=%5B%2226.3%22%5D&loaders=%5B%22fabric%22%5D"
     $v = $versions | Where-Object { (Meets $_.version_number $ApiMin) -and $_.files } | Sort-Object { [datetime]$_.date_published } -Descending | Select-Object -First 1
     if (-not $v) { Die "No Fabric API version meeting $ApiMin was found for Minecraft 26.3." }
