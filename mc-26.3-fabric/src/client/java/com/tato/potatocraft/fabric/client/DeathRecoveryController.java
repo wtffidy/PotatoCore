@@ -2,7 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
-import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -35,6 +35,8 @@ public final class DeathRecoveryController {
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 20;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
     private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
+    private static final int PICKUP_GROUND_STABLE_TICKS = 3;
+    private static final int PICKUP_PATH_RETRY_COOLDOWN_TICKS = 20;
     private static final int NO_WORLD_TIMEOUT_TICKS = 200;
     private static final double PICKUP_REACH_DISTANCE_SQUARED = 2.25D;
 
@@ -493,6 +495,8 @@ public final class DeathRecoveryController {
         private int targetRefreshTicks;
         private int emptyTicks;
         private int targetWaitTicks;
+        private int stableGroundTicks;
+        private int pathRetryCooldownTicks;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
         private String status = "Searching for dropped items";
 
@@ -510,6 +514,8 @@ public final class DeathRecoveryController {
             this.targetRefreshTicks = 0;
             this.emptyTicks = 0;
             this.targetWaitTicks = 0;
+            this.stableGroundTicks = 0;
+            this.pathRetryCooldownTicks = 0;
             this.ignoredEntityIds.clear();
             this.status = "Searching for dropped items";
         }
@@ -520,6 +526,8 @@ public final class DeathRecoveryController {
                 currentGoal = null;
                 currentTarget = null;
                 targetRefreshTicks = 0;
+                stableGroundTicks = 0;
+                pathRetryCooldownTicks = 0;
             }
         }
 
@@ -563,8 +571,7 @@ public final class DeathRecoveryController {
                         && player.distanceToSqr(mob) <= 256.0D
                 ).isEmpty();
             if (nearbyHostile) {
-                active = false;
-                status = "Death-item pickup aborted because a hostile is within 16 blocks";
+                status = "Waiting for nearby hostiles to move away before collecting items";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
@@ -583,6 +590,16 @@ public final class DeathRecoveryController {
                 status = "Pickup stopped because you moved away from the recovery location";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
+            if (!player.onGround() || Math.abs(player.getDeltaMovement().y) > 0.08D) {
+                stableGroundTicks = 0;
+                status = "Waiting for stable ground before item recovery";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+            if (++stableGroundTicks < PICKUP_GROUND_STABLE_TICKS) {
+                status = "Waiting for stable ground before item recovery";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
             if (currentTarget != null
                 && (!currentTarget.isAlive()
                     || currentTarget.getItem().isEmpty()
@@ -617,6 +634,7 @@ public final class DeathRecoveryController {
             ItemEntity target = currentTarget;
             if (target == null) {
                 currentGoal = null;
+                pathRetryCooldownTicks = 0;
                 targetWaitTicks = 0;
                 if (++emptyTicks >= PICKUP_EMPTY_TIMEOUT_TICKS) {
                     active = false;
@@ -633,6 +651,7 @@ public final class DeathRecoveryController {
             }
             if (player.distanceToSqr(target) <= PICKUP_REACH_DISTANCE_SQUARED) {
                 currentGoal = null;
+                pathRetryCooldownTicks = 0;
                 if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
                     ignoredEntityIds.add(target.getId());
                     currentTarget = null;
@@ -644,11 +663,30 @@ public final class DeathRecoveryController {
 
             targetWaitTicks = 0;
             BlockPos goal = target.blockPosition();
-            if (calcFailed || currentGoal == null || !currentGoal.equals(goal)
-                || (!BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
-                    && BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isEmpty())) {
+            boolean goalChanged = currentGoal == null || !currentGoal.equals(goal);
+            if (goalChanged) {
                 currentGoal = goal;
-                return new PathingCommand(new GoalBlock(goal), PathingCommandType.SET_GOAL_AND_PATH);
+                pathRetryCooldownTicks = 0;
+            }
+
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            boolean pathActive = baritone.getPathingBehavior().hasPath()
+                || baritone.getPathingBehavior().getInProgress().isPresent();
+            if (pathRetryCooldownTicks > 0) {
+                pathRetryCooldownTicks--;
+            }
+
+            if (goalChanged || (!pathActive && pathRetryCooldownTicks == 0)) {
+                pathRetryCooldownTicks = PICKUP_PATH_RETRY_COOLDOWN_TICKS;
+                status = calcFailed
+                    ? "Path to a dropped item failed; retrying after a short pause"
+                    : "Moving toward dropped items";
+                return new PathingCommand(new GoalNear(goal, 1), PathingCommandType.SET_GOAL_AND_PATH);
+            }
+
+            if (!pathActive && pathRetryCooldownTicks > 0) {
+                status = "Waiting before retrying the path to a dropped item";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
             return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
