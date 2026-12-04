@@ -15,6 +15,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -41,6 +43,8 @@ public final class ThreatHandlingController {
     private static int retreatGoalRefreshTicks;
     private static int originalSelectedSlot = -1;
     private static int weaponSelectedSlot = -1;
+    private static int weaponInventorySlot = -1;
+    private static int weaponHotbarSlot = -1;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -172,7 +176,7 @@ public final class ThreatHandlingController {
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
-            boolean hasWeapon = hasMeleeWeaponInHotbar(player);
+            boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
             boolean shouldEngage = ClientConfig.threatAutoDefenseEnabled
                 && hasWeapon
                 && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
@@ -238,8 +242,6 @@ public final class ThreatHandlingController {
         retreating = false;
         retreatSuppressed = false;
         retreatGoalRefreshTicks = 0;
-        originalSelectedSlot = -1;
-        weaponSelectedSlot = -1;
         status = "Idle";
     }
 
@@ -343,8 +345,21 @@ public final class ThreatHandlingController {
             .orElse(null);
     }
 
-    private static boolean hasMeleeWeaponInHotbar(LocalPlayer player) {
+    private static boolean hasMeleeWeaponAvailable(Minecraft minecraft, LocalPlayer player) {
         for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
+                return true;
+            }
+        }
+
+        if (minecraft.gui.screen() != null
+            || minecraft.gameMode == null
+            || !(player.containerMenu instanceof InventoryMenu)) {
+            return false;
+        }
+
+        for (int slot = 9; slot < 36; slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
             if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
                 return true;
@@ -370,14 +385,44 @@ public final class ThreatHandlingController {
     }
 
     private static void selectWeapon(LocalPlayer player) {
+        Minecraft minecraft = Minecraft.getInstance();
         Inventory inventory = player.getInventory();
         if (originalSelectedSlot < 0) {
             originalSelectedSlot = inventory.getSelectedSlot();
         }
 
+        int bestSlot = findBestWeaponSlot(inventory, 0, 9);
+        if (bestSlot < 0
+            && weaponInventorySlot < 0
+            && minecraft.gui.screen() == null
+            && minecraft.gameMode != null
+            && player.containerMenu instanceof InventoryMenu) {
+            int inventoryWeaponSlot = findBestWeaponSlot(inventory, 9, 36);
+            int hotbarSlot = inventory.getSelectedSlot();
+            if (inventoryWeaponSlot >= 9) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    inventoryWeaponSlot,
+                    hotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+                weaponInventorySlot = inventoryWeaponSlot;
+                weaponHotbarSlot = hotbarSlot;
+                bestSlot = hotbarSlot;
+            }
+        }
+
+        if (bestSlot >= 0) {
+            inventory.setSelectedSlot(bestSlot);
+            weaponSelectedSlot = bestSlot;
+        }
+    }
+
+    private static int findBestWeaponSlot(Inventory inventory, int startSlot, int endSlot) {
         int bestSlot = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
-        for (int slot = 0; slot < 9; slot++) {
+        for (int slot = startSlot; slot < endSlot; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack.isEmpty() || !(stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
                 continue;
@@ -394,24 +439,50 @@ public final class ThreatHandlingController {
             }
         }
 
-        if (bestSlot >= 0) {
-            inventory.setSelectedSlot(bestSlot);
-            weaponSelectedSlot = bestSlot;
-        }
+        return bestSlot;
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (originalSelectedSlot < 0) {
+        if (player == null) {
+            originalSelectedSlot = -1;
+            weaponSelectedSlot = -1;
+            weaponInventorySlot = -1;
+            weaponHotbarSlot = -1;
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() != null) {
             return;
         }
 
         Inventory inventory = player.getInventory();
-        if (weaponSelectedSlot >= 0 && inventory.getSelectedSlot() == weaponSelectedSlot) {
+        if (weaponInventorySlot >= 9) {
+            if (weaponHotbarSlot < 0
+                || minecraft.gameMode == null
+                || !(player.containerMenu instanceof InventoryMenu)) {
+                return;
+            }
+
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                weaponInventorySlot,
+                weaponHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        if (originalSelectedSlot >= 0
+            && weaponSelectedSlot >= 0
+            && inventory.getSelectedSlot() == weaponSelectedSlot) {
             inventory.setSelectedSlot(originalSelectedSlot);
         }
 
         originalSelectedSlot = -1;
         weaponSelectedSlot = -1;
+        weaponInventorySlot = -1;
+        weaponHotbarSlot = -1;
     }
 
     private static boolean isRetreatPathActive() {
