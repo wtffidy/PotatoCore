@@ -220,6 +220,14 @@ public final class AutonomousGatheringController {
                 case NONE -> false;
             };
 
+            if (activeProcess == ActiveProcess.FARM) {
+                boolean farmPathing = baritone.getPathingBehavior().hasPath()
+                    || baritone.getPathingBehavior().getInProgress().isPresent();
+                status = farmPathing
+                    ? "Crop farming: travelling to harvest or planting work."
+                    : "Crop farming active: scanning, interacting, or waiting for growth.";
+            }
+
             if (activeProcess == ActiveProcess.MINE) {
                 int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
                 int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
@@ -254,7 +262,7 @@ public final class AutonomousGatheringController {
                 } else if (gatheredItems >= 0) {
                     status = finishedTaskName + " finished: " + gatheredItems + " additional drops collected";
                 } else {
-                    status = finishedProcess == ActiveProcess.FARM ? "Crop farming finished" : "Task finished";
+                    status = finishedProcess == ActiveProcess.FARM\n                        ? "Crop farming stopped: no reachable work or immature crops remain in range."\n                        : "Task finished";
                 }
                 activeQuantity = 0;
                 activeTaskName = "";
