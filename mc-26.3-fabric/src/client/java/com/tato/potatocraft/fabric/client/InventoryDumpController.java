@@ -303,7 +303,6 @@ public final class InventoryDumpController {
             || stack.isEdible()
             || stack.is(ItemTags.SEEDS)
             || stack.is(ItemTags.SAPLINGS)
-            || stack.is(ItemTags.TOOLS)
             || BuiltInRegistries.ITEM.getKey(item).getPath().contains("totem");
     }
 
