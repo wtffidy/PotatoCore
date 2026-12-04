@@ -121,7 +121,7 @@ public final class ClientRuntime {
 
     private static void showGatheringFeedback(Minecraft minecraft) {
         if (minecraft.player != null) {
-            minecraft.player.displayClientMessage(
+            minecraft.gui.hud.setOverlayMessage(
                 Component.literal("PotatoCraft: " + AutonomousGatheringController.getStatus()),
                 true
             );
