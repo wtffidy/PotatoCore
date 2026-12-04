@@ -22,6 +22,8 @@ The old standalone stop routine called `cancelEverything()` but did not cancel t
 
 The stop and cleanup paths now explicitly call `getMineProcess().cancel()` and `getFarmProcess().onLostControl()` before cancelling path execution. This is applied to normal stop, process replacement, emergency cleanup, guarded-command aborts, and feature cleanup.
 
+Initial asynchronous target scans are now serialized and generation-checked so a stale scan from a cancelled/replaced task cannot overwrite the next task's initial target list.
+
 ### Mining progress used a nonexistent Baritone field
 
 The old telemetry mixin shadowed `blocksMined`, but the bundled Baritone v1.20.0 MineProcess does not declare that field. A later rollback removed the interface implementation while the controllers still expected it, making the reader return unavailable.
