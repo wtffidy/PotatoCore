@@ -112,7 +112,8 @@ public final class ClientRuntime {
         }
 
         InventoryDumpController.tick(minecraft);
-        if (AutonomousGatheringController.isRunning()) {
+        if (AutonomousGatheringController.isRunning()
+            || BaritoneFeatureController.getActiveFeature().equals("Material gathering")) {
             InventoryDumpController.requestIfNeeded(minecraft);
         }
 
