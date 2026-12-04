@@ -19,7 +19,7 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
-Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior and its validation checklist are documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md).
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md).
 
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
@@ -33,6 +33,7 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Named per-world waypoints: save the current location and path back to a saved waypoint.
 - Follow nearby players or collect nearby dropped items through Baritone's follow process.
 - Gathering and Baritone tasks release pathing controls when they finish or are stopped.
+- Automatic inventory dumping uses saved chest points per world and dimension. It deposits eligible main-inventory stacks, preserves tools, food, seeds, saplings, farm utilities, and the hotbar, and resumes mining, forestry, crop farming, or schematic material gathering after the dump.
 - Crop farming can use planting items in the offhand and automatically refill from the main inventory when enabled.
 - Mining selectors accept common tags such as `c:ores`, exact block IDs such as `minecraft:diamond_ore`, or display names such as `Diamond Ore`.
 - Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID. It identifies connected log clusters with nearby leaves, targets one tree at a time, counts newly collected log drops, and attempts to replant the matching sapling from the hotbar at the original base.
@@ -64,12 +65,13 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 | Unbound by default | Start autonomous forestry (configurable in Controls) |
 | Unbound by default | Start crop farming (configurable in Controls) |
 | Unbound by default | Stop autonomous gathering (configurable in Controls) |
+| Unbound by default | Add the looked-at chest as an inventory dump point (configurable in Controls) |
 
 ## Client-only
 
 The Fabric mod metadata uses the client environment and a client initializer only. There are no blocks, items, entities, recipes, world generation, or server entrypoints. Baritone is bundled as a nested Fabric mod and remains client-side. It uses normal client input APIs; it does not bypass server plugin restrictions or server-side validation. No AutoSwitch or Ok Zoomer dependency is required.
 
-Autonomous ore mining uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching ore target is currently known. Forestry uses a dedicated Baritone pathing process with exact log-position goals, so it does not run MineProcess's global log search or wander away when no nearby trees remain. It uses a conservative connected-log plus nearby-leaves heuristic, not a server-authoritative tree classifier. Both quota controls count additional matching drops gathered during the task, not items already in inventory. Crop farming uses Baritone's dedicated farm process for supported vanilla crops and farmable plants. Replanting and inventory refills are configurable. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks. Builder formats are limited to those supported by the bundled Baritone loader. Exploration, waypoint travel, following, and item pickup all use ordinary client-side pathing. Chest sorting, bulk storage management, automatic tool repair, and general-purpose supply restocking are separate custom systems. They are not native Baritone processes and remain the next custom automation layer.
+Autonomous ore mining uses Baritone's pathfinding and mining process. It can travel to discovered targets, dig through blocks when required by its pathing settings, and explore when no matching ore target is currently known. Forestry uses a dedicated Baritone pathing process with exact log-position goals, so it does not run MineProcess's global log search or wander away when no nearby trees remain. It uses a conservative connected-log plus nearby-leaves heuristic, not a server-authoritative tree classifier. Both quota controls count additional matching drops gathered during the task, not items already in inventory. Crop farming uses Baritone's dedicated farm process for supported vanilla crops and farmable plants. Replanting and inventory refills are configurable. Server plugins can still restrict or reject normal player actions. Mining quantities count the drops Baritone targets, not a guaranteed number of world blocks. Builder formats are limited to those supported by the bundled Baritone loader. Exploration, waypoint travel, following, and item pickup all use ordinary client-side pathing. Inventory dumping is a separate custom controller rather than a native Baritone process. It uses normal container quick-move actions and server-confirmed slot changes; it does not bypass chest permissions or server restrictions. It does not provide category-based storage rules, automatic tool repair, or general-purpose supply restocking. Mouse Tweaks is optional for manual inventory handling and is not required by the automation.
 
 Automatic tool selection currently focuses on mining blocks from the hotbar. It does not reproduce AutoSwitch's full rule-expression system for custom entity, interaction, enchantment, or potion selectors. The chosen tool remains selected after the block-breaking action.
 
