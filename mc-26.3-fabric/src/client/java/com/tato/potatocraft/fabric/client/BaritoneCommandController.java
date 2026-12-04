@@ -67,7 +67,7 @@ public final class BaritoneCommandController {
             }
         }
 
-        if (!SAFE_COMMANDS.contains(name) && minecraft.player.isPassenger()) {
+        if (isProcessCommand(name) && minecraft.player.isPassenger()) {
             status = "Exit your vehicle before starting a Baritone movement task.";
             pendingCommand = "";
             return false;
@@ -112,20 +112,15 @@ public final class BaritoneCommandController {
         commandGuardActive = false;
         startupGraceTicks = 0;
         activeCommand = "";
-        try {
-            ClickAutomation.stopAll();
-            MacroEngine.stop();
-            MovementController.reset();
-            ZoomController.reset();
-            AutonomousGatheringController.stop();
-            BaritoneFeatureController.stop();
-            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
-            BaritoneSettingsGuard.restore();
-            status = "Emergency stop: all PotatoCraft automation and Baritone pathing stopped.";
-        } catch (RuntimeException exception) {
-            BaritoneSettingsGuard.restore();
-            status = "Emergency stop: " + message(exception);
-        }
+        safeStop(ClickAutomation::stopAll);
+        safeStop(MacroEngine::stop);
+        safeStop(MovementController::reset);
+        safeStop(ZoomController::reset);
+        safeStop(AutonomousGatheringController::stop);
+        safeStop(BaritoneFeatureController::stop);
+        safeStop(() -> BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything());
+        BaritoneSettingsGuard.restore();
+        status = "Emergency stop: all PotatoCraft automation and Baritone pathing stopped.";
     }
 
     /** Applies survival safeguards to commands started from the command deck. */
@@ -318,6 +313,14 @@ public final class BaritoneCommandController {
             || baritone.getElytraProcess().isActive()
             || baritone.getPathingBehavior().hasPath()
             || baritone.getPathingBehavior().getInProgress().isPresent();
+    }
+
+    private static void safeStop(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException ignored) {
+            // One failed cleanup must not prevent the remaining emergency-stop actions.
+        }
     }
 
     private static void stopTrackedTask(String reason) {
