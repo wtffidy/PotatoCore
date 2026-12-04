@@ -81,6 +81,14 @@ Macro entries are comma-separated ACTION:MILLISECONDS values. For example:
 
 Movement, jump, sprint, and sneak actions are held for their duration. Attack, use, drop, and offhand are taps followed by the specified delay. Delays and macro lengths are clamped to safe bounds.
 
+## CurseForge app import
+
+Every GitHub prerelease also includes `PotatoCraft-Fabric-26.3-CurseForge-VERSION.zip`. In the CurseForge app, open Minecraft, choose **Import** / **Import Profile .zip**, and select this ZIP without extracting it. CurseForge creates a separate PotatoCraft profile.
+
+The ZIP uses CurseForge's standard `manifest.json` + `overrides/` layout. It includes the exact PotatoCraft JAR, compatible Fabric API, pinned Sodium and Iris versions, and the four shader archives under `overrides/`. The profile is self-contained, so CurseForge does not need to resolve those mods from its project catalogue. It does not include a Java runtime; the Minecraft 26.3 profile requires Java 25. Check the profile's Java settings if the launcher does not select a compatible runtime automatically.
+
+This is a private/custom profile import package, not a published CurseForge project listing. The standalone Windows installer remains available for Prism, MultiMC, and vanilla launcher installs.
+
 ## GitHub Release installer
 
 For Windows users, download both `Install-PotatoCraft-Fabric-26.3.bat` and `Install-PotatoCraft-Fabric-26.3.ps1` from the same GitHub prerelease and run the BAT file. It checks for Java 25, finds Minecraft 26.3 instances in common CurseForge, Prism, MultiMC, and vanilla locations, verifies Fabric Loader, installs a compatible Fabric API build, PotatoCraft, the pinned Sodium + Iris pair, and four curated shader packs from Modrinth. Downloads are hash-verified and unrelated mods are preserved.
@@ -91,4 +99,4 @@ The mod JAR is also available directly in every prerelease for manual installati
 
 ## Release process
 
-Successful pushes to `main` build and publish a GitHub prerelease containing the versioned JAR, Windows installer, client-pack manifest, and SHA-256 checksums. Pull requests are build-checked without publishing. No GitHub Actions build artifacts are uploaded.
+Successful pushes to `main` build and publish a GitHub prerelease containing the versioned JAR, Windows installer, CurseForge import ZIP, client-pack manifest, and SHA-256 checksums. Pull requests are build-checked without publishing. No GitHub Actions build artifacts are uploaded.
