@@ -221,7 +221,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
-            case GENERAL -> 300;
+            case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
             case AUTOMATION -> 190;
             case MACROS -> 230;
             case MOVEMENT -> 160;
@@ -258,18 +258,18 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
         switch (this.activeTab) {
             case GENERAL -> {
-                this.addLabel("AUTOMATION OVERVIEW", left + 4, row, COLOR_ACCENT);
-                this.addLabel("A quick readout of the client systems and their current state.", left + 4, row + 20, COLOR_MUTED);
-                this.addLabel("GATHERING", left + 16, row + 62, COLOR_ACCENT);
-                this.addLabel(AutonomousGatheringController.getStatus(), left + 16, row + 82, COLOR_TEXT);
-                this.addLabel("TARGET  " + (AutonomousGatheringController.getActiveTarget().isBlank() ? "None" : AutonomousGatheringController.getActiveTarget()), left + 16, row + 102, COLOR_MUTED);
-                this.addLabel("CLIENT UTILITIES", left + 16, row + 138, COLOR_ACCENT);
-                this.addLabel("HUD  " + (ClientConfig.showHud ? "Enabled" : "Disabled") + "     Zoom  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), left + 16, row + 158, COLOR_TEXT);
-                this.addLabel("Auto tool selection  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), left + 16, row + 178, COLOR_TEXT);
-                this.addLabel("QUICK KEYS", left + 16, row + 216, COLOR_ACCENT);
-                this.addLabel("O  Settings     F6  Left click     F7  Right click     F8  Macro", left + 16, row + 236, COLOR_TEXT);
-                this.addLabel("V  Sprint     B  Sneak     Home  HUD     C  Zoom     Pause  Stop", left + 16, row + 256, COLOR_TEXT);
-                this.addLabel("Client-side only. Your server does not need PotatoCraft installed.", left + 4, row + 282, COLOR_MUTED);
+                int cardGap = 12;
+                int cardWidth = this.contentWidth >= 520 ? (this.contentWidth - 32) / 2 : this.contentWidth - 20;
+                int utilitiesX = this.contentWidth >= 520 ? left + cardWidth + cardGap : left;
+                int utilitiesY = this.contentWidth >= 520 ? row : row + 126;
+                this.addLabel("OVERVIEW", left + 4, row, COLOR_ACCENT);
+                this.addLabel("GATHERING", left + 12, row + 18, COLOR_ACCENT);
+                this.addLabel(AutonomousGatheringController.getStatus(), left + 12, row + 48, COLOR_TEXT);
+                this.addLabel("TARGET  " + (AutonomousGatheringController.getActiveTarget().isBlank() ? "None" : AutonomousGatheringController.getActiveTarget()), left + 12, row + 76, COLOR_TEXT);
+                this.addLabel("CLIENT UTILITIES", utilitiesX + 12, utilitiesY + 18, COLOR_ACCENT);
+                this.addLabel("HUD  " + (ClientConfig.showHud ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 48, COLOR_TEXT);
+                this.addLabel("ZOOM  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 68, COLOR_TEXT);
+                this.addLabel("AUTO TOOL  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 88, COLOR_TEXT);
             }
             case AUTOMATION -> {
                 this.addAdjuster(
@@ -1023,13 +1023,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.activeTab == SettingsTab.GENERAL) {
             int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
-            int cardWidth = this.contentWidth - 28;
-            graphics.fill(left, row + 48, left + cardWidth, row + 132, 0xFF1D2B37);
-            graphics.outline(left, row + 48, cardWidth, 84, 0xFF34495B);
-            graphics.fill(left, row + 140, left + cardWidth, row + 218, 0xFF1D2B37);
-            graphics.outline(left, row + 140, cardWidth, 78, 0xFF34495B);
-            graphics.fill(left, row + 226, left + cardWidth, row + 292, 0xFF1D2B37);
-            graphics.outline(left, row + 226, cardWidth, 66, 0xFF34495B);
+            int gap = 12;
+            int cardWidth = this.contentWidth >= 520 ? (this.contentWidth - 32) / 2 : this.contentWidth - 20;
+            int utilitiesX = this.contentWidth >= 520 ? left + cardWidth + gap : left;
+            int utilitiesY = this.contentWidth >= 520 ? row : row + 126;
+            graphics.fill(left, row + 14, left + cardWidth, row + 116, 0xFF1D2B37);
+            graphics.outline(left, row + 14, cardWidth, 102, 0xFF34495B);
+            graphics.fill(utilitiesX, utilitiesY + 14, utilitiesX + cardWidth, utilitiesY + 116, 0xFF1D2B37);
+            graphics.outline(utilitiesX, utilitiesY + 14, cardWidth, 102, 0xFF34495B);
+            graphics.fill(left + 10, row + 14, left + 13, row + 116, COLOR_ACCENT);
+            graphics.fill(utilitiesX + 10, utilitiesY + 14, utilitiesX + 13, utilitiesY + 116, COLOR_ACCENT);
         }
         if (this.activeTab == SettingsTab.GATHERING) {
             int left = this.contentX + 10;
