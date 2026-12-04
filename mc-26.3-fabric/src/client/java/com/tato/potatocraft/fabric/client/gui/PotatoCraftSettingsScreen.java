@@ -757,7 +757,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.farmReplantCrops = true;
                 ClientConfig.farmReplantNetherWart = false;
                 ClientConfig.farmAutoRefillEnabled = true;
-                ClientConfig.farmWaitForGrowthEnabled = true;\n                ClientConfig.farmUseBoneMealEnabled = true;
+                ClientConfig.farmWaitForGrowthEnabled = true;
+                ClientConfig.farmUseBoneMealEnabled = true;
             }
             case BUILDER -> {
                 ClientConfig.builderSchematicPath = "";
