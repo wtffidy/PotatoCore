@@ -16,6 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.ForkJoinPool;
 
 /**
@@ -45,9 +47,34 @@ public abstract class MineProcessMixin {
     @Unique
     private volatile long potatoCraft$scanGeneration;
 
+    @Unique
+    private final Set<BlockPos> potatoCraft$failedPathTargets = new HashSet<>();
+
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
         potatoCraft$filterDeniedTargets();
+    }
+
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$skipUnreachableTarget(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
+        if (!calcFailed || knownOreLocations == null || knownOreLocations.isEmpty()) {
+            return;
+        }
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        BlockPos failedTarget = knownOreLocations.stream()
+            .min(java.util.Comparator.comparingDouble(position -> position.distSqr(player.blockPosition())))
+            .orElse(null);
+        if (failedTarget != null) {
+            potatoCraft$failedPathTargets.add(failedTarget.immutable());
+            knownOreLocations = knownOreLocations.stream()
+                .filter(position -> !potatoCraft$failedPathTargets.contains(position))
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+            potatoCraft$cachedGoalCommand = null;
+            potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
+        }
     }
 
     @Inject(method = "rescan", at = @At("RETURN"), remap = false)
@@ -82,6 +109,7 @@ public abstract class MineProcessMixin {
         potatoCraft$cachedGoalCommand = null;
         potatoCraft$scanGeneration++;
         potatoCraft$initialScanPending = false;
+        potatoCraft$failedPathTargets.clear();
     }
 
     @Redirect(
