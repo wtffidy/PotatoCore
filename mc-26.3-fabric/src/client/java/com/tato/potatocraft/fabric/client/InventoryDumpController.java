@@ -25,6 +25,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -58,6 +60,8 @@ public final class InventoryDumpController {
     private static int restockPendingCount;
     private static int restockMenuId = -1;
     private static final Set<Integer> RESTOCK_SKIPPED_SLOTS = new HashSet<>();
+    private static String cachedRestockRules;
+    private static Map<String, Integer> cachedRestockTargets = Map.of();
 
     private InventoryDumpController() {
     }
@@ -501,16 +505,24 @@ public final class InventoryDumpController {
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         String rules = ClientConfig.inventoryRestockRules;
         if (rules == null || rules.isBlank()) return 0;
-        for (String entry : rules.split(",")) {
-            String[] parts = entry.trim().split("=", 2);
-            if (parts.length != 2 || !parts[0].trim().equalsIgnoreCase(itemId)) continue;
-            try {
-                return Math.max(0, Math.min(2304, Integer.parseInt(parts[1].trim())));
-            } catch (NumberFormatException exception) {
-                return 0;
+
+        if (!rules.equals(cachedRestockRules)) {
+            Map<String, Integer> parsed = new HashMap<>();
+            for (String entry : rules.split(",")) {
+                String[] parts = entry.trim().split("=", 2);
+                if (parts.length != 2 || parts[0].isBlank()) continue;
+                try {
+                    int count = Integer.parseInt(parts[1].trim());
+                    parsed.putIfAbsent(parts[0].trim().toLowerCase(Locale.ROOT), Math.max(0, Math.min(2304, count)));
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed entries without breaking valid restock rules.
+                }
             }
+            cachedRestockRules = rules;
+            cachedRestockTargets = Map.copyOf(parsed);
         }
-        return 0;
+
+        return cachedRestockTargets.getOrDefault(itemId.toLowerCase(Locale.ROOT), 0);
     }
 
     private static int countItemInMainInventory(Minecraft minecraft, ItemStack target) {
