@@ -35,12 +35,12 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 20;
     private static final double RETREAT_DISTANCE = 10.0D;
-    private static final double MINING_THREAT_DISTANCE_SQUARED = 10.0D * 10.0D;
+    private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
     private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
-    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 4;
+    private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
     private static final Set<String> NON_MELEE_THREAT_IDS = Set.of(
         "creeper",
         "ghast",
@@ -181,7 +181,9 @@ public final class ThreatHandlingController {
                 && currentThreat != null
                 && ClientConfig.threatEmergencyRetreatEnabled
                 && !retreatSuppressed
-                && (miningAutomationActive || healthRequiresRetreat)) {
+                && ((miningAutomationActive
+                        && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
+                    || healthRequiresRetreat)) {
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
                 if (pauseProcess != null) {
@@ -190,7 +192,7 @@ public final class ThreatHandlingController {
                 }
             }
 
-            double retreatClearDistance = ClientConfig.threatDetectionRadius + 1.0D;
+            double retreatClearDistance = MINING_RETREAT_CLEAR_DISTANCE;
             if (retreating && currentThreat != null
                 && player.distanceToSqr(currentThreat) >= retreatClearDistance * retreatClearDistance) {
                 retreating = false;
@@ -371,9 +373,9 @@ public final class ThreatHandlingController {
         }
 
         settings.avoidance.value = true;
-        settings.mobAvoidanceCoefficient.value = 2.0D;
-        // Baritone expands each mob into a 3D avoidance sphere. Keep this smaller than
-        // the scan radius so crowded areas do not inflate every path search unnecessarily.
+        settings.mobAvoidanceCoefficient.value = 0.75D;
+        // Keep Baritone's passive mob avoidance local and low-cost. Immediate danger is
+        // handled by the explicit retreat process instead of steering around every mob.
         settings.mobAvoidanceRadius.value = BARITONE_MOB_AVOIDANCE_RADIUS;
     }
 
@@ -433,9 +435,7 @@ public final class ThreatHandlingController {
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= radiusSquared
                     && (mob.getTarget() == player
-                        || (isMiningAutomationActive()
-                            && mob instanceof Enemy
-                            && player.distanceToSqr(mob) <= MINING_THREAT_DISTANCE_SQUARED))
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
@@ -444,6 +444,33 @@ public final class ThreatHandlingController {
 
     private static boolean isMiningAutomationActive() {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
+    }
+
+    /** Identifies hostiles close enough to interrupt mining without reacting to every nearby mob. */
+    private static boolean isCloseMiningThreat(LocalPlayer player, Mob mob) {
+        if (!(mob instanceof Enemy)) {
+            return false;
+        }
+
+        double distanceSquared = player.distanceToSqr(mob);
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
+        double triggerDistance = switch (entityId) {
+            case "creeper" -> 6.0D;
+            case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
+            default -> 5.0D;
+        };
+        return distanceSquared <= triggerDistance * triggerDistance;
+    }
+
+    /** Returns the distance at which mining should yield to an immediate hostile threat. */
+    private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
+        double triggerDistance = switch (entityId) {
+            case "creeper" -> 6.0D;
+            case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
+            default -> 5.0D;
+        };
+        return triggerDistance * triggerDistance;
     }
 
     private static boolean isSafeToMelee(Mob threat) {
