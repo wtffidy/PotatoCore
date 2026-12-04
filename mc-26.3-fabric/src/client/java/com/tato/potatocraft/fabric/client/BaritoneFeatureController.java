@@ -545,6 +545,8 @@ public final class BaritoneFeatureController {
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
                     materialGatherIndex = 0;
+                    materialGatherTargetCount = 0;
+                    materialGatherLookup = null;
                     activeFeature = "";
                     autoEatPauseRequested = false;
                     restoreEatingSelection(minecraft);
@@ -646,6 +648,10 @@ public final class BaritoneFeatureController {
                 // Ignore cleanup failures while handling a Baritone task failure.
             }
             activeFeature = "";
+            materialGatherTasks = List.of();
+            materialGatherIndex = 0;
+            materialGatherTargetCount = 0;
+            materialGatherLookup = null;
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
             BaritoneSettingsGuard.restore();
@@ -671,6 +677,7 @@ public final class BaritoneFeatureController {
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
         materialGatherTargetCount = 0;
+        materialGatherLookup = null;
         stopAutoEating(Minecraft.getInstance());
         AutoCraftController.stop();
         BaritoneSettingsGuard.restore();
