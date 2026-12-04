@@ -145,6 +145,11 @@ public final class AutomationBlockTracker {
         return true;
     }
 
+    /** Returns whether verified mining openings still need cleanup. */
+    public static boolean hasPendingMiningHoleRepairs() {
+        return pendingHoleRepair != null || !miningHoles.isEmpty();
+    }
+
     /** Covers only tracked openings with a verified four-block-or-deeper drop below them. */
     public static void tickMiningHoleRepair(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
