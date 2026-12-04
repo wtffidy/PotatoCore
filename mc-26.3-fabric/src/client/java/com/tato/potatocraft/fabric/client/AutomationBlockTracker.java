@@ -85,7 +85,6 @@ public final class AutomationBlockTracker {
         }
         pendingPlacement = null;
         pendingPlacementState = null;
-        trackedLevel = null;
     }
 
     /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
@@ -97,6 +96,7 @@ public final class AutomationBlockTracker {
                 forestryScaffolds.remove(pendingScaffoldCleanup);
                 TreeHarvestController.clearCleanupTarget(pendingScaffoldCleanup);
                 pendingScaffoldCleanup = null;
+                pendingScaffoldCleanupWaitTicks = 0;
                 return true;
             }
             if (!minecraft.level.hasChunkAt(pendingScaffoldCleanup)
@@ -266,5 +266,6 @@ public final class AutomationBlockTracker {
         pendingBreakState = null;
         pendingPlacement = null;
         pendingPlacementState = null;
+        trackedLevel = null;
     }
 }
