@@ -17,7 +17,7 @@ The bundled FarmProcess explicitly recognizes:
 | Melon | Fruit block present | Leaves the stem; collects melon and melon slices |
 | Pumpkin | Fruit block present | Leaves the stem; collects pumpkin |
 | Nether wart | Age 3 | Replants only when the Nether Wart option is enabled |
-| Cocoa | Age 2 | Can replant cocoa beans on exposed jungle-log faces |
+| Cocoa | Age 2 | Harvests cocoa pods; replanting on jungle logs is separately controlled and defaults off |
 | Sugar cane | Upper segment when normal replanting is enabled | Leaves the base segment to regrow |
 | Bamboo | Upper segment when normal replanting is enabled | Leaves the base segment to regrow |
 | Cactus | Upper segment when normal replanting is enabled | Leaves the base segment to regrow |
@@ -32,6 +32,7 @@ The harvest and pickup lists are hard-coded in the bundled FarmProcess. This is 
 - **Auto-refill planting items:** Maps to Baritone's `allowInventory` setting. This lets Baritone move a valid planting item from the main inventory into the hotbar. It does not fetch supplies from a chest.
 - **Wait and rescan for crops to grow:** Backports the newer Baritone farm-wait behavior into the bundled 1.20.0 process. If a scan finds immature supported crops but no actionable goals, the farm process pauses instead of declaring the farm finished. If there are no immature supported crops in range, it still ends normally.
 - **Use bone meal automatically:** Baritone otherwise uses bone meal whenever a valid bonemealable target and bone meal are available. This option can disable that behavior without moving or discarding the bone meal.
+- **Plant cocoa on exposed jungle logs:** Off by default. Baritone considers any exposed jungle log a potential cocoa planting surface when normal replanting is enabled; this toggle prevents it from placing cocoa on unrelated jungle logs unless explicitly enabled.
 
 ## Scan and performance behavior
 
@@ -43,7 +44,7 @@ Baritone's farm process uses `mineGoalUpdateInterval` for its rescan cadence. Th
 
 ## Drops and bone meal
 
-The process collects nearby dropped entities for its hard-coded crop/drop list, including seeds, wheat, beetroot, potatoes, carrots, melon, pumpkin, Nether Wart, cocoa beans, sugar cane, bamboo, and cactus. It can also use bone meal on valid bonemealable blocks when enabled.
+The process collects nearby dropped entities for its hard-coded crop/drop list, including seeds, wheat, beetroot, potatoes, carrots, melon, pumpkin, Nether Wart, cocoa beans, sugar cane, bamboo, and cactus. It can also use bone meal on valid bonemealable blocks when enabled. Cocoa pods can still be harvested with cocoa planting disabled.
 
 It does not preserve the original crop type at each farmland position. For example, it may replant any available valid farmland crop item rather than remembering that a specific position previously held carrots instead of potatoes.
 
