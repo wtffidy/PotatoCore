@@ -185,9 +185,12 @@ public final class AutonomousGatheringController {
 
             if (activeProcess == ActiveProcess.MINE) {
                 int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
+                boolean pathing = baritone.getPathingBehavior().hasPath()
+                    || baritone.getPathingBehavior().getInProgress().isPresent();
+                String phase = pathing ? "pathing" : "searching / waiting for a target";
                 status = activeQuantity > 0
-                    ? activeTaskName + ": " + matchingItems + "/" + activeQuantity + " matching drops"
-                    : activeTaskName + ": " + matchingItems + " matching drops collected";
+                    ? activeTaskName + ": " + matchingItems + "/" + activeQuantity + " matching drops | " + phase
+                    : activeTaskName + ": " + matchingItems + " matching drops collected | " + phase;
             }
 
             if (!active) {
