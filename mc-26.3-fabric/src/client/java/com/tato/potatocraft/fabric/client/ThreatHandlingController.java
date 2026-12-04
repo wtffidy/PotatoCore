@@ -89,6 +89,43 @@ public final class ThreatHandlingController {
             ensurePauseProcess();
             LocalPlayer player = minecraft.player;
 
+            if (player.isOnFire() || player.isInLava()) {
+                currentThreat = findThreat(minecraft);
+                if (ClientConfig.threatAvoidanceEnabled) {
+                    applyPathingAvoidance();
+                }
+                Vec3 hazardSource = currentThreat != null
+                    ? currentThreat.position()
+                    : findNearestHazardPosition(minecraft, player);
+                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
+                hazardRetreating = true;
+                retreating = true;
+                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
+                pauseProcess.setVehiclePaused(false);
+                if (minecraft.gui.screen() != null) {
+                    minecraft.gui.setScreen(null);
+                }
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(escapeGoal);
+                pauseProcess.setActive(true);
+                restoreSelectedSlot(player);
+                status = player.isInLava()
+                    ? "Emergency escape: getting out of lava"
+                    : "Emergency escape: moving away while on fire";
+                return;
+            }
+
+            if (hazardRetreating) {
+                hazardRetreating = false;
+                retreating = false;
+                retreatGoalRefreshTicks = 0;
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setActive(false);
+                restoreSelectedSlot(player);
+                status = "Hazard cleared. Resuming survival checks.";
+            }
+
             // Baritone explicitly does not support boat pathing. Pause its temporary control
             // process while mounted so the underlying mining/building task remains active.
             if (player.isPassenger()) {
@@ -118,36 +155,6 @@ public final class ThreatHandlingController {
                 }
                 status = "Paused while a screen is open";
                 return;
-            }
-
-            if (player.isOnFire() || player.isInLava()) {
-                currentThreat = findThreat(minecraft);
-                Vec3 hazardSource = currentThreat != null
-                    ? currentThreat.position()
-                    : findNearestHazardPosition(minecraft, player);
-                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
-                hazardRetreating = true;
-                retreating = true;
-                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
-                pauseProcess.setCombatGoal(null);
-                pauseProcess.setRetreatGoal(escapeGoal);
-                pauseProcess.setActive(true);
-                restoreSelectedSlot(player);
-                status = player.isInLava()
-                    ? "Emergency escape: getting out of lava"
-                    : "Emergency escape: moving away while on fire";
-                return;
-            }
-
-            if (hazardRetreating) {
-                hazardRetreating = false;
-                retreating = false;
-                retreatGoalRefreshTicks = 0;
-                pauseProcess.setRetreatGoal(null);
-                pauseProcess.setCombatGoal(null);
-                pauseProcess.setActive(false);
-                restoreSelectedSlot(player);
-                status = "Hazard cleared. Resuming survival checks.";
             }
 
             if (!ClientConfig.threatHandlingEnabled) {

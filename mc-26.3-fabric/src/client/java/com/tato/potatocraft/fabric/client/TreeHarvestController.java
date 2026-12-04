@@ -122,11 +122,7 @@ public final class TreeHarvestController {
             status = "Forestry stopped because the player or world is unavailable.";
             return;
         }
-        if (minecraft.player.isInLava() || minecraft.player.isOnFire()) {
-            stopInternal(true);
-            status = "Emergency stop: fire or lava detected.";
-            return;
-        }
+        BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
         if (minecraft.player.isPassenger()) {
             stopInternal(true);
             status = "Forestry paused by safety guard: exit your vehicle first.";
