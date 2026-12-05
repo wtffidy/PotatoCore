@@ -150,6 +150,13 @@ public final class AutoTotemController {
             return;
         }
 
+        ItemStack currentOffhand = player.getOffhandItem();
+        if (!currentOffhand.isEmpty() && !currentOffhand.is(Items.TOTEM_OF_UNDYING)) {
+            status = "Offhand changed manually; leaving the current item untouched";
+            clearTracking();
+            return;
+        }
+
         ItemStack current = player.getInventory().getItem(displacedSlot);
         if (matchesSnapshot(current, displacedOffhand)) {
             minecraft.gameMode.handleContainerInput(
