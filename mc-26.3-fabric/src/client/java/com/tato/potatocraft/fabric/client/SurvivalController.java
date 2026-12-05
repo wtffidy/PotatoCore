@@ -138,6 +138,8 @@ public final class SurvivalController {
         }
 
         homeTarget = home.getLocation().immutable();
+        if (minecraft.player.isPassenger()) minecraft.player.stopRiding();
+        if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
         returningHome = BaritoneFeatureController.travelToWaypoint(home.getName());
         status = returningHome
             ? "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ")."
@@ -147,11 +149,8 @@ public final class SurvivalController {
 
     private static void stopAllAutomation(Minecraft minecraft) {
         stopEating(minecraft);
-        ClickAutomation.stopAll();
-        MacroEngine.stop();
-        MovementController.reset();
-        AutonomousGatheringController.stop();
-        BaritoneFeatureController.stop();
+        // This also clears arbitrary confirmed Baritone commands, not just PotatoCraft tasks.
+        BaritoneCommandController.emergencyStop();
     }
 
     private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
