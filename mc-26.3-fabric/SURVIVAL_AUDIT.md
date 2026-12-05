@@ -28,7 +28,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 ## Automatic Totem protection
 
 - Auto Totem is enabled by default and can be disabled in the Survival tab.
-- It equips a spare Totem of Undying at or below **55%** health, or at or below **75%** health while a threat is active.
+- It equips a spare Totem of Undying at or below **55%** health, or at or below **75%** health while a hostile is within eight blocks or a retreat is active.
 - It can equip a replacement after a totem is consumed if another is available.
 - The original offhand item is tracked and restored only after health reaches **90%**, no threat is active, and **80 safe ticks** have elapsed.
 - It coordinates with combat shield handling and waits for a temporary shield swap to finish before restoring the original offhand item.
