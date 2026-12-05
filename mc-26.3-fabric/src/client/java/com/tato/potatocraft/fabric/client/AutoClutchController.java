@@ -58,7 +58,7 @@ public final class AutoClutchController {
         BlockHitResult landingHit = findLandingSurface(minecraft, player);
         if (landingHit == null
             || player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
-            || player.distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
+            || player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
             return;
         }
 
