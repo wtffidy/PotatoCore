@@ -44,26 +44,38 @@ public final class StatusHud {
         graphics.text(minecraft.font, secondLine, 8, 20, 0xFFFFFFFF, true);
 
         int nextStatusLineY = 32;
+        boolean gatheringActive = AutonomousGatheringController.isRunning();
         String gatheringStatus = AutonomousGatheringController.getStatus();
-        if (AutonomousGatheringController.isRunning()) {
+        if (gatheringActive || (!gatheringStatus.equals("Idle") && !gatheringStatus.equals("Stopped"))) {
+            String target = AutonomousGatheringController.getActiveTarget();
+            String taskLine = "Task: " + (gatheringActive ? gatheringStatus : gatheringStatus)
+                + (target == null || target.isBlank() ? "" : " | Target: " + target);
             graphics.text(
                 minecraft.font,
-                "Gathering: " + gatheringStatus + " | " + AutonomousGatheringController.getActiveTarget(),
-                8,
-                nextStatusLineY,
-                0xFF73C9A5,
-                true
-            );
-            nextStatusLineY += 12;
-        } else if (!gatheringStatus.equals("Idle") && !gatheringStatus.equals("Stopped")) {
-            graphics.text(
-                minecraft.font,
-                "Gathering: " + gatheringStatus,
+                taskLine,
                 8,
                 nextStatusLineY,
                 gatheringStatus.startsWith("Could not") || gatheringStatus.startsWith("No blocks match")
                     ? 0xFFFF7777
                     : 0xFF73C9A5,
+                true
+            );
+            nextStatusLineY += 12;
+
+            if (gatheringActive) {
+                String pathDetails = getPathDetails();
+                graphics.text(minecraft.font, pathDetails, 8, nextStatusLineY, 0xFFB8D7FF, true);
+                nextStatusLineY += 12;
+            }
+        }
+
+        if (ThreatHandlingController.isEnabledForHud()) {
+            graphics.text(
+                minecraft.font,
+                ThreatHandlingController.getHudDetails(player),
+                8,
+                nextStatusLineY,
+                ThreatHandlingController.hasCurrentThreat() ? 0xFFFFC078 : 0xFF9CB8A8,
                 true
             );
             nextStatusLineY += 12;
@@ -81,13 +93,23 @@ public final class StatusHud {
             nextStatusLineY += 12;
         }
 
-        if (!BaritoneFeatureController.getActiveFeature().isBlank()) {
+        String activeFeature = BaritoneFeatureController.getActiveFeature();
+        if (!activeFeature.isBlank()) {
             graphics.text(
                 minecraft.font,
-                "Baritone: " + BaritoneFeatureController.getActiveFeature(),
+                "Automation: " + BaritoneFeatureController.getStatus() + " | " + activeFeature,
                 8,
                 nextStatusLineY,
                 0xFF73C9A5,
+                true
+            );
+            nextStatusLineY += 12;
+            graphics.text(
+                minecraft.font,
+                getPathDetails(),
+                8,
+                nextStatusLineY,
+                0xFFB8D7FF,
                 true
             );
             nextStatusLineY += 12;
@@ -101,6 +123,27 @@ public final class StatusHud {
                 String warning = "LOW DURABILITY: " + heldItem.getHoverName().getString() + " (" + remaining + " left)";
                 graphics.text(minecraft.font, warning, 8, nextStatusLineY, 0xFFFF5555, true);
             }
+        }
+    }
+
+    private static String getPathDetails() {
+        try {
+            baritone.api.IBaritone baritone = baritone.api.BaritoneAPI.getProvider().getPrimaryBaritone();
+            baritone.api.pathing.calc.IPath path = baritone.getPathingBehavior().getInProgress().orElse(null);
+            if (path == null) {
+                return "Path: no route calculation in progress; scanning or performing current action";
+            }
+
+            net.minecraft.core.BlockPos destination = path.getDest();
+            return String.format(
+                Locale.ROOT,
+                "Path: calculating route to X %d Y %d Z %d",
+                destination.getX(),
+                destination.getY(),
+                destination.getZ()
+            );
+        } catch (RuntimeException exception) {
+            return "Path: destination details unavailable (" + exception.getClass().getSimpleName() + ")";
         }
     }
 
