@@ -3,7 +3,6 @@ package com.tato.potatocraft.fabric.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.AABB;
@@ -36,9 +35,7 @@ public final class AutoTameController {
         LocalPlayer player = minecraft.player;
         if (player.isSpectator() || player.isPassenger()) return;
 
-        AABB searchArea = player.getBoundingBox().inflate(MAX_TAME_DISTANCE_SQUARED == 0.0D
-            ? 0.0D
-            : Math.sqrt(MAX_TAME_DISTANCE_SQUARED));
+        AABB searchArea = player.getBoundingBox().inflate(Math.sqrt(MAX_TAME_DISTANCE_SQUARED));
         AbstractHorse target = minecraft.level.getEntitiesOfClass(
                 AbstractHorse.class,
                 searchArea,
