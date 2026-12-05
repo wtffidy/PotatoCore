@@ -639,6 +639,28 @@ public final class ThreatHandlingController {
             lastDamagingMob = detectedAttacker;
             recentAttackerTicks = 20;
         }
+
+        // A nearby creeper always outranks the mob that most recently dealt damage.
+        // Otherwise a zombie or skeleton can hold the target lock while a creeper closes in.
+        Mob nearbyCreeper = minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(CREEPER_ALERT_DISTANCE),
+                mob -> isCreeperThreat(mob)
+                    && mob.isAlive()
+                    && !mob.isRemoved()
+                    && player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED
+                    && (mob.getTarget() == player || player.hasLineOfSight(mob))
+            )
+            .stream()
+            .min(Comparator.comparingDouble(player::distanceToSqr))
+            .orElse(null);
+        if (nearbyCreeper != null) {
+            currentThreat = nearbyCreeper;
+            currentThreatLockTicks = 16;
+            threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
+            return currentThreat;
+        }
+
         if (recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)) {
             currentThreat = lastDamagingMob;
             currentThreatLockTicks = 16;
