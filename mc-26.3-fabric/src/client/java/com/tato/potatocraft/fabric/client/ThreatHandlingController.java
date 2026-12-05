@@ -37,6 +37,10 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 12;
     private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
+    private static final double CREEPER_ALERT_DISTANCE = 8.0D;
+    private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
+    private static final double LAVA_CLEARANCE_DISTANCE = 2.25D;
+    private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
@@ -74,7 +78,7 @@ public final class ThreatHandlingController {
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
     private static int threatScanCooldownTicks;
-    private static final int THREAT_SCAN_INTERVAL_TICKS = 5;
+    private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
     private static boolean retreating;
     private static boolean hazardRetreating;
     private static boolean retreatSuppressed;
@@ -111,16 +115,22 @@ public final class ThreatHandlingController {
         try {
             ensurePauseProcess();
             LocalPlayer player = minecraft.player;
+            AutoClutchController.tickEmergencyExtinguish(minecraft);
+            Vec3 nearbyLava = findNearbyLavaPosition(minecraft, player);
+            boolean lavaTooClose = nearbyLava != null;
 
-            if (player.isOnFire() || player.isInLava()) {
+            if (player.isOnFire() || player.isInLava() || lavaTooClose) {
                 currentThreat = refreshThreat(minecraft, false);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
                 restoreCombatMovementProfile();
-                Vec3 hazardSource = currentThreat != null
-                    ? currentThreat.position()
+                Vec3 hazardSource = nearbyLava != null
+                    ? nearbyLava
                     : findNearestHazardPosition(minecraft, player);
+                if (hazardSource == null && currentThreat != null) {
+                    hazardSource = currentThreat.position();
+                }
                 BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
                 hazardRetreating = true;
                 retreating = true;
@@ -137,7 +147,9 @@ public final class ThreatHandlingController {
                     ? "Emergency escape paused: no verified safe destination nearby"
                     : player.isInLava()
                         ? "Emergency escape: getting out of lava"
-                        : "Emergency escape: moving away while on fire";
+                        : player.isOnFire()
+                            ? "Emergency escape: extinguishing fire and moving clear"
+                            : "Lava safety: keeping extra distance";
                 return;
             }
 
@@ -267,7 +279,8 @@ public final class ThreatHandlingController {
             }
 
             if (isCreeperThreat(currentThreat)
-                && (isAutomationDefenseActive() || currentThreat.getTarget() == player)) {
+                && (isAutomationDefenseActive() || currentThreat.getTarget() == player
+                    || wasRecentlyAttackedBy(player, currentThreat))) {
                 BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(escapeGoal);
@@ -284,7 +297,8 @@ public final class ThreatHandlingController {
                 && (currentThreat.getTarget() == player || isCloseMiningThreat(player, currentThreat));
             boolean shouldEngage = !recoveryActive
                 && currentThreat instanceof Enemy
-                && (miningDefense || (!isMiningAutomationActive() && isAutomationDefenseActive())
+                && (wasRecentlyAttackedBy(player, currentThreat)
+                    || miningDefense || (!isMiningAutomationActive() && isAutomationDefenseActive())
                     || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
                 && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
@@ -514,8 +528,16 @@ public final class ThreatHandlingController {
     private static Mob refreshThreat(Minecraft minecraft, boolean force) {
         LocalPlayer player = minecraft.player;
         if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
-            || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius)) {
+            || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius
+            || (isCreeperThreat(currentThreat) && player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED))) {
             currentThreat = null;
+        }
+
+        Mob recentAttacker = getRecentAttacker(player);
+        if (recentAttacker != null) {
+            currentThreat = recentAttacker;
+            threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
+            return currentThreat;
         }
 
         if (force || threatScanCooldownTicks <= 0) {
@@ -527,9 +549,29 @@ public final class ThreatHandlingController {
         return currentThreat;
     }
 
+    private static Mob getRecentAttacker(LocalPlayer player) {
+        if (player == null || player.hurtTime <= 0 || !(player.getLastHurtByMob() instanceof Mob attacker)
+            || !attacker.isAlive() || attacker.isRemoved() || !(attacker instanceof Enemy)) {
+            return null;
+        }
+
+        double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+        if (player.distanceToSqr(attacker) > radiusSquared
+            || (isCreeperThreat(attacker) && player.distanceToSqr(attacker) > CREEPER_ALERT_DISTANCE_SQUARED)) {
+            return null;
+        }
+
+        return attacker;
+    }
+
+    private static boolean wasRecentlyAttackedBy(LocalPlayer player, Mob threat) {
+        return player != null && threat != null && player.hurtTime > 0 && player.getLastHurtByMob() == threat;
+    }
+
     private static Mob findThreat(Minecraft minecraft) {
         LocalPlayer player = minecraft.player;
         double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+        Mob recentAttacker = getRecentAttacker(player);
 
         return minecraft.level.getEntitiesOfClass(
                 Mob.class,
@@ -537,17 +579,18 @@ public final class ThreatHandlingController {
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= radiusSquared
-                    && ((mob.getTarget() == player && (isAutomationDefenseActive()
+                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
+                    && (mob == recentAttacker || (mob.getTarget() == player && (isAutomationDefenseActive()
                             || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
                         || (isAutomationDefenseActive()
                             && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
                                 || mob.getTarget() == player || isCreeperThreat(mob))
                             && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
                         || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob))))
             )
             .stream()
-            .min(Comparator.<Mob>comparingInt(mob -> getThreatPriority(player, mob))
+            .min(Comparator.<Mob>comparingInt(mob -> mob == recentAttacker ? -1 : getThreatPriority(player, mob))
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
     }
@@ -629,6 +672,7 @@ public final class ThreatHandlingController {
             case "skeleton", "stray", "bogged", "pillager" ->
                 player.distanceToSqr(threat) <= 20.0D * 20.0D
                     && (threat.getTarget() == player
+                        || wasRecentlyAttackedBy(player, threat)
                         || (isAutomationDefenseActive() && !isMiningAutomationActive())
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
             default -> false;
@@ -855,6 +899,33 @@ public final class ThreatHandlingController {
 
     private static BlockPos createRetreatGoal(LocalPlayer player, Mob threat) {
         return createSafeRetreatGoal(Minecraft.getInstance(), player, threat.position());
+    }
+
+    /** Returns nearby lava before the player's hitbox can clip its edge. */
+    private static Vec3 findNearbyLavaPosition(Minecraft minecraft, LocalPlayer player) {
+        BlockPos center = player.blockPosition();
+        Vec3 nearest = null;
+        double nearestDistance = LAVA_CLEARANCE_DISTANCE_SQUARED;
+        for (int x = -3; x <= 3; x++) {
+            for (int y = -1; y <= 2; y++) {
+                for (int z = -3; z <= 3; z++) {
+                    BlockPos position = center.offset(x, y, z);
+                    if (!minecraft.level.hasChunkAt(position)
+                        || !minecraft.level.getFluidState(position).is(FluidTags.LAVA)) {
+                        continue;
+                    }
+
+                    Vec3 hazardPosition = Vec3.atCenterOf(position);
+                    double distance = player.distanceToSqr(hazardPosition);
+                    if (distance <= nearestDistance) {
+                        nearestDistance = distance;
+                        nearest = hazardPosition;
+                    }
+                }
+            }
+        }
+
+        return nearest;
     }
 
     private static Vec3 findNearestHazardPosition(Minecraft minecraft, LocalPlayer player) {
