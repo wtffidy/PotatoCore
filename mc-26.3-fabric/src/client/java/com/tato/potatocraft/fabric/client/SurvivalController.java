@@ -31,6 +31,17 @@ public final class SurvivalController {
     private static final float CRITICAL_HEALTH_RATIO = 0.25F;
     private static final float RECOVERY_RESET_HEALTH_RATIO = 0.50F;
     private static final int NORMAL_FOOD_THRESHOLD = 14;
+    private static final Set<String> UNSAFE_FOOD_IDS = Set.of(
+        "rotten_flesh",
+        "spider_eye",
+        "poisonous_potato",
+        "pufferfish",
+        "raw_chicken",
+        "chorus_fruit",
+        "suspicious_stew",
+        "golden_apple",
+        "enchanted_golden_apple"
+    );
     private static final int FOOD_RETRY_TICKS = 30;
     private static final int NO_FOOD_RETRY_TICKS = 100;
     private static final double NEARBY_HOSTILE_RADIUS = 10.0D;
@@ -398,17 +409,7 @@ public final class SurvivalController {
         }
 
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return !Set.of(
-            "rotten_flesh",
-            "spider_eye",
-            "poisonous_potato",
-            "pufferfish",
-            "raw_chicken",
-            "chorus_fruit",
-            "suspicious_stew",
-            "golden_apple",
-            "enchanted_golden_apple"
-        ).contains(itemId);
+        return !UNSAFE_FOOD_IDS.contains(itemId);
     }
 
     private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
