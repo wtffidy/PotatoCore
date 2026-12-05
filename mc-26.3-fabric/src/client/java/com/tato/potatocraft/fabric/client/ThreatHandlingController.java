@@ -299,8 +299,6 @@ public final class ThreatHandlingController {
                 retreatGoalRefreshTicks = 0;
             }
 
-            pressuringHostiles = findPressuringHostiles(minecraft, player);
-            List<Mob> nearbyPressures = pressuringHostiles;
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2) {
                 if (!groupRetreating || groupRetreatGoal == null
                     || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
@@ -584,6 +582,7 @@ public final class ThreatHandlingController {
         hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
+        pressuringHostiles = List.of();
         lastDamagingMob = null;
         currentThreatLockTicks = 0;
         recentAttackerTicks = 0;
@@ -711,6 +710,8 @@ public final class ThreatHandlingController {
             recentAttackerTicks = 20;
         }
 
+        pressuringHostiles = findPressuringHostiles(minecraft, player);
+
         // A nearby creeper always outranks the mob that most recently dealt damage.
         // Otherwise a zombie or skeleton can hold the target lock while a creeper closes in.
         Mob nearbyCreeper = minecraft.level.getEntitiesOfClass(
@@ -732,7 +733,6 @@ public final class ThreatHandlingController {
             return currentThreat;
         }
 
-        pressuringHostiles = findPressuringHostiles(minecraft, player);
         Mob immediateHostile = pressuringHostiles.stream()
             .min(Comparator.comparingInt((Mob threat) -> getThreatPriority(player, threat))
                 .thenComparingDouble(player::distanceToSqr))
