@@ -1134,6 +1134,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.threatHandlingEnabled = true;
                 ClientConfig.threatAvoidanceEnabled = true;
                 ClientConfig.threatAutoDefenseEnabled = true;
+                ClientConfig.threatAfkProtectionEnabled = false;
                 ClientConfig.threatEmergencyRetreatEnabled = true;
                 ClientConfig.threatDetectionRadius = 12;
                 ClientConfig.threatRetreatHealth = 12.0f;
