@@ -50,6 +50,7 @@ public final class ClientRuntime {
                 AutoClutchController.reset();
                 AutoTotemController.reset();
                 AutoTameController.reset();
+                AutomationBlockTracker.clear();
                 BaritoneFeatureController.stop();
             }
             return;
