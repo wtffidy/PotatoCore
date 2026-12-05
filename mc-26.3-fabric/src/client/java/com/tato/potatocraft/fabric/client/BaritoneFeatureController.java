@@ -1155,7 +1155,7 @@ public final class BaritoneFeatureController {
                 world.getWaypoints().removeWaypoint(waypoint);
             }
 
-            List<String> route = getSavedWaypointRoute();
+            List<String> route = new ArrayList<>(getSavedWaypointRoute());
             route.removeIf(value -> value.equalsIgnoreCase(targetName));
             ClientConfig.waypointRoute = String.join("\n", route);
             if ((activeWaypointRouteTarget != null && activeWaypointRouteTarget.getName().equalsIgnoreCase(targetName))
