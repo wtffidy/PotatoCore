@@ -17,8 +17,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Performs last-second client-side fall clutches using items already in the hotbar. */
 public final class AutoClutchController {
-    private static final float MINIMUM_FALL_DISTANCE = 4.0F;
-    private static final double MAXIMUM_CLUTCH_HEIGHT = 5.5D;
+    private static final float MINIMUM_FALL_DISTANCE = 1.5F;
+    private static final double MAXIMUM_CLUTCH_HEIGHT = 3.25D;
+    private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 18.0D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
@@ -56,7 +57,8 @@ public final class AutoClutchController {
 
         BlockHitResult landingHit = findLandingSurface(minecraft, player);
         if (landingHit == null
-            || player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT) {
+            || player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
+            || player.distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
             return;
         }
 
@@ -68,8 +70,8 @@ public final class AutoClutchController {
     }
 
     private static BlockHitResult findLandingSurface(Minecraft minecraft, LocalPlayer player) {
-        Vec3 start = player.position().add(0.0D, player.getBbHeight() * 0.5D, 0.0D);
-        Vec3 end = start.add(0.0D, -12.0D, 0.0D);
+        Vec3 start = player.position().add(0.0D, 0.1D, 0.0D);
+        Vec3 end = start.add(0.0D, -16.0D, 0.0D);
         HitResult result = minecraft.level.clip(new ClipContext(
             start,
             end,
@@ -92,16 +94,26 @@ public final class AutoClutchController {
 
     private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
         int slot = findHotbarItem(player, Items.WATER_BUCKET);
-        if (slot < 0 || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()) return false;
+        if (slot < 0
+            || minecraft.level.dimensionType().ultraWarm()
+            || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()) {
+            return false;
+        }
 
-        originalSelectedSlot = player.getInventory().getSelectedSlot();
+        int previousSlot = player.getInventory().getSelectedSlot();
+        player.getInventory().setSelectedSlot(slot);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        if (!result.consumesAction()) {
+            player.getInventory().setSelectedSlot(previousSlot);
+            return false;
+        }
+
+        originalSelectedSlot = previousSlot;
         placedWaterSlot = slot;
         placedWaterPosition = hit.getBlockPos().above();
-        player.getInventory().setSelectedSlot(slot);
-        minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
-        actionCooldownTicks = ACTION_COOLDOWN_TICKS;
-        waterPickupDelayTicks = 8;
+        actionCooldownTicks = 2;
+        waterPickupDelayTicks = 4;
         return true;
     }
 
