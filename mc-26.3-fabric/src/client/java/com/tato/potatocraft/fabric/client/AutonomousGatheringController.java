@@ -274,7 +274,12 @@ public final class AutonomousGatheringController {
             return;
         }
         if (TreeHarvestController.isRunning()) {
-            TreeHarvestController.tick();
+            try {
+                TreeHarvestController.tick();
+            } catch (RuntimeException exception) {
+                TreeHarvestController.stop();
+                status = "Forestry stopped safely after an error: " + exception.getMessage();
+            }
             return;
         }
         if (!running) {
