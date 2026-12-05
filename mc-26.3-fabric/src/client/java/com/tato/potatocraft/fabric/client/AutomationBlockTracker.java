@@ -251,13 +251,10 @@ public final class AutomationBlockTracker {
 
             inventory.setSelectedSlot(slot);
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
-            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
-                minecraft.player,
-                InteractionHand.MAIN_HAND,
-                hit
-            );
+            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
             inventory.setSelectedSlot(selected);
-            return result.consumesAction();
+            // Treat an attempted placement as work so a rejected server action receives the retry cooldown.
+            return true;
         }
         return false;
     }
