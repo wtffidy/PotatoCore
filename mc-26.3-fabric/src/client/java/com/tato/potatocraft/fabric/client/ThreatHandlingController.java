@@ -194,20 +194,39 @@ public final class ThreatHandlingController {
 
             pauseProcess.setVehiclePaused(false);
             if (minecraft.gui.screen() != null && !(minecraft.gui.screen() instanceof ChatScreen)) {
-                pauseProcess.setActive(false);
-                pauseProcess.setRetreatGoal(null);
-                pauseProcess.setCombatGoal(null);
-                restoreCombatMovementProfile();
-                if (retreating) {
-                    retreatGoalRefreshTicks = 0;
-                }
-                restoreSelectedSlot(player);
-                restoreShield(minecraft, player);
-                if (!ClientConfig.threatHandlingEnabled) {
+                if (ClientConfig.threatHandlingEnabled) {
+                    applyPathingAvoidance();
+                    currentThreat = refreshThreat(minecraft, false);
+                    List<Mob> nearbyPressures = findPressuringHostiles(player);
+                    boolean immediateThreat = (currentThreat != null
+                        && (player.distanceToSqr(currentThreat) <= 144.0D || currentThreat.getTarget() == player))
+                        || !nearbyPressures.isEmpty();
+
+                    if (immediateThreat) {
+                        minecraft.gui.setScreen(null);
+                    } else {
+                        pauseProcess.setActive(false);
+                        pauseProcess.setRetreatGoal(null);
+                        pauseProcess.setCombatGoal(null);
+                        restoreCombatMovementProfile();
+                        if (retreating) retreatGoalRefreshTicks = 0;
+                        restoreSelectedSlot(player);
+                        restoreShield(minecraft, player);
+                        status = "Paused while a screen is open; no immediate hostile nearby";
+                        return;
+                    }
+                } else {
+                    pauseProcess.setActive(false);
+                    pauseProcess.setRetreatGoal(null);
+                    pauseProcess.setCombatGoal(null);
+                    restoreCombatMovementProfile();
+                    if (retreating) retreatGoalRefreshTicks = 0;
+                    restoreSelectedSlot(player);
+                    restoreShield(minecraft, player);
                     restorePathingAvoidance();
+                    status = "Paused while a screen is open";
+                    return;
                 }
-                status = "Paused while a screen is open";
-                return;
             }
 
             if (!ClientConfig.threatHandlingEnabled) {
