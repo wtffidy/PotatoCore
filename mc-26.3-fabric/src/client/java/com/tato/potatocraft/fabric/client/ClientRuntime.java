@@ -28,7 +28,8 @@ public final class ClientRuntime {
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (!DeathRecoveryController.isWaitingForRespawn()) {
-                ThreatHandlingController.tick(minecraft);
+                SurvivalController.tick(minecraft);
+        ThreatHandlingController.tick(minecraft);
             }
             return;
         }
@@ -42,6 +43,7 @@ public final class ClientRuntime {
                 AutonomousGatheringController.stop();
                 BaritoneCommandController.discardPending();
                 ThreatHandlingController.reset();
+                SurvivalController.reset();
                 AutoClutchController.reset();
                 AutoTameController.reset();
                 BaritoneFeatureController.stop();
