@@ -220,10 +220,15 @@ public final class ThreatHandlingController {
                 retreatSuppressed = false;
             }
 
-            // A critical-health lockout always beats ordinary combat. Creepers retain
-            // their dedicated escape response; every other hostile is ignored while routing home.
+            // At critical health, create distance from any immediate hostile instead
+            // of trying to win a fight on the way home. The saved Home route resumes
+            // automatically once the hostile leaves the immediate safety radius.
             if (SurvivalController.isCriticalHealthMode()) {
-                if (isCreeperThreat(currentThreat)) {
+                boolean immediateThreat = currentThreat != null
+                    && currentThreat.isAlive()
+                    && (currentThreat.getTarget() == player
+                        || player.distanceToSqr(currentThreat) <= 100.0D);
+                if (immediateThreat) {
                     BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
                     pauseProcess.setCombatGoal(null);
                     pauseProcess.setRetreatGoal(escapeGoal);
@@ -235,8 +240,9 @@ public final class ThreatHandlingController {
                     restoreSelectedSlot(player);
                     restoreShield(minecraft, player);
                     status = escapeGoal == null
-                        ? "Critical health: creeper nearby, but no safe escape was found"
-                        : "Critical health: escaping creeper before continuing home";
+                        ? "Critical health: hostile nearby, but no safe escape was found"
+                        : "Critical health: retreating from " + currentThreat.getName().getString()
+                            + " before continuing home";
                     return;
                 }
 
