@@ -14,6 +14,7 @@ public final class BaritoneSettingsGuard {
     private static boolean captured;
     private static boolean previousAllowSprint;
     private static boolean previousAllowBreak;
+    private static boolean previousAllowPlace;
     private static boolean previousAllowParkour;
     private static boolean previousAllowParkourAscend;
     private static boolean previousAllowParkourPlace;
@@ -45,6 +46,9 @@ public final class BaritoneSettingsGuard {
     /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
     public static void applyNavigationProfile() {
         Settings settings = capture();
+        settings.allowBreak.value = false;
+        settings.allowPlace.value = false;
+        settings.allowDownward.value = false;
         settings.allowParkour.value = false;
         settings.allowParkourAscend.value = false;
         settings.allowParkourPlace.value = false;
@@ -62,10 +66,29 @@ public final class BaritoneSettingsGuard {
         List<Block> blocksToAvoid = new ArrayList<>(previousBlocksToAvoid);
         addIfMissing(blocksToAvoid, Blocks.LAVA);
         addIfMissing(blocksToAvoid, Blocks.MAGMA_BLOCK);
+        addIfMissing(blocksToAvoid, Blocks.CACTUS);
+        addIfMissing(blocksToAvoid, Blocks.CAMPFIRE);
+        addIfMissing(blocksToAvoid, Blocks.SOUL_CAMPFIRE);
+        addIfMissing(blocksToAvoid, Blocks.FIRE);
+        addIfMissing(blocksToAvoid, Blocks.SOUL_FIRE);
+        addIfMissing(blocksToAvoid, Blocks.WITHER_ROSE);
+        addIfMissing(blocksToAvoid, Blocks.SWEET_BERRY_BUSH);
+        addIfMissing(blocksToAvoid, Blocks.POWDER_SNOW);
+        addIfMissing(blocksToAvoid, Blocks.POINTED_DRIPSTONE);
         settings.blocksToAvoid.value = blocksToAvoid;
 
         List<Block> blocksToDisallowBreaking = new ArrayList<>(previousBlocksToDisallowBreaking);
         addIfMissing(blocksToDisallowBreaking, Blocks.LAVA);
+        addIfMissing(blocksToDisallowBreaking, Blocks.MAGMA_BLOCK);
+        addIfMissing(blocksToDisallowBreaking, Blocks.CACTUS);
+        addIfMissing(blocksToDisallowBreaking, Blocks.CAMPFIRE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.SOUL_CAMPFIRE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.FIRE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.SOUL_FIRE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.WITHER_ROSE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.SWEET_BERRY_BUSH);
+        addIfMissing(blocksToDisallowBreaking, Blocks.POWDER_SNOW);
+        addIfMissing(blocksToDisallowBreaking, Blocks.POINTED_DRIPSTONE);
         settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
     }
 
@@ -75,6 +98,7 @@ public final class BaritoneSettingsGuard {
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
         settings.allowBreak.value = true;
+        settings.allowPlace.value = false;
         settings.assumeExternalAutoTool.value = ClientConfig.autoToolSwitchEnabled;
         settings.allowDownward.value = false;
 
@@ -112,6 +136,8 @@ public final class BaritoneSettingsGuard {
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
         settings.allowInventory.value = allowInventory;
         settings.mineGoalUpdateInterval.value = 40;
     }
@@ -120,6 +146,8 @@ public final class BaritoneSettingsGuard {
     public static void applyBuilderProfile() {
         Settings settings = capture();
         applyNavigationProfile();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
         settings.allowInventory.value = true;
         settings.buildSchematicRotation.value = Rotation.valueOf(ClientConfig.builderRotation);
         settings.buildInLayers.value = true;
@@ -136,6 +164,7 @@ public final class BaritoneSettingsGuard {
             Settings settings = BaritoneAPI.getSettings();
             settings.allowSprint.value = previousAllowSprint;
             settings.allowBreak.value = previousAllowBreak;
+            settings.allowPlace.value = previousAllowPlace;
             settings.allowParkour.value = previousAllowParkour;
             settings.allowParkourAscend.value = previousAllowParkourAscend;
             settings.allowParkourPlace.value = previousAllowParkourPlace;
@@ -175,6 +204,7 @@ public final class BaritoneSettingsGuard {
 
         previousAllowSprint = settings.allowSprint.value;
         previousAllowBreak = settings.allowBreak.value;
+        previousAllowPlace = settings.allowPlace.value;
         previousAllowParkour = settings.allowParkour.value;
         previousAllowParkourAscend = settings.allowParkourAscend.value;
         previousAllowParkourPlace = settings.allowParkourPlace.value;
