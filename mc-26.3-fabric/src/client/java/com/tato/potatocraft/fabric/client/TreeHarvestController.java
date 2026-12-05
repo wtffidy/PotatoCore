@@ -139,7 +139,7 @@ public final class TreeHarvestController {
             status = "Forestry stopped because the player or world is unavailable.";
             return;
         }
-        if (ThreatHandlingController.hasImmediateThreat() || SurvivalController.isCriticalHealthMode()) {
+        if (ThreatHandlingController.hasCurrentThreat() || SurvivalController.isCriticalHealthMode()) {
             status = "Forestry paused while survival protection is active.";
             return;
         }
