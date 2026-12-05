@@ -301,6 +301,10 @@ public final class InventoryDumpController {
             reset("Inventory dump stopped because the world is unavailable.");
             return;
         }
+        if (ThreatHandlingController.hasImmediateThreat() || SurvivalController.isCriticalHealthMode()) {
+            status = "Inventory dumping paused while survival protection is active.";
+            return;
+        }
 
         try {
             if (state == DumpState.PATHING) {
