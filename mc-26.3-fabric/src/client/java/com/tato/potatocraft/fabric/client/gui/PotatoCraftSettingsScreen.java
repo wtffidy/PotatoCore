@@ -249,7 +249,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case EXPLORATION -> 260;
             case BARITONE -> 370;
             case WAYPOINTS -> 390;
-            case THREATS -> 560;
+            case THREATS -> 600;
         };
     }
 
@@ -415,9 +415,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 240, 124, 22).build());
-                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 276, COLOR_MUTED);
-                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 294, COLOR_MUTED);
-                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 312, COLOR_MUTED);
+                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 310, COLOR_MUTED);
+                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 328, COLOR_MUTED);
+                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 346, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
@@ -855,20 +855,26 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 34
                 );
                 this.addToggle(
-                    "Automatic combat defense",
+                    "Combat defense during automation",
                     ClientConfig.threatAutoDefenseEnabled,
                     () -> ClientConfig.threatAutoDefenseEnabled = !ClientConfig.threatAutoDefenseEnabled,
                     row + 68
+                );
+                this.addToggle(
+                    "AFK protection",
+                    ClientConfig.threatAfkProtectionEnabled,
+                    () -> ClientConfig.threatAfkProtectionEnabled = !ClientConfig.threatAfkProtectionEnabled,
+                    row + 102
                 );
                 this.addAdjuster(
                     "Threat scan radius",
                     ClientConfig.threatDetectionRadius + " blocks",
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius - 2, 4, 32),
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
-                    row + 146
+                    row + 180
                 );
-                this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
-                this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
+                this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 258, COLOR_TEXT);
+                this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 278, COLOR_MUTED);
                 this.addLabel("Combat takes movement control temporarily, then resumes the interrupted task.", left + 4, row + 276, COLOR_MUTED);
                 this.addLabel("Hostiles are handled consistently across every automation route.", left + 4, row + 294, COLOR_MUTED);
                 this.addLabel("Parkour and block breaking help escape mining holes.", left + 4, row + 312, COLOR_MUTED);
@@ -876,7 +882,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     "Automatic respawn",
                     ClientConfig.autoRespawnEnabled,
                     () -> ClientConfig.autoRespawnEnabled = !ClientConfig.autoRespawnEnabled,
-                    row + 340
+                    row + 442
                 );
                 this.addToggle(
                     "Use Death Stone to return",
@@ -890,12 +896,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.deathItemPickupEnabled = !ClientConfig.deathItemPickupEnabled,
                     row + 408
                 );
-                this.addLabel("RECOVERY  " + DeathRecoveryController.getStatus(), left + 4, row + 438, COLOR_TEXT);
+                this.addLabel("RECOVERY  " + DeathRecoveryController.getStatus(), left + 4, row + 472, COLOR_TEXT);
                 this.addToggle(
                     "Auto-eat during automation",
                     ClientConfig.builderAutoEatEnabled,
                     () -> ClientConfig.builderAutoEatEnabled = !ClientConfig.builderAutoEatEnabled,
-                    row + 466
+                    row + 534
                 );
                 this.addAdjuster(
                     "Start eating at hunger",
@@ -904,7 +910,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger + 1, 6, 17),
                     row + 500
                 );
-                this.addLabel("Automation pauses safely while eating, then resumes its active task.", left + 4, row + 534, COLOR_MUTED);
+                this.addLabel("Automation pauses safely while eating, then resumes its active task.", left + 4, row + 568, COLOR_MUTED);
             }
             case ZOOM -> {
                 this.addToggle("Enable hold-to-zoom", ClientConfig.zoomEnabled, () -> ClientConfig.zoomEnabled = !ClientConfig.zoomEnabled, row);
