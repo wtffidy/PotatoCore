@@ -239,7 +239,8 @@ public final class InventoryDumpController {
     /** Starts a dump when the player's main inventory is approaching capacity. */
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
-            || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null) {
+            || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
+            || ThreatHandlingController.hasCurrentThreat() || SurvivalController.isCriticalHealthMode()) {
             return false;
         }
 
