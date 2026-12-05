@@ -6,6 +6,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.AABB;
+
+import java.util.Comparator;
 
 /** Automatically retries mounting eligible untamed rideable animals. */
 public final class AutoTameController {
@@ -24,6 +27,8 @@ public final class AutoTameController {
             || minecraft.level == null
             || minecraft.gameMode == null
             || minecraft.gui.screen() != null
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
             || retryTicks > 0) {
             return;
         }
@@ -31,23 +36,22 @@ public final class AutoTameController {
         LocalPlayer player = minecraft.player;
         if (player.isSpectator() || player.isPassenger()) return;
 
-        AbstractHorse target = null;
-        double nearestDistance = MAX_TAME_DISTANCE_SQUARED;
-        for (Entity entity : minecraft.level.entitiesForRendering()) {
-            if (!(entity instanceof AbstractHorse horse)
-                || !horse.isAlive()
-                || horse.isTamed()
-                || horse.isVehicle()
-                || !horse.getPassengers().isEmpty()) {
-                continue;
-            }
-
-            double distance = player.distanceToSqr(horse);
-            if (distance < nearestDistance && player.hasLineOfSight(horse)) {
-                target = horse;
-                nearestDistance = distance;
-            }
-        }
+        AABB searchArea = player.getBoundingBox().inflate(MAX_TAME_DISTANCE_SQUARED == 0.0D
+            ? 0.0D
+            : Math.sqrt(MAX_TAME_DISTANCE_SQUARED));
+        AbstractHorse target = minecraft.level.getEntitiesOfClass(
+                AbstractHorse.class,
+                searchArea,
+                horse -> horse.isAlive()
+                    && !horse.isTamed()
+                    && !horse.isVehicle()
+                    && horse.getPassengers().isEmpty()
+                    && player.hasLineOfSight(horse)
+                    && player.distanceToSqr(horse) <= MAX_TAME_DISTANCE_SQUARED
+            )
+            .stream()
+            .min(Comparator.comparingDouble(player::distanceToSqr))
+            .orElse(null);
 
         if (target == null) return;
 
