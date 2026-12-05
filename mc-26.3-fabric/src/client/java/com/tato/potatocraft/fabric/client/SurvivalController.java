@@ -1,6 +1,11 @@
 package com.tato.potatocraft.fabric.client;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
 import baritone.api.cache.IWaypoint;
+import baritone.api.process.IBaritoneProcess;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -21,7 +26,6 @@ import java.util.Comparator;
 public final class SurvivalController {
     private static final float CRITICAL_HEALTH_RATIO = 0.25F;
     private static final float RECOVERY_RESET_HEALTH_RATIO = 0.50F;
-    private static final int INJURED_FOOD_THRESHOLD = 17;
     private static final int NORMAL_FOOD_THRESHOLD = 14;
     private static final int FOOD_RETRY_TICKS = 30;
     private static final int NO_FOOD_RETRY_TICKS = 100;
@@ -37,6 +41,8 @@ public final class SurvivalController {
     private static int originalSelectedSlot = -1;
     private static int foodInventorySlot = -1;
     private static int foodHotbarSlot = -1;
+    private static IBaritone registeredBaritone;
+    private static EatingPauseProcess eatingPauseProcess;
     private static String status = "Survival checks idle";
 
     private SurvivalController() {
@@ -50,7 +56,15 @@ public final class SurvivalController {
         }
 
         LocalPlayer player = minecraft.player;
-        if (!returningHome && homeReturnTriggered
+        if (returningHome && homeTarget != null
+            && player.blockPosition().distSqr(homeTarget) <= 9.0D) {
+            BaritoneFeatureController.stop();
+            returningHome = false;
+            status = "Home reached. Staying safe until health recovers.";
+            showStatus(minecraft, status);
+        }
+
+        if (homeReturnTriggered && !returningHome
             && player.getHealth() >= player.getMaxHealth() * RECOVERY_RESET_HEALTH_RATIO) {
             homeReturnTriggered = false;
             homeTarget = null;
@@ -64,7 +78,7 @@ public final class SurvivalController {
             beginCriticalReturn(minecraft);
         }
 
-        if (returningHome) {
+        if (returningHome || homeReturnTriggered) {
             stopEating(minecraft);
             return;
         }
@@ -77,7 +91,7 @@ public final class SurvivalController {
         return homeReturnTriggered;
     }
 
-    /** Returns whether Baritone should be routing to the saved Home waypoint. */
+    /** Returns whether Baritone is currently routing to the saved Home waypoint. */
     public static boolean isReturningHome() {
         return returningHome;
     }
@@ -87,14 +101,6 @@ public final class SurvivalController {
         return homeTarget;
     }
 
-    /** Called by threat handling when Baritone reaches the saved Home waypoint. */
-    public static void onHomeReached() {
-        returningHome = false;
-        homeTarget = null;
-        status = "Home reached. Staying safe until health recovers.";
-        showStatus(Minecraft.getInstance(), status);
-    }
-
     /** Returns the latest survival status for the HUD and settings screen. */
     public static String getStatus() {
         return status;
@@ -102,6 +108,7 @@ public final class SurvivalController {
 
     /** Clears transient survival state when the client world is unavailable. */
     public static void reset() {
+        setEatingPaused(false);
         returningHome = false;
         homeReturnTriggered = false;
         homeTarget = null;
@@ -131,8 +138,10 @@ public final class SurvivalController {
         }
 
         homeTarget = home.getLocation().immutable();
-        returningHome = true;
-        status = "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ").";
+        returningHome = BaritoneFeatureController.travelToWaypoint(home.getName());
+        status = returningHome
+            ? "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ")."
+            : "CRITICAL HEALTH: automation stopped. Home route failed: " + BaritoneFeatureController.getStatus();
         showStatus(minecraft, status);
     }
 
@@ -148,6 +157,7 @@ public final class SurvivalController {
     private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
         if (eatingFood) {
             if (player.isUsingItem()) return;
+            setEatingPaused(false);
             restoreFoodSelection(minecraft);
             eatingFood = false;
             foodCooldownTicks = FOOD_RETRY_TICKS;
@@ -178,10 +188,8 @@ public final class SurvivalController {
         }
 
         int foodLevel = player.getFoodData().getFoodLevel();
-        int threshold = player.getHealth() < player.getMaxHealth()
-            ? INJURED_FOOD_THRESHOLD
-            : NORMAL_FOOD_THRESHOLD;
-        if (foodLevel > threshold) return;
+        int threshold = player.getHealth() < player.getMaxHealth() ? 20 : NORMAL_FOOD_THRESHOLD;
+        if (foodLevel >= threshold) return;
 
         if (!startEating(minecraft, player)) {
             foodCooldownTicks = NO_FOOD_RETRY_TICKS;
@@ -237,7 +245,8 @@ public final class SurvivalController {
         }
 
         eatingFood = true;
-        status = "Eating to maintain health regeneration";
+        setEatingPaused(true);
+        status = "Eating to restore health and maintain regeneration";
         return true;
     }
 
@@ -274,6 +283,7 @@ public final class SurvivalController {
             player.stopUsingItem();
         }
         eatingFood = false;
+        setEatingPaused(false);
         restoreFoodSelection(minecraft);
     }
 
@@ -309,6 +319,20 @@ public final class SurvivalController {
         foodHotbarSlot = -1;
     }
 
+    private static void setEatingPaused(boolean active) {
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (registeredBaritone != baritone || eatingPauseProcess == null) {
+                registeredBaritone = baritone;
+                eatingPauseProcess = new EatingPauseProcess();
+                baritone.getPathingControlManager().registerProcess(eatingPauseProcess);
+            }
+            eatingPauseProcess.setActive(active);
+        } catch (RuntimeException ignored) {
+            // Eating still works if Baritone is not ready during world join or shutdown.
+        }
+    }
+
     private static void showStatus(Minecraft minecraft, String message) {
         if (minecraft != null && minecraft.player != null) {
             minecraft.gui.hud.setOverlayMessage(Component.literal("PotatoCraft: " + message), true);
@@ -317,5 +341,43 @@ public final class SurvivalController {
 
     private static String format(BlockPos position) {
         return position.getX() + ", " + position.getY() + ", " + position.getZ();
+    }
+
+    private static final class EatingPauseProcess implements IBaritoneProcess {
+        private volatile boolean active;
+
+        private void setActive(boolean active) {
+            this.active = active;
+        }
+
+        @Override
+        public boolean isActive() {
+            return active;
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Resume the interrupted path when the higher-priority threat process releases control.
+        }
+
+        @Override
+        public double priority() {
+            return 95.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "PotatoCraft Eating";
+        }
     }
 }
