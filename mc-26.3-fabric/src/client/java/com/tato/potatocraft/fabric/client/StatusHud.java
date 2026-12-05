@@ -6,7 +6,6 @@ import baritone.api.behavior.IPathingBehavior;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.client.DeltaTracker;
-import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
@@ -53,7 +52,7 @@ public final class StatusHud {
         String gatheringStatus = AutonomousGatheringController.getStatus();
         if (gatheringActive || (!gatheringStatus.equals("Idle") && !gatheringStatus.equals("Stopped"))) {
             String target = AutonomousGatheringController.getActiveTarget();
-            String taskLine = "Task: " + (gatheringActive ? gatheringStatus : gatheringStatus)
+            String taskLine = "Task: " + gatheringStatus
                 + (target == null || target.isBlank() ? "" : " | Target: " + target);
             graphics.text(
                 minecraft.font,
@@ -81,6 +80,19 @@ public final class StatusHud {
                 8,
                 nextStatusLineY,
                 ThreatHandlingController.hasCurrentThreat() ? 0xFFFFC078 : 0xFF9CB8A8,
+                true
+            );
+            nextStatusLineY += 12;
+        }
+
+        String totemStatus = AutoTotemController.getStatus();
+        if (!totemStatus.equals("Auto Totem idle") && !totemStatus.equals("Auto Totem disabled")) {
+            graphics.text(
+                minecraft.font,
+                "Totem: " + totemStatus,
+                8,
+                nextStatusLineY,
+                totemStatus.startsWith("No spare") ? 0xFFFFC078 : 0xFF73C9A5,
                 true
             );
             nextStatusLineY += 12;
