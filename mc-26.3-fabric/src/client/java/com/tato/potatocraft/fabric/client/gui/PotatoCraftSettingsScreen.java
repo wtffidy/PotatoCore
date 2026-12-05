@@ -923,12 +923,18 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.threatAfkProtectionEnabled = !ClientConfig.threatAfkProtectionEnabled,
                     row + 102
                 );
+                this.addToggle(
+                    "Emergency retreat from creepers and groups",
+                    ClientConfig.threatEmergencyRetreatEnabled,
+                    () -> ClientConfig.threatEmergencyRetreatEnabled = !ClientConfig.threatEmergencyRetreatEnabled,
+                    row + 136
+                );
                 this.addAdjuster(
                     "Threat scan radius",
                     ClientConfig.threatDetectionRadius + " blocks",
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius - 2, 4, 32),
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
-                    row + 146
+                    row + 170
                 );
                 this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
                 this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
