@@ -59,7 +59,8 @@ public final class AutoClutchController {
         }
 
         int bucketSlot = findWaterBucketSlot(player);
-        if (bucketSlot < 0) return;
+        if (bucketSlot < 0
+            || (bucketSlot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu))) return;
 
         emergencyWaterPlayer = player;
         emergencyWaterPickupSlot = -1;
@@ -313,7 +314,8 @@ public final class AutoClutchController {
 
     private static boolean tryBlockClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
         int slot = findSafeBlockSlot(player);
-        if (slot < 0) return false;
+        if (slot < 0
+            || (slot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu))) return false;
 
         int previousSlot = player.getInventory().getSelectedSlot();
         if (slot >= 9) {
