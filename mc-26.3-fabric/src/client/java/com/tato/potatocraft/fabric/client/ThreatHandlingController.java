@@ -441,6 +441,11 @@ public final class ThreatHandlingController {
         return retreating || hazardRetreating || groupRetreating;
     }
 
+    /** Releases any temporary shield swap before the survival controller equips a totem. */
+    public static void prepareForTotemSwap(Minecraft minecraft, LocalPlayer player) {
+        restoreShield(minecraft, player);
+    }
+
     /** Returns the nearest hostile currently inside the configured detection radius. */
     public static String getCurrentThreatName() {
         return currentThreat == null ? "None" : currentThreat.getName().getString();
@@ -870,6 +875,7 @@ public final class ThreatHandlingController {
     /** Uses a shield against a visible ranged attacker while preserving the mining task. */
     private static boolean shouldUseShield(Minecraft minecraft, LocalPlayer player, Mob threat) {
         if (minecraft.gameMode == null || threat == null || !threat.isAlive()
+            || AutoTotemController.isTotemEquipped()
             || !player.hasLineOfSight(threat)) return false;
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
         return switch (entityId) {
