@@ -253,6 +253,11 @@ public abstract class MineProcessMixin {
 
     @Unique
     private void potatoCraft$filterDeniedTargets() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!minecraft.isSameThread()) {
+            minecraft.execute(this::potatoCraft$filterDeniedTargets);
+            return;
+        }
         if (knownOreLocations == null || knownOreLocations.isEmpty()) {
             return;
         }
