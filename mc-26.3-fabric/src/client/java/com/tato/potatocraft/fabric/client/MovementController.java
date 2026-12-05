@@ -28,7 +28,11 @@ public final class MovementController {
     }
 
     public static void tick(Minecraft minecraft) {
-        if (minecraft.player == null) {
+        if (minecraft.player == null
+            || BaritoneFeatureController.isAutomationActive()
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
             return;
         }
 
