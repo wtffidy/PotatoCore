@@ -17,7 +17,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Performs last-second client-side fall clutches using items already in the hotbar. */
+/** Performs client-side fall clutches using safe items from the hotbar or main inventory. */
 public final class AutoClutchController {
     private static final float MINIMUM_FALL_DISTANCE = 1.5F;
     private static final double MAXIMUM_CLUTCH_HEIGHT = 3.25D;
