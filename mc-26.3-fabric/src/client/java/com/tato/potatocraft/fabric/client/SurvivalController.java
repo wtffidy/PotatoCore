@@ -1,0 +1,321 @@
+package com.tato.potatocraft.fabric.client;
+
+import baritone.api.cache.IWaypoint;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Comparator;
+
+/** Keeps the player fed and stops risky automation when health becomes critical. */
+public final class SurvivalController {
+    private static final float CRITICAL_HEALTH_RATIO = 0.25F;
+    private static final float RECOVERY_RESET_HEALTH_RATIO = 0.50F;
+    private static final int INJURED_FOOD_THRESHOLD = 17;
+    private static final int NORMAL_FOOD_THRESHOLD = 14;
+    private static final int FOOD_RETRY_TICKS = 30;
+    private static final int NO_FOOD_RETRY_TICKS = 100;
+    private static final double NEARBY_HOSTILE_RADIUS = 10.0D;
+    private static final double NEARBY_HOSTILE_RADIUS_SQUARED = NEARBY_HOSTILE_RADIUS * NEARBY_HOSTILE_RADIUS;
+    private static final double CLOSE_HOSTILE_RADIUS_SQUARED = 8.0D * 8.0D;
+
+    private static boolean homeReturnTriggered;
+    private static boolean returningHome;
+    private static BlockPos homeTarget;
+    private static int foodCooldownTicks;
+    private static boolean eatingFood;
+    private static int originalSelectedSlot = -1;
+    private static int foodInventorySlot = -1;
+    private static int foodHotbarSlot = -1;
+    private static String status = "Survival checks idle";
+
+    private SurvivalController() {
+    }
+
+    /** Runs general survival checks once per client tick. */
+    public static void tick(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) {
+            reset();
+            return;
+        }
+
+        LocalPlayer player = minecraft.player;
+        if (!returningHome && homeReturnTriggered
+            && player.getHealth() >= player.getMaxHealth() * RECOVERY_RESET_HEALTH_RATIO) {
+            homeReturnTriggered = false;
+            homeTarget = null;
+            status = "Health recovered. Survival automation resumed.";
+        }
+
+        if (ClientConfig.survivalAutoReturnHomeEnabled
+            && !homeReturnTriggered
+            && player.getMaxHealth() > 0.0F
+            && player.getHealth() < player.getMaxHealth() * CRITICAL_HEALTH_RATIO) {
+            beginCriticalReturn(minecraft);
+        }
+
+        if (returningHome) {
+            stopEating(minecraft);
+            return;
+        }
+
+        tickAutoEating(minecraft, player);
+    }
+
+    /** Returns whether the critical-health safety lockout is active. */
+    public static boolean isCriticalHealthMode() {
+        return homeReturnTriggered;
+    }
+
+    /** Returns whether Baritone should be routing to the saved Home waypoint. */
+    public static boolean isReturningHome() {
+        return returningHome;
+    }
+
+    /** Returns the current saved Home destination, if one was found. */
+    public static BlockPos getHomeTarget() {
+        return homeTarget;
+    }
+
+    /** Called by threat handling when Baritone reaches the saved Home waypoint. */
+    public static void onHomeReached() {
+        returningHome = false;
+        homeTarget = null;
+        status = "Home reached. Staying safe until health recovers.";
+        showStatus(Minecraft.getInstance(), status);
+    }
+
+    /** Returns the latest survival status for the HUD and settings screen. */
+    public static String getStatus() {
+        return status;
+    }
+
+    /** Clears transient survival state when the client world is unavailable. */
+    public static void reset() {
+        returningHome = false;
+        homeReturnTriggered = false;
+        homeTarget = null;
+        foodCooldownTicks = 0;
+        eatingFood = false;
+        originalSelectedSlot = -1;
+        foodInventorySlot = -1;
+        foodHotbarSlot = -1;
+        status = "Survival checks idle";
+    }
+
+    private static void beginCriticalReturn(Minecraft minecraft) {
+        homeReturnTriggered = true;
+        stopAllAutomation(minecraft);
+
+        IWaypoint home = BaritoneFeatureController.getWaypoints().stream()
+            .filter(waypoint -> waypoint.getName().equalsIgnoreCase("Home"))
+            .max(Comparator.comparingLong(IWaypoint::getCreationTimestamp))
+            .orElse(null);
+
+        if (home == null) {
+            returningHome = false;
+            homeTarget = null;
+            status = "CRITICAL HEALTH: automation stopped, but no Home waypoint is saved.";
+            showStatus(minecraft, status);
+            return;
+        }
+
+        homeTarget = home.getLocation().immutable();
+        returningHome = true;
+        status = "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ").";
+        showStatus(minecraft, status);
+    }
+
+    private static void stopAllAutomation(Minecraft minecraft) {
+        stopEating(minecraft);
+        ClickAutomation.stopAll();
+        MacroEngine.stop();
+        MovementController.reset();
+        AutonomousGatheringController.stop();
+        BaritoneFeatureController.stop();
+    }
+
+    private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
+        if (eatingFood) {
+            if (player.isUsingItem()) return;
+            restoreFoodSelection(minecraft);
+            eatingFood = false;
+            foodCooldownTicks = FOOD_RETRY_TICKS;
+            status = "Finished eating";
+        }
+
+        if (!ClientConfig.survivalAutoEatEnabled) {
+            restoreFoodSelection(minecraft);
+            return;
+        }
+
+        if (foodCooldownTicks > 0) {
+            foodCooldownTicks--;
+            return;
+        }
+
+        if (player.isUsingItem()
+            || player.isPassenger()
+            || player.isInLava()
+            || player.isOnFire()
+            || minecraft.gui.screen() != null
+            || minecraft.gameMode == null
+            || !player.canEat(false)
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || hasNearbyHostile(minecraft, player)) {
+            return;
+        }
+
+        int foodLevel = player.getFoodData().getFoodLevel();
+        int threshold = player.getHealth() < player.getMaxHealth()
+            ? INJURED_FOOD_THRESHOLD
+            : NORMAL_FOOD_THRESHOLD;
+        if (foodLevel > threshold) return;
+
+        if (!startEating(minecraft, player)) {
+            foodCooldownTicks = NO_FOOD_RETRY_TICKS;
+            status = "Hungry, but no usable food is available in the inventory.";
+        }
+    }
+
+    private static boolean startEating(Minecraft minecraft, LocalPlayer player) {
+        Inventory inventory = player.getInventory();
+        InteractionHand hand = null;
+
+        if (isFood(player.getOffhandItem())) {
+            hand = InteractionHand.OFF_HAND;
+        } else {
+            int selectedSlot = inventory.getSelectedSlot();
+            if (isFood(inventory.getItem(selectedSlot))) {
+                originalSelectedSlot = selectedSlot;
+                foodHotbarSlot = selectedSlot;
+                hand = InteractionHand.MAIN_HAND;
+            } else {
+                int hotbarFoodSlot = findFoodSlot(inventory, 0, 9);
+                if (hotbarFoodSlot >= 0) {
+                    originalSelectedSlot = selectedSlot;
+                    foodHotbarSlot = hotbarFoodSlot;
+                    inventory.setSelectedSlot(hotbarFoodSlot);
+                    hand = InteractionHand.MAIN_HAND;
+                } else if (player.containerMenu instanceof InventoryMenu
+                    && minecraft.gui.screen() == null) {
+                    int inventoryFoodSlot = findFoodSlot(inventory, 9, 36);
+                    if (inventoryFoodSlot >= 9) {
+                        originalSelectedSlot = selectedSlot;
+                        foodInventorySlot = inventoryFoodSlot;
+                        foodHotbarSlot = selectedSlot;
+                        minecraft.gameMode.handleContainerInput(
+                            player.inventoryMenu.containerId,
+                            inventoryFoodSlot,
+                            foodHotbarSlot,
+                            ContainerInput.SWAP,
+                            player
+                        );
+                        hand = InteractionHand.MAIN_HAND;
+                    }
+                }
+            }
+        }
+
+        if (hand == null) return false;
+
+        InteractionResult result = minecraft.gameMode.useItem(player, hand);
+        if (!result.consumesAction()) {
+            restoreFoodSelection(minecraft);
+            return false;
+        }
+
+        eatingFood = true;
+        status = "Eating to maintain health regeneration";
+        return true;
+    }
+
+    private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot) {
+        for (int slot = startSlot; slot < endSlot; slot++) {
+            if (isFood(inventory.getItem(slot))) return slot;
+        }
+        return -1;
+    }
+
+    private static boolean isFood(ItemStack stack) {
+        return !stack.isEmpty()
+            && stack.has(DataComponents.FOOD)
+            && stack.has(DataComponents.CONSUMABLE);
+    }
+
+    private static boolean hasNearbyHostile(Minecraft minecraft, LocalPlayer player) {
+        return !minecraft.level.getEntitiesOfClass(
+            Mob.class,
+            player.getBoundingBox().inflate(NEARBY_HOSTILE_RADIUS),
+            mob -> mob instanceof Enemy
+                && mob.isAlive()
+                && !mob.isRemoved()
+                && player.distanceToSqr(mob) <= NEARBY_HOSTILE_RADIUS_SQUARED
+                && (mob.getTarget() == player
+                    || player.distanceToSqr(mob) <= CLOSE_HOSTILE_RADIUS_SQUARED
+                    || player.hasLineOfSight(mob))
+        ).isEmpty();
+    }
+
+    private static void stopEating(Minecraft minecraft) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (eatingFood && player != null && player.isUsingItem()) {
+            player.stopUsingItem();
+        }
+        eatingFood = false;
+        restoreFoodSelection(minecraft);
+    }
+
+    private static void restoreFoodSelection(Minecraft minecraft) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (player == null) {
+            originalSelectedSlot = -1;
+            foodInventorySlot = -1;
+            foodHotbarSlot = -1;
+            return;
+        }
+
+        if (player.isUsingItem() || minecraft.gui.screen() != null) return;
+
+        if (foodInventorySlot >= 9) {
+            if (minecraft.gameMode == null || !(player.containerMenu instanceof InventoryMenu)) return;
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                foodInventorySlot,
+                foodHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        if (originalSelectedSlot >= 0 && foodHotbarSlot >= 0
+            && player.getInventory().getSelectedSlot() == foodHotbarSlot) {
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+        }
+
+        originalSelectedSlot = -1;
+        foodInventorySlot = -1;
+        foodHotbarSlot = -1;
+    }
+
+    private static void showStatus(Minecraft minecraft, String message) {
+        if (minecraft != null && minecraft.player != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.literal("PotatoCraft: " + message), true);
+        }
+    }
+
+    private static String format(BlockPos position) {
+        return position.getX() + ", " + position.getY() + ", " + position.getZ();
+    }
+}
