@@ -1554,12 +1554,9 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        try {
-            primary().getPathingBehavior().cancelEverything();
-            status = activeFeature + " paused until respawn recovery completes";
-        } catch (RuntimeException exception) {
-            status = activeFeature + " retained through death; path reset unavailable: " + message(exception);
-        }
+        // Keep the owning Baritone process active. Cancelling its path here can make
+        // one-shot features report completion before their controller gets a chance to resume.
+        status = activeFeature + " waiting for respawn; retaining its objective";
     }
 
     public static void stop() {
