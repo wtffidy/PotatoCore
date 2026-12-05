@@ -1,5 +1,9 @@
 package com.tato.potatocraft.fabric.client;
 
+import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
+import baritone.api.pathing.calc.IPath;
+import baritone.api.pathing.goals.Goal;
 import net.minecraft.client.DeltaTracker;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import net.minecraft.client.Minecraft;
@@ -128,20 +132,29 @@ public final class StatusHud {
 
     private static String getPathDetails() {
         try {
-            baritone.api.IBaritone baritone = baritone.api.BaritoneAPI.getProvider().getPrimaryBaritone();
-            baritone.api.pathing.calc.IPath path = baritone.getPathingBehavior().getInProgress().orElse(null);
-            if (path == null) {
-                return "Path: no route calculation in progress; scanning or performing current action";
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            baritone.api.behavior.IPathingBehavior pathing = baritone.getPathingBehavior();
+            IPath path = pathing.getPath().orElse(null);
+            if (path != null) {
+                net.minecraft.core.BlockPos destination = path.getDest();
+                return String.format(
+                    Locale.ROOT,
+                    "Path: travelling to X %d Y %d Z %d | %d nodes remain",
+                    destination.getX(),
+                    destination.getY(),
+                    destination.getZ(),
+                    path.length()
+                );
             }
 
-            net.minecraft.core.BlockPos destination = path.getDest();
-            return String.format(
-                Locale.ROOT,
-                "Path: calculating route to X %d Y %d Z %d",
-                destination.getX(),
-                destination.getY(),
-                destination.getZ()
-            );
+            Goal goal = pathing.getGoal();
+            if (pathing.getInProgress().isPresent()) {
+                return "Path: calculating route to " + (goal == null ? "an active goal" : goal);
+            }
+
+            return goal == null
+                ? "Path: no active route; scanning, harvesting, or waiting"
+                : "Path: goal set to " + goal + " | waiting for route execution";
         } catch (RuntimeException exception) {
             return "Path: destination details unavailable (" + exception.getClass().getSimpleName() + ")";
         }
