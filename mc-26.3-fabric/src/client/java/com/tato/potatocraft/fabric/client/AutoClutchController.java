@@ -315,17 +315,45 @@ public final class AutoClutchController {
         int slot = findSafeBlockSlot(player);
         if (slot < 0) return false;
 
-        originalSelectedSlot = player.getInventory().getSelectedSlot();
-        player.getInventory().setSelectedSlot(slot);
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-        if (!result.consumesAction()) {
-            player.getInventory().setSelectedSlot(originalSelectedSlot);
-            originalSelectedSlot = -1;
-            return false;
+        int previousSlot = player.getInventory().getSelectedSlot();
+        if (slot >= 9) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                slot,
+                previousSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
+            if (!isSafeClutchBlock(player.getInventory().getItem(previousSlot), player)) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    slot,
+                    previousSlot,
+                    net.minecraft.world.inventory.ContainerInput.SWAP,
+                    player
+                );
+                return false;
+            }
+        } else {
+            player.getInventory().setSelectedSlot(slot);
         }
+
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        if (slot >= 9) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                slot,
+                previousSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
+        } else {
+            player.getInventory().setSelectedSlot(previousSlot);
+        }
+
+        if (!result.consumesAction()) return false;
+
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
-        player.getInventory().setSelectedSlot(originalSelectedSlot);
-        originalSelectedSlot = -1;
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
         return true;
     }
@@ -432,34 +460,35 @@ public final class AutoClutchController {
     }
 
     private static int findSafeBlockSlot(LocalPlayer player) {
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!(stack.getItem() instanceof BlockItem)) continue;
-            BlockState state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
-            if (state.isAir()
-                || !state.getFluidState().isEmpty()
-                || state.hasBlockEntity()
-                || state.getBlock() instanceof FallingBlock
-                || !state.isSolidRender()
-                || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()
-                || state.is(Blocks.CACTUS)
-                || state.is(Blocks.MAGMA_BLOCK)
-                || state.is(Blocks.CAMPFIRE)
-                || state.is(Blocks.SOUL_CAMPFIRE)
-                || state.is(Blocks.FIRE)
-                || state.is(Blocks.SOUL_FIRE)
-                || state.is(Blocks.WITHER_ROSE)
-                || state.is(Blocks.SWEET_BERRY_BUSH)
-                || state.is(Blocks.POINTED_DRIPSTONE)
-                || state.is(Blocks.POWDER_SNOW)
-                || stack.is(Items.TNT)
-                || stack.is(Items.END_CRYSTAL)
-                || stack.is(Items.RESPAWN_ANCHOR)) {
-                continue;
-            }
-            return slot;
+        for (int slot = 0; slot < 36; slot++) {
+            if (isSafeClutchBlock(player.getInventory().getItem(slot), player)) return slot;
         }
         return -1;
+    }
+
+    private static boolean isSafeClutchBlock(ItemStack stack, LocalPlayer player) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) return false;
+
+        BlockState state = blockItem.getBlock().defaultBlockState();
+        return !state.isAir()
+            && state.getFluidState().isEmpty()
+            && !state.hasBlockEntity()
+            && !(state.getBlock() instanceof FallingBlock)
+            && state.isSolidRender()
+            && !state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()
+            && !state.is(Blocks.CACTUS)
+            && !state.is(Blocks.MAGMA_BLOCK)
+            && !state.is(Blocks.CAMPFIRE)
+            && !state.is(Blocks.SOUL_CAMPFIRE)
+            && !state.is(Blocks.FIRE)
+            && !state.is(Blocks.SOUL_FIRE)
+            && !state.is(Blocks.WITHER_ROSE)
+            && !state.is(Blocks.SWEET_BERRY_BUSH)
+            && !state.is(Blocks.POINTED_DRIPSTONE)
+            && !state.is(Blocks.POWDER_SNOW)
+            && !stack.is(Items.TNT)
+            && !stack.is(Items.END_CRYSTAL)
+            && !stack.is(Items.RESPAWN_ANCHOR);
     }
 
     private static int findHotbarItem(LocalPlayer player, net.minecraft.world.item.Item item) {
