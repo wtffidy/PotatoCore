@@ -22,7 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
-import java.util.concurrent.ForkJoinPool;
 
 /**
  * Reduces repeated client-thread pruning in Baritone's mining process.
@@ -43,9 +42,6 @@ public abstract class MineProcessMixin {
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
     @Unique
-    private static final Object POTATOCRAFT_INITIAL_SCAN_LOCK = new Object();
-
-    @Unique
     private int potatoCraft$goalRefreshTicks;
 
     @Unique
@@ -56,12 +52,6 @@ public abstract class MineProcessMixin {
 
     @Unique
     private PathingCommand potatoCraft$cachedGoalCommand;
-
-    @Unique
-    private volatile boolean potatoCraft$initialScanPending;
-
-    @Unique
-    private volatile long potatoCraft$scanGeneration;
 
     @Unique
     private static final int POTATOCRAFT_BREAK_STALL_TICKS = 400;
@@ -264,8 +254,6 @@ public abstract class MineProcessMixin {
         potatoCraft$lastPathProgressPosition = null;
         potatoCraft$stalledPathTicks = 0;
         potatoCraft$resetBreakWatchdog();
-        potatoCraft$scanGeneration++;
-        potatoCraft$initialScanPending = false;
     }
 
     @Redirect(
@@ -277,29 +265,10 @@ public abstract class MineProcessMixin {
         ),
         remap = false
     )
-    private void potatoCraft$scanInitialTargetsOffThread(@Coerce Object mineProcess, List<?> alreadyKnown, @Coerce Object context) {
-        long generation = potatoCraft$scanGeneration;
-        potatoCraft$initialScanPending = true;
-        ForkJoinPool.commonPool().execute(() -> {
-            try {
-                synchronized (POTATOCRAFT_INITIAL_SCAN_LOCK) {
-                    if (generation == potatoCraft$scanGeneration) {
-                        ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context);
-                    }
-                }
-            } finally {
-                if (generation == potatoCraft$scanGeneration) {
-                    potatoCraft$initialScanPending = false;
-                }
-            }
-        });
-    }
-
-    @Inject(method = "onTick", at = @At("HEAD"), cancellable = true, remap = false)
-    private void potatoCraft$waitForInitialScan(boolean calcFailed, boolean isSafeToCancel, CallbackInfoReturnable<PathingCommand> callback) {
-        if (potatoCraft$initialScanPending) {
-            callback.setReturnValue(new PathingCommand(null, PathingCommandType.REQUEST_PAUSE));
-        }
+    private void potatoCraft$scanInitialTargetsOnClientThread(@Coerce Object mineProcess, List<?> alreadyKnown, @Coerce Object context) {
+        // Baritone's rescan reads live Level state and mutates its target lists.
+        // Keep it on Minecraft's client thread instead of racing world/chunk updates.
+        ((MineProcessInvoker) mineProcess).potatoCraft$invokeRescan(alreadyKnown, context);
     }
 
     @Redirect(
