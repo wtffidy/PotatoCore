@@ -501,6 +501,9 @@ public final class DeathRecoveryController {
         private int targetWaitTicks;
         private int stableGroundTicks;
         private int pathRetryCooldownTicks;
+        private int pathStallTicks;
+        private net.minecraft.world.phys.Vec3 lastPathPosition;
+        private double lastTargetDistanceSquared = Double.MAX_VALUE;
         private boolean pathNeedsRefresh = true;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
         private String status = "Searching for dropped items";
@@ -521,6 +524,9 @@ public final class DeathRecoveryController {
             this.targetWaitTicks = 0;
             this.stableGroundTicks = 0;
             this.pathRetryCooldownTicks = 0;
+            this.pathStallTicks = 0;
+            this.lastPathPosition = null;
+            this.lastTargetDistanceSquared = Double.MAX_VALUE;
             this.pathNeedsRefresh = true;
             this.ignoredEntityIds.clear();
             this.status = "Searching for dropped items";
@@ -534,6 +540,9 @@ public final class DeathRecoveryController {
                 targetRefreshTicks = 0;
                 stableGroundTicks = 0;
                 pathRetryCooldownTicks = 0;
+                pathStallTicks = 0;
+                lastPathPosition = null;
+                lastTargetDistanceSquared = Double.MAX_VALUE;
                 pathNeedsRefresh = true;
             }
         }
@@ -684,6 +693,9 @@ public final class DeathRecoveryController {
                 currentGoal = goal;
                 pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
+                pathStallTicks = 0;
+                lastPathPosition = null;
+                lastTargetDistanceSquared = Double.MAX_VALUE;
             }
             if (calcFailed) {
                 pathNeedsRefresh = true;
@@ -692,6 +704,22 @@ public final class DeathRecoveryController {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             boolean pathActive = baritone.getPathingBehavior().hasPath()
                 || baritone.getPathingBehavior().getInProgress().isPresent();
+            double targetDistanceSquared = player.distanceToSqr(target);
+            net.minecraft.world.phys.Vec3 playerPosition = player.position();
+            boolean madeProgress = lastPathPosition == null
+                || playerPosition.distanceToSqr(lastPathPosition) >= 0.04D
+                || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
+            if (madeProgress) {
+                lastPathPosition = playerPosition;
+                lastTargetDistanceSquared = targetDistanceSquared;
+                pathStallTicks = 0;
+            } else if (pathActive && ++pathStallTicks >= 100) {
+                pathNeedsRefresh = true;
+                pathRetryCooldownTicks = 0;
+                pathStallTicks = 0;
+                status = "Path to dropped items stalled; recalculating route";
+            }
+
             if (pathRetryCooldownTicks > 0) {
                 pathRetryCooldownTicks--;
             }
