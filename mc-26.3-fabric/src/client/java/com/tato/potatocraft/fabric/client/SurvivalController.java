@@ -43,6 +43,7 @@ public final class SurvivalController {
     private static int originalSelectedSlot = -1;
     private static int foodInventorySlot = -1;
     private static int foodHotbarSlot = -1;
+    private static ItemStack displacedHotbarItem = ItemStack.EMPTY;
     private static IBaritone registeredBaritone;
     private static EatingPauseProcess eatingPauseProcess;
     private static String status = "Survival checks idle";
@@ -125,6 +126,7 @@ public final class SurvivalController {
         originalSelectedSlot = -1;
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
+        displacedHotbarItem = ItemStack.EMPTY;
         status = "Survival checks idle";
     }
 
@@ -238,6 +240,7 @@ public final class SurvivalController {
                         originalSelectedSlot = selectedSlot;
                         foodInventorySlot = inventoryFoodSlot;
                         foodHotbarSlot = selectedSlot;
+                        displacedHotbarItem = inventory.getItem(foodHotbarSlot).copy();
                         minecraft.gameMode.handleContainerInput(
                             player.inventoryMenu.containerId,
                             inventoryFoodSlot,
@@ -245,7 +248,14 @@ public final class SurvivalController {
                             ContainerInput.SWAP,
                             player
                         );
-                        hand = InteractionHand.MAIN_HAND;
+                        if (isFood(inventory.getItem(foodHotbarSlot))) {
+                            hand = InteractionHand.MAIN_HAND;
+                        } else {
+                            foodInventorySlot = -1;
+                            foodHotbarSlot = -1;
+                            originalSelectedSlot = -1;
+                            displacedHotbarItem = ItemStack.EMPTY;
+                        }
                     }
                 }
             }
@@ -263,6 +273,16 @@ public final class SurvivalController {
         setEatingPaused(true);
         status = "Eating to restore health and maintain regeneration";
         return true;
+    }
+
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) {
+            return current.isEmpty() && snapshot.isEmpty();
+        }
+
+        return current.getItem() == snapshot.getItem()
+            && current.getCount() == snapshot.getCount()
+            && current.getDamageValue() == snapshot.getDamageValue();
     }
 
     private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot) {
@@ -334,6 +354,7 @@ public final class SurvivalController {
             originalSelectedSlot = -1;
             foodInventorySlot = -1;
             foodHotbarSlot = -1;
+            displacedHotbarItem = ItemStack.EMPTY;
             return;
         }
 
@@ -341,13 +362,17 @@ public final class SurvivalController {
 
         if (foodInventorySlot >= 9) {
             if (minecraft.gameMode == null || !(player.containerMenu instanceof InventoryMenu)) return;
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                foodInventorySlot,
-                foodHotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
+            if (matchesStackSnapshot(player.getInventory().getItem(foodInventorySlot), displacedHotbarItem)) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    foodInventorySlot,
+                    foodHotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+            } else {
+                status = "Food inventory slot changed; preserving the current inventory layout.";
+            }
         }
 
         if (originalSelectedSlot >= 0 && foodHotbarSlot >= 0
@@ -358,6 +383,7 @@ public final class SurvivalController {
         originalSelectedSlot = -1;
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
+        displacedHotbarItem = ItemStack.EMPTY;
     }
 
     private static void setEatingPaused(boolean active) {
