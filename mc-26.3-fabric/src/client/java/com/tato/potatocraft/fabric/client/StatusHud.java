@@ -120,6 +120,20 @@ public final class StatusHud {
             nextStatusLineY += 12;
         }
 
+        if (SurvivalController.isCriticalHealthMode()
+            || SurvivalController.getStatus().startsWith("Eating")
+            || SurvivalController.getStatus().startsWith("Hungry")) {
+            graphics.text(
+                minecraft.font,
+                "Survival: " + SurvivalController.getStatus(),
+                8,
+                nextStatusLineY,
+                SurvivalController.isCriticalHealthMode() ? 0xFFFF7777 : 0xFF73C9A5,
+                true
+            );
+            nextStatusLineY += 12;
+        }
+
         ItemStack heldItem = player.getMainHandItem();
         if (ClientConfig.warnLowDurability && heldItem.isDamageableItem() && heldItem.getMaxDamage() > 0) {
             int remaining = heldItem.getMaxDamage() - heldItem.getDamageValue();
