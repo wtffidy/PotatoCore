@@ -60,7 +60,13 @@ public final class ThreatHandlingController {
         "ender_dragon",
         "pillager",
         "evoker",
-        "ravager"
+        "ravager",
+        "enderman",
+        "wither_skeleton",
+        "vindicator",
+        "piglin_brute",
+        "hoglin",
+        "zoglin"
     );
 
     private static IBaritone registeredBaritone;
@@ -209,8 +215,8 @@ public final class ThreatHandlingController {
 
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean shouldEngage = !recoveryActive
-                && ClientConfig.threatAutoDefenseEnabled
                 && currentThreat instanceof Enemy
+                && (isAutomationDefenseActive() || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
                 && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
             boolean canAttack = shouldEngage
@@ -424,14 +430,20 @@ public final class ThreatHandlingController {
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= radiusSquared
-                    && (mob.getTarget() == player
-                        || isEmergencyRetreatThreat(mob)
-                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy)
+                    && ((mob.getTarget() == player && (isAutomationDefenseActive()
+                            || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
+                        || (isAutomationDefenseActive() && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
+                        || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
+    }
+
+    private static boolean isAutomationDefenseActive() {
+        return ClientConfig.threatAutoDefenseEnabled
+            && (AutonomousGatheringController.isRunning() || BaritoneFeatureController.isAutomationActive());
     }
 
     private static boolean isMiningAutomationActive() {
