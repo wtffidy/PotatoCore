@@ -183,6 +183,8 @@ public final class ThreatHandlingController {
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setActive(true);
                 retreating = false;
+                groupRetreating = false;
+                groupRetreatGoal = null;
                 retreatGoalRefreshTicks = 0;
                 currentThreat = null;
                 restoreCombatMovementProfile();
@@ -209,7 +211,10 @@ public final class ThreatHandlingController {
                         pauseProcess.setRetreatGoal(null);
                         pauseProcess.setCombatGoal(null);
                         restoreCombatMovementProfile();
-                        if (retreating) retreatGoalRefreshTicks = 0;
+                        retreating = false;
+                        groupRetreating = false;
+                        groupRetreatGoal = null;
+                        retreatGoalRefreshTicks = 0;
                         restoreSelectedSlot(player);
                         restoreShield(minecraft, player);
                         status = "Paused while a screen is open; no immediate hostile nearby";
