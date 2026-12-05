@@ -936,12 +936,7 @@ public final class ThreatHandlingController {
         Inventory inventory = player.getInventory();
         if (!inventory.getItem(40).is(Items.SHIELD)) {
             if (shieldInventorySlot < 0) {
-                for (int slot = 0; slot < 36; slot++) {
-                    if (inventory.getItem(slot).is(Items.SHIELD)) {
-                        shieldInventorySlot = slot;
-                        break;
-                    }
-                }
+                shieldInventorySlot = findShieldSlot(player);
             }
             if (shieldInventorySlot < 0) return false;
             minecraft.gameMode.handleContainerInput(
