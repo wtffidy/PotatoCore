@@ -37,6 +37,8 @@ public final class SurvivalController {
 
     private static boolean homeReturnTriggered;
     private static boolean returningHome;
+    private static boolean homeReached;
+    private static int homeRouteRetryTicks;
     private static BlockPos homeTarget;
     private static int foodCooldownTicks;
     private static boolean eatingFood;
@@ -63,14 +65,47 @@ public final class SurvivalController {
             && player.blockPosition().distSqr(homeTarget) <= 9.0D) {
             BaritoneFeatureController.stop();
             returningHome = false;
+            homeReached = true;
+            homeRouteRetryTicks = 0;
             status = "Home reached. Staying safe until health recovers.";
             showStatus(minecraft, status);
+        }
+
+        if (returningHome && !BaritoneFeatureController.isAutomationActive()) {
+            returningHome = false;
+            homeRouteRetryTicks = 100;
+            status = "Home route stopped before arrival. Retrying shortly.";
+            showStatus(minecraft, status);
+        }
+
+        if (homeReached && homeTarget != null
+            && player.blockPosition().distSqr(homeTarget) > 64.0D
+            && !hasNearbyHostile(minecraft, player)) {
+            homeReached = false;
+            homeRouteRetryTicks = 20;
+            status = "Moved away from Home while recovering. Returning when safe.";
+        }
+
+        if (homeReturnTriggered && !returningHome && !homeReached && homeTarget != null) {
+            if (homeRouteRetryTicks > 0) {
+                homeRouteRetryTicks--;
+            } else {
+                returningHome = BaritoneFeatureController.travelToWaypoint("Home");
+                if (!returningHome) {
+                    homeRouteRetryTicks = 100;
+                    status = "Home route could not start. Retrying shortly.";
+                } else {
+                    status = "Retrying the saved Home route.";
+                }
+            }
         }
 
         if (homeReturnTriggered && !returningHome
             && player.getHealth() >= player.getMaxHealth() * RECOVERY_RESET_HEALTH_RATIO) {
             homeReturnTriggered = false;
+            homeReached = false;
             homeTarget = null;
+            homeRouteRetryTicks = 0;
             status = "Health recovered. Survival automation resumed.";
         }
 
@@ -119,6 +154,8 @@ public final class SurvivalController {
     public static void reset() {
         setEatingPaused(false);
         returningHome = false;
+        homeReached = false;
+        homeRouteRetryTicks = 0;
         homeReturnTriggered = false;
         homeTarget = null;
         foodCooldownTicks = 0;
@@ -132,6 +169,8 @@ public final class SurvivalController {
 
     private static void beginCriticalReturn(Minecraft minecraft) {
         homeReturnTriggered = true;
+        homeReached = false;
+        homeRouteRetryTicks = 0;
         stopAllAutomation(minecraft);
         if (minecraft.player.isPassenger()) minecraft.player.stopRiding();
         if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
@@ -151,9 +190,10 @@ public final class SurvivalController {
 
         homeTarget = home.getLocation().immutable();
         returningHome = BaritoneFeatureController.travelToWaypoint(home.getName());
+        if (!returningHome) homeRouteRetryTicks = 100;
         status = returningHome
             ? "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ")."
-            : "CRITICAL HEALTH: automation stopped. Home route failed: " + BaritoneFeatureController.getStatus();
+            : "CRITICAL HEALTH: Home route failed. Retrying shortly: " + BaritoneFeatureController.getStatus();
         showStatus(minecraft, status);
     }
 
