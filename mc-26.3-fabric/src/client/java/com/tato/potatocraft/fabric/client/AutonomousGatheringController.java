@@ -36,7 +36,14 @@ public final class AutonomousGatheringController {
     private static boolean inventoryDumpResumePending;
     private static BlockPos activeFarmCenter;
     private static long lastClaimDenialCount;
-    private static boolean resumeMiningAfterDeath;
+    private enum DeathResumeProcess {
+        NONE,
+        MINE,
+        FARM,
+        FORESTRY
+    }
+
+    private static DeathResumeProcess deathResumeProcess = DeathResumeProcess.NONE;
     private static String deathResumeSelector = "";
     private static int deathResumeQuantity;
 
@@ -188,45 +195,75 @@ public final class AutonomousGatheringController {
         }
     }
 
-    /** Saves an active mining task before death cleanup cancels Baritone processes. */
+    /** Saves the active gathering mode before death cleanup releases Baritone control. */
     public static void suspendForDeath() {
-        boolean miningWasActive = running && activeProcess == ActiveProcess.MINE && activeMiningLookup != null;
-        if (miningWasActive) {
-            resumeMiningAfterDeath = true;
-            deathResumeSelector = activeTarget;
-            deathResumeQuantity = activeQuantity;
-        } else if (!resumeMiningAfterDeath) {
-            deathResumeSelector = "";
-            deathResumeQuantity = 0;
+        DeathResumeProcess resumeProcess = DeathResumeProcess.NONE;
+        String selector = "";
+        int remainingQuantity = 0;
+
+        if (TreeHarvestController.isRunning()) {
+            resumeProcess = DeathResumeProcess.FORESTRY;
+            selector = ClientConfig.forestrySelector;
+            remainingQuantity = ClientConfig.forestryQuantity;
+        } else if (running && activeProcess == ActiveProcess.MINE && activeMiningLookup != null) {
+            resumeProcess = DeathResumeProcess.MINE;
+            selector = activeTarget;
+            int matchingItems = countMatchingItems(Minecraft.getInstance(), activeMiningLookup);
+            int gatheredItems = activeGatheredBeforeDump + Math.max(0, matchingItems - activeStartingCount);
+            remainingQuantity = activeQuantity > 0 ? Math.max(0, activeQuantity - gatheredItems) : 0;
+        } else if (running && activeProcess == ActiveProcess.FARM) {
+            resumeProcess = DeathResumeProcess.FARM;
+        }
+
+        if (resumeProcess != DeathResumeProcess.NONE) {
+            deathResumeProcess = resumeProcess;
+            deathResumeSelector = selector;
+            deathResumeQuantity = remainingQuantity;
         }
 
         stopInternal(true);
-        if (resumeMiningAfterDeath) {
-            status = "Mining paused until respawn recovery completes";
+        if (deathResumeProcess != DeathResumeProcess.NONE) {
+            status = "Gathering paused until respawn recovery completes";
         }
     }
 
     /** Cancels a pending post-death restart when the user explicitly stops automation. */
     public static void cancelDeathResume() {
-        resumeMiningAfterDeath = false;
+        deathResumeProcess = DeathResumeProcess.NONE;
         deathResumeSelector = "";
         deathResumeQuantity = 0;
     }
 
     public static void tick() {
-        if (resumeMiningAfterDeath && Minecraft.getInstance().player != null && Minecraft.getInstance().level != null
+        if (deathResumeProcess != DeathResumeProcess.NONE
+            && Minecraft.getInstance().player != null
+            && Minecraft.getInstance().level != null
             && !DeathRecoveryController.isRunning()) {
+            DeathResumeProcess resumeProcess = deathResumeProcess;
             String selector = deathResumeSelector;
             int quantity = deathResumeQuantity;
             cancelDeathResume();
-            ClientConfig.miningSelector = selector;
-            ClientConfig.miningQuantity = quantity;
-            ClientConfig.save();
-            if (start(Minecraft.getInstance(), selector, quantity, "Mining", false)) {
-                status = "Mining resumed after death";
-            } else {
-                status = "Could not resume mining after death: " + status;
-            }
+
+            boolean resumed = switch (resumeProcess) {
+                case MINE -> {
+                    ClientConfig.miningSelector = selector;
+                    ClientConfig.miningQuantity = quantity;
+                    ClientConfig.save();
+                    yield start(Minecraft.getInstance(), selector, quantity, "Mining", false);
+                }
+                case FARM -> startCropFarming(Minecraft.getInstance());
+                case FORESTRY -> {
+                    ClientConfig.forestrySelector = selector;
+                    ClientConfig.forestryQuantity = quantity;
+                    ClientConfig.save();
+                    yield startForestry(Minecraft.getInstance());
+                }
+                case NONE -> false;
+            };
+
+            status = resumed
+                ? resumeProcess.name().toLowerCase(java.util.Locale.ROOT) + " resumed after death"
+                : "Could not resume gathering after death: " + status;
             return;
         }
         if (InventoryDumpController.isRunning()) {
