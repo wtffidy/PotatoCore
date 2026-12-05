@@ -36,6 +36,7 @@ public final class AutoClutchController {
     private static int emergencyWaterWaitTicks;
     private static LocalPlayer emergencyWaterPlayer;
     private static int emergencyWaterPickupSlot = -1;
+    private static ItemStack emergencyDisplacedHotbarItem = ItemStack.EMPTY;
 
     private AutoClutchController() {
     }
@@ -66,6 +67,7 @@ public final class AutoClutchController {
         if (bucketSlot >= 9) {
             emergencyWaterHotbarSlot = emergencyWaterOriginalSlot;
             emergencyWaterInventorySlot = bucketSlot;
+            emergencyDisplacedHotbarItem = player.getInventory().getItem(emergencyWaterHotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 emergencyWaterInventorySlot,
@@ -196,7 +198,11 @@ public final class AutoClutchController {
     private static void restoreEmergencyWaterSlot(Minecraft minecraft, LocalPlayer player) {
         if (player != null && minecraft.gameMode != null
             && emergencyWaterInventorySlot >= 9
-            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu
+            && matchesStackSnapshot(
+                player.getInventory().getItem(emergencyWaterInventorySlot),
+                emergencyDisplacedHotbarItem
+            )) {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 emergencyWaterInventorySlot,
@@ -215,6 +221,7 @@ public final class AutoClutchController {
         emergencyWaterInventorySlot = -1;
         emergencyWaterPlayer = null;
         emergencyWaterPickupSlot = -1;
+        emergencyDisplacedHotbarItem = ItemStack.EMPTY;
     }
 
     public static void tick(Minecraft minecraft) {
@@ -462,6 +469,16 @@ public final class AutoClutchController {
         return -1;
     }
 
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) {
+            return current.isEmpty() && snapshot.isEmpty();
+        }
+
+        return current.getItem() == snapshot.getItem()
+            && current.getCount() == snapshot.getCount()
+            && current.getDamageValue() == snapshot.getDamageValue();
+    }
+
     private static void restoreSelectedSlot(LocalPlayer player) {
         if (player != null && originalSelectedSlot >= 0
             && player.getInventory().getSelectedSlot() == placedWaterSlot) {
@@ -497,5 +514,6 @@ public final class AutoClutchController {
         emergencyWaterWaitTicks = 0;
         emergencyWaterPlayer = null;
         emergencyWaterPickupSlot = -1;
+        emergencyDisplacedHotbarItem = ItemStack.EMPTY;
     }
 }
