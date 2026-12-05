@@ -51,6 +51,8 @@ public final class InventoryDumpController {
     private static int chestSlotCount;
     private static int movedStacks;
     private static int pathStallTicks;
+    private static net.minecraft.world.phys.Vec3 lastPathPosition;
+    private static double lastTargetDistanceSquared = Double.MAX_VALUE;
     private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
@@ -275,6 +277,8 @@ public final class InventoryDumpController {
             waitTicks = 0;
             movedStacks = 0;
             pathStallTicks = 0;
+            lastPathPosition = null;
+            lastTargetDistanceSquared = Double.MAX_VALUE;
             state = DumpState.PATHING;
             status = "Travelling to dump chest at " + format(target) + ".";
             return true;
@@ -322,10 +326,21 @@ public final class InventoryDumpController {
                     return;
                 }
 
-                boolean hasPath = BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().hasPath()
-                    || BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().getInProgress().isPresent();
-                pathStallTicks = hasPath ? 0 : pathStallTicks + 1;
+                double targetDistanceSquared = minecraft.player.distanceToSqr(Vec3.atCenterOf(target));
+                Vec3 playerPosition = minecraft.player.position();
+                boolean madeProgress = lastPathPosition == null
+                    || playerPosition.distanceToSqr(lastPathPosition) >= 0.04D
+                    || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
+                if (madeProgress) {
+                    lastPathPosition = playerPosition;
+                    lastTargetDistanceSquared = targetDistanceSquared;
+                    pathStallTicks = 0;
+                } else {
+                    pathStallTicks++;
+                }
+
                 if (pathStallTicks > PATH_STALL_LIMIT_TICKS) {
+                    status = "Path to dump chest at " + format(target) + " stalled. Trying another storage point.";
                     if (!selectNextPoint(minecraft)) {
                         finish("No reachable registered dump chest remains.");
                     }
@@ -483,6 +498,9 @@ public final class InventoryDumpController {
         targetRole = roleForPosition(Minecraft.getInstance(), target);
         state = DumpState.PATHING;
         waitTicks = 0;
+        pathStallTicks = 0;
+        lastPathPosition = null;
+        lastTargetDistanceSquared = Double.MAX_VALUE;
         status = "Trying next dump chest at " + format(target) + ".";
         return true;
     }
@@ -809,6 +827,8 @@ public final class InventoryDumpController {
         state = DumpState.IDLE;
         waitTicks = 0;
         pathStallTicks = 0;
+        lastPathPosition = null;
+        lastTargetDistanceSquared = Double.MAX_VALUE;
         status = message;
     }
 
