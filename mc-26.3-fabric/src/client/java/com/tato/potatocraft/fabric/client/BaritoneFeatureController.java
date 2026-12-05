@@ -1203,7 +1203,7 @@ public final class BaritoneFeatureController {
             List<String> route = new ArrayList<>(getSavedWaypointRoute());
             route.removeIf(name -> deathWaypoints.stream().anyMatch(waypoint ->
                 waypoint.getName().equalsIgnoreCase(name)));
-            ClientConfig.waypointRoute = String.join("\\n", route);
+            ClientConfig.waypointRoute = String.join("\n", route);
 
             if ((activeWaypointTarget != null && isDeathWaypoint(activeWaypointTarget))
                 || (activeWaypointRouteTarget != null && isDeathWaypoint(activeWaypointRouteTarget))) {
