@@ -80,6 +80,7 @@ public final class ThreatHandlingController {
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
+    private static List<Mob> pressuringHostiles = List.of();
     private static Mob lastDamagingMob;
     private static int currentThreatLockTicks;
     private static boolean groupRetreating;
@@ -187,6 +188,7 @@ public final class ThreatHandlingController {
                 groupRetreatGoal = null;
                 retreatGoalRefreshTicks = 0;
                 currentThreat = null;
+                pressuringHostiles = List.of();
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 restoreShield(minecraft, player);
@@ -199,7 +201,7 @@ public final class ThreatHandlingController {
                 if (ClientConfig.threatHandlingEnabled) {
                     applyPathingAvoidance();
                     currentThreat = refreshThreat(minecraft, false);
-                    List<Mob> nearbyPressures = findPressuringHostiles(player);
+                    List<Mob> nearbyPressures = pressuringHostiles;
                     if (currentThreat == null && !nearbyPressures.isEmpty()) {
                         currentThreat = nearbyPressures.stream()
                             .min(Comparator.comparingDouble(player::distanceToSqr))
@@ -297,7 +299,8 @@ public final class ThreatHandlingController {
                 retreatGoalRefreshTicks = 0;
             }
 
-            List<Mob> pressuringHostiles = findPressuringHostiles(minecraft, player);
+            pressuringHostiles = findPressuringHostiles(minecraft, player);
+            List<Mob> nearbyPressures = pressuringHostiles;
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2) {
                 if (!groupRetreating || groupRetreatGoal == null
                     || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
@@ -551,6 +554,7 @@ public final class ThreatHandlingController {
 
         restorePathingAvoidance();
         currentThreat = null;
+        pressuringHostiles = List.of();
         lastDamagingMob = null;
         currentThreatLockTicks = 0;
         recentAttackerTicks = 0;
@@ -728,7 +732,7 @@ public final class ThreatHandlingController {
             return currentThreat;
         }
 
-        List<Mob> pressuringHostiles = findPressuringHostiles(player);
+        pressuringHostiles = findPressuringHostiles(minecraft, player);
         Mob immediateHostile = pressuringHostiles.stream()
             .min(Comparator.comparingInt((Mob threat) -> getThreatPriority(player, threat))
                 .thenComparingDouble(player::distanceToSqr))
