@@ -278,6 +278,7 @@ public final class AutonomousGatheringController {
                 TreeHarvestController.tick();
             } catch (RuntimeException exception) {
                 TreeHarvestController.stop();
+                lastTaskWasTree = false;
                 status = "Forestry stopped safely after an error: " + exception.getMessage();
             }
             return;
