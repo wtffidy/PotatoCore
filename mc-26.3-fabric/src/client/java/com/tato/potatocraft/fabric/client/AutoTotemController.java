@@ -52,7 +52,7 @@ public final class AutoTotemController {
         float maximumHealth = Math.max(1.0F, player.getMaxHealth());
         boolean critical = SurvivalController.isCriticalHealthMode()
             || health <= maximumHealth * LOW_HEALTH_RATIO;
-        boolean threatened = ThreatHandlingController.hasCurrentThreat()
+        boolean threatened = ThreatHandlingController.hasImmediateThreat()
             || ThreatHandlingController.isRetreating();
         boolean shouldEquip = critical || (threatened && health <= maximumHealth * THREAT_HEALTH_RATIO);
 
