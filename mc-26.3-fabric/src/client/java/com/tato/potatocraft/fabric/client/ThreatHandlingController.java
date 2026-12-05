@@ -163,6 +163,7 @@ public final class ThreatHandlingController {
                 currentThreat = null;
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
                 status = "Paused while riding a vehicle";
                 return;
             }
@@ -177,6 +178,7 @@ public final class ThreatHandlingController {
                     retreatGoalRefreshTicks = 0;
                 }
                 restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
                 if (!ClientConfig.threatHandlingEnabled) {
                     restorePathingAvoidance();
                 }
@@ -298,6 +300,7 @@ public final class ThreatHandlingController {
             }
             restoreCombatMovementProfile();
             restoreSelectedSlot(minecraft.player);
+            restoreShield(minecraft, minecraft.player);
             status = "Threat handling error: " + message(exception);
         }
     }
