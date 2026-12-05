@@ -59,6 +59,8 @@ public final class BaritoneFeatureController {
     private static List<String> activeWaypointRoute = List.of();
     private static int activeWaypointRouteIndex;
     private static IWaypoint activeWaypointRouteTarget;
+    private static IWaypoint activeWaypointTarget;
+    private static boolean navigationDeathResumePending;
     private static ExcavationRegion tunnelRegion;
     private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
     private static String status = "Idle";
@@ -1145,6 +1147,7 @@ public final class BaritoneFeatureController {
             BaritoneSettingsGuard.applyNavigationProfile();
             IBaritone baritone = primary();
             baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
+            activeWaypointTarget = waypoint;
             activeFeature = "Waypoint travel";
             status = "Travelling to " + waypoint.getName();
             return true;
@@ -1171,6 +1174,47 @@ public final class BaritoneFeatureController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (navigationDeathResumePending && minecraft != null && minecraft.player != null
+            && minecraft.level != null && !DeathRecoveryController.isRunning()) {
+            navigationDeathResumePending = false;
+            try {
+                IBaritone baritone = primary();
+                switch (activeFeature) {
+                    case "Waypoint travel" -> {
+                        if (activeWaypointTarget != null) {
+                            baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(activeWaypointTarget.getLocation()));
+                            status = "Resuming waypoint travel to " + activeWaypointTarget.getName();
+                        }
+                    }
+                    case "Waypoint route" -> {
+                        if (!startNextWaypointInRoute()) {
+                            activeFeature = "";
+                        }
+                    }
+                    case "Exploration" -> {
+                        BlockPos position = minecraft.player.blockPosition();
+                        baritone.getExploreProcess().explore(position.getX(), position.getZ());
+                        status = "Resuming exploration from " + position.getX() + ", " + position.getZ();
+                    }
+                    case "Follow players" -> {
+                        baritone.getFollowProcess().follow(entity -> entity instanceof Player target && target != minecraft.player);
+                        status = "Resuming player following";
+                    }
+                    case "Item pickup" -> {
+                        baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
+                        status = "Resuming dropped-item collection";
+                    }
+                    default -> {
+                    }
+                }
+            } catch (RuntimeException exception) {
+                status = "Could not resume " + activeFeature + " after death: " + message(exception);
+                activeFeature = "";
+                BaritoneSettingsGuard.restore();
+            }
+            return;
+        }
+
         if (materialGatherDeathResumePending && minecraft != null && minecraft.player != null
             && minecraft.level != null && !DeathRecoveryController.isRunning()) {
             materialGatherDeathResumePending = false;
@@ -1569,6 +1613,10 @@ public final class BaritoneFeatureController {
             return;
         }
 
+        if (List.of("Waypoint travel", "Waypoint route", "Exploration", "Follow players", "Item pickup").contains(activeFeature)) {
+            navigationDeathResumePending = true;
+        }
+
         if (activeFeature.equals("Material gathering") && materialGatherLookup != null
             && materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()) {
             MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
@@ -1588,6 +1636,7 @@ public final class BaritoneFeatureController {
 
     public static void stop() {
         materialGatherDeathResumePending = false;
+        navigationDeathResumePending = false;
         InventoryDumpController.stop();
         try {
             IBaritone baritone = primary();
@@ -1612,6 +1661,7 @@ public final class BaritoneFeatureController {
         activeWaypointRoute = List.of();
         activeWaypointRouteIndex = 0;
         activeWaypointRouteTarget = null;
+        activeWaypointTarget = null;
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
         materialGatherTargetCount = 0;
