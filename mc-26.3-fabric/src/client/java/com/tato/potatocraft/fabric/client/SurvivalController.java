@@ -20,9 +20,11 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.food.FoodProperties;
 
 import java.util.Comparator;
+import java.util.Set;
 
 /** Keeps the player fed and stops risky automation when health becomes critical. */
 public final class SurvivalController {
@@ -346,6 +348,77 @@ public final class SurvivalController {
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
         displacedHotbarItem = ItemStack.EMPTY;
+    }
+
+    private static void stopEating(Minecraft minecraft) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (player != null && player.isUsingItem()) player.stopUsingItem();
+        eatingFood = false;
+        setEatingPaused(false);
+        restoreFoodSelection(minecraft);
+    }
+
+    private static boolean hasNearbyHostile(Minecraft minecraft, LocalPlayer player) {
+        if (minecraft == null || minecraft.level == null || player == null) return false;
+
+        AABB searchArea = player.getBoundingBox().inflate(NEARBY_HOSTILE_RADIUS);
+        return !minecraft.level.getEntitiesOfClass(
+            Mob.class,
+            searchArea,
+            mob -> mob.isAlive()
+                && mob instanceof Enemy
+                && player.distanceToSqr(mob) <= NEARBY_HOSTILE_RADIUS_SQUARED
+        ).isEmpty();
+    }
+
+    private static int getFoodScore(ItemStack stack) {
+        if (!isFood(stack)) return -1;
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null) return -1;
+
+        return food.nutrition() * 100 + Math.round(food.saturation() * 10.0F);
+    }
+
+    private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot) {
+        int bestSlot = -1;
+        int bestScore = -1;
+        for (int slot = startSlot; slot < endSlot; slot++) {
+            int score = getFoodScore(inventory.getItem(slot));
+            if (score > bestScore) {
+                bestScore = score;
+                bestSlot = slot;
+            }
+        }
+        return bestSlot;
+    }
+
+    private static boolean isFood(ItemStack stack) {
+        if (stack.isEmpty() || !stack.has(DataComponents.FOOD) || !stack.has(DataComponents.CONSUMABLE)) {
+            return false;
+        }
+
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return !Set.of(
+            "rotten_flesh",
+            "spider_eye",
+            "poisonous_potato",
+            "pufferfish",
+            "raw_chicken",
+            "chorus_fruit",
+            "suspicious_stew",
+            "golden_apple",
+            "enchanted_golden_apple"
+        ).contains(itemId);
+    }
+
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) {
+            return current.isEmpty() && snapshot.isEmpty();
+        }
+
+        return current.getItem() == snapshot.getItem()
+            && current.getCount() == snapshot.getCount()
+            && current.getDamageValue() == snapshot.getDamageValue();
     }
 
     private static void setEatingPaused(boolean active) {
