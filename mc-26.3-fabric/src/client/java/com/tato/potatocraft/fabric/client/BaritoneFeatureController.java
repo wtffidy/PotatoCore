@@ -1918,12 +1918,12 @@ public final class BaritoneFeatureController {
         return status;
     }
 
-    /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
     /** Returns whether a Baritone-driven PotatoCraft automation feature is currently active. */
     public static boolean isAutomationActive() {
         return !activeFeature.isBlank();
     }
 
+    /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
     public static boolean isMiningFeatureActive() {
         return activeFeature.equals("Excavation")
             || activeFeature.equals("Tunnel")
