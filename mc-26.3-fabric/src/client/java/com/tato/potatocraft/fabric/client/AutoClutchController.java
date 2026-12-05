@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -61,6 +62,7 @@ public final class AutoClutchController {
 
         if (tryWaterClutch(minecraft, player, landingHit)) return;
         if (tryBlockClutch(minecraft, player, landingHit)) return;
+        if (tryBoatClutch(minecraft, player, landingHit)) return;
         if (tryWindCharge(minecraft, player, landingHit)) return;
         tryPearlClutch(minecraft, player, landingHit);
     }
@@ -115,6 +117,25 @@ public final class AutoClutchController {
         originalSelectedSlot = -1;
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
         return true;
+    }
+
+    private static boolean tryBoatClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.isEmpty()) continue;
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+            if (!itemId.endsWith("_boat") && !itemId.endsWith("_raft")) continue;
+
+            originalSelectedSlot = player.getInventory().getSelectedSlot();
+            player.getInventory().setSelectedSlot(slot);
+            minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            player.swing(InteractionHand.MAIN_HAND);
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+            originalSelectedSlot = -1;
+            actionCooldownTicks = ACTION_COOLDOWN_TICKS;
+            return true;
+        }
+        return false;
     }
 
     private static boolean tryWindCharge(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
