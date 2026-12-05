@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.phys.BlockHitResult;
@@ -727,7 +728,27 @@ public final class InventoryDumpController {
         Item item = stack.getItem();
         String itemPath = BuiltInRegistries.ITEM.getKey(item).getPath().toLowerCase(Locale.ROOT);
         return stack.isDamageableItem()
+            || stack.isEnchanted()
+            || stack.is(Items.ENCHANTED_BOOK)
             || (stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE))
+            || itemPath.contains("potion")
+            || itemPath.contains("ominous_bottle")
+            || itemPath.contains("experience_bottle")
+            || itemPath.contains("enchanted_book")
+            || itemPath.contains("map")
+            || itemPath.contains("compass")
+            || itemPath.equals("clock")
+            || itemPath.equals("name_tag")
+            || itemPath.equals("saddle")
+            || itemPath.equals("lead")
+            || itemPath.contains("horse_armor")
+            || itemPath.contains("music_disc")
+            || itemPath.contains("disc_fragment")
+            || itemPath.contains("smithing_template")
+            || itemPath.contains("pottery_sherd")
+            || itemPath.contains("banner_pattern")
+            || itemPath.equals("nether_star")
+            || itemPath.equals("heart_of_the_sea")
             || itemPath.contains("seed")
             || itemPath.endsWith("_sapling")
             || itemPath.endsWith("_fungus")
