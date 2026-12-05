@@ -196,7 +196,7 @@ public final class ThreatHandlingController {
             // automation started the current Baritone process. Mob threats never trigger
             // a retreat: the controller interrupts the task, closes distance and attacks.
             boolean recoveryActive = DeathRecoveryController.isRunning();
-            if (pauseProcess != null) {
+            if (pauseProcess != null && !isCreeperThreat(currentThreat)) {
                 pauseProcess.setRetreatGoal(null);
                 retreating = false;
                 retreatGoalRefreshTicks = 0;
