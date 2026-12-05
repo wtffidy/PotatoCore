@@ -28,6 +28,8 @@ public final class AutoTameController {
             || minecraft.gui.screen() != null
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
+            || AutoTotemController.isTotemEquipped()
+            || player.getHealth() <= player.getMaxHealth() * 0.70F
             || retryTicks > 0) {
             return;
         }
