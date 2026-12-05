@@ -161,7 +161,7 @@ public final class AutomationBlockTracker {
     public static void tickMiningHoleRepair(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
             || minecraft.gameMode == null || minecraft.gui.screen() != null
-            || ThreatHandlingController.hasImmediateThreat()
+            || ThreatHandlingController.hasCurrentThreat()
             || SurvivalController.isCriticalHealthMode()) return;
         ensureWorld(minecraft);
         if (pendingHoleRepair != null) {
