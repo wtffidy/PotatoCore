@@ -119,8 +119,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create "$env:RELEASE_TAG" "release-assets/PotatoCraft-Setup-$env:VERSION.exe" --repo "$env:GITHUB_REPOSITORY" --title "PotatoCraft Fabric 26.3 v$env:VERSION" --prerelease --notes "PotatoCraft Fabric 26.3 v$env:VERSION.
+          $notes = @"
+          PotatoCraft Fabric 26.3 v$env:VERSION.
 
           **Recommended download: PotatoCraft-Setup-$env:VERSION.exe**
 
-          One Windows installer. Select a detected Minecraft instance in the setup wizard, finish installation, then launch Minecraft 26.3 Fabric."
+          One Windows installer. Select a detected Minecraft instance in the setup wizard, finish installation, then launch Minecraft 26.3 Fabric.
+          "@
+
+          gh release view "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --title "PotatoCraft Fabric 26.3 v$env:VERSION" --prerelease --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Could not update the existing prerelease." }
+
+            gh release upload "$env:RELEASE_TAG" "release-assets/PotatoCraft-Setup-$env:VERSION.exe" --repo "$env:GITHUB_REPOSITORY" --clobber
+            if ($LASTEXITCODE -ne 0) { throw "Could not replace the existing installer asset." }
+          } else {
+            gh release create "$env:RELEASE_TAG" "release-assets/PotatoCraft-Setup-$env:VERSION.exe" --repo "$env:GITHUB_REPOSITORY" --title "PotatoCraft Fabric 26.3 v$env:VERSION" --prerelease --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the prerelease." }
+          }
