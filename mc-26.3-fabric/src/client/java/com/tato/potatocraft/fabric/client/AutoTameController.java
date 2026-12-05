@@ -20,9 +20,10 @@ public final class AutoTameController {
 
     public static void tick(Minecraft minecraft) {
         if (retryTicks > 0) retryTicks--;
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (SurvivalController.isCriticalHealthMode()
             || !ClientConfig.autoTameEnabled
-            || minecraft.player == null
+            || player == null
             || minecraft.level == null
             || minecraft.gameMode == null
             || minecraft.gui.screen() != null
@@ -33,7 +34,6 @@ public final class AutoTameController {
             return;
         }
 
-        LocalPlayer player = minecraft.player;
         if (player.isSpectator() || player.isPassenger()) return;
 
         AABB searchArea = player.getBoundingBox().inflate(Math.sqrt(MAX_TAME_DISTANCE_SQUARED));
