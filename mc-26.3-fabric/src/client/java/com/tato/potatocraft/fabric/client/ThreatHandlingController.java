@@ -214,6 +214,20 @@ public final class ThreatHandlingController {
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
+            if (isCreeperThreat(currentThreat)
+                && (isAutomationDefenseActive() || currentThreat.getTarget() == player)) {
+                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(escapeGoal);
+                pauseProcess.setActive(true);
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                status = escapeGoal == null
+                    ? "Creeper nearby: escape route unavailable"
+                    : "Avoiding creeper: creating distance";
+                return;
+            }
+
             boolean shouldEngage = !recoveryActive
                 && currentThreat instanceof Enemy
                 && (isAutomationDefenseActive() || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
@@ -466,6 +480,11 @@ public final class ThreatHandlingController {
             case "creeper", "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> true;
             default -> false;
         };
+    }
+
+    /** Creepers must be escaped rather than pursued by the melee combat controller. */
+    private static boolean isCreeperThreat(Mob mob) {
+        return mob != null && BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("creeper");
     }
 
     /** Identifies hostiles close enough to interrupt mining without reacting to every nearby mob. */
