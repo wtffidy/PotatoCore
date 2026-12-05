@@ -67,9 +67,6 @@ public final class ClientRuntime {
             return;
         }
 
-        AutoToolSwitcher.tick(minecraft);
-        AutoTameController.tick(minecraft);
-
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
             ClickAutomation.toggleLeft();
         }
@@ -150,15 +147,18 @@ public final class ClientRuntime {
             showDumpFeedback(minecraft);
         }
 
+        ThreatHandlingController.tick(minecraft);
+        AutoTotemController.tick(minecraft);
+        AutoClutchController.tick(minecraft);
+        AutoToolSwitcher.tick(minecraft);
+        AutoTameController.tick(minecraft);
+
         InventoryDumpController.tick(minecraft);
         if (AutonomousGatheringController.isRunning()
             || BaritoneFeatureController.getActiveFeature().equals("Material gathering")) {
             InventoryDumpController.requestIfNeeded(minecraft);
         }
 
-        AutoTotemController.tick(minecraft);
-        ThreatHandlingController.tick(minecraft);
-        AutoClutchController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
         if (AutonomousGatheringController.isMiningActive()
