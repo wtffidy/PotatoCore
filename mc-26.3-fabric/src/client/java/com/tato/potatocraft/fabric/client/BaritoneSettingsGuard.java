@@ -75,6 +75,13 @@ public final class BaritoneSettingsGuard {
         addIfMissing(blocksToAvoid, Blocks.SWEET_BERRY_BUSH);
         addIfMissing(blocksToAvoid, Blocks.POWDER_SNOW);
         addIfMissing(blocksToAvoid, Blocks.POINTED_DRIPSTONE);
+        addIfMissing(blocksToAvoid, Blocks.RESPAWN_ANCHOR);
+        addIfMissing(blocksToAvoid, Blocks.TNT);
+        addIfMissing(blocksToAvoid, Blocks.END_PORTAL);
+        addIfMissing(blocksToAvoid, Blocks.END_GATEWAY);
+        addIfMissing(blocksToAvoid, Blocks.END_PORTAL_FRAME);
+        addIfMissing(blocksToAvoid, Blocks.NETHER_PORTAL);
+        addIfMissing(blocksToAvoid, Blocks.REINFORCED_DEEPSLATE);
         settings.blocksToAvoid.value = blocksToAvoid;
 
         List<Block> blocksToDisallowBreaking = new ArrayList<>(previousBlocksToDisallowBreaking);
@@ -89,6 +96,13 @@ public final class BaritoneSettingsGuard {
         addIfMissing(blocksToDisallowBreaking, Blocks.SWEET_BERRY_BUSH);
         addIfMissing(blocksToDisallowBreaking, Blocks.POWDER_SNOW);
         addIfMissing(blocksToDisallowBreaking, Blocks.POINTED_DRIPSTONE);
+        addIfMissing(blocksToDisallowBreaking, Blocks.RESPAWN_ANCHOR);
+        addIfMissing(blocksToDisallowBreaking, Blocks.TNT);
+        addIfMissing(blocksToDisallowBreaking, Blocks.END_PORTAL);
+        addIfMissing(blocksToDisallowBreaking, Blocks.END_GATEWAY);
+        addIfMissing(blocksToDisallowBreaking, Blocks.END_PORTAL_FRAME);
+        addIfMissing(blocksToDisallowBreaking, Blocks.NETHER_PORTAL);
+        addIfMissing(blocksToDisallowBreaking, Blocks.REINFORCED_DEEPSLATE);
         settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
     }
 
