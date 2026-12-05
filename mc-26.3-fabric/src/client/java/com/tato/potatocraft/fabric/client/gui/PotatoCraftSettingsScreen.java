@@ -250,6 +250,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BARITONE -> 370;
             case WAYPOINTS -> 390;
             case THREATS -> 600;
+            case SURVIVAL -> 220;
         };
     }
 
@@ -841,6 +842,25 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left, row + 504, 180, 22).build());
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 532, COLOR_TEXT);
             }
+            case SURVIVAL -> {
+                this.addToggle(
+                    "Auto Clutch AI",
+                    ClientConfig.autoClutchEnabled,
+                    () -> ClientConfig.autoClutchEnabled = !ClientConfig.autoClutchEnabled,
+                    row
+                );
+                this.addToggle(
+                    "AutoTame",
+                    ClientConfig.autoTameEnabled,
+                    () -> ClientConfig.autoTameEnabled = !ClientConfig.autoTameEnabled,
+                    row + 34
+                );
+                this.addLabel("Auto Clutch reacts to dangerous falls using hotbar water buckets,", left + 4, row + 86, COLOR_MUTED);
+                this.addLabel("safe blocks, wind charges or ender pearls, in that order.", left + 4, row + 104, COLOR_MUTED);
+                this.addLabel("Water placed by PotatoCraft is collected again after landing.", left + 4, row + 122, COLOR_MUTED);
+                this.addLabel("AutoTame retries mounting nearby untamed horses, donkeys,", left + 4, row + 158, COLOR_MUTED);
+                this.addLabel("mules, llamas and camels. It does not feed or breed animals.", left + 4, row + 176, COLOR_MUTED);
+            }
             case THREATS -> {
                 this.addToggle(
                     "Threat protection",
@@ -1354,7 +1374,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         EXPLORATION("Explore", "Gameplay"),
         BARITONE("Baritone", "Gameplay"),
         ZOOM("Zoom", "Utilities"),
-        THREATS("Threats", "Utilities");
+        THREATS("Threats", "Utilities"),
+        SURVIVAL("Survival", "Utilities");
 
         private final String label;
         private final String group;
