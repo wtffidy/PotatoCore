@@ -61,7 +61,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Mining profiles explicitly enable breaking, but reject stale targets, block entities, fluids, falling blocks, explosive/portal blocks, and known environmental hazards.
 - Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
 - Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
-- Raw `cleararea`, `tunnel`, and `explore` commands are rejected in the command deck because they bypass PotatoCraft's bounded task validation. Use the bounded UI workflows instead.
+- Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck because they bypass PotatoCraft's task-specific limits and inventory/target safeguards. Use the guarded UI workflows instead.
 
 ## Remaining limitations
 
