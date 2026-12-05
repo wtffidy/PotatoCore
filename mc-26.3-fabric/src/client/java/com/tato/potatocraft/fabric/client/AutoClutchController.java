@@ -129,6 +129,8 @@ public final class AutoClutchController {
                     net.minecraft.world.level.block.state.BlockState supportState = minecraft.level.getBlockState(support);
                     if (!supportState.getFluidState().isEmpty()
                         || supportState.hasBlockEntity()
+                        || supportState.getBlock() instanceof FallingBlock
+                        || !supportState.isSolidRender()
                         || supportState.getCollisionShape(minecraft.level, support).isEmpty()
                         || supportState.is(Blocks.CACTUS)
                         || supportState.is(Blocks.MAGMA_BLOCK)
