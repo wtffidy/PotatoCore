@@ -191,8 +191,53 @@ public final class BaritoneFeatureController {
     /** Refuses filtered excavation until a target-constrained process can enforce the selected filter. */
     public static boolean startExcavation(Minecraft minecraft) {
         if (!hasWorld(minecraft)) return false;
-        status = "Filtered excavation is temporarily disabled: Baritone clear-area cannot enforce the selected block filter safely.";
-        return false;
+        if (excavationCornerA == null || excavationCornerB == null) {
+            status = "Set both excavation corners before starting.";
+            return false;
+        }
+        if (excavationDimension == null || !excavationDimension.equals(minecraft.level.dimension().toString())) {
+            status = "Excavation corners belong to another dimension. Set both corners again.";
+            return false;
+        }
+        if (countEmptyInventorySlots(minecraft) < 2) {
+            status = "Excavation needs at least two empty inventory slots.";
+            return false;
+        }
+
+        String safetyIssue = getRegionSafetyIssue(minecraft, excavationCornerA, excavationCornerB, true);
+        if (safetyIssue != null) {
+            status = "Excavation rejected: " + safetyIssue;
+            return false;
+        }
+
+        try {
+            prepareForFeatureStart();
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            IBaritone baritone = primary();
+            baritone.getBuilderProcess().clearArea(excavationCornerA, excavationCornerB);
+            if (!baritone.getBuilderProcess().isActive()) {
+                baritone.getPathingBehavior().cancelEverything();
+                BaritoneSettingsGuard.restore();
+                status = "Baritone rejected excavation. Check block-breaking permissions and server protection.";
+                return false;
+            }
+
+            activeFeature = "Excavation";
+            status = "Excavating selected region";
+            boundedSafetyCheckTicks = 0;
+            return true;
+        } catch (RuntimeException exception) {
+            try {
+                IBaritone baritone = primary();
+                baritone.getBuilderProcess().onLostControl();
+                baritone.getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Preserve the original start failure.
+            }
+            BaritoneSettingsGuard.restore();
+            status = "Could not start excavation: " + message(exception);
+            return false;
+        }
     }
 
     private static boolean isAllowedExcavationBlock(Minecraft minecraft, BlockPos position, BlockState state) {
@@ -1113,7 +1158,8 @@ public final class BaritoneFeatureController {
             List<String> route = getSavedWaypointRoute();
             route.removeIf(value -> value.equalsIgnoreCase(targetName));
             ClientConfig.waypointRoute = String.join("\\n", route);
-            if (activeWaypointRouteTarget != null && activeWaypointRouteTarget.getName().equalsIgnoreCase(targetName)) {
+            if ((activeWaypointRouteTarget != null && activeWaypointRouteTarget.getName().equalsIgnoreCase(targetName))
+                || (activeWaypointTarget != null && activeWaypointTarget.getName().equalsIgnoreCase(targetName))) {
                 stop();
             }
             ClientConfig.save();
@@ -1123,6 +1169,60 @@ public final class BaritoneFeatureController {
             status = "Could not delete waypoint: " + message(exception);
             return false;
         }
+    }
+
+    /** Counts automatically generated death markers for the waypoint cleanup control. */
+    public static int getDeathWaypointCount() {
+        return getWaypoints().stream()
+            .filter(BaritoneFeatureController::isDeathWaypoint)
+            .mapToInt(waypoint -> 1)
+            .sum();
+    }
+
+    /** Deletes all generated death markers without touching user-created waypoints. */
+    public static int deleteDeathWaypoints() {
+        try {
+            IWorldData world = primary().getWorldProvider().getCurrentWorld();
+            if (world == null) {
+                status = "World waypoint storage is unavailable.";
+                return 0;
+            }
+
+            List<IWaypoint> deathWaypoints = world.getWaypoints().getAllWaypoints().stream()
+                .filter(BaritoneFeatureController::isDeathWaypoint)
+                .toList();
+            if (deathWaypoints.isEmpty()) {
+                status = "No death waypoints to delete.";
+                return 0;
+            }
+
+            for (IWaypoint waypoint : deathWaypoints) {
+                world.getWaypoints().removeWaypoint(waypoint);
+            }
+
+            List<String> route = new ArrayList<>(getSavedWaypointRoute());
+            route.removeIf(name -> deathWaypoints.stream().anyMatch(waypoint ->
+                waypoint.getName().equalsIgnoreCase(name)));
+            ClientConfig.waypointRoute = String.join("\\n", route);
+
+            if ((activeWaypointTarget != null && isDeathWaypoint(activeWaypointTarget))
+                || (activeWaypointRouteTarget != null && isDeathWaypoint(activeWaypointRouteTarget))) {
+                stop();
+            }
+
+            ClientConfig.save();
+            status = "Deleted " + deathWaypoints.size() + " death waypoint(s).";
+            return deathWaypoints.size();
+        } catch (RuntimeException exception) {
+            status = "Could not delete death waypoints: " + message(exception);
+            return 0;
+        }
+    }
+
+    private static boolean isDeathWaypoint(IWaypoint waypoint) {
+        if (waypoint == null || waypoint.getName() == null) return false;
+        String name = waypoint.getName().trim().toLowerCase(Locale.ROOT);
+        return name.equals("death") || name.startsWith("death ") || name.startsWith("death[");
     }
 
     /** Starts pathing to a named saved waypoint. */
@@ -1383,14 +1483,16 @@ public final class BaritoneFeatureController {
                             : "Excavation stopped: fewer than two empty inventory slots remain.";
                     return;
                 }
-                String safetyIssue = getRegionSafetyIssue(minecraft, excavationCornerA, excavationCornerB, true);
-                if (safetyIssue != null) {
-                    baritone.getBuilderProcess().onLostControl();
-                    baritone.getPathingBehavior().cancelEverything();
-                    activeFeature = "";
-                    BaritoneSettingsGuard.restore();
-                    status = "Excavation stopped: " + safetyIssue;
-                    return;
+                if (shouldCheckBoundedRegionSafety()) {
+                    String safetyIssue = getRegionSafetyIssue(minecraft, excavationCornerA, excavationCornerB, true);
+                    if (safetyIssue != null) {
+                        baritone.getBuilderProcess().onLostControl();
+                        baritone.getPathingBehavior().cancelEverything();
+                        activeFeature = "";
+                        BaritoneSettingsGuard.restore();
+                        status = "Excavation stopped: " + safetyIssue;
+                        return;
+                    }
                 }
                 if (baritone.getBuilderProcess().isPaused()) {
                     status = "Excavation paused. Check claim permissions, inventory, and pathing.";
