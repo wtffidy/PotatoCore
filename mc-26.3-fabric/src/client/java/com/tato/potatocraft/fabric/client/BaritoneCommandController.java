@@ -164,7 +164,7 @@ public final class BaritoneCommandController {
         safeStop(BaritoneFeatureController::stop);
         safeStop(() -> BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything());
         BaritoneSettingsGuard.restore();
-        status = "Emergency stop: all PotatoCraft automation and Baritone pathing stopped.";
+        status = "Emergency stop: active movement, macros, gathering, and Baritone tasks stopped. Reactive helpers and survival protections remain active.";
     }
 
     /** Cancels only the command-deck task so survival safeguards can stop it without disabling emergency survival tools. */
