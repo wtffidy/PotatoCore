@@ -140,7 +140,7 @@ public final class StatusHud {
                 net.minecraft.core.BlockPos destination = path.getDest();
                 return String.format(
                     Locale.ROOT,
-                    "Path: travelling to X %d Y %d Z %d | %d nodes remain",
+                    "Path: travelling to X %d Y %d Z %d | path length %d nodes",
                     destination.getX(),
                     destination.getY(),
                     destination.getZ(),
