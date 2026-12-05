@@ -53,6 +53,7 @@ public final class ClientConfig {
     public static boolean threatHandlingEnabled = true;
     public static boolean threatAvoidanceEnabled = true;
     public static boolean threatAutoDefenseEnabled = true;
+    public static boolean threatAfkProtectionEnabled = false;
     public static boolean threatEmergencyRetreatEnabled = true;
     public static int threatDetectionRadius = 12;
     public static float threatRetreatHealth = 12.0f;
@@ -127,6 +128,7 @@ public final class ClientConfig {
             threatHandlingEnabled = Boolean.parseBoolean(properties.getProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled)));
             threatAvoidanceEnabled = Boolean.parseBoolean(properties.getProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled)));
             threatAutoDefenseEnabled = Boolean.parseBoolean(properties.getProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled)));
+            threatAfkProtectionEnabled = Boolean.parseBoolean(properties.getProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled)));
             threatEmergencyRetreatEnabled = Boolean.parseBoolean(properties.getProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled)));
             threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
             threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
@@ -194,6 +196,7 @@ public final class ClientConfig {
         properties.setProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled));
         properties.setProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled));
         properties.setProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled));
+        properties.setProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled));
         properties.setProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled));
         properties.setProperty("threatDetectionRadius", Integer.toString(clamp(threatDetectionRadius, 4, 32)));
         properties.setProperty("threatRetreatHealth", Float.toString(clamp(threatRetreatHealth, 2.0f, 36.0f)));
