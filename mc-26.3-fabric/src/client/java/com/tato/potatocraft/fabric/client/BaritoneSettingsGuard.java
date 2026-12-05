@@ -114,7 +114,7 @@ public final class BaritoneSettingsGuard {
         settings.allowBreak.value = true;
         settings.allowPlace.value = false;
         settings.assumeExternalAutoTool.value = ClientConfig.autoToolSwitchEnabled;
-        settings.allowDownward.value = false;
+        settings.allowDownward.value = true;
 
         settings.exploreForBlocks.value = true;
         settings.mineGoalUpdateInterval.value = 40;
@@ -142,6 +142,7 @@ public final class BaritoneSettingsGuard {
     public static void applyForestryProfile(boolean allowSprint) {
         Settings settings = capture();
         applyMiningProfile(allowSprint);
+        settings.allowDownward.value = false;
         settings.exploreForBlocks.value = false;
     }
 
