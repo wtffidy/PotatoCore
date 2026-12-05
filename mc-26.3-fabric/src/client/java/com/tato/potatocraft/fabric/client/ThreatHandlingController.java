@@ -226,18 +226,28 @@ public final class ThreatHandlingController {
             if (rangedThreat && shieldAttackWindowTicks > 0) {
                 shieldAttackWindowTicks--;
                 stopShieldUse(player);
-            } else if (rangedThreat && shieldBlockTicks < 8 && holdShield(minecraft, player)) {
+            } else if (rangedThreat && shieldBlockTicks < 6 && holdShield(minecraft, player)) {
                 shieldBlockTicks++;
-                pauseProcess.setCombatGoal(null);
-                pauseProcess.setActive(false);
-                restoreCombatMovementProfile();
+                boolean closingBehindShield = distanceSquared > ATTACK_DISTANCE_SQUARED;
+                if (closingBehindShield) {
+                    applyCombatMovementProfile();
+                    applyCombatPathingAvoidance();
+                    pauseProcess.setCombatGoal(currentThreat.blockPosition());
+                    pauseProcess.setActive(true);
+                } else {
+                    pauseProcess.setCombatGoal(null);
+                    pauseProcess.setActive(false);
+                    restoreCombatMovementProfile();
+                }
                 restoreSelectedSlot(player);
-                status = "Blocking ranged attack: " + currentThreat.getName().getString();
+                status = closingBehindShield
+                    ? "Shielding while closing on " + currentThreat.getName().getString()
+                    : "Blocking ranged attack: " + currentThreat.getName().getString();
                 return;
             } else if (rangedThreat) {
                 stopShieldUse(player);
                 shieldBlockTicks = 0;
-                shieldAttackWindowTicks = 12;
+                shieldAttackWindowTicks = 18;
             } else {
                 restoreShield(minecraft, player);
                 shieldBlockTicks = 0;
@@ -580,7 +590,9 @@ public final class ThreatHandlingController {
         return switch (entityId) {
             case "skeleton", "stray", "bogged", "pillager" ->
                 player.distanceToSqr(threat) <= 20.0D * 20.0D
-                    && (threat.getTarget() == player || isAutomationDefenseActive() || isMiningAutomationActive());
+                    && (threat.getTarget() == player
+                        || (isAutomationDefenseActive() && !isMiningAutomationActive())
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
             default -> false;
         };
     }
