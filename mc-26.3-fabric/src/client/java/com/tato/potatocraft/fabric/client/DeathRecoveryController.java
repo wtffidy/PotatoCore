@@ -213,7 +213,7 @@ public final class DeathRecoveryController {
         MacroEngine.stop();
         MovementController.reset();
         AutonomousGatheringController.suspendForDeath();
-        BaritoneFeatureController.stop();
+        BaritoneFeatureController.suspendForDeath();
         ThreatHandlingController.reset();
 
         noWorldTicks = 0;
