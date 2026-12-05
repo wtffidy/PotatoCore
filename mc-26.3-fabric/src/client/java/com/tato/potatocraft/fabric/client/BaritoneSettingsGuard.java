@@ -50,7 +50,8 @@ public final class BaritoneSettingsGuard {
         settings.allowDiagonalDescend.value = false;
         settings.allowOvershootDiagonalDescend.value = false;
         settings.allowWaterBucketFall.value = false;
-        settings.strictLiquidCheck.value = true;
+        // Preserve the user's strict-liquid setting. Baritone documents it for modded
+        // fluid physics; forcing it on can make ordinary vanilla routes unnecessarily restrictive.
         settings.assumeWalkOnLava.value = false;
         settings.allowPlaceInFluidsSource.value = false;
         settings.allowPlaceInFluidsFlow.value = false;
