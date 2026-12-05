@@ -9,6 +9,9 @@ import mezz.jei.api.recipe.IFocusGroup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -25,6 +28,7 @@ import java.util.Set;
 /** Builds a recursive crafting and raw-material plan from JEI's recipe catalogue. */
 public final class SchematicMaterialPlanner {
     private static final int MAX_RECIPE_DEPTH = 16;
+    private static volatile Set<Item> directBlockSources;
 
     private SchematicMaterialPlanner() {
     }
@@ -232,8 +236,67 @@ public final class SchematicMaterialPlanner {
     }
 
     private static boolean hasDirectBlockSource(Item item) {
-        return BuiltInRegistries.BLOCK.stream()
-            .anyMatch(block -> block.asItem() == item && !block.defaultBlockState().isAir());
+        return getDirectBlockSources().contains(item);
+    }
+
+    private static Set<Item> getDirectBlockSources() {
+        Set<Item> cached = directBlockSources;
+        if (cached != null) return cached;
+
+        Set<Item> sources = new HashSet<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (!(block.asItem() instanceof BlockItem)) continue;
+
+            net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+            if (state.isAir()
+                || state.hasBlockEntity()
+                || state.getBlock() instanceof FallingBlock
+                || !state.getFluidState().isEmpty()) {
+                continue;
+            }
+
+            String blockId = BuiltInRegistries.BLOCK.getKey(block).getPath();
+            if (blockId.endsWith("_ore")
+                || blockId.contains("leaves")
+                || blockId.contains("glass")
+                || blockId.contains("pane")
+                || blockId.contains("cluster")
+                || blockId.contains("amethyst")
+                || blockId.contains("glowstone")
+                || blockId.contains("clay")
+                || blockId.contains("cobweb")
+                || blockId.contains("snow")
+                || blockId.contains("ice")
+                || blockId.contains("melon")
+                || blockId.contains("farmland")
+                || blockId.equals("stone")
+                || blockId.equals("deepslate")
+                || blockId.equals("grass_block")
+                || blockId.equals("mycelium")
+                || blockId.equals("podzol")
+                || blockId.equals("dirt_path")
+                || blockId.equals("respawn_anchor")
+                || blockId.equals("tnt")
+                || blockId.equals("cactus")
+                || blockId.equals("magma_block")
+                || blockId.equals("campfire")
+                || blockId.equals("soul_campfire")
+                || blockId.equals("wither_rose")
+                || blockId.equals("sweet_berry_bush")
+                || blockId.equals("pointed_dripstone")
+                || blockId.equals("bedrock")
+                || blockId.equals("barrier")
+                || blockId.equals("end_portal")
+                || blockId.equals("end_gateway")
+                || blockId.equals("nether_portal")) {
+                continue;
+            }
+
+            sources.add(block.asItem());
+        }
+
+        directBlockSources = Set.copyOf(sources);
+        return directBlockSources;
     }
 
     public record Target(Item item, int quantity) {
