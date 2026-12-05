@@ -175,84 +175,14 @@ public final class ThreatHandlingController {
                 retreatSuppressed = false;
             }
 
-            boolean miningAutomationActive = isMiningAutomationActive();
+            // Hostile mobs are handled by the same combat routine regardless of which
+            // automation started the current Baritone process. Mob threats never trigger
+            // a retreat: the controller interrupts the task, closes distance and attacks.
             boolean recoveryActive = DeathRecoveryController.isRunning();
-            boolean hasWeapon = currentThreat != null && hasMeleeWeaponAvailable(minecraft, player);
-            boolean preferCropFarmCombat = currentThreat != null
-                && isCropFarmingActive()
-                && !recoveryActive
-                && ClientConfig.threatAutoDefenseEnabled
-                && hasWeapon
-                && isSafeToMelee(currentThreat);
-            boolean miningThreatRequiresRetreat = miningAutomationActive
-                && !preferCropFarmCombat
-                && currentThreat != null
-                && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat);
-            boolean healthRequiresRetreat = player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth;
-            if (!retreating
-                && currentThreat != null
-                && ClientConfig.threatEmergencyRetreatEnabled
-                && !retreatSuppressed
-                && (miningThreatRequiresRetreat
-                    || (isEmergencyRetreatThreat(currentThreat)
-                        && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
-                    || (recoveryActive && currentThreat.getTarget() == player)
-                    || healthRequiresRetreat)) {
-                retreating = true;
-                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
-                if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
-                    pauseProcess.setRetreatGoal(createRetreatGoal(player, currentThreat));
-                }
-            }
-
-            double retreatClearDistance = MINING_RETREAT_CLEAR_DISTANCE;
-            if (retreating && currentThreat != null
-                && player.distanceToSqr(currentThreat) >= retreatClearDistance * retreatClearDistance) {
-                retreating = false;
-                retreatSuppressed = !miningAutomationActive;
-                if (pauseProcess != null) {
-                    pauseProcess.setRetreatGoal(null);
-                    pauseProcess.setCombatGoal(null);
-                }
-                restoreSelectedSlot(player);
-            }
-
-            if (retreating && currentThreat == null) {
-                retreating = false;
-                retreatSuppressed = !miningAutomationActive;
-                if (pauseProcess != null) {
-                    pauseProcess.setRetreatGoal(null);
-                    pauseProcess.setCombatGoal(null);
-                }
-                restoreSelectedSlot(player);
-            }
-
-            if (retreating && currentThreat != null) {
-                if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
-                    if (retreatGoalRefreshTicks > 0) {
-                        retreatGoalRefreshTicks--;
-                    }
-                    if (retreatGoalRefreshTicks == 0
-                        && player.distanceToSqr(currentThreat) < RETREAT_REPLAN_DISTANCE_SQUARED
-                        && !isRetreatPathActive()) {
-                        BlockPos updatedGoal = createRetreatGoal(player, currentThreat);
-                        if (updatedGoal == null || !updatedGoal.equals(pauseProcess.getRetreatGoal())) {
-                            pauseProcess.setRetreatGoal(updatedGoal);
-                        }
-                        retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
-                    }
-                    pauseProcess.setActive(true);
-                }
-                status = pauseProcess.getRetreatGoal() == null
-                    ? "Threat detected, but no verified safe retreat destination is available"
-                    : "Retreating from " + currentThreat.getName().getString();
-                return;
-            }
-
             if (pauseProcess != null) {
                 pauseProcess.setRetreatGoal(null);
+                retreating = false;
+                retreatGoalRefreshTicks = 0;
             }
 
             if (currentThreat == null) {
@@ -267,11 +197,9 @@ public final class ThreatHandlingController {
 
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean shouldEngage = !recoveryActive
-                && (!miningAutomationActive || isCropFarmingActive())
                 && ClientConfig.threatAutoDefenseEnabled
-                && hasWeapon
-                && isSafeToMelee(currentThreat)
-                && distanceSquared <= COMBAT_PAUSE_DISTANCE_SQUARED;
+                && currentThreat instanceof Enemy
+                && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
             if (shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED) {
                 applyCombatPathingAvoidance();
@@ -294,11 +222,7 @@ public final class ThreatHandlingController {
                 status = "Closing on " + currentThreat.getName().getString();
             } else {
                 restoreSelectedSlot(player);
-                status = ClientConfig.threatAutoDefenseEnabled && !hasWeapon
-                    ? "Threat nearby, but no sword or axe is in the hotbar"
-                    : !isSafeToMelee(currentThreat)
-                        ? "Dangerous threat detected; keeping distance"
-                        : "Threat nearby: " + currentThreat.getName().getString();
+                status = "Threat nearby: " + currentThreat.getName().getString();
             }
         } catch (RuntimeException exception) {
             if (pauseProcess != null) {
@@ -450,8 +374,8 @@ public final class ThreatHandlingController {
                     && player.distanceToSqr(mob) <= radiusSquared
                     && (mob.getTarget() == player
                         || isEmergencyRetreatThreat(mob)
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob))
-                        || (isCropFarmingActive() && mob instanceof Enemy))
+                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy)
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
