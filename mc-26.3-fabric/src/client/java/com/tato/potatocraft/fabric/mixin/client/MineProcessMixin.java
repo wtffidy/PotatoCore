@@ -44,6 +44,15 @@ public abstract class MineProcessMixin {
     private static final int POTATOCRAFT_GOAL_REFRESH_INTERVAL = 5;
 
     @Unique
+    private static final int POTATOCRAFT_TARGET_FILTER_INTERVAL_TICKS = 10;
+
+    @Unique
+    private int potatoCraft$targetFilterCooldownTicks;
+
+    @Unique
+    private long potatoCraft$lastClaimDenialCount;
+
+    @Unique
     private int potatoCraft$goalRefreshTicks;
 
     @Unique
@@ -212,6 +221,14 @@ public abstract class MineProcessMixin {
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
+        long denialCount = ClaimProtectionTracker.getDenialCount();
+        if (potatoCraft$targetFilterCooldownTicks > 0 && denialCount == potatoCraft$lastClaimDenialCount) {
+            potatoCraft$targetFilterCooldownTicks--;
+            return;
+        }
+
+        potatoCraft$targetFilterCooldownTicks = POTATOCRAFT_TARGET_FILTER_INTERVAL_TICKS;
+        potatoCraft$lastClaimDenialCount = denialCount;
         potatoCraft$filterDeniedTargets();
     }
 
@@ -229,6 +246,8 @@ public abstract class MineProcessMixin {
 
     @Inject(method = "rescan", at = @At("RETURN"), remap = false)
     private void potatoCraft$filterDeniedTargetsAfterScan(CallbackInfo callback) {
+        potatoCraft$targetFilterCooldownTicks = POTATOCRAFT_TARGET_FILTER_INTERVAL_TICKS;
+        potatoCraft$lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
         potatoCraft$filterDeniedTargets();
     }
 
@@ -289,6 +308,8 @@ public abstract class MineProcessMixin {
     )
     private void potatoCraft$resetGoalCache(int quantity, BlockOptionalMetaLookup filter, CallbackInfo callback) {
         potatoCraft$goalRefreshTicks = 0;
+        potatoCraft$targetFilterCooldownTicks = 0;
+        potatoCraft$lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
         potatoCraft$cachedGoalCommand = null;
         potatoCraft$lastPathProgressPosition = null;
         potatoCraft$stalledPathTicks = 0;
