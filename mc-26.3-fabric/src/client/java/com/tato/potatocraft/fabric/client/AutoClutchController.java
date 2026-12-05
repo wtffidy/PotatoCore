@@ -26,8 +26,175 @@ public final class AutoClutchController {
     private static int originalSelectedSlot = -1;
     private static BlockPos placedWaterPosition;
     private static int waterPickupDelayTicks;
+    private static BlockPos emergencyWaterPosition;
+    private static int emergencyWaterOriginalSlot = -1;
+    private static int emergencyWaterHotbarSlot = -1;
+    private static int emergencyWaterInventorySlot = -1;
+    private static int emergencyWaterPickupDelayTicks;
+    private static int emergencyWaterWaitTicks;
 
     private AutoClutchController() {
+    }
+
+    /** Uses a carried water bucket automatically when lava or fire damages the player. */
+    public static void tickEmergencyExtinguish(Minecraft minecraft) {
+        if (minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
+
+        LocalPlayer player = minecraft.player;
+        if (emergencyWaterPosition != null) {
+            tickEmergencyWaterPickup(minecraft, player);
+            return;
+        }
+
+        if ((!player.isOnFire() && !player.isInLava())
+            || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
+            || minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+            return;
+        }
+
+        int bucketSlot = findWaterBucketSlot(player);
+        if (bucketSlot < 0) return;
+
+        emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
+        if (bucketSlot >= 9) {
+            emergencyWaterHotbarSlot = emergencyWaterOriginalSlot;
+            emergencyWaterInventorySlot = bucketSlot;
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                emergencyWaterInventorySlot,
+                emergencyWaterHotbarSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
+        } else {
+            emergencyWaterHotbarSlot = bucketSlot;
+            player.getInventory().setSelectedSlot(bucketSlot);
+        }
+
+        BlockPos support = findEmergencyWaterSupport(minecraft, player);
+        if (support == null) {
+            restoreEmergencyWaterSlot(minecraft, player);
+            return;
+        }
+
+        BlockHitResult waterHit = new BlockHitResult(
+            Vec3.atCenterOf(support).add(0.0D, 0.5D, 0.0D),
+            Direction.UP,
+            support,
+            false
+        );
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        if (!result.consumesAction()) {
+            restoreEmergencyWaterSlot(minecraft, player);
+            return;
+        }
+
+        emergencyWaterPosition = support.above();
+        emergencyWaterPickupDelayTicks = 6;
+        emergencyWaterWaitTicks = 0;
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+    }
+
+    private static int findWaterBucketSlot(LocalPlayer player) {
+        for (int slot = 0; slot < 36; slot++) {
+            if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
+        }
+        return -1;
+    }
+
+    private static BlockPos findEmergencyWaterSupport(Minecraft minecraft, LocalPlayer player) {
+        BlockPos playerPosition = player.blockPosition();
+        BlockPos nearest = null;
+        double nearestDistance = 9.0D;
+        for (int x = -2; x <= 2; x++) {
+            for (int y = -1; y >= -2; y--) {
+                for (int z = -2; z <= 2; z++) {
+                    BlockPos support = playerPosition.offset(x, y, z);
+                    BlockPos waterPosition = support.above();
+                    if (!minecraft.level.hasChunkAt(support) || !minecraft.level.hasChunkAt(waterPosition)) continue;
+                    net.minecraft.world.level.block.state.BlockState supportState = minecraft.level.getBlockState(support);
+                    if (supportState.getFluidState().isEmpty() == false
+                        || supportState.getCollisionShape(minecraft.level, support).isEmpty()
+                        || !minecraft.level.getBlockState(waterPosition).isAir()
+                        || !minecraft.level.getFluidState(waterPosition).isEmpty()) {
+                        continue;
+                    }
+
+                    double distance = player.distanceToSqr(Vec3.atCenterOf(waterPosition));
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearest = support;
+                    }
+                }
+            }
+        }
+
+        return nearest;
+    }
+
+    private static void tickEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player) {
+        if (emergencyWaterPickupDelayTicks > 0) {
+            emergencyWaterPickupDelayTicks--;
+            return;
+        }
+        if (player.isOnFire() || player.isInLava()) {
+            if (++emergencyWaterWaitTicks > 60) {
+                restoreEmergencyWaterSlot(minecraft, player);
+                emergencyWaterPosition = null;
+            }
+            return;
+        }
+
+        if (!minecraft.level.getFluidState(emergencyWaterPosition).isSource()
+            || !minecraft.level.getFluidState(emergencyWaterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
+            restoreEmergencyWaterSlot(minecraft, player);
+            emergencyWaterPosition = null;
+            return;
+        }
+
+        int bucketSlot = emergencyWaterHotbarSlot >= 0
+            && player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
+            ? emergencyWaterHotbarSlot
+            : findHotbarItem(player, Items.BUCKET);
+        if (bucketSlot >= 0 && minecraft.gui.screen() == null
+            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+            player.getInventory().setSelectedSlot(bucketSlot);
+            BlockHitResult waterHit = new BlockHitResult(
+                Vec3.atCenterOf(emergencyWaterPosition),
+                Direction.UP,
+                emergencyWaterPosition,
+                false
+            );
+            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+            if (result.consumesAction()) {
+                player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+            }
+        }
+
+        restoreEmergencyWaterSlot(minecraft, player);
+        emergencyWaterPosition = null;
+        emergencyWaterWaitTicks = 0;
+    }
+
+    private static void restoreEmergencyWaterSlot(Minecraft minecraft, LocalPlayer player) {
+        if (player != null && minecraft.gameMode != null
+            && emergencyWaterInventorySlot >= 9
+            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                emergencyWaterInventorySlot,
+                emergencyWaterHotbarSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
+        }
+        if (player != null && emergencyWaterOriginalSlot >= 0) {
+            player.getInventory().setSelectedSlot(emergencyWaterOriginalSlot);
+        }
+        emergencyWaterOriginalSlot = -1;
+        emergencyWaterHotbarSlot = -1;
+        emergencyWaterInventorySlot = -1;
     }
 
     public static void tick(Minecraft minecraft) {
