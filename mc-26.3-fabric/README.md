@@ -40,9 +40,11 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Cycling block-item previews show the resolved targets beside each selector. A tag preview rotates through its matching blocks.
 - Smooth hold-to-zoom using the C key. Zoom is applied to the rendered FOV without changing the saved Minecraft FOV setting.
 - Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
+- Automatic fall clutching with hotbar water buckets, safe blocks, boats/rafts, wind charges, and ender pearls, with automatic water pickup after a successful landing.
+- AutoTame retries mounting nearby untamed horses, donkeys, mules, llamas, and camels using normal entity interactions.
 - Low durability warning for the held item.
 - Copy coordinates to clipboard.
-- PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, Gather, Farming, Builder, Explore, Waypoints, and Zoom tabs.
+- PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, Gather, Farming, Builder, Explore, Waypoints, Zoom, Threats, and Survival tabs.
 - Settings screen opens from Minecraft Options or with O.
 - User-configurable Minecraft controls.
 
