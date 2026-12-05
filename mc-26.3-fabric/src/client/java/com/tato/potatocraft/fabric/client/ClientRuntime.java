@@ -45,7 +45,6 @@ public final class ClientRuntime {
         }
 
         AutoToolSwitcher.tick(minecraft);
-        AutoClutchController.tick(minecraft);
         AutoTameController.tick(minecraft);
 
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
@@ -135,6 +134,7 @@ public final class ClientRuntime {
         }
 
         ThreatHandlingController.tick(minecraft);
+        AutoClutchController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
         if (AutonomousGatheringController.isMiningActive()
