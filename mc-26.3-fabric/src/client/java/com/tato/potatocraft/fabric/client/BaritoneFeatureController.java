@@ -205,6 +205,13 @@ public final class BaritoneFeatureController {
             return false;
         }
 
+        BlockPos playerSupport = minecraft.player.blockPosition().below();
+        if (isWithinRegion(playerSupport, excavationCornerA, excavationCornerB)
+            && !minecraft.level.getBlockState(playerSupport).isAir()) {
+            status = "Excavation rejected: move off the selected region's floor before starting.";
+            return false;
+        }
+
         String safetyIssue = getRegionSafetyIssue(minecraft, excavationCornerA, excavationCornerB, true);
         if (safetyIssue != null) {
             status = "Excavation rejected: " + safetyIssue;
@@ -276,6 +283,15 @@ public final class BaritoneFeatureController {
     }
 
     /** Returns a safety failure without loading chunks, or null when the entire bounded region is safe. */
+    private static boolean isWithinRegion(BlockPos position, BlockPos first, BlockPos second) {
+        return position.getX() >= Math.min(first.getX(), second.getX())
+            && position.getX() <= Math.max(first.getX(), second.getX())
+            && position.getY() >= Math.min(first.getY(), second.getY())
+            && position.getY() <= Math.max(first.getY(), second.getY())
+            && position.getZ() >= Math.min(first.getZ(), second.getZ())
+            && position.getZ() <= Math.max(first.getZ(), second.getZ());
+    }
+
     private static String getRegionSafetyIssue(Minecraft minecraft, BlockPos first, BlockPos second, boolean configuredFilter) {
         if (minecraft == null || minecraft.level == null || first == null || second == null) return "World or region is unavailable.";
         int minX = Math.min(first.getX(), second.getX());
