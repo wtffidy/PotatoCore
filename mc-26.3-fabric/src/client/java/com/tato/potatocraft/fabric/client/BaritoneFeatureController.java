@@ -72,6 +72,7 @@ public final class BaritoneFeatureController {
     private static int materialGatherStartingCount;
     private static int materialGatheredBeforeDump;
     private static boolean materialGatherDumpResumePending;
+    private static boolean materialGatherDeathResumePending;
     private static SchematicMaterialPlanner.Plan materialPlan;
     private static IBaritone registeredGatherSafetyBaritone;
     private static GatherSafetyProcess gatherSafetyProcess;
@@ -855,6 +856,10 @@ public final class BaritoneFeatureController {
     private static boolean startNextMaterialGatherTask(Minecraft minecraft) {
         while (materialGatherIndex < materialGatherTasks.size()) {
             MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+            if (task.quantity() <= 0) {
+                materialGatherIndex++;
+                continue;
+            }
             try {
                 IBaritone baritone = primary();
                 baritone.getPathingBehavior().cancelEverything();
@@ -1166,6 +1171,16 @@ public final class BaritoneFeatureController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (materialGatherDeathResumePending && minecraft != null && minecraft.player != null
+            && minecraft.level != null && !DeathRecoveryController.isRunning()) {
+            materialGatherDeathResumePending = false;
+            if (activeFeature.equals("Material gathering")) {
+                status = "Resuming material gathering after death";
+                startNextMaterialGatherTask(minecraft);
+                return;
+            }
+        }
+
         if (InventoryDumpController.isRunning()) {
             return;
         }
@@ -1548,18 +1563,31 @@ public final class BaritoneFeatureController {
         }
     }
 
-    /** Releases the current route during death without discarding its owning feature state. */
+    /** Releases temporary eating input while retaining the active Baritone objective through death. */
     public static void suspendForDeath() {
         if (activeFeature.isBlank()) {
             return;
         }
 
-        // Keep the owning Baritone process active. Cancelling its path here can make
-        // one-shot features report completion before their controller gets a chance to resume.
+        if (activeFeature.equals("Material gathering") && materialGatherLookup != null
+            && materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()) {
+            MaterialGatherTask task = materialGatherTasks.get(materialGatherIndex);
+            int currentCount = countMatchingItems(Minecraft.getInstance(), materialGatherLookup);
+            int remaining = Math.max(0, materialGatherTargetCount - currentCount);
+            List<MaterialGatherTask> updatedTasks = new ArrayList<>(materialGatherTasks);
+            updatedTasks.set(materialGatherIndex, new MaterialGatherTask(task.name(), task.item(), task.targets(), remaining));
+            materialGatherTasks = List.copyOf(updatedTasks);
+            materialGatherDeathResumePending = true;
+        }
+
+        stopAutoEating(Minecraft.getInstance());
+        // Keep native Baritone processes active. They retain their objective while the
+        // player is dead; material gathering is explicitly reissued after recovery.
         status = activeFeature + " waiting for respawn; retaining its objective";
     }
 
     public static void stop() {
+        materialGatherDeathResumePending = false;
         InventoryDumpController.stop();
         try {
             IBaritone baritone = primary();
