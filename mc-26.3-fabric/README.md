@@ -25,7 +25,7 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
 - Macro looping and emergency stop.
 - Toggle sprint and sneak.
-- Automatic hotbar tool selection when starting to mine a block. The selector compares mining speed and prioritizes tools that are correct for drops.
+- Automatic tool selection when starting to mine a block. The selector compares mining speed across the hotbar and main inventory, prioritizes tools that are correct for drops, and keeps stone picks ahead of iron when stone is sufficient.
 - Autonomous ore mining using Baritone's mining process, plus a dedicated tree-aware forestry controller.
 - Crop farming through Baritone: harvests supported mature vanilla crops, collects drops, replants when valid items are available, can wait for immature crops to grow, and has a bone-meal use toggle.
 - Schematic building through Baritone's builder process. Enter a schematic filename from `.minecraft/schematics/` or an absolute file path; Baritone validates whether the format can be loaded. The current player position is the build origin.
