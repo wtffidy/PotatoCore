@@ -1548,6 +1548,20 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Releases the current route during death without discarding its owning feature state. */
+    public static void suspendForDeath() {
+        if (activeFeature.isBlank()) {
+            return;
+        }
+
+        try {
+            primary().getPathingBehavior().cancelEverything();
+            status = activeFeature + " paused until respawn recovery completes";
+        } catch (RuntimeException exception) {
+            status = activeFeature + " retained through death; path reset unavailable: " + message(exception);
+        }
+    }
+
     public static void stop() {
         InventoryDumpController.stop();
         try {
