@@ -81,8 +81,14 @@ public final class SurvivalController {
         }
 
         if (returningHome) {
+            if (player.isPassenger()) player.stopRiding();
+            if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
             stopEating(minecraft);
             return;
+        }
+
+        if (homeReturnTriggered && minecraft.gui.screen() != null && hasNearbyHostile(minecraft, player)) {
+            minecraft.gui.setScreen(null);
         }
 
         tickAutoEating(minecraft, player);
