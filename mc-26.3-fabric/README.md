@@ -19,7 +19,7 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
-Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](FARMING_AUDIT.md).
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Survival, combat retreat, Auto Totem, food selection, and clutch safety are documented in [SURVIVAL_AUDIT.md](SURVIVAL_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](FARMING_AUDIT.md).
 
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
@@ -36,12 +36,15 @@ Mining lifecycle, safety behavior, known limitations, and the live-game validati
 - Automatic inventory dumping uses saved chest points per world and dimension. It deposits eligible main-inventory stacks, preserves tools, food, seeds, saplings, farm utilities, and the hotbar, and resumes mining, forestry, crop farming, or schematic material gathering after the dump.
 - Crop farming can use planting items in the offhand and automatically refill from the main inventory when enabled.
 - Mining selectors accept common tags such as `c:ores`, exact block IDs such as `minecraft:diamond_ore`, or display names such as `Diamond Ore`.
-- Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID. It identifies connected log clusters with nearby leaves, targets one tree at a time, counts newly collected log drops, and attempts to replant the matching sapling from the hotbar at the original base.
+- Forestry accepts `*` for any block in `minecraft:logs`, or a specific log name / block ID. It identifies connected log clusters with nearby leaves, targets one tree at a time, counts newly collected log drops, and attempts to replant the matching sapling from either the hotbar or main inventory at the original base.
 - Cycling block-item previews show the resolved targets beside each selector. A tag preview rotates through its matching blocks.
 - Smooth hold-to-zoom using the C key. Zoom is applied to the rendered FOV without changing the saved Minecraft FOV setting.
 - Coordinates, direction, click automation, macro, movement, tool-switching and zoom status HUD.
-- Automatic fall clutching with hotbar water buckets, safe blocks, boats/rafts, wind charges, and ender pearls, with automatic water pickup after a successful landing.
-- AutoTame retries mounting nearby untamed horses, donkeys, mules, llamas, and camels using normal entity interactions.
+- Automatic fall clutching with water buckets, safe full blocks, boats/rafts, wind charges, and ender pearls. Water buckets and safe blocks can be sourced from the main inventory, and water pickup is attempted after a successful landing.
+- Automatic Totem of Undying protection: equips a spare totem at low health or during dangerous combat, preserves the previous offhand item, and restores it after health and threat conditions recover.
+- Combat defense prioritizes nearby creepers, retreats from groups and dangerous unshieldable ranged/boss threats, uses shields where available, and replans retreat paths that stop making progress.
+- Critical-health safety stops active tasks at 25% health and routes to a saved waypoint named `Home`, then releases the safety lockout after health recovers above 50%.
+- AutoTame retries mounting nearby untamed horses, donkeys, mules, llamas, and camels using normal entity interactions, and pauses during nearby threats or low health.
 - Low durability warning for the held item.
 - Copy coordinates to clipboard.
 - PotatoCraft settings screen with General, Automation, Macros, Movement, HUD, Gather, Farming, Builder, Explore, Waypoints, Zoom, Threats, and Survival tabs.
