@@ -5,6 +5,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.phys.EntityHitResult;
 
 /** Automatically retries mounting eligible untamed rideable animals. */
 public final class AutoTameController {
@@ -49,7 +50,8 @@ public final class AutoTameController {
 
         if (target == null) return;
 
-        minecraft.gameMode.interact(player, target, InteractionHand.MAIN_HAND);
+        EntityHitResult targetHit = new EntityHitResult(target, target.getBoundingBox().getCenter());
+        minecraft.gameMode.interact(player, target, targetHit, InteractionHand.MAIN_HAND);
         retryTicks = RETRY_INTERVAL_TICKS;
     }
 
