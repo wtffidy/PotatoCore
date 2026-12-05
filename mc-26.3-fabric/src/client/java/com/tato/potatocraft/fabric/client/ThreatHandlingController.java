@@ -563,10 +563,13 @@ public final class ThreatHandlingController {
     /** Returns the distance at which mining should yield to an immediate hostile threat. */
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
+        // Give mining defense enough warning to acquire ordinary melee hostiles
+        // before they are already standing on the player. Keep creepers and ranged
+        // attackers at the same cautious distance; their dedicated handling takes over.
         double triggerDistance = switch (entityId) {
             case "creeper" -> 8.0D;
             case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
-            default -> 5.0D;
+            default -> 10.0D;
         };
         return triggerDistance * triggerDistance;
     }
