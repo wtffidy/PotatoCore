@@ -73,7 +73,7 @@ public final class AutoCraftController {
             status = "Auto-crafting stopped because the world is unavailable";
             return;
         }
-        if (ThreatHandlingController.hasImmediateThreat() || SurvivalController.isCriticalHealthMode()) {
+        if (ThreatHandlingController.hasCurrentThreat() || SurvivalController.isCriticalHealthMode()) {
             status = "Crafting paused while survival protection is active.";
             return;
         }
