@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.food.FoodProperties;
 
 import java.util.Comparator;
 
@@ -154,6 +156,10 @@ public final class SurvivalController {
     }
 
     private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
+        if (!eatingFood && (originalSelectedSlot >= 0 || foodInventorySlot >= 9)) {
+            restoreFoodSelection(minecraft);
+        }
+
         if (eatingFood) {
             if (player.isUsingItem()) return;
             setEatingPaused(false);
@@ -250,16 +256,42 @@ public final class SurvivalController {
     }
 
     private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot) {
+        int bestSlot = -1;
+        int bestScore = -1;
         for (int slot = startSlot; slot < endSlot; slot++) {
-            if (isFood(inventory.getItem(slot))) return slot;
+            ItemStack stack = inventory.getItem(slot);
+            int score = getFoodScore(stack);
+            if (score > bestScore) {
+                bestSlot = slot;
+                bestScore = score;
+            }
         }
-        return -1;
+        return bestSlot;
     }
 
     private static boolean isFood(ItemStack stack) {
-        return !stack.isEmpty()
-            && stack.has(DataComponents.FOOD)
-            && stack.has(DataComponents.CONSUMABLE);
+        return getFoodScore(stack) >= 0;
+    }
+
+    private static int getFoodScore(ItemStack stack) {
+        if (stack.isEmpty() || !stack.has(DataComponents.CONSUMABLE)) return -1;
+
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null) return -1;
+
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        if (itemPath.equals("rotten_flesh")
+            || itemPath.equals("spider_eye")
+            || itemPath.equals("poisonous_potato")
+            || itemPath.equals("pufferfish")
+            || itemPath.equals("raw_chicken")
+            || itemPath.equals("chorus_fruit")
+            || itemPath.equals("suspicious_stew")
+            || itemPath.contains("golden_apple")) {
+            return -1;
+        }
+
+        return food.nutrition() * 100 + Math.round(food.saturation() * 100.0F);
     }
 
     private static boolean hasNearbyHostile(Minecraft minecraft, LocalPlayer player) {
