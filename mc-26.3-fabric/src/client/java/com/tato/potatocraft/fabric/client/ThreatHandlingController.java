@@ -25,6 +25,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
@@ -82,6 +83,8 @@ public final class ThreatHandlingController {
     private static int weaponSelectedSlot = -1;
     private static int weaponInventorySlot = -1;
     private static int weaponHotbarSlot = -1;
+    private static int shieldInventorySlot = -1;
+    private static boolean shieldBlocking;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -209,11 +212,38 @@ public final class ThreatHandlingController {
                 }
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
                 status = "Area clear";
                 return;
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
+            if (isMiningAutomationActive()
+                && currentThreat.getTarget() != player
+                && !isCloseMiningThreat(player, currentThreat)
+                && !isCreeperThreat(currentThreat)) {
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setActive(false);
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
+                status = "Mining priority: monitoring " + currentThreat.getName().getString();
+                return;
+            }
+
+            if (shouldUseShield(minecraft, player, currentThreat)) {
+                if (holdShield(minecraft, player)) {
+                    pauseProcess.setCombatGoal(null);
+                    pauseProcess.setActive(false);
+                    restoreCombatMovementProfile();
+                    restoreSelectedSlot(player);
+                    status = "Blocking ranged attack: " + currentThreat.getName().getString();
+                    return;
+                }
+            } else {
+                restoreShield(minecraft, player);
+            }
+
             if (isCreeperThreat(currentThreat)
                 && (isAutomationDefenseActive() || currentThreat.getTarget() == player)) {
                 BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
@@ -228,9 +258,12 @@ public final class ThreatHandlingController {
                 return;
             }
 
+            boolean miningDefense = isMiningAutomationActive()
+                && (currentThreat.getTarget() == player || isCloseMiningThreat(player, currentThreat));
             boolean shouldEngage = !recoveryActive
                 && currentThreat instanceof Enemy
-                && (isAutomationDefenseActive() || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
+                && (miningDefense || (!isMiningAutomationActive() && isAutomationDefenseActive())
+                    || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
                 && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
             boolean canAttack = shouldEngage
@@ -282,6 +315,7 @@ public final class ThreatHandlingController {
     /** Restores Baritone settings and releases any temporary combat state. */
     public static void reset() {
         restoreSelectedSlot(Minecraft.getInstance().player);
+        restoreShield(Minecraft.getInstance(), Minecraft.getInstance().player);
         restoreCombatMovementProfile();
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
@@ -317,6 +351,7 @@ public final class ThreatHandlingController {
         threatScanCooldownTicks = 0;
         if (minecraft.player != null) {
             restoreSelectedSlot(minecraft.player);
+            restoreShield(minecraft, minecraft.player);
         }
         status = "Disabled";
     }
@@ -451,7 +486,8 @@ public final class ThreatHandlingController {
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
-            .min(Comparator.comparingDouble(player::distanceToSqr))
+            .min(Comparator.<Mob>comparingInt(mob -> getThreatPriority(player, mob))
+                .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
     }
 
@@ -507,6 +543,83 @@ public final class ThreatHandlingController {
             default -> 5.0D;
         };
         return triggerDistance * triggerDistance;
+    }
+
+    /** Prioritizes active attackers and ranged threats so a nearby mob cannot hide a skeleton behind it. */
+    private static int getThreatPriority(LocalPlayer player, Mob threat) {
+        if (threat.getTarget() == player) return 0;
+        if (isCreeperThreat(threat)) return 1;
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
+        return switch (entityId) {
+            case "skeleton", "stray", "bogged", "pillager", "witch", "evoker", "ghast", "blaze" -> 2;
+            default -> 3;
+        };
+    }
+
+    /** Uses a shield against a visible ranged attacker while preserving the mining task. */
+    private static boolean shouldUseShield(Minecraft minecraft, LocalPlayer player, Mob threat) {
+        if (minecraft.gameMode == null || threat == null || !threat.isAlive()
+            || !player.hasLineOfSight(threat)) return false;
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
+        return switch (entityId) {
+            case "skeleton", "stray", "bogged", "pillager" ->
+                player.distanceToSqr(threat) <= 20.0D * 20.0D
+                    && (threat.getTarget() == player || isAutomationDefenseActive() || isMiningAutomationActive());
+            default -> false;
+        };
+    }
+
+    /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
+    private static boolean holdShield(Minecraft minecraft, LocalPlayer player) {
+        if (minecraft.gameMode == null || minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof InventoryMenu)) return false;
+
+        Inventory inventory = player.getInventory();
+        if (!inventory.getItem(40).is(Items.SHIELD)) {
+            if (shieldInventorySlot < 0) {
+                for (int slot = 0; slot < 36; slot++) {
+                    if (inventory.getItem(slot).is(Items.SHIELD)) {
+                        shieldInventorySlot = slot;
+                        break;
+                    }
+                }
+            }
+            if (shieldInventorySlot < 0) return false;
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                shieldInventorySlot,
+                40,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, currentThreat.getEyePosition());
+        if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.OFF_HAND) {
+            minecraft.gameMode.useItem(player, InteractionHand.OFF_HAND);
+        }
+        shieldBlocking = player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND;
+        return shieldBlocking;
+    }
+
+    /** Returns an automatically equipped shield to its original inventory slot after danger passes. */
+    private static void restoreShield(Minecraft minecraft, LocalPlayer player) {
+        if (player != null && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND) {
+            player.stopUsingItem();
+        }
+        if (shieldInventorySlot >= 0 && minecraft.gameMode != null
+            && minecraft.gui.screen() == null && player != null
+            && player.containerMenu instanceof InventoryMenu) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                shieldInventorySlot,
+                40,
+                ContainerInput.SWAP,
+                player
+            );
+        }
+        shieldInventorySlot = -1;
+        shieldBlocking = false;
     }
 
     private static boolean isSafeToMelee(Mob threat) {
