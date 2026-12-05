@@ -159,12 +159,13 @@ public final class BaritoneCommandController {
         safeStop(MacroEngine::stop);
         safeStop(MovementController::reset);
         safeStop(ZoomController::reset);
+        safeStop(DeathRecoveryController::reset);
         safeStop(TreeHarvestController::stop);
         safeStop(AutonomousGatheringController::stop);
         safeStop(BaritoneFeatureController::stop);
         safeStop(() -> BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything());
         BaritoneSettingsGuard.restore();
-        status = "Emergency stop: active movement, macros, gathering, and Baritone tasks stopped. Reactive helpers and survival protections remain active.";
+        status = "Emergency stop: active movement, macros, gathering, and Baritone tasks stopped. Configured background helpers and survival protections remain active.";
     }
 
     /** Cancels only the command-deck task so survival safeguards can stop it without disabling emergency survival tools. */
