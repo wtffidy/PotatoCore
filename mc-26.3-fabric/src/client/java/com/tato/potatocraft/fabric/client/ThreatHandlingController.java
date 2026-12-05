@@ -77,6 +77,8 @@ public final class ThreatHandlingController {
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
+    private static Mob recentAttacker;
+    private static int recentAttackerTicks;
     private static int threatScanCooldownTicks;
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
     private static boolean retreating;
@@ -398,6 +400,8 @@ public final class ThreatHandlingController {
 
         restorePathingAvoidance();
         currentThreat = null;
+        recentAttacker = null;
+        recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         retreating = false;
         hazardRetreating = false;
@@ -420,6 +424,8 @@ public final class ThreatHandlingController {
         hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
+        recentAttacker = null;
+        recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         if (minecraft.player != null) {
             restoreSelectedSlot(minecraft.player);
@@ -533,12 +539,19 @@ public final class ThreatHandlingController {
             currentThreat = null;
         }
 
-        Mob recentAttacker = getRecentAttacker(player);
-        if (recentAttacker != null) {
+        if (recentAttackerTicks > 0) recentAttackerTicks--;
+        Mob detectedAttacker = getRecentAttacker(minecraft, player);
+        if (detectedAttacker != null) {
+            recentAttacker = detectedAttacker;
+            recentAttackerTicks = 20;
+        }
+        if (recentAttackerTicks > 0 && isValidRecentAttacker(player, recentAttacker)) {
             currentThreat = recentAttacker;
             threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
             return currentThreat;
         }
+        recentAttacker = null;
+        recentAttackerTicks = 0;
 
         if (force || threatScanCooldownTicks <= 0) {
             currentThreat = findThreat(minecraft);
@@ -549,29 +562,55 @@ public final class ThreatHandlingController {
         return currentThreat;
     }
 
-    private static Mob getRecentAttacker(LocalPlayer player) {
-        if (player == null || player.hurtTime <= 0 || !(player.getLastHurtByMob() instanceof Mob attacker)
-            || !attacker.isAlive() || attacker.isRemoved() || !(attacker instanceof Enemy)) {
-            return null;
+    private static Mob getRecentAttacker(Minecraft minecraft, LocalPlayer player) {
+        if (player == null || player.hurtTime <= 0) return null;
+
+        if (player.getLastHurtByMob() instanceof Mob attacker && isValidRecentAttacker(player, attacker)) {
+            return attacker;
         }
 
-        double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
-        if (player.distanceToSqr(attacker) > radiusSquared
-            || (isCreeperThreat(attacker) && player.distanceToSqr(attacker) > CREEPER_ALERT_DISTANCE_SQUARED)) {
-            return null;
+        // The local client does not always retain the server's attacker reference. When damage
+        // arrives without that reference, use the closest hostile in immediate reach as a fallback.
+        double reactionDistance = Math.min(ClientConfig.threatDetectionRadius, CREEPER_ALERT_DISTANCE);
+        double reactionDistanceSquared = reactionDistance * reactionDistance;
+        return minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(reactionDistance),
+                mob -> mob.isAlive()
+                    && !mob.isRemoved()
+                    && mob instanceof Enemy
+                    && player.distanceToSqr(mob) <= reactionDistanceSquared
+                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
+            )
+            .stream()
+            .min(Comparator.<Mob>comparingInt(mob -> mob.getTarget() == player ? 0 : isCreeperThreat(mob) ? 1 : 2)
+                .thenComparingDouble(player::distanceToSqr))
+            .orElse(null);
+    }
+
+    private static boolean isValidRecentAttacker(LocalPlayer player, Mob attacker) {
+        if (player == null || attacker == null || !attacker.isAlive() || attacker.isRemoved() || !(attacker instanceof Enemy)) {
+            return false;
         }
 
-        return attacker;
+        double reactionDistance = Math.min(ClientConfig.threatDetectionRadius, CREEPER_ALERT_DISTANCE);
+        double reactionDistanceSquared = reactionDistance * reactionDistance;
+        return player.distanceToSqr(attacker) <= reactionDistanceSquared
+            && (!isCreeperThreat(attacker) || player.distanceToSqr(attacker) <= CREEPER_ALERT_DISTANCE_SQUARED);
     }
 
     private static boolean wasRecentlyAttackedBy(LocalPlayer player, Mob threat) {
-        return player != null && threat != null && player.hurtTime > 0 && player.getLastHurtByMob() == threat;
+        return player != null && threat != null
+            && ((player.hurtTime > 0 && player.getLastHurtByMob() == threat)
+                || (recentAttacker == threat && recentAttackerTicks > 0));
     }
 
     private static Mob findThreat(Minecraft minecraft) {
         LocalPlayer player = minecraft.player;
         double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
-        Mob recentAttacker = getRecentAttacker(player);
+        Mob detectedAttacker = getRecentAttacker(minecraft, player);
+        Mob recentAttacker = detectedAttacker != null ? detectedAttacker
+            : recentAttackerTicks > 0 && isValidRecentAttacker(player, recentAttacker) ? recentAttacker : null;
 
         return minecraft.level.getEntitiesOfClass(
                 Mob.class,
@@ -780,7 +819,7 @@ public final class ThreatHandlingController {
         selectWeapon(player);
         if (player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
             || !player.hasLineOfSight(target)
-            || player.getAttackStrengthScale(0.5F) < 1.0F) return;
+            || (player.getAttackStrengthScale(0.5F) < 1.0F && !wasRecentlyAttackedBy(player, target))) return;
 
         player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
         minecraft.gameMode.attack(player, target);
