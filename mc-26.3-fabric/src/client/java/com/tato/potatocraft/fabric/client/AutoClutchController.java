@@ -34,6 +34,7 @@ public final class AutoClutchController {
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
     private static LocalPlayer emergencyWaterPlayer;
+    private static int emergencyWaterPickupSlot = -1;
 
     private AutoClutchController() {
     }
@@ -59,6 +60,7 @@ public final class AutoClutchController {
         if (bucketSlot < 0) return;
 
         emergencyWaterPlayer = player;
+        emergencyWaterPickupSlot = -1;
         emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
         if (bucketSlot >= 9) {
             emergencyWaterHotbarSlot = emergencyWaterOriginalSlot;
@@ -117,8 +119,17 @@ public final class AutoClutchController {
                     BlockPos waterPosition = support.above();
                     if (!minecraft.level.hasChunkAt(support) || !minecraft.level.hasChunkAt(waterPosition)) continue;
                     net.minecraft.world.level.block.state.BlockState supportState = minecraft.level.getBlockState(support);
-                    if (supportState.getFluidState().isEmpty() == false
+                    if (!supportState.getFluidState().isEmpty()
+                        || supportState.hasBlockEntity()
                         || supportState.getCollisionShape(minecraft.level, support).isEmpty()
+                        || supportState.is(Blocks.CACTUS)
+                        || supportState.is(Blocks.MAGMA_BLOCK)
+                        || supportState.is(Blocks.CAMPFIRE)
+                        || supportState.is(Blocks.SOUL_CAMPFIRE)
+                        || supportState.is(Blocks.FIRE)
+                        || supportState.is(Blocks.SOUL_FIRE)
+                        || supportState.is(Blocks.WITHER_ROSE)
+                        || supportState.is(Blocks.SWEET_BERRY_BUSH)
                         || !minecraft.level.getBlockState(waterPosition).isAir()
                         || !minecraft.level.getFluidState(waterPosition).isEmpty()) {
                         continue;
@@ -137,6 +148,7 @@ public final class AutoClutchController {
     }
 
     private static void tickEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player) {
+        if (minecraft.gui.screen() != null) return;
         if (emergencyWaterPickupDelayTicks > 0) {
             emergencyWaterPickupDelayTicks--;
             return;
@@ -160,8 +172,8 @@ public final class AutoClutchController {
             && player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
             ? emergencyWaterHotbarSlot
             : findHotbarItem(player, Items.BUCKET);
-        if (bucketSlot >= 0 && minecraft.gui.screen() == null
-            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+        if (bucketSlot >= 0 && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+            emergencyWaterPickupSlot = bucketSlot;
             player.getInventory().setSelectedSlot(bucketSlot);
             BlockHitResult waterHit = new BlockHitResult(
                 Vec3.atCenterOf(emergencyWaterPosition),
@@ -193,13 +205,15 @@ public final class AutoClutchController {
             );
         }
         if (player != null && emergencyWaterOriginalSlot >= 0
-            && player.getInventory().getSelectedSlot() == emergencyWaterHotbarSlot) {
+            && (player.getInventory().getSelectedSlot() == emergencyWaterHotbarSlot
+                || player.getInventory().getSelectedSlot() == emergencyWaterPickupSlot)) {
             player.getInventory().setSelectedSlot(emergencyWaterOriginalSlot);
         }
         emergencyWaterOriginalSlot = -1;
         emergencyWaterHotbarSlot = -1;
         emergencyWaterInventorySlot = -1;
         emergencyWaterPlayer = null;
+        emergencyWaterPickupSlot = -1;
     }
 
     public static void tick(Minecraft minecraft) {
@@ -373,6 +387,7 @@ public final class AutoClutchController {
     }
 
     private static void tickWaterPickup(Minecraft minecraft, LocalPlayer player) {
+        if (minecraft.gui.screen() != null) return;
         if (waterPickupDelayTicks > 0) {
             waterPickupDelayTicks--;
             return;
@@ -392,6 +407,7 @@ public final class AutoClutchController {
             ? placedWaterSlot
             : findHotbarItem(player, Items.BUCKET);
         if (bucketSlot >= 0) {
+            placedWaterSlot = bucketSlot;
             player.getInventory().setSelectedSlot(bucketSlot);
             BlockHitResult waterHit = new BlockHitResult(
                 Vec3.atCenterOf(waterPosition),
@@ -444,7 +460,8 @@ public final class AutoClutchController {
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (player != null && originalSelectedSlot >= 0) {
+        if (player != null && originalSelectedSlot >= 0
+            && player.getInventory().getSelectedSlot() == placedWaterSlot) {
             player.getInventory().setSelectedSlot(originalSelectedSlot);
         }
         originalSelectedSlot = -1;
@@ -476,5 +493,6 @@ public final class AutoClutchController {
         emergencyWaterPickupDelayTicks = 0;
         emergencyWaterWaitTicks = 0;
         emergencyWaterPlayer = null;
+        emergencyWaterPickupSlot = -1;
     }
 }
