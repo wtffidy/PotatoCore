@@ -132,9 +132,26 @@ public abstract class FarmProcessMixin {
                 && FarmPickupFilterController.shouldPickupCropItem(itemEntity.getItem().getItem())
         );
 
-        potatoCraft$cachedPickupGoals = droppedItems.stream()
+        java.util.PriorityQueue<ItemEntity> nearestItems = new java.util.PriorityQueue<>(
+            32,
+            Comparator.comparingDouble(minecraft.player::distanceToSqr).reversed()
+        );
+        for (ItemEntity itemEntity : droppedItems) {
+            if (nearestItems.size() < 32) {
+                nearestItems.add(itemEntity);
+                continue;
+            }
+
+            ItemEntity farthest = nearestItems.peek();
+            if (farthest != null
+                && minecraft.player.distanceToSqr(itemEntity) < minecraft.player.distanceToSqr(farthest)) {
+                nearestItems.poll();
+                nearestItems.add(itemEntity);
+            }
+        }
+
+        potatoCraft$cachedPickupGoals = nearestItems.stream()
             .sorted(Comparator.comparingDouble(minecraft.player::distanceToSqr))
-            .limit(32)
             .map(itemEntity -> (Goal) new GoalNear(itemEntity.blockPosition(), 1))
             .toList();
         return potatoCraft$cachedPickupGoals;
