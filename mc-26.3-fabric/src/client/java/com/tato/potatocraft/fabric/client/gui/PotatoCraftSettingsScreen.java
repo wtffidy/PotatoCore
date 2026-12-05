@@ -250,7 +250,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 420;
+            case WAYPOINTS -> 420 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
             case SURVIVAL -> 320;
         };
@@ -793,7 +793,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 4, row + 254, COLOR_ACCENT);
                 int waypointRow = row + 276;
                 List<IWaypoint> waypoints = BaritoneFeatureController.getWaypoints();
-                for (IWaypoint waypoint : waypoints.stream().limit(5).toList()) {
+                for (IWaypoint waypoint : waypoints) {
                     String waypointName = waypoint.getName();
                     BlockPos waypointPosition = waypoint.getLocation();
                     this.addLabel(waypointName + "  " + waypointPosition.getX() + " " + waypointPosition.getY() + " " + waypointPosition.getZ(),
