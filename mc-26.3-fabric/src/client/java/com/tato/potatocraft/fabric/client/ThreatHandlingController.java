@@ -745,6 +745,13 @@ public final class ThreatHandlingController {
         double averageX = hostiles.stream().mapToDouble(Mob::getX).average().orElse(player.getX());
         double averageZ = hostiles.stream().mapToDouble(Mob::getZ).average().orElse(player.getZ());
         Vec3 groupCenter = new Vec3(averageX, player.getY(), averageZ);
+        if (player.position().distanceToSqr(groupCenter) <= 2.25D) {
+            Mob nearestThreat = hostiles.stream()
+                .min(Comparator.comparingDouble(player::distanceToSqr))
+                .orElse(null);
+            if (nearestThreat != null) groupCenter = nearestThreat.position();
+        }
+
         BlockPos goal = createSafeRetreatGoal(minecraft, player, groupCenter);
         if (goal != null) return goal;
 
