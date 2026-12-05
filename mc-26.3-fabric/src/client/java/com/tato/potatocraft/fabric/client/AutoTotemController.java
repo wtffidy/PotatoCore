@@ -144,7 +144,7 @@ public final class AutoTotemController {
             return;
         }
 
-        if (minecraft.gameMode == null || minecraft.gui.screen() != null
+        if (minecraft.gameMode == null || minecraft.gui.screen() != null || player.isUsingItem()
             || !(player.containerMenu instanceof InventoryMenu)
             || ThreatHandlingController.isShieldTemporarilyEquipped()) {
             status = "Totem equipped; waiting to restore the previous offhand item";
