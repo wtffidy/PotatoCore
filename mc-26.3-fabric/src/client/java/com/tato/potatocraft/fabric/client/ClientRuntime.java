@@ -27,6 +27,10 @@ public final class ClientRuntime {
         BaritoneCommandController.tick(minecraft);
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
+            if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
+                AutoTotemController.tick(minecraft);
+                AutoClutchController.tick(minecraft);
+            }
             if (!DeathRecoveryController.isWaitingForRespawn()) {
                 ThreatHandlingController.tick(minecraft);
             }
