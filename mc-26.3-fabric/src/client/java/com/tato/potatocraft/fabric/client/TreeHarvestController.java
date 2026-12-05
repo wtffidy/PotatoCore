@@ -57,6 +57,7 @@ public final class TreeHarvestController {
     private static int startingDropCount;
     private static int requestedDrops;
     private static int pathStallTicks;
+    private static int pathCalculationTicks;
     private static int pathReplanCount;
     private static Vec3 lastProgressPosition;
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
@@ -184,10 +185,27 @@ public final class TreeHarvestController {
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (baritone.getPathingBehavior().getInProgress().isPresent()) {
-                resetPathProgress();
-                status = "Forestry: calculating a route to " + format(currentTarget) + ".";
+                if (++pathCalculationTicks >= PATH_STALL_TICKS) {
+                    baritone.getPathingBehavior().cancelEverything();
+                    if (pathReplanCount >= MAX_PATH_REPLANS) {
+                        status = "Skipping a log with a route that repeatedly fails to calculate at " + format(currentTarget) + ".";
+                        advanceTarget(minecraft);
+                        return;
+                    }
+
+                    pathReplanCount++;
+                    pathCalculationTicks = 0;
+                    pathStallTicks = 0;
+                    PROCESS.setTarget(currentTarget);
+                    status = "Forestry route calculation stalled. Recalculating log " + format(currentTarget) + ".";
+                    return;
+                }
+
+                status = "Forestry: calculating a route to " + format(currentTarget)
+                    + " (" + pathCalculationTicks + "/" + PATH_STALL_TICKS + " ticks).";
                 return;
             }
+            pathCalculationTicks = 0;
             if (isBaritoneBreaking()) {
                 resetPathProgress();
                 status = "Forestry: harvesting log at " + format(currentTarget) + ".";
@@ -483,6 +501,7 @@ public final class TreeHarvestController {
 
     private static void resetPathProgress() {
         pathStallTicks = 0;
+        pathCalculationTicks = 0;
         pathReplanCount = 0;
         lastProgressPosition = null;
         lastTargetDistanceSquared = Double.MAX_VALUE;
