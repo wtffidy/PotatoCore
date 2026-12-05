@@ -204,6 +204,7 @@ public final class ThreatHandlingController {
                         currentThreat = nearbyPressures.stream()
                             .min(Comparator.comparingDouble(player::distanceToSqr))
                             .orElse(null);
+                        currentThreatLockTicks = currentThreat == null ? 0 : 16;
                     }
                     boolean immediateThreat = (currentThreat != null
                         && (player.distanceToSqr(currentThreat) <= 144.0D || currentThreat.getTarget() == player))
