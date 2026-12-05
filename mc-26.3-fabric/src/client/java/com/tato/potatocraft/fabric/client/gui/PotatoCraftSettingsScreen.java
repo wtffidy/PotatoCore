@@ -248,7 +248,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 390;
+            case WAYPOINTS -> 420;
             case THREATS -> 600;
             case SURVIVAL -> 220;
         };
@@ -781,16 +781,38 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 248, row + 174, 104, 22).build());
                 this.addLabel("ROUTE: " + BaritoneFeatureController.getWaypointRouteLabel(), left + 4, row + 202, COLOR_MUTED);
-                this.addLabel("SAVED WAYPOINTS", left + 4, row + 230, COLOR_ACCENT);
-                int waypointRow = row + 250;
-                for (IWaypoint waypoint : BaritoneFeatureController.getWaypoints().stream().limit(5).toList()) {
-                    this.addLabel(waypoint.getName() + "  " + waypoint.getLocation().getX() + " " + waypoint.getLocation().getY() + " " + waypoint.getLocation().getZ(), left + 4, waypointRow, COLOR_TEXT);
-                    waypointRow += 18;
+                this.addRenderableWidget(Button.builder(
+                    Component.literal("Delete Death waypoints (" + BaritoneFeatureController.getDeathWaypointCount() + ")"),
+                    button -> {
+                        BaritoneFeatureController.deleteDeathWaypoints();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left, row + 226, Math.min(210, this.contentWidth - 20), 20).build());
+                this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 4, row + 254, COLOR_ACCENT);
+                int waypointRow = row + 276;
+                List<IWaypoint> waypoints = BaritoneFeatureController.getWaypoints();
+                for (IWaypoint waypoint : waypoints.stream().limit(5).toList()) {
+                    String waypointName = waypoint.getName();
+                    BlockPos waypointPosition = waypoint.getLocation();
+                    this.addLabel(waypointName + "  " + waypointPosition.getX() + " " + waypointPosition.getY() + " " + waypointPosition.getZ(),
+                        left + 4, waypointRow + 4, COLOR_TEXT);
+                    int actionX = left + Math.max(64, this.contentWidth - 104);
+                    this.addRenderableWidget(Button.builder(Component.literal("Go"), button -> {
+                        ClientConfig.waypointTarget = waypointName;
+                        BaritoneFeatureController.travelToWaypoint(waypointName);
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }).bounds(actionX, waypointRow, 48, 20).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Del"), button -> {
+                        BaritoneFeatureController.deleteWaypoint(waypointName);
+                        this.rebuildWidgets();
+                    }).bounds(actionX + 52, waypointRow, 48, 20).build());
+                    waypointRow += 22;
                 }
-                if (BaritoneFeatureController.getWaypoints().isEmpty()) {
+                if (waypoints.isEmpty()) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 366, COLOR_MUTED);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 394, COLOR_MUTED);
             }
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
