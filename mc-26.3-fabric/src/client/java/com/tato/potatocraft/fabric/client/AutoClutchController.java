@@ -10,6 +10,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -32,6 +33,7 @@ public final class AutoClutchController {
     private static int emergencyWaterInventorySlot = -1;
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
+    private static LocalPlayer emergencyWaterPlayer;
 
     private AutoClutchController() {
     }
@@ -56,6 +58,7 @@ public final class AutoClutchController {
         int bucketSlot = findWaterBucketSlot(player);
         if (bucketSlot < 0) return;
 
+        emergencyWaterPlayer = player;
         emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
         if (bucketSlot >= 9) {
             emergencyWaterHotbarSlot = emergencyWaterOriginalSlot;
@@ -189,12 +192,14 @@ public final class AutoClutchController {
                 player
             );
         }
-        if (player != null && emergencyWaterOriginalSlot >= 0) {
+        if (player != null && emergencyWaterOriginalSlot >= 0
+            && player.getInventory().getSelectedSlot() == emergencyWaterHotbarSlot) {
             player.getInventory().setSelectedSlot(emergencyWaterOriginalSlot);
         }
         emergencyWaterOriginalSlot = -1;
         emergencyWaterHotbarSlot = -1;
         emergencyWaterInventorySlot = -1;
+        emergencyWaterPlayer = null;
     }
 
     public static void tick(Minecraft minecraft) {
@@ -290,7 +295,12 @@ public final class AutoClutchController {
 
         originalSelectedSlot = player.getInventory().getSelectedSlot();
         player.getInventory().setSelectedSlot(slot);
-        minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        if (!result.consumesAction()) {
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+            originalSelectedSlot = -1;
+            return false;
+        }
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
@@ -307,7 +317,12 @@ public final class AutoClutchController {
 
             originalSelectedSlot = player.getInventory().getSelectedSlot();
             player.getInventory().setSelectedSlot(slot);
-            minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            if (!result.consumesAction()) {
+                player.getInventory().setSelectedSlot(originalSelectedSlot);
+                originalSelectedSlot = -1;
+                continue;
+            }
             player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
             player.getInventory().setSelectedSlot(originalSelectedSlot);
             originalSelectedSlot = -1;
@@ -324,7 +339,12 @@ public final class AutoClutchController {
         originalSelectedSlot = player.getInventory().getSelectedSlot();
         player.getInventory().setSelectedSlot(slot);
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, hit.getLocation());
-        minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        if (!result.consumesAction()) {
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+            originalSelectedSlot = -1;
+            return false;
+        }
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
@@ -339,7 +359,12 @@ public final class AutoClutchController {
         originalSelectedSlot = player.getInventory().getSelectedSlot();
         player.getInventory().setSelectedSlot(slot);
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, hit.getLocation());
-        minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        if (!result.consumesAction()) {
+            player.getInventory().setSelectedSlot(originalSelectedSlot);
+            originalSelectedSlot = -1;
+            return false;
+        }
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
@@ -387,8 +412,25 @@ public final class AutoClutchController {
             ItemStack stack = player.getInventory().getItem(slot);
             if (!(stack.getItem() instanceof BlockItem)) continue;
             BlockState state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
-            if (state.isAir() || !state.getFluidState().isEmpty() || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()) continue;
-            if (stack.is(Items.TNT) || stack.is(Items.END_CRYSTAL) || stack.is(Items.RESPAWN_ANCHOR)) continue;
+            if (state.isAir()
+                || !state.getFluidState().isEmpty()
+                || state.hasBlockEntity()
+                || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()
+                || state.is(Blocks.CACTUS)
+                || state.is(Blocks.MAGMA_BLOCK)
+                || state.is(Blocks.CAMPFIRE)
+                || state.is(Blocks.SOUL_CAMPFIRE)
+                || state.is(Blocks.FIRE)
+                || state.is(Blocks.SOUL_FIRE)
+                || state.is(Blocks.WITHER_ROSE)
+                || state.is(Blocks.SWEET_BERRY_BUSH)
+                || state.is(Blocks.POINTED_DRIPSTONE)
+                || state.is(Blocks.POWDER_SNOW)
+                || stack.is(Items.TNT)
+                || stack.is(Items.END_CRYSTAL)
+                || stack.is(Items.RESPAWN_ANCHOR)) {
+                continue;
+            }
             return slot;
         }
         return -1;
@@ -415,10 +457,24 @@ public final class AutoClutchController {
     }
 
     public static void reset() {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player != null && emergencyWaterPlayer == player) {
+            restoreEmergencyWaterSlot(minecraft, player);
+        }
+        if (player != null) restoreSelectedSlot(player);
+
         actionCooldownTicks = 0;
         placedWaterSlot = -1;
         originalSelectedSlot = -1;
         placedWaterPosition = null;
         waterPickupDelayTicks = 0;
+        emergencyWaterPosition = null;
+        emergencyWaterOriginalSlot = -1;
+        emergencyWaterHotbarSlot = -1;
+        emergencyWaterInventorySlot = -1;
+        emergencyWaterPickupDelayTicks = 0;
+        emergencyWaterWaitTicks = 0;
+        emergencyWaterPlayer = null;
     }
 }
