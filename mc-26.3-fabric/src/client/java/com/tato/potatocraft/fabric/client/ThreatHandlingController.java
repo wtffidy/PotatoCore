@@ -85,6 +85,8 @@ public final class ThreatHandlingController {
     private static int weaponHotbarSlot = -1;
     private static int shieldInventorySlot = -1;
     private static boolean shieldBlocking;
+    private static int shieldBlockTicks;
+    private static int shieldAttackWindowTicks;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -220,6 +222,28 @@ public final class ThreatHandlingController {
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
+            boolean rangedThreat = shouldUseShield(minecraft, player, currentThreat);
+            if (rangedThreat && shieldAttackWindowTicks > 0) {
+                shieldAttackWindowTicks--;
+                stopShieldUse(player);
+            } else if (rangedThreat && shieldBlockTicks < 8 && holdShield(minecraft, player)) {
+                shieldBlockTicks++;
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setActive(false);
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                status = "Blocking ranged attack: " + currentThreat.getName().getString();
+                return;
+            } else if (rangedThreat) {
+                stopShieldUse(player);
+                shieldBlockTicks = 0;
+                shieldAttackWindowTicks = 12;
+            } else {
+                restoreShield(minecraft, player);
+                shieldBlockTicks = 0;
+                shieldAttackWindowTicks = 0;
+            }
+
             if (isMiningAutomationActive()
                 && currentThreat.getTarget() != player
                 && !isCloseMiningThreat(player, currentThreat)
@@ -228,22 +252,8 @@ public final class ThreatHandlingController {
                 pauseProcess.setActive(false);
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
-                restoreShield(minecraft, player);
                 status = "Mining priority: monitoring " + currentThreat.getName().getString();
                 return;
-            }
-
-            if (shouldUseShield(minecraft, player, currentThreat)) {
-                if (holdShield(minecraft, player)) {
-                    pauseProcess.setCombatGoal(null);
-                    pauseProcess.setActive(false);
-                    restoreCombatMovementProfile();
-                    restoreSelectedSlot(player);
-                    status = "Blocking ranged attack: " + currentThreat.getName().getString();
-                    return;
-                }
-            } else {
-                restoreShield(minecraft, player);
             }
 
             if (isCreeperThreat(currentThreat)
@@ -608,11 +618,17 @@ public final class ThreatHandlingController {
         return shieldBlocking;
     }
 
-    /** Returns an automatically equipped shield to its original inventory slot after danger passes. */
-    private static void restoreShield(Minecraft minecraft, LocalPlayer player) {
+    /** Lowers the shield without moving it, allowing the main hand to attack during the counter window. */
+    private static void stopShieldUse(LocalPlayer player) {
         if (player != null && player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND) {
             player.stopUsingItem();
         }
+        shieldBlocking = false;
+    }
+
+    /** Returns an automatically equipped shield to its original inventory slot after danger passes. */
+    private static void restoreShield(Minecraft minecraft, LocalPlayer player) {
+        stopShieldUse(player);
         if (shieldInventorySlot >= 0 && minecraft.gameMode != null
             && minecraft.gui.screen() == null && player != null
             && player.containerMenu instanceof InventoryMenu) {
@@ -626,6 +642,8 @@ public final class ThreatHandlingController {
         }
         shieldInventorySlot = -1;
         shieldBlocking = false;
+        shieldBlockTicks = 0;
+        shieldAttackWindowTicks = 0;
     }
 
     private static boolean isSafeToMelee(Mob threat) {
