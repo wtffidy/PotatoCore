@@ -59,8 +59,8 @@ public final class ClientRuntime {
 
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
-            AutoTotemController.tick(minecraft);
             ThreatHandlingController.tick(minecraft);
+            AutoTotemController.tick(minecraft);
             AutoClutchController.tick(minecraft);
             ZoomController.tick(minecraft);
             MovementController.tick(minecraft);
