@@ -463,6 +463,11 @@ public final class ThreatHandlingController {
         restoreShield(minecraft, player);
     }
 
+    /** Returns whether the combat controller currently owns a temporary offhand shield swap. */
+    public static boolean isShieldTemporarilyEquipped() {
+        return shieldBlocking || shieldInventorySlot >= 0;
+    }
+
     /** Returns the nearest hostile currently inside the configured detection radius. */
     public static String getCurrentThreatName() {
         return currentThreat == null ? "None" : currentThreat.getName().getString();
