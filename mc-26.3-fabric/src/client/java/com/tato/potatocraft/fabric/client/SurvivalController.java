@@ -151,8 +151,12 @@ public final class SurvivalController {
 
     private static void stopAllAutomation(Minecraft minecraft) {
         stopEating(minecraft);
-        // This also clears arbitrary confirmed Baritone commands, not just PotatoCraft tasks.
-        BaritoneCommandController.emergencyStop();
+        BaritoneCommandController.stopCommandOwnedTask();
+        ClickAutomation.stopAll();
+        MacroEngine.stop();
+        MovementController.reset();
+        AutonomousGatheringController.stop();
+        BaritoneFeatureController.stop();
     }
 
     private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
