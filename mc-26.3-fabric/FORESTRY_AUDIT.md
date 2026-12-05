@@ -12,7 +12,7 @@ The controller:
 5. Rejects clusters larger than 256 logs.
 6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
 7. Advances only after the current target position is no longer a matching log. A target that cannot be reached after the pathing grace period is skipped.
-8. After a tree is harvested, looks for a matching sapling or fungus in the hotbar and attempts to replant it at the original base when the soil and sapling survival checks pass.
+8. After a tree is harvested, searches all 36 player inventory slots for a matching sapling or fungus. If it is in the main inventory, it temporarily swaps it into the selected hotbar slot, attempts to replant it at the original base, and swaps the displaced hotbar item back when the slot still matches.
 9. Waits for the client world to confirm the sapling placement before reporting it as replanted.
 10. Searches for another nearby tree until the additional-drop quota is met or no eligible nearby tree remains.
 
@@ -31,12 +31,13 @@ This is a client-side heuristic, not a server-side tree classifier.
 - Log connectivity includes all 26 neighboring positions, allowing diagonal branches.
 - A candidate cluster must have nearby blocks in the Minecraft leaves tag.
 - Search is limited to a 12-block horizontal radius, 8 blocks below the player, and 24 blocks above.
-- The controller only examines already loaded chunks.
+- The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases.
 - Clusters above 256 logs are rejected.
 - Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
-- Replanting currently requires that matching sapling/fungus to be in the hotbar. It is not moved out of the main inventory automatically.
+- Replanting can use a matching sapling/fungus from the hotbar or main inventory. If the source inventory slot changes before restoration, the controller avoids overwriting the changed slot.
+- Forestry pauses direct replant and cleanup interactions while a GUI is open. Unexpected controller exceptions stop forestry safely instead of escaping the client tick.
 - The server remains authoritative. Region protections, claim rules, spawn protection, and server-side anti-cheat can reject block breaking or placement.
 
 ## Safety and cleanup
@@ -59,12 +60,11 @@ A successful compile validates API compatibility only. The following still requi
 6. Start where there are no nearby trees. Confirm it stops without wandering.
 7. Stop while travelling to a log. Confirm pathing ends and does not restart.
 8. Fill the inventory and confirm it stops without leaving a live process.
-9. Test with saplings in the main inventory but not the hotbar. Current behavior should skip replanting and report the limitation.
+9. Test with matching saplings in the main inventory but not the hotbar. Confirm the sapling is temporarily swapped, planted, and the displaced hotbar item is restored.
 10. Test on the target multiplayer server to verify that server protections and interaction acknowledgements behave as expected.
 
 ## Known follow-up work
 
-- Add a safer inventory-to-hotbar sapling selection flow.
 - Consider per-tree distance/height limits for unusually large connected structures.
 - Add runtime telemetry for tree discovery, current target, pathing, harvested logs, and replant confirmation.
 - Validate the custom Baritone process under path calculation failures, pauses, combat interruption, world changes, and reconnects.
