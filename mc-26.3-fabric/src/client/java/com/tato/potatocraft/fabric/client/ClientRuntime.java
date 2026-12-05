@@ -8,6 +8,9 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class ClientRuntime {
+    private static final int WORLD_UNAVAILABLE_RESET_TICKS = 100;
+    private static int worldUnavailableTicks;
+
     private ClientRuntime() {
     }
 
@@ -31,18 +34,21 @@ public final class ClientRuntime {
         }
 
         if (minecraft.player == null || minecraft.level == null) {
-            ClickAutomation.stopAll();
-            MacroEngine.stop();
-            MovementController.reset();
-            ZoomController.reset();
-            AutonomousGatheringController.stop();
-            BaritoneCommandController.discardPending();
-            ThreatHandlingController.reset();
-            AutoClutchController.reset();
-            AutoTameController.reset();
-            BaritoneFeatureController.stop();
+            if (++worldUnavailableTicks >= WORLD_UNAVAILABLE_RESET_TICKS) {
+                ClickAutomation.stopAll();
+                MacroEngine.stop();
+                MovementController.reset();
+                ZoomController.reset();
+                AutonomousGatheringController.stop();
+                BaritoneCommandController.discardPending();
+                ThreatHandlingController.reset();
+                AutoClutchController.reset();
+                AutoTameController.reset();
+                BaritoneFeatureController.stop();
+            }
             return;
         }
+        worldUnavailableTicks = 0;
 
         AutoToolSwitcher.tick(minecraft);
         AutoTameController.tick(minecraft);
