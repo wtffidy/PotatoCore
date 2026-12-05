@@ -267,7 +267,7 @@ public final class ThreatHandlingController {
             }
 
             List<Mob> pressuringHostiles = findPressuringHostiles(minecraft, player);
-            if (pressuringHostiles.size() >= 2) {
+            if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2) {
                 if (!groupRetreating || groupRetreatGoal == null
                     || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
                     groupRetreatGoal = createGroupRetreatGoal(minecraft, player, pressuringHostiles);
@@ -352,6 +352,16 @@ public final class ThreatHandlingController {
             }
 
             if (isCreeperThreat(currentThreat)) {
+                if (!ClientConfig.threatEmergencyRetreatEnabled) {
+                    pauseProcess.setCombatGoal(null);
+                    pauseProcess.setRetreatGoal(null);
+                    pauseProcess.setActive(false);
+                    restoreCombatMovementProfile();
+                    restoreSelectedSlot(player);
+                    status = "Creeper nearby: emergency retreat is disabled";
+                    return;
+                }
+
                 BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(escapeGoal);
