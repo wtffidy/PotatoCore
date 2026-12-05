@@ -99,7 +99,7 @@ public final class AutoClutchController {
         placedWaterPosition = hit.getBlockPos().above();
         player.getInventory().setSelectedSlot(slot);
         minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
         waterPickupDelayTicks = 8;
         return true;
@@ -112,7 +112,7 @@ public final class AutoClutchController {
         originalSelectedSlot = player.getInventory().getSelectedSlot();
         player.getInventory().setSelectedSlot(slot);
         minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
@@ -129,7 +129,7 @@ public final class AutoClutchController {
             originalSelectedSlot = player.getInventory().getSelectedSlot();
             player.getInventory().setSelectedSlot(slot);
             minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-            player.swing(InteractionHand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
             player.getInventory().setSelectedSlot(originalSelectedSlot);
             originalSelectedSlot = -1;
             actionCooldownTicks = ACTION_COOLDOWN_TICKS;
@@ -146,7 +146,7 @@ public final class AutoClutchController {
         player.getInventory().setSelectedSlot(slot);
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, hit.getLocation());
         minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
@@ -161,7 +161,7 @@ public final class AutoClutchController {
         player.getInventory().setSelectedSlot(slot);
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, hit.getLocation());
         minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-        player.swing(InteractionHand.MAIN_HAND);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         player.getInventory().setSelectedSlot(originalSelectedSlot);
         originalSelectedSlot = -1;
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
@@ -196,7 +196,7 @@ public final class AutoClutchController {
                 false
             );
             minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
-            player.swing(InteractionHand.MAIN_HAND);
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         }
 
         restoreSelectedSlot(player);
