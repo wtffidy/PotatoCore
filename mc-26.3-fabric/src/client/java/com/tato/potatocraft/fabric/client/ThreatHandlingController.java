@@ -453,6 +453,15 @@ public final class ThreatHandlingController {
         return currentThreat != null && currentThreat.isAlive();
     }
 
+    /** Returns whether a hostile is close enough to justify immediate totem protection. */
+    public static boolean hasImmediateThreat() {
+        Minecraft minecraft = Minecraft.getInstance();
+        return currentThreat != null
+            && currentThreat.isAlive()
+            && minecraft.player != null
+            && minecraft.player.distanceToSqr(currentThreat) <= 64.0D;
+    }
+
     /** Returns whether any emergency or outnumbered retreat currently owns movement. */
     public static boolean isRetreating() {
         return retreating || hazardRetreating || groupRetreating;
