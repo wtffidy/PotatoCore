@@ -77,7 +77,7 @@ public final class ThreatHandlingController {
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
-    private static Mob recentAttacker;
+    private static Mob lastDamagingMob;
     private static int recentAttackerTicks;
     private static int threatScanCooldownTicks;
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
@@ -400,7 +400,7 @@ public final class ThreatHandlingController {
 
         restorePathingAvoidance();
         currentThreat = null;
-        recentAttacker = null;
+        lastDamagingMob = null;
         recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         retreating = false;
@@ -424,7 +424,7 @@ public final class ThreatHandlingController {
         hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
-        recentAttacker = null;
+        lastDamagingMob = null;
         recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         if (minecraft.player != null) {
@@ -542,15 +542,15 @@ public final class ThreatHandlingController {
         if (recentAttackerTicks > 0) recentAttackerTicks--;
         Mob detectedAttacker = getRecentAttacker(minecraft, player);
         if (detectedAttacker != null) {
-            recentAttacker = detectedAttacker;
+            lastDamagingMob = detectedAttacker;
             recentAttackerTicks = 20;
         }
-        if (recentAttackerTicks > 0 && isValidRecentAttacker(player, recentAttacker)) {
-            currentThreat = recentAttacker;
+        if (recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)) {
+            currentThreat = lastDamagingMob;
             threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
             return currentThreat;
         }
-        recentAttacker = null;
+        lastDamagingMob = null;
         recentAttackerTicks = 0;
 
         if (force || threatScanCooldownTicks <= 0) {
@@ -602,7 +602,7 @@ public final class ThreatHandlingController {
     private static boolean wasRecentlyAttackedBy(LocalPlayer player, Mob threat) {
         return player != null && threat != null
             && ((player.hurtTime > 0 && player.getLastHurtByMob() == threat)
-                || (recentAttacker == threat && recentAttackerTicks > 0));
+                || (lastDamagingMob == threat && recentAttackerTicks > 0));
     }
 
     private static Mob findThreat(Minecraft minecraft) {
@@ -610,7 +610,7 @@ public final class ThreatHandlingController {
         double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
         Mob detectedAttacker = getRecentAttacker(minecraft, player);
         Mob recentAttacker = detectedAttacker != null ? detectedAttacker
-            : recentAttackerTicks > 0 && isValidRecentAttacker(player, recentAttacker) ? recentAttacker : null;
+            : recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob) ? lastDamagingMob : null;
 
         return minecraft.level.getEntitiesOfClass(
                 Mob.class,
