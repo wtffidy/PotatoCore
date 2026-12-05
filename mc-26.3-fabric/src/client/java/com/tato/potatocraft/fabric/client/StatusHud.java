@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.behavior.IPathingBehavior;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
 import net.minecraft.client.DeltaTracker;
@@ -133,7 +134,7 @@ public final class StatusHud {
     private static String getPathDetails() {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            baritone.api.behavior.IPathingBehavior pathing = baritone.getPathingBehavior();
+            IPathingBehavior pathing = baritone.getPathingBehavior();
             IPath path = pathing.getPath().orElse(null);
             if (path != null) {
                 net.minecraft.core.BlockPos destination = path.getDest();
