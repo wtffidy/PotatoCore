@@ -913,6 +913,13 @@ public final class ThreatHandlingController {
     }
 
     /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
+    private static int findShieldSlot(LocalPlayer player) {
+        for (int slot = 0; slot < 36; slot++) {
+            if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
+        }
+        return -1;
+    }
+
     private static boolean holdShield(Minecraft minecraft, LocalPlayer player) {
         if (minecraft.gameMode == null || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof InventoryMenu)) return false;
