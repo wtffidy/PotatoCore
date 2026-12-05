@@ -236,11 +236,28 @@ public abstract class MineProcessMixin {
             return;
         }
 
-        boolean removedDeniedTarget = knownOreLocations.removeIf(ClaimProtectionTracker::isDeniedTarget);
-        if (removedDeniedTarget) {
+        boolean removedUnsafeTarget = knownOreLocations.removeIf(position ->
+            ClaimProtectionTracker.isDeniedTarget(position) || potatoCraft$isUnsafeMiningTarget(position)
+        );
+        if (removedUnsafeTarget) {
             potatoCraft$cachedGoalCommand = null;
             potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
         }
+    }
+
+    @Unique
+    private boolean potatoCraft$isUnsafeMiningTarget(BlockPos position) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || position == null || !minecraft.level.hasChunkAt(position)) {
+            return false;
+        }
+
+        BlockState state = minecraft.level.getBlockState(position);
+        return state.isAir()
+            || state.hasBlockEntity()
+            || !state.getFluidState().isEmpty()
+            || state.getDestroySpeed(minecraft.level, position) < 0.0F
+            || (filter != null && !filter.has(state));
     }
 
     @Inject(
