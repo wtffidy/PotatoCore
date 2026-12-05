@@ -35,7 +35,7 @@ public final class AutoToolSwitcher {
     /** Rechecks the targeted block while the attack key is held, including after a tool breaks. */
     public static void tick(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
-            || ThreatHandlingController.hasImmediateThreat()
+            || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()) {
             return;
         }
