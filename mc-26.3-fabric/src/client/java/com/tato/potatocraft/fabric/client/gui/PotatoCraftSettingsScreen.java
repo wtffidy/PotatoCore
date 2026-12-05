@@ -871,44 +871,46 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.threatDetectionRadius + " blocks",
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius - 2, 4, 32),
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
-                    row + 180
+                    row + 146
                 );
-                this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 258, COLOR_TEXT);
-                this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 278, COLOR_MUTED);
+                this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
+                this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
                 this.addLabel("Combat takes movement control temporarily, then resumes the interrupted task.", left + 4, row + 276, COLOR_MUTED);
                 this.addLabel("Hostiles are handled consistently across every automation route.", left + 4, row + 294, COLOR_MUTED);
                 this.addLabel("Parkour and block breaking help escape mining holes.", left + 4, row + 312, COLOR_MUTED);
+                this.addLabel("AFK protection attacks nearby safe melee hostiles, even while idle.", left + 4, row + 332, COLOR_MUTED);
+                this.addLabel("Creepers, ranged threats and bosses are excluded from AFK combat.", left + 4, row + 350, COLOR_MUTED);
                 this.addToggle(
                     "Automatic respawn",
                     ClientConfig.autoRespawnEnabled,
                     () -> ClientConfig.autoRespawnEnabled = !ClientConfig.autoRespawnEnabled,
-                    row + 442
+                    row + 374
                 );
                 this.addToggle(
                     "Use Death Stone to return",
                     ClientConfig.deathStoneRecoveryEnabled,
                     () -> ClientConfig.deathStoneRecoveryEnabled = !ClientConfig.deathStoneRecoveryEnabled,
-                    row + 374
+                    row + 408
                 );
                 this.addToggle(
                     "Collect death drops when Keep Inventory is OFF",
                     ClientConfig.deathItemPickupEnabled,
                     () -> ClientConfig.deathItemPickupEnabled = !ClientConfig.deathItemPickupEnabled,
-                    row + 408
+                    row + 442
                 );
                 this.addLabel("RECOVERY  " + DeathRecoveryController.getStatus(), left + 4, row + 472, COLOR_TEXT);
                 this.addToggle(
                     "Auto-eat during automation",
                     ClientConfig.builderAutoEatEnabled,
                     () -> ClientConfig.builderAutoEatEnabled = !ClientConfig.builderAutoEatEnabled,
-                    row + 534
+                    row + 500
                 );
                 this.addAdjuster(
                     "Start eating at hunger",
                     ClientConfig.autoEatStartHunger + " / 20",
                     () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger - 1, 6, 17),
                     () -> ClientConfig.autoEatStartHunger = clamp(ClientConfig.autoEatStartHunger + 1, 6, 17),
-                    row + 500
+                    row + 534
                 );
                 this.addLabel("Automation pauses safely while eating, then resumes its active task.", left + 4, row + 568, COLOR_MUTED);
             }
