@@ -19,7 +19,7 @@ Automatic dumping is enabled by default. It starts when the main inventory has a
 ## Preserved items
 
 - Entire hotbar and equipment slots are excluded from transfer.
-- Damageable items, consumable food, seeds, saplings, fungi, Nether Wart, cocoa beans, bone meal, buckets, and totems are protected.
+- Damageable and enchanted items, enchanted books, consumable food, seeds, saplings, fungi, Nether Wart, cocoa beans, bone meal, buckets, totems, potions, ominous/experience bottles, maps, compasses, clocks, name tags, saddles, leads, horse armor, music discs, disc fragments, smithing templates, pottery sherds, banner patterns, Nether Stars, and Hearts of the Sea are protected.
 - Only the player's main inventory slots are considered for deposit.
 
 ## Resume behavior
