@@ -728,6 +728,18 @@ public final class ThreatHandlingController {
             return currentThreat;
         }
 
+        List<Mob> pressuringHostiles = findPressuringHostiles(player);
+        Mob immediateHostile = pressuringHostiles.stream()
+            .min(Comparator.comparingInt((Mob threat) -> getThreatPriority(player, threat))
+                .thenComparingDouble(player::distanceToSqr))
+            .orElse(null);
+        if (immediateHostile != null) {
+            currentThreat = immediateHostile;
+            currentThreatLockTicks = 16;
+            threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
+            return currentThreat;
+        }
+
         if (recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)) {
             currentThreat = lastDamagingMob;
             currentThreatLockTicks = 16;
