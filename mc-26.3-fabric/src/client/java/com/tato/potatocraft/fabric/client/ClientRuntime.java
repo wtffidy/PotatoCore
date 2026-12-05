@@ -44,6 +44,7 @@ public final class ClientRuntime {
                 ThreatHandlingController.reset();
                 SurvivalController.reset();
                 AutoClutchController.reset();
+                AutoTotemController.reset();
                 AutoTameController.reset();
                 BaritoneFeatureController.stop();
             }
@@ -53,6 +54,7 @@ public final class ClientRuntime {
 
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
+            AutoTotemController.tick(minecraft);
             ThreatHandlingController.tick(minecraft);
             AutoClutchController.tick(minecraft);
             ZoomController.tick(minecraft);
@@ -149,6 +151,7 @@ public final class ClientRuntime {
             InventoryDumpController.requestIfNeeded(minecraft);
         }
 
+        AutoTotemController.tick(minecraft);
         ThreatHandlingController.tick(minecraft);
         AutoClutchController.tick(minecraft);
         AutonomousGatheringController.tick();
