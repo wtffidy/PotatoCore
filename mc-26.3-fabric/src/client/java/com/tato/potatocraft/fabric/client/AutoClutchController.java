@@ -163,6 +163,13 @@ public final class AutoClutchController {
             emergencyWaterPickupDelayTicks--;
             return;
         }
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        if (selectedSlot != emergencyWaterHotbarSlot && selectedSlot != emergencyWaterPickupSlot) {
+            restoreEmergencyWaterSlot(minecraft, player);
+            emergencyWaterPosition = null;
+            emergencyWaterWaitTicks = 0;
+            return;
+        }
         if (player.isOnFire() || player.isInLava()) {
             if (++emergencyWaterWaitTicks > 60) {
                 restoreEmergencyWaterSlot(minecraft, player);
@@ -439,6 +446,10 @@ public final class AutoClutchController {
         if ((!player.onGround() && !player.isInWater()) || placedWaterPosition == null) return;
 
         BlockPos waterPosition = placedWaterPosition;
+        if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
+            clearWaterState();
+            return;
+        }
         if (!minecraft.level.getFluidState(waterPosition).isSource()
             || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
             restoreSelectedSlot(player);
