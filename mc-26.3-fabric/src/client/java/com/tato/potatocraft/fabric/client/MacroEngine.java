@@ -43,7 +43,10 @@ public final class MacroEngine {
             return;
         }
 
-        if (minecraft.player == null || minecraft.gui.screen() != null || minecraft.isPaused()) {
+        if (minecraft.player == null || minecraft.gui.screen() != null || minecraft.isPaused()
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
             stop();
             return;
         }
