@@ -813,8 +813,8 @@ public final class ThreatHandlingController {
 
     /** Prioritizes active attackers and ranged threats so a nearby mob cannot hide a skeleton behind it. */
     private static int getThreatPriority(LocalPlayer player, Mob threat) {
-        if (threat.getTarget() == player) return 0;
-        if (isCreeperThreat(threat)) return 1;
+        if (isCreeperThreat(threat)) return 0;
+        if (threat.getTarget() == player) return 1;
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
         return switch (entityId) {
             case "skeleton", "stray", "bogged", "pillager", "witch", "evoker", "ghast", "blaze" -> 2;
@@ -1208,6 +1208,10 @@ public final class ThreatHandlingController {
                         && feetState.getFluidState().isEmpty()
                         && headState.getFluidState().isEmpty()
                         && floorState.getFluidState().isEmpty()
+                        && !feetState.hasBlockEntity()
+                        && !headState.hasBlockEntity()
+                        && !floorState.hasBlockEntity()
+                        && !isDangerousRetreatSupport(floorState)
                         && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()) {
                         return feet;
                     }
@@ -1216,6 +1220,17 @@ public final class ThreatHandlingController {
         }
 
         return null;
+    }
+
+    private static boolean isDangerousRetreatSupport(BlockState state) {
+        return state.is(Blocks.CACTUS)
+            || state.is(Blocks.MAGMA_BLOCK)
+            || state.is(Blocks.CAMPFIRE)
+            || state.is(Blocks.SOUL_CAMPFIRE)
+            || state.is(Blocks.FIRE)
+            || state.is(Blocks.SOUL_FIRE)
+            || state.is(Blocks.WITHER_ROSE)
+            || state.is(Blocks.SWEET_BERRY_BUSH);
     }
 
     private static String message(Exception exception) {
