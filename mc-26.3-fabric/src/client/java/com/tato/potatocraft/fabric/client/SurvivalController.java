@@ -78,7 +78,7 @@ public final class SurvivalController {
             beginCriticalReturn(minecraft);
         }
 
-        if (returningHome || homeReturnTriggered) {
+        if (returningHome) {
             stopEating(minecraft);
             return;
         }
