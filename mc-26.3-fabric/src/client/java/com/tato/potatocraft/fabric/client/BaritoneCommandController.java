@@ -21,7 +21,7 @@ public final class BaritoneCommandController {
         "allowplaceinfluidsflow", "strictliquidcheck", "blockstoavoid", "blockstodisallowbreaking",
         "maxfallheightnowater", "maxfallheightbucket", "costverificationlookahead"
     );
-    private static final Set<String> UNBOUNDED_COMMANDS = Set.of("cleararea", "tunnel", "explore");
+    private static final Set<String> UNBOUNDED_COMMANDS = Set.of("cleararea", "tunnel", "explore", "mine", "farm");
 
     private static String status = "Ready";
     private static String pendingCommand = "";
