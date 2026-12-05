@@ -9,6 +9,7 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.MovementController;
+import com.tato.potatocraft.fabric.client.SurvivalController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -16,6 +17,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import baritone.api.cache.IWaypoint;
 import net.minecraft.world.level.block.Block;
@@ -250,7 +252,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BARITONE -> 370;
             case WAYPOINTS -> 420;
             case THREATS -> 600;
-            case SURVIVAL -> 220;
+            case SURVIVAL -> 320;
         };
     }
 
@@ -866,22 +868,34 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             case SURVIVAL -> {
                 this.addToggle(
+                    "Automatic eating",
+                    ClientConfig.survivalAutoEatEnabled,
+                    () -> ClientConfig.survivalAutoEatEnabled = !ClientConfig.survivalAutoEatEnabled,
+                    row
+                );
+                this.addToggle(
+                    "Return Home below 25% health",
+                    ClientConfig.survivalAutoReturnHomeEnabled,
+                    () -> ClientConfig.survivalAutoReturnHomeEnabled = !ClientConfig.survivalAutoReturnHomeEnabled,
+                    row + 34
+                );
+                this.addToggle(
                     "Auto Clutch AI",
                     ClientConfig.autoClutchEnabled,
                     () -> ClientConfig.autoClutchEnabled = !ClientConfig.autoClutchEnabled,
-                    row
+                    row + 86
                 );
                 this.addToggle(
                     "AutoTame",
                     ClientConfig.autoTameEnabled,
                     () -> ClientConfig.autoTameEnabled = !ClientConfig.autoTameEnabled,
-                    row + 34
+                    row + 120
                 );
-                this.addLabel("Auto Clutch reacts to dangerous falls using hotbar water buckets,", left + 4, row + 86, COLOR_MUTED);
-                this.addLabel("safe blocks, wind charges or ender pearls, in that order.", left + 4, row + 104, COLOR_MUTED);
-                this.addLabel("Water placed by PotatoCraft is collected again after landing.", left + 4, row + 122, COLOR_MUTED);
-                this.addLabel("AutoTame retries mounting nearby untamed horses, donkeys,", left + 4, row + 158, COLOR_MUTED);
-                this.addLabel("mules, llamas and camels. It does not feed or breed animals.", left + 4, row + 176, COLOR_MUTED);
+                this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 166, COLOR_TEXT);
+                this.addLabel("Critical return needs a saved waypoint named Home.", left + 4, row + 186, COLOR_TEXT);
+                this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 222, COLOR_TEXT);
+                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 258, COLOR_TEXT);
+                this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 276, COLOR_TEXT);
             }
             case THREATS -> {
                 this.addToggle(
@@ -1185,6 +1199,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.deathItemPickupEnabled = true;
                 ClientConfig.builderAutoEatEnabled = true;
                 ClientConfig.autoEatStartHunger = 14;
+            }
+            case SURVIVAL -> {
+                ClientConfig.survivalAutoEatEnabled = true;
+                ClientConfig.survivalAutoReturnHomeEnabled = true;
+                ClientConfig.autoClutchEnabled = false;
+                ClientConfig.autoTameEnabled = false;
             }
         }
 
