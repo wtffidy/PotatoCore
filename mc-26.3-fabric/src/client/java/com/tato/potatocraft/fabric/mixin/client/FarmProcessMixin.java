@@ -26,7 +26,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -216,6 +215,7 @@ public abstract class FarmProcessMixin {
             if (range != 0 && position.distSqr(center) > maxDistanceSquared) {
                 continue;
             }
+            if (!minecraft.level.hasChunkAt(position)) continue;
 
             BlockState state = minecraft.level.getBlockState(position);
             if (state.getBlock() instanceof CropBlock crop && !crop.isMaxAge(state)) {
