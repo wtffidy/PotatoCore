@@ -167,6 +167,17 @@ public final class BaritoneCommandController {
         status = "Emergency stop: all PotatoCraft automation and Baritone pathing stopped.";
     }
 
+    /** Cancels only the command-deck task so survival safeguards can stop it without disabling emergency survival tools. */
+    public static void stopCommandOwnedTask() {
+        pendingCommand = "";
+        commandGuardActive = false;
+        startupGraceTicks = 0;
+        activeCommand = "";
+        BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
+        BaritoneSettingsGuard.restore();
+        status = "Command task stopped by survival safeguard.";
+    }
+
     /** Applies survival safeguards to commands started from the command deck. */
     public static void tick(Minecraft minecraft) {
         if (!commandGuardActive) {
