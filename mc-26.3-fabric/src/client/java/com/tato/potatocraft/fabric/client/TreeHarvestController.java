@@ -14,6 +14,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -38,7 +41,8 @@ public final class TreeHarvestController {
     private static final int SEARCH_ABOVE = 24;
     private static final int MAX_TREE_LOGS = 256;
     private static final int MAX_REPLANT_WAIT_TICKS = 240;
-    private static final int RESCAN_DELAY_TICKS = 20;
+    private static final int RESCAN_DELAY_TICKS = 40;
+    private static final int MAX_COMPLETED_TREES = 512;
     private static final int PATH_STALL_TICKS = 100;
     private static final int MAX_PATH_REPLANS = 2;
 
@@ -66,7 +70,7 @@ public final class TreeHarvestController {
     private static boolean finishingAfterCleanup;
     private static int rescanTicks;
     private static long lastClaimDenialCount;
-    private static final Set<BlockPos> completedBases = new HashSet<>();
+    private static final Set<BlockPos> completedBases = new LinkedHashSet<>();
 
     private TreeHarvestController() {
     }
@@ -136,6 +140,10 @@ public final class TreeHarvestController {
             return;
         }
         BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
+        if (minecraft.gui.screen() != null) {
+            status = "Forestry paused while a screen is open.";
+            return;
+        }
         if (minecraft.player.isPassenger()) {
             stopInternal(true);
             status = "Forestry paused by safety guard: exit your vehicle first.";
@@ -457,9 +465,9 @@ public final class TreeHarvestController {
             return true;
         }
 
-        int hotbarSlot = findHotbarSapling(minecraft, currentSapling);
-        if (hotbarSlot < 0) {
-            status = "Tree harvested. No matching sapling in the hotbar.";
+        int saplingSlot = findSaplingSlot(minecraft, currentSapling);
+        if (saplingSlot < 0) {
+            status = "Tree harvested. No matching sapling is available in the inventory.";
             return true;
         }
 
@@ -469,18 +477,49 @@ public final class TreeHarvestController {
         }
 
         int previousSlot = minecraft.player.getInventory().getSelectedSlot();
-        minecraft.player.getInventory().setSelectedSlot(hotbarSlot);
+        if (saplingSlot >= 9) {
+            if (!(minecraft.player.containerMenu instanceof InventoryMenu)) return false;
+            minecraft.gameMode.handleContainerInput(
+                minecraft.player.inventoryMenu.containerId,
+                saplingSlot,
+                previousSlot,
+                ContainerInput.SWAP,
+                minecraft.player
+            );
+        } else {
+            minecraft.player.getInventory().setSelectedSlot(saplingSlot);
+        }
+
         BlockHitResult hit = new BlockHitResult(
             Vec3.atCenterOf(soilPosition),
             Direction.UP,
             soilPosition,
             false
         );
-        minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
-        minecraft.player.getInventory().setSelectedSlot(previousSlot);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+            minecraft.player,
+            InteractionHand.MAIN_HAND,
+            hit
+        );
+
+        if (saplingSlot >= 9) {
+            minecraft.gameMode.handleContainerInput(
+                minecraft.player.inventoryMenu.containerId,
+                saplingSlot,
+                previousSlot,
+                ContainerInput.SWAP,
+                minecraft.player
+            );
+        } else {
+            minecraft.player.getInventory().setSelectedSlot(previousSlot);
+        }
+
         replantAttempted = true;
         replantWaitTicks = 0;
         PROCESS.setTarget(null);
+        status = result.consumesAction()
+            ? "Replanting the harvested tree"
+            : "Sapling placement was rejected; skipping this tree";
         return false;
     }
 
@@ -511,6 +550,9 @@ public final class TreeHarvestController {
         boolean replanted = currentBase != null && currentSapling != null
             && minecraft.level.getBlockState(currentBase).is(currentSapling);
         if (currentBase != null) {
+            while (completedBases.size() >= MAX_COMPLETED_TREES) {
+                completedBases.remove(completedBases.iterator().next());
+            }
             completedBases.add(currentBase);
         }
         currentTree = List.of();
@@ -549,8 +591,8 @@ public final class TreeHarvestController {
         }
     }
 
-    private static int findHotbarSapling(Minecraft minecraft, Block sapling) {
-        for (int slot = 0; slot < 9; slot++) {
+    private static int findSaplingSlot(Minecraft minecraft, Block sapling) {
+        for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = minecraft.player.getInventory().getItem(slot);
             if (!stack.isEmpty() && stack.is(sapling.asItem())) {
                 return slot;
