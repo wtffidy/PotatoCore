@@ -252,7 +252,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BARITONE -> 370;
             case WAYPOINTS -> 440 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
-            case SURVIVAL -> 320;
+            case SURVIVAL -> 360;
         };
     }
 
@@ -892,11 +892,19 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.autoTameEnabled = !ClientConfig.autoTameEnabled,
                     row + 120
                 );
-                this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 166, COLOR_TEXT);
-                this.addLabel("Critical return needs a saved waypoint named Home.", left + 4, row + 186, COLOR_TEXT);
-                this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 222, COLOR_TEXT);
-                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 258, COLOR_TEXT);
-                this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 276, COLOR_TEXT);
+                this.addToggle(
+                    "Auto Totem at low health or during nearby threats",
+                    ClientConfig.autoTotemEnabled,
+                    () -> ClientConfig.autoTotemEnabled = !ClientConfig.autoTotemEnabled,
+                    row + 154
+                );
+                this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 190, COLOR_TEXT);
+                this.addLabel("Critical return needs a saved waypoint named Home.", left + 4, row + 210, COLOR_TEXT);
+                this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 244, COLOR_TEXT);
+                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 280, COLOR_TEXT);
+                this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 298, COLOR_TEXT);
+                this.addLabel("Totem: " + AutoTotemController.getStatus(), left + 4, row + 318, COLOR_MUTED);
+                this.addLabel("The previous offhand item is restored after danger clears.", left + 4, row + 336, COLOR_MUTED);
             }
             case THREATS -> {
                 this.addToggle(
@@ -1212,6 +1220,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.survivalAutoReturnHomeEnabled = true;
                 ClientConfig.autoClutchEnabled = false;
                 ClientConfig.autoTameEnabled = false;
+                ClientConfig.autoTotemEnabled = true;
             }
         }
 
