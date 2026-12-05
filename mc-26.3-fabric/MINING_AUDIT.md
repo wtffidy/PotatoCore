@@ -22,7 +22,7 @@ The old standalone stop routine called `cancelEverything()` but did not cancel t
 
 The stop and cleanup paths now explicitly call `getMineProcess().cancel()` and `getFarmProcess().onLostControl()` before cancelling path execution. This is applied to normal stop, process replacement, emergency cleanup, guarded-command aborts, and feature cleanup.
 
-Initial asynchronous target scans are now serialized and generation-checked so a stale scan from a cancelled/replaced task cannot overwrite the next task's initial target list.
+MineProcess target filtering now runs against the current loaded client world rather than launching a detached asynchronous scan from the mixin. This avoids stale background results overwriting a replacement task and lets the filter reject invalidated, protected, or unsafe positions before Baritone selects them. The trade-off is that a large rescan can add client-thread work; keep mining ranges conservative and validate tick-time performance on the target server.
 
 ### Mining progress used a nonexistent Baritone field
 
@@ -58,12 +58,15 @@ A tag can still resolve differently on a server if the server's synced tags or m
 
 ## Safeguards currently applied
 
-- Block breaking is explicitly enabled only for a guarded gathering task, then restored.
-- Parkour and risky diagonal/overshoot descents are disabled by the navigation profile.
-- Lava and magma are avoided and disallowed as break targets.
-- Water-bucket falls and fluid placement are disabled for this profile.
-- No-water fall height is capped at three blocks.
-- Spawners, trial spawners, and vaults are both avoided and disallowed as break targets.
+- Ordinary navigation profiles disable block breaking and block placement, so waypoint travel, following, exploration, and pickup route around obstacles instead of digging through them.
+- Mining profiles explicitly enable block breaking, disable block placement, and permit controlled downward mining with the no-water fall height capped at three blocks.
+- Parkour and risky diagonal/overshoot descents are disabled by the guarded profiles.
+- Lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks are avoided and disallowed as break targets.
+- MineProcess targets are filtered for stale/air positions, block entities, fluids, falling blocks, unbreakable blocks, dangerous blocks, and blocks that no longer match the active selector.
+- Water-bucket falls and fluid placement are disabled for the mining profile.
+- Spawners, trial spawners, and vaults are protected through block-entity filtering and the Baritone avoid/disallow lists.
+- Excavation and tunnel UI workflows validate loaded chunks, region size, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
+- Raw `cleararea`, `tunnel`, and `explore` commands are rejected in the command deck so they cannot bypass the bounded PotatoCraft workflows.
 - Mining stops when no inventory space remains for matching drops.
 - Mining stops on lava contact.
 - Baritone's active mine/farm processes are explicitly cancelled on stop.
