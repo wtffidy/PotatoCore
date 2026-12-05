@@ -54,6 +54,8 @@ public final class ClientConfig {
     public static boolean threatAvoidanceEnabled = true;
     public static boolean threatAutoDefenseEnabled = true;
     public static boolean threatAfkProtectionEnabled = false;
+    public static boolean autoClutchEnabled = false;
+    public static boolean autoTameEnabled = false;
     public static boolean threatEmergencyRetreatEnabled = true;
     public static int threatDetectionRadius = 12;
     public static float threatRetreatHealth = 12.0f;
@@ -129,6 +131,8 @@ public final class ClientConfig {
             threatAvoidanceEnabled = Boolean.parseBoolean(properties.getProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled)));
             threatAutoDefenseEnabled = Boolean.parseBoolean(properties.getProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled)));
             threatAfkProtectionEnabled = Boolean.parseBoolean(properties.getProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled)));
+            autoClutchEnabled = Boolean.parseBoolean(properties.getProperty("autoClutchEnabled", Boolean.toString(autoClutchEnabled)));
+            autoTameEnabled = Boolean.parseBoolean(properties.getProperty("autoTameEnabled", Boolean.toString(autoTameEnabled)));
             threatEmergencyRetreatEnabled = Boolean.parseBoolean(properties.getProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled)));
             threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
             threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
@@ -197,6 +201,8 @@ public final class ClientConfig {
         properties.setProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled));
         properties.setProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled));
         properties.setProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled));
+        properties.setProperty("autoClutchEnabled", Boolean.toString(autoClutchEnabled));
+        properties.setProperty("autoTameEnabled", Boolean.toString(autoTameEnabled));
         properties.setProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled));
         properties.setProperty("threatDetectionRadius", Integer.toString(clamp(threatDetectionRadius, 4, 32)));
         properties.setProperty("threatRetreatHealth", Float.toString(clamp(threatRetreatHealth, 2.0f, 36.0f)));
