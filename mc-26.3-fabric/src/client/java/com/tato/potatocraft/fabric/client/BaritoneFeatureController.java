@@ -29,6 +29,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.io.File;
@@ -252,10 +253,26 @@ public final class BaritoneFeatureController {
 
     private static boolean isAllowedSafeTerrainBlock(Minecraft minecraft, BlockPos position, BlockState state) {
         return !state.hasBlockEntity()
+            && !(state.getBlock() instanceof FallingBlock)
             && state.getFluidState().isEmpty()
             && state.getDestroySpeed(minecraft.level, position) >= 0.0F
             && !state.is(Blocks.BEDROCK)
-            && !state.is(Blocks.BARRIER);
+            && !state.is(Blocks.BARRIER)
+            && !state.is(Blocks.RESPAWN_ANCHOR)
+            && !state.is(Blocks.TNT)
+            && !state.is(Blocks.END_PORTAL)
+            && !state.is(Blocks.END_GATEWAY)
+            && !state.is(Blocks.NETHER_PORTAL)
+            && !state.is(Blocks.CACTUS)
+            && !state.is(Blocks.MAGMA_BLOCK)
+            && !state.is(Blocks.CAMPFIRE)
+            && !state.is(Blocks.SOUL_CAMPFIRE)
+            && !state.is(Blocks.FIRE)
+            && !state.is(Blocks.SOUL_FIRE)
+            && !state.is(Blocks.WITHER_ROSE)
+            && !state.is(Blocks.SWEET_BERRY_BUSH)
+            && !state.is(Blocks.POWDER_SNOW)
+            && !state.is(Blocks.POINTED_DRIPSTONE);
     }
 
     /** Returns a safety failure without loading chunks, or null when the entire bounded region is safe. */
