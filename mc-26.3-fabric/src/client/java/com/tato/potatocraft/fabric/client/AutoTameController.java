@@ -18,7 +18,8 @@ public final class AutoTameController {
 
     public static void tick(Minecraft minecraft) {
         if (retryTicks > 0) retryTicks--;
-        if (!ClientConfig.autoTameEnabled
+        if (SurvivalController.isCriticalHealthMode()
+            || !ClientConfig.autoTameEnabled
             || minecraft.player == null
             || minecraft.level == null
             || minecraft.gameMode == null
