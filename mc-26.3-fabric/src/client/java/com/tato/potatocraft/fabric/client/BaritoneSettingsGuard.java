@@ -35,6 +35,7 @@ public final class BaritoneSettingsGuard {
     private static int previousMineGoalUpdateInterval;
     private static int previousMineMaxOreLocationsCount;
     private static int previousMaxFallHeightNoWater;
+    private static int previousCostVerificationLookahead;
     private static List<Block> previousBlocksToAvoid = List.of();
     private static List<Block> previousBlocksToDisallowBreaking = List.of();
 
@@ -50,6 +51,8 @@ public final class BaritoneSettingsGuard {
         settings.allowDiagonalDescend.value = false;
         settings.allowOvershootDiagonalDescend.value = false;
         settings.allowWaterBucketFall.value = false;
+        // Revalidate the route farther ahead so a movement near a changed liquid edge is abandoned early.
+        settings.costVerificationLookahead.value = Math.max(previousCostVerificationLookahead, 10);
         // Preserve the user's strict-liquid setting. Baritone documents it for modded
         // fluid physics; forcing it on can make ordinary vanilla routes unnecessarily restrictive.
         settings.assumeWalkOnLava.value = false;
@@ -154,6 +157,7 @@ public final class BaritoneSettingsGuard {
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
             settings.maxFallHeightNoWater.value = previousMaxFallHeightNoWater;
+            settings.costVerificationLookahead.value = previousCostVerificationLookahead;
             settings.blocksToAvoid.value = new ArrayList<>(previousBlocksToAvoid);
             settings.blocksToDisallowBreaking.value = new ArrayList<>(previousBlocksToDisallowBreaking);
         } catch (RuntimeException ignored) {
@@ -192,6 +196,7 @@ public final class BaritoneSettingsGuard {
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
         previousMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
+        previousCostVerificationLookahead = settings.costVerificationLookahead.value;
         previousBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
         previousBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
         captured = true;
