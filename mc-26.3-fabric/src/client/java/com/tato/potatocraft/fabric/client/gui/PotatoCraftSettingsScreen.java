@@ -643,7 +643,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 144, row + 166, 132, 22).build());
                 this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 198, COLOR_TEXT);
-                this.addLabel("Only loaded, breakable terrain without fluids or block entities is accepted.", left + 4, row + 216, COLOR_MUTED);
+                this.addLabel("Only loaded, safe terrain is accepted. Fluids, block entities, falling blocks, explosives, hazards, and your current support block are rejected.", left + 4, row + 216, COLOR_MUTED);
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
