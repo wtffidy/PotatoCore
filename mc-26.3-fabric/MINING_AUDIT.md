@@ -66,7 +66,7 @@ A tag can still resolve differently on a server if the server's synced tags or m
 - Water-bucket falls and fluid placement are disabled for the mining profile.
 - Spawners, trial spawners, and vaults are protected through block-entity filtering and the Baritone avoid/disallow lists.
 - Excavation and tunnel UI workflows validate loaded chunks, region size, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
-- Raw `cleararea`, `tunnel`, and `explore` commands are rejected in the command deck so they cannot bypass the bounded PotatoCraft workflows.
+- Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck so they cannot bypass the guarded PotatoCraft workflows.
 - Mining stops when no inventory space remains for matching drops.
 - Mining stops on lava contact.
 - Baritone's active mine/farm processes are explicitly cancelled on stop.
