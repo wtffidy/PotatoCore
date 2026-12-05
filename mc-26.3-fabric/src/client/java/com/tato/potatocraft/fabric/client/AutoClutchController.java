@@ -152,7 +152,7 @@ public final class AutoClutchController {
             waterPickupDelayTicks--;
             return;
         }
-        if (!player.onGround() || placedWaterPosition == null) return;
+        if ((!player.onGround() && !player.isInWater()) || placedWaterPosition == null) return;
 
         BlockPos waterPosition = placedWaterPosition;
         if (!minecraft.level.getFluidState(waterPosition).isSource()
@@ -187,7 +187,7 @@ public final class AutoClutchController {
             ItemStack stack = player.getInventory().getItem(slot);
             if (!(stack.getItem() instanceof BlockItem)) continue;
             BlockState state = ((BlockItem) stack.getItem()).getBlock().defaultBlockState();
-            if (state.isAir() || state.liquid() || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()) continue;
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()) continue;
             if (stack.is(Items.TNT) || stack.is(Items.END_CRYSTAL) || stack.is(Items.RESPAWN_ANCHOR)) continue;
             return slot;
         }
