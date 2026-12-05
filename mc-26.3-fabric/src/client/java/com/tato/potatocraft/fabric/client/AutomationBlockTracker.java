@@ -95,7 +95,8 @@ public final class AutomationBlockTracker {
 
     /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
     public static boolean tickForestryCleanup(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return false;
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || minecraft.gameMode == null || minecraft.gui.screen() != null) return false;
         ensureWorld(minecraft);
         if (pendingScaffoldCleanup != null) {
             if (ClaimProtectionTracker.getDenialCount() > pendingScaffoldCleanupDenialCount) {
@@ -158,7 +159,8 @@ public final class AutomationBlockTracker {
 
     /** Covers only tracked openings with a verified four-block-or-deeper drop below them. */
     public static void tickMiningHoleRepair(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || minecraft.gameMode == null || minecraft.gui.screen() != null) return;
         ensureWorld(minecraft);
         if (pendingHoleRepair != null) {
             if (ClaimProtectionTracker.getDenialCount() > pendingHoleRepairDenialCount) {
@@ -229,7 +231,17 @@ public final class AutomationBlockTracker {
                 BlockPos candidate = hole.relative(direction);
                 if (!minecraft.level.hasChunkAt(candidate)) continue;
                 BlockState supportState = minecraft.level.getBlockState(candidate);
-                if (!supportState.getCollisionShape(minecraft.level, candidate).isEmpty() && supportState.getFluidState().isEmpty()) {
+                if (!supportState.hasBlockEntity()
+                    && supportState.isSolidRender()
+                    && supportState.getFluidState().isEmpty()
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.CACTUS)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.CAMPFIRE)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.SOUL_CAMPFIRE)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.FIRE)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.SOUL_FIRE)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.WITHER_ROSE)
+                    && !supportState.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) {
                     support = candidate;
                     face = direction.getOpposite();
                     break;
@@ -239,9 +251,13 @@ public final class AutomationBlockTracker {
 
             inventory.setSelectedSlot(slot);
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
-            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
+            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+                minecraft.player,
+                InteractionHand.MAIN_HAND,
+                hit
+            );
             inventory.setSelectedSlot(selected);
-            return true;
+            return result.consumesAction();
         }
         return false;
     }
