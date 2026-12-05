@@ -34,6 +34,16 @@ public final class ClickAutomation {
             return;
         }
 
+        if (ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
+            clearQueuedClicks(minecraft.options.keyAttack);
+            clearQueuedClicks(minecraft.options.keyUse);
+            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
+            nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
+            return;
+        }
+
         if (leftEnabled && now >= nextLeftClickAt) {
             KeyMapping.click(KeyMappingHelper.getBoundKeyOf(minecraft.options.keyAttack));
             nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
