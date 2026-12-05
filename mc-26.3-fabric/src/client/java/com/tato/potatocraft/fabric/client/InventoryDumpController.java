@@ -292,7 +292,7 @@ public final class InventoryDumpController {
     /** Advances navigation, chest interaction, and server-confirmed quick-move transfers. */
     public static void tick(Minecraft minecraft) {
         if (!running) {
-            if (!ThreatHandlingController.hasImmediateThreat() && !SurvivalController.isCriticalHealthMode()) {
+            if (!ThreatHandlingController.hasCurrentThreat() && !SurvivalController.isCriticalHealthMode()) {
                 tickRestockFromOpenChest(minecraft);
             }
             return;
