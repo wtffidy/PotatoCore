@@ -486,6 +486,17 @@ public final class TreeHarvestController {
                 ContainerInput.SWAP,
                 minecraft.player
             );
+            if (!minecraft.player.getInventory().getItem(previousSlot).is(currentSapling.asItem())) {
+                minecraft.gameMode.handleContainerInput(
+                    minecraft.player.inventoryMenu.containerId,
+                    saplingSlot,
+                    previousSlot,
+                    ContainerInput.SWAP,
+                    minecraft.player
+                );
+                status = "Could not safely move the sapling into the hotbar.";
+                return false;
+            }
         } else {
             minecraft.player.getInventory().setSelectedSlot(saplingSlot);
         }
