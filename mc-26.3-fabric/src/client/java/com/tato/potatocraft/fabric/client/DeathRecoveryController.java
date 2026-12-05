@@ -441,7 +441,6 @@ public final class DeathRecoveryController {
         BaritoneSettingsGuard.restore();
         if (minecraft.player == null || minecraft.level == null) {
             state = RecoveryState.IDLE;
-            AutonomousGatheringController.cancelDeathResume();
             originalSelectedSlot = -1;
             deathStoneHotbarSlot = -1;
             deathStoneInventorySlot = -1;
@@ -461,8 +460,7 @@ public final class DeathRecoveryController {
     private static void settleAfterRecovery(LocalPlayer player) {
         tickCounter++;
         BlockPos currentPosition = player.blockPosition();
-        boolean stable = player.onGround()
-            && Math.abs(player.getDeltaMovement().y) <= 0.08D
+        boolean stable = Math.abs(player.getDeltaMovement().y) <= 0.08D
             && (lastStablePosition == null || lastStablePosition.equals(currentPosition));
 
         if (stable) {
@@ -482,7 +480,6 @@ public final class DeathRecoveryController {
         }
 
         if (tickCounter >= RECOVERY_SETTLE_TIMEOUT_TICKS) {
-            AutonomousGatheringController.cancelDeathResume();
             state = RecoveryState.IDLE;
             tickCounter = 0;
             stableGroundTicks = 0;
