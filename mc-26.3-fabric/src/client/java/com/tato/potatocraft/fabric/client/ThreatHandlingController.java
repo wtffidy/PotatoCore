@@ -29,6 +29,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
@@ -79,6 +80,9 @@ public final class ThreatHandlingController {
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
     private static Mob lastDamagingMob;
+    private static int currentThreatLockTicks;
+    private static boolean groupRetreating;
+    private static BlockPos groupRetreatGoal;
     private static int recentAttackerTicks;
     private static int threatScanCooldownTicks;
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
@@ -216,14 +220,72 @@ public final class ThreatHandlingController {
                 retreatSuppressed = false;
             }
 
-            // Hostile mobs are handled by the same combat routine regardless of which
-            // automation started the current Baritone process. Mob threats never trigger
-            // a retreat: the controller interrupts the task, closes distance and attacks.
+            // A critical-health lockout always beats ordinary combat. Creepers retain
+            // their dedicated escape response; every other hostile is ignored while routing home.
+            if (SurvivalController.isCriticalHealthMode()) {
+                if (isCreeperThreat(currentThreat)) {
+                    BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
+                    pauseProcess.setCombatGoal(null);
+                    pauseProcess.setRetreatGoal(escapeGoal);
+                    pauseProcess.setActive(true);
+                    retreating = true;
+                    groupRetreating = false;
+                    groupRetreatGoal = null;
+                    restoreCombatMovementProfile();
+                    restoreSelectedSlot(player);
+                    restoreShield(minecraft, player);
+                    status = escapeGoal == null
+                        ? "Critical health: creeper nearby, but no safe escape was found"
+                        : "Critical health: escaping creeper before continuing home";
+                    return;
+                }
+
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setActive(false);
+                retreating = false;
+                groupRetreating = false;
+                groupRetreatGoal = null;
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
+                status = SurvivalController.getStatus();
+                return;
+            }
+
             boolean recoveryActive = DeathRecoveryController.isRunning();
-            if (pauseProcess != null && !isCreeperThreat(currentThreat)) {
+            if (pauseProcess != null && !isCreeperThreat(currentThreat) && !groupRetreating) {
                 pauseProcess.setRetreatGoal(null);
                 retreating = false;
                 retreatGoalRefreshTicks = 0;
+            }
+
+            List<Mob> pressuringHostiles = findPressuringHostiles(minecraft, player);
+            if (pressuringHostiles.size() >= 2) {
+                if (!groupRetreating || groupRetreatGoal == null
+                    || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
+                    groupRetreatGoal = createGroupRetreatGoal(minecraft, player, pressuringHostiles);
+                }
+                groupRetreating = true;
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(groupRetreatGoal);
+                pauseProcess.setActive(true);
+                retreating = true;
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
+                status = groupRetreatGoal == null
+                    ? "Outnumbered by " + pressuringHostiles.size() + " hostiles: no safe escape route found"
+                    : "Outnumbered by " + pressuringHostiles.size() + " hostiles: retreating instead of fighting";
+                return;
+            }
+
+            if (groupRetreating) {
+                groupRetreating = false;
+                groupRetreatGoal = null;
+                retreating = false;
+                pauseProcess.setRetreatGoal(null);
+                if (currentThreat == null) pauseProcess.setActive(false);
             }
 
             if (currentThreat == null) {
@@ -358,6 +420,11 @@ public final class ThreatHandlingController {
         return currentThreat != null && currentThreat.isAlive();
     }
 
+    /** Returns whether any emergency or outnumbered retreat currently owns movement. */
+    public static boolean isRetreating() {
+        return retreating || hazardRetreating || groupRetreating;
+    }
+
     /** Returns the nearest hostile currently inside the configured detection radius. */
     public static String getCurrentThreatName() {
         return currentThreat == null ? "None" : currentThreat.getName().getString();
@@ -402,9 +469,12 @@ public final class ThreatHandlingController {
         restorePathingAvoidance();
         currentThreat = null;
         lastDamagingMob = null;
+        currentThreatLockTicks = 0;
         recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         retreating = false;
+        groupRetreating = false;
+        groupRetreatGoal = null;
         hazardRetreating = false;
         retreatSuppressed = false;
         retreatGoalRefreshTicks = 0;
@@ -422,10 +492,13 @@ public final class ThreatHandlingController {
         restoreCombatMovementProfile();
         restorePathingAvoidance();
         retreating = false;
+        groupRetreating = false;
+        groupRetreatGoal = null;
         hazardRetreating = false;
         retreatSuppressed = false;
         currentThreat = null;
         lastDamagingMob = null;
+        currentThreatLockTicks = 0;
         recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
         if (minecraft.player != null) {
@@ -541,6 +614,7 @@ public final class ThreatHandlingController {
                     || (!player.hasLineOfSight(currentThreat) && currentThreat.getTarget() != player
                         && !wasRecentlyAttackedBy(player, currentThreat)))))) {
             currentThreat = null;
+            currentThreatLockTicks = 0;
         }
 
         if (recentAttackerTicks > 0) recentAttackerTicks--;
@@ -551,6 +625,7 @@ public final class ThreatHandlingController {
         }
         if (recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)) {
             currentThreat = lastDamagingMob;
+            currentThreatLockTicks = 16;
             threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
             return currentThreat;
         }
@@ -558,11 +633,21 @@ public final class ThreatHandlingController {
         recentAttackerTicks = 0;
 
         if (force || threatScanCooldownTicks <= 0) {
-            currentThreat = findThreat(minecraft);
+            Mob selectedThreat = findThreat(minecraft);
+            if (selectedThreat == null) {
+                if (currentThreatLockTicks <= 0) currentThreat = null;
+            } else if (currentThreat == null || selectedThreat == currentThreat || currentThreatLockTicks <= 0
+                || getThreatPriority(player, selectedThreat) < getThreatPriority(player, currentThreat)) {
+                currentThreat = selectedThreat;
+                currentThreatLockTicks = 16;
+            } else {
+                currentThreatLockTicks = Math.max(0, currentThreatLockTicks - 1);
+            }
             threatScanCooldownTicks = THREAT_SCAN_INTERVAL_TICKS;
         } else {
             threatScanCooldownTicks--;
         }
+
         return currentThreat;
     }
 
@@ -638,6 +723,35 @@ public final class ThreatHandlingController {
             .min(Comparator.<Mob>comparingInt(mob -> mob == recentAttacker ? -1 : getThreatPriority(player, mob))
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
+    }
+
+    private static List<Mob> findPressuringHostiles(Minecraft minecraft, LocalPlayer player) {
+        return minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(8.0D),
+                mob -> mob instanceof Enemy
+                    && mob.isAlive()
+                    && !mob.isRemoved()
+                    && player.distanceToSqr(mob) <= 64.0D
+                    && (mob.getTarget() == player || player.distanceToSqr(mob) <= 25.0D)
+            )
+            .stream()
+            .toList();
+    }
+
+    private static BlockPos createGroupRetreatGoal(Minecraft minecraft, LocalPlayer player, List<Mob> hostiles) {
+        if (hostiles == null || hostiles.isEmpty()) return null;
+
+        double averageX = hostiles.stream().mapToDouble(Mob::getX).average().orElse(player.getX());
+        double averageZ = hostiles.stream().mapToDouble(Mob::getZ).average().orElse(player.getZ());
+        Vec3 groupCenter = new Vec3(averageX, player.getY(), averageZ);
+        BlockPos goal = createSafeRetreatGoal(minecraft, player, groupCenter);
+        if (goal != null) return goal;
+
+        Mob nearestThreat = hostiles.stream()
+            .min(Comparator.comparingDouble(player::distanceToSqr))
+            .orElse(null);
+        return nearestThreat == null ? null : createSafeRetreatGoal(minecraft, player, nearestThreat.position());
     }
 
     private static boolean isAutomationDefenseActive() {
