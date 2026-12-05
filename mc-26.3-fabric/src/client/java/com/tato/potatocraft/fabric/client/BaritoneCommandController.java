@@ -18,8 +18,10 @@ public final class BaritoneCommandController {
         "allowbreak", "allowbreakanyway", "allowplace", "allowdownward", "allowwaterbucketfall",
         "allowparkour", "allowparkourascend", "allowparkourplace", "allowdiagonaldescend",
         "allowovershootdiagonaldescend", "assumewalkonlava", "allowplaceinfluidssource",
-        "allowplaceinfluidsflow", "strictliquidcheck", "blockstoavoid", "blockstodisallowbreaking"
+        "allowplaceinfluidsflow", "strictliquidcheck", "blockstoavoid", "blockstodisallowbreaking",
+        "maxfallheightnowater", "maxfallheightbucket", "costverificationlookahead"
     );
+    private static final Set<String> UNBOUNDED_COMMANDS = Set.of("cleararea", "tunnel", "explore");
 
     private static String status = "Ready";
     private static String pendingCommand = "";
@@ -55,6 +57,11 @@ public final class BaritoneCommandController {
         String name = parts[0].toLowerCase(Locale.ROOT);
         if (name.equals("reset") || name.equals("reload")) {
             status = "Global Baritone reset/reload is disabled to protect your saved settings.";
+            pendingCommand = "";
+            return false;
+        }
+        if (UNBOUNDED_COMMANDS.contains(name)) {
+            status = "Use PotatoCraft's bounded Excavation, Tunnel, or Exploration controls for this task.";
             pendingCommand = "";
             return false;
         }
@@ -109,6 +116,11 @@ public final class BaritoneCommandController {
 
         String command = pendingCommand;
         String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        if (UNBOUNDED_COMMANDS.contains(name)) {
+            pendingCommand = "";
+            status = "Unbounded command discarded. Use PotatoCraft's bounded task controls.";
+            return false;
+        }
         if (isProcessCommand(name)) {
             if (!minecraft.player.isAlive() || minecraft.player.isInLava() || minecraft.player.isOnFire()) {
                 pendingCommand = "";
