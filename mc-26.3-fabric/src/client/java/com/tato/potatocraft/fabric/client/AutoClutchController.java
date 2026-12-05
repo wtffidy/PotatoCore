@@ -76,6 +76,10 @@ public final class AutoClutchController {
                 net.minecraft.world.inventory.ContainerInput.SWAP,
                 player
             );
+            if (!player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.WATER_BUCKET)) {
+                restoreEmergencyWaterSlot(minecraft, player);
+                return;
+            }
         } else {
             emergencyWaterHotbarSlot = bucketSlot;
             player.getInventory().setSelectedSlot(bucketSlot);
