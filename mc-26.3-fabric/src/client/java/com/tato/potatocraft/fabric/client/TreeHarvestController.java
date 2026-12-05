@@ -139,6 +139,10 @@ public final class TreeHarvestController {
             status = "Forestry stopped because the player or world is unavailable.";
             return;
         }
+        if (ThreatHandlingController.hasImmediateThreat() || SurvivalController.isCriticalHealthMode()) {
+            status = "Forestry paused while survival protection is active.";
+            return;
+        }
         BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
         if (minecraft.gui.screen() != null) {
             status = "Forestry paused while a screen is open.";
