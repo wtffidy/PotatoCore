@@ -481,7 +481,10 @@ public final class ThreatHandlingController {
                     && player.distanceToSqr(mob) <= radiusSquared
                     && ((mob.getTarget() == player && (isAutomationDefenseActive()
                             || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
-                        || (isAutomationDefenseActive() && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
+                        || (isAutomationDefenseActive()
+                            && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
+                                || mob.getTarget() == player || isCreeperThreat(mob))
+                            && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
                         || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
