@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -431,6 +432,8 @@ public final class AutoClutchController {
             if (state.isAir()
                 || !state.getFluidState().isEmpty()
                 || state.hasBlockEntity()
+                || state.getBlock() instanceof FallingBlock
+                || !state.isSolidRender()
                 || state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()
                 || state.is(Blocks.CACTUS)
                 || state.is(Blocks.MAGMA_BLOCK)
