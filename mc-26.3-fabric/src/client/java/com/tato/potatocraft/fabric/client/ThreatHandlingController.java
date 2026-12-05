@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityAnchorArgument;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,7 +34,8 @@ import java.util.Set;
 public final class ThreatHandlingController {
     private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 6.0D * 6.0D;
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
-    private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 20;
+    private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 12;
+    private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
@@ -78,6 +80,11 @@ public final class ThreatHandlingController {
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
     private static int originalMobAvoidanceRadius;
+    private static boolean combatSettingsCaptured;
+    private static boolean originalAllowBreak;
+    private static boolean originalAllowParkour;
+    private static boolean originalAllowParkourAscend;
+    private static boolean originalAllowSprint;
     private static String status = "Idle";
 
     private ThreatHandlingController() {
@@ -99,6 +106,7 @@ public final class ThreatHandlingController {
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
+                restoreCombatMovementProfile();
                 Vec3 hazardSource = currentThreat != null
                     ? currentThreat.position()
                     : findNearestHazardPosition(minecraft, player);
@@ -129,6 +137,7 @@ public final class ThreatHandlingController {
                 pauseProcess.setRetreatGoal(null);
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setActive(false);
+                restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 status = "Hazard cleared. Resuming survival checks.";
             }
@@ -143,6 +152,7 @@ public final class ThreatHandlingController {
                 retreating = false;
                 retreatGoalRefreshTicks = 0;
                 currentThreat = null;
+                restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 status = "Paused while riding a vehicle";
                 return;
@@ -153,6 +163,7 @@ public final class ThreatHandlingController {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
                 pauseProcess.setCombatGoal(null);
+                restoreCombatMovementProfile();
                 if (retreating) {
                     retreatGoalRefreshTicks = 0;
                 }
@@ -190,6 +201,7 @@ public final class ThreatHandlingController {
                     pauseProcess.setCombatGoal(null);
                     pauseProcess.setActive(false);
                 }
+                restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 status = "Area clear";
                 return;
@@ -201,20 +213,21 @@ public final class ThreatHandlingController {
                 && currentThreat instanceof Enemy
                 && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
-            if (shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED) {
-                applyCombatPathingAvoidance();
-            }
+            boolean canAttack = shouldEngage
+                && distanceSquared <= ATTACK_DISTANCE_SQUARED
+                && player.hasLineOfSight(currentThreat);
+
+            if (shouldEngage) applyCombatMovementProfile();
+            else restoreCombatMovementProfile();
+
+            if (shouldEngage && !canAttack) applyCombatPathingAvoidance();
 
             if (pauseProcess != null) {
                 pauseProcess.setActive(shouldEngage);
-                pauseProcess.setCombatGoal(
-                    shouldEngage && distanceSquared > ATTACK_DISTANCE_SQUARED
-                        ? currentThreat.blockPosition()
-                        : null
-                );
+                pauseProcess.setCombatGoal(shouldEngage && !canAttack ? currentThreat.blockPosition() : null);
             }
 
-            if (shouldEngage && distanceSquared <= ATTACK_DISTANCE_SQUARED) {
+            if (canAttack) {
                 attackThreat(minecraft, currentThreat);
                 status = "Defending against " + currentThreat.getName().getString();
             } else if (shouldEngage) {
@@ -230,6 +243,7 @@ public final class ThreatHandlingController {
                 pauseProcess.setRetreatGoal(null);
                 pauseProcess.setCombatGoal(null);
             }
+            restoreCombatMovementProfile();
             restoreSelectedSlot(minecraft.player);
             status = "Threat handling error: " + message(exception);
         }
@@ -248,6 +262,7 @@ public final class ThreatHandlingController {
     /** Restores Baritone settings and releases any temporary combat state. */
     public static void reset() {
         restoreSelectedSlot(Minecraft.getInstance().player);
+        restoreCombatMovementProfile();
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
             pauseProcess.setVehiclePaused(false);
@@ -273,6 +288,7 @@ public final class ThreatHandlingController {
             pauseProcess.setCombatGoal(null);
         }
 
+        restoreCombatMovementProfile();
         restorePathingAvoidance();
         retreating = false;
         hazardRetreating = false;
@@ -318,15 +334,18 @@ public final class ThreatHandlingController {
     }
 
     private static void applyCombatPathingAvoidance() {
-        if (!ClientConfig.threatAvoidanceEnabled || !settingsCaptured) {
-            return;
+        Settings settings = BaritoneAPI.getSettings();
+        if (!settingsCaptured) {
+            originalAvoidance = settings.avoidance.value;
+            originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
+            originalMobAvoidanceRadius = settings.mobAvoidanceRadius.value;
+            settingsCaptured = true;
         }
 
-        Settings settings = BaritoneAPI.getSettings();
-        // The target mob is inside Baritone's normal avoidance radius. Reduce avoidance
-        // while closing the gap, otherwise its own safety field can fight the combat goal.
-        settings.mobAvoidanceCoefficient.value = 1.0D;
-        settings.mobAvoidanceRadius.value = 1;
+        // Do not steer away from the mob the combat process is actively pursuing.
+        settings.avoidance.value = true;
+        settings.mobAvoidanceCoefficient.value = 0.0D;
+        settings.mobAvoidanceRadius.value = 0;
     }
 
     private static void restorePathingAvoidance() {
@@ -344,6 +363,39 @@ public final class ThreatHandlingController {
         }
 
         settingsCaptured = false;
+    }
+
+    /** Enables parkour, sprinting and block breaking so combat can escape mining holes. */
+    private static void applyCombatMovementProfile() {
+        Settings settings = BaritoneAPI.getSettings();
+        if (!combatSettingsCaptured) {
+            originalAllowBreak = settings.allowBreak.value;
+            originalAllowParkour = settings.allowParkour.value;
+            originalAllowParkourAscend = settings.allowParkourAscend.value;
+            originalAllowSprint = settings.allowSprint.value;
+            combatSettingsCaptured = true;
+        }
+
+        settings.allowBreak.value = true;
+        settings.allowParkour.value = true;
+        settings.allowParkourAscend.value = true;
+        settings.allowSprint.value = true;
+    }
+
+    private static void restoreCombatMovementProfile() {
+        if (!combatSettingsCaptured) return;
+
+        try {
+            Settings settings = BaritoneAPI.getSettings();
+            settings.allowBreak.value = originalAllowBreak;
+            settings.allowParkour.value = originalAllowParkour;
+            settings.allowParkourAscend.value = originalAllowParkourAscend;
+            settings.allowSprint.value = originalAllowSprint;
+        } catch (RuntimeException ignored) {
+            // Baritone may already be unavailable during shutdown.
+        }
+
+        combatSettingsCaptured = false;
     }
 
     private static Mob refreshThreat(Minecraft minecraft, boolean force) {
@@ -461,15 +513,14 @@ public final class ThreatHandlingController {
 
     private static void attackThreat(Minecraft minecraft, Mob target) {
         LocalPlayer player = minecraft.player;
-        if (minecraft.gameMode == null || !target.isAlive()) {
-            return;
-        }
+        if (minecraft.gameMode == null || !target.isAlive()) return;
 
         selectWeapon(player);
-        if (player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED || player.getAttackStrengthScale(0.5F) < 1.0F) {
-            return;
-        }
+        if (player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
+            || !player.hasLineOfSight(target)
+            || player.getAttackStrengthScale(0.5F) < 1.0F) return;
 
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
         minecraft.gameMode.attack(player, target);
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
     }
@@ -681,6 +732,8 @@ public final class ThreatHandlingController {
         private boolean combatGoalIssued;
         private boolean combatRetryRequested;
         private int combatRetryCooldownTicks;
+        private Vec3 lastCombatPosition;
+        private int combatStuckTicks;
 
         private void setActive(boolean active) {
             if (this.active && !active) {
@@ -693,6 +746,8 @@ public final class ThreatHandlingController {
                 combatGoalIssued = false;
                 combatRetryRequested = false;
                 combatRetryCooldownTicks = 0;
+                lastCombatPosition = null;
+                combatStuckTicks = 0;
             }
             this.active = active;
         }
@@ -722,6 +777,8 @@ public final class ThreatHandlingController {
             this.combatGoalIssued = false;
             this.combatRetryRequested = false;
             this.combatRetryCooldownTicks = 0;
+            this.lastCombatPosition = null;
+            this.combatStuckTicks = 0;
         }
 
         private BlockPos getRetreatGoal() {
@@ -781,16 +838,23 @@ public final class ThreatHandlingController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            if (combatRetryCooldownTicks > 0) {
-                combatRetryCooldownTicks--;
-            }
-            if (calcFailed) {
-                combatRetryRequested = true;
-            }
+            if (combatRetryCooldownTicks > 0) combatRetryCooldownTicks--;
+            if (calcFailed) combatRetryRequested = true;
 
             boolean pathActive = registeredBaritone != null
                 && (registeredBaritone.getPathingBehavior().hasPath()
                     || registeredBaritone.getPathingBehavior().getInProgress().isPresent());
+            if (lastCombatPosition == null || player.position().distanceToSqr(lastCombatPosition) >= 0.04D) {
+                lastCombatPosition = player.position();
+                combatStuckTicks = 0;
+            } else if (pathActive && ++combatStuckTicks >= COMBAT_STUCK_TIMEOUT_TICKS) {
+                // A live path with no player movement is not progress. Force a fresh calculation.
+                combatRetryRequested = true;
+                combatRetryCooldownTicks = 0;
+                combatGoalIssued = false;
+                combatStuckTicks = 0;
+            }
+
             if (!combatGoalIssued
                 || (combatRetryRequested && combatRetryCooldownTicks == 0)
                 || (!pathActive && combatRetryCooldownTicks == 0)) {
@@ -810,7 +874,12 @@ public final class ThreatHandlingController {
 
         @Override
         public void onLostControl() {
-            // This process is temporary and deliberately preserves the task it interrupts.
+            // Preserve the interrupted task, but force a fresh combat path on reactivation.
+            combatGoalIssued = false;
+            combatRetryRequested = true;
+            combatRetryCooldownTicks = 0;
+            lastCombatPosition = null;
+            combatStuckTicks = 0;
         }
 
         @Override

@@ -855,16 +855,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 34
                 );
                 this.addToggle(
-                    "Automatic melee defense",
+                    "Automatic combat defense",
                     ClientConfig.threatAutoDefenseEnabled,
                     () -> ClientConfig.threatAutoDefenseEnabled = !ClientConfig.threatAutoDefenseEnabled,
                     row + 68
-                );
-                this.addToggle(
-                    "Emergency retreat at low health",
-                    ClientConfig.threatEmergencyRetreatEnabled,
-                    () -> ClientConfig.threatEmergencyRetreatEnabled = !ClientConfig.threatEmergencyRetreatEnabled,
-                    row + 102
                 );
                 this.addAdjuster(
                     "Threat scan radius",
@@ -873,18 +867,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.threatDetectionRadius = clamp(ClientConfig.threatDetectionRadius + 2, 4, 32),
                     row + 146
                 );
-                this.addAdjuster(
-                    "Retreat below health",
-                    String.format(Locale.ROOT, "%.0f HP  /  %.1f hearts", ClientConfig.threatRetreatHealth, ClientConfig.threatRetreatHealth / 2.0f),
-                    () -> ClientConfig.threatRetreatHealth = clamp(ClientConfig.threatRetreatHealth - 2.0f, 2.0f, 36.0f),
-                    () -> ClientConfig.threatRetreatHealth = clamp(ClientConfig.threatRetreatHealth + 2.0f, 2.0f, 36.0f),
-                    row + 180
-                );
                 this.addLabel("STATUS  " + ThreatHandlingController.getStatus(), left + 4, row + 224, COLOR_TEXT);
                 this.addLabel("TARGET  " + ThreatHandlingController.getCurrentThreatName(), left + 4, row + 244, COLOR_MUTED);
-                this.addLabel("Combat pauses Baritone temporarily. Its active task is preserved.", left + 4, row + 276, COLOR_MUTED);
-                this.addLabel("Auto-defense attacks mobs targeting you or recently hit by you.", left + 4, row + 294, COLOR_MUTED);
-                this.addLabel("Path avoidance is capped at 4 blocks; passive mobs may also be avoided.", left + 4, row + 312, COLOR_MUTED);
+                this.addLabel("Combat takes movement control temporarily, then resumes the interrupted task.", left + 4, row + 276, COLOR_MUTED);
+                this.addLabel("Hostiles are handled consistently across every automation route.", left + 4, row + 294, COLOR_MUTED);
+                this.addLabel("Parkour and block breaking help escape mining holes.", left + 4, row + 312, COLOR_MUTED);
                 this.addToggle(
                     "Automatic respawn",
                     ClientConfig.autoRespawnEnabled,
