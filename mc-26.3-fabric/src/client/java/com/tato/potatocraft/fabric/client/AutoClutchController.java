@@ -140,6 +140,10 @@ public final class AutoClutchController {
                         || supportState.is(Blocks.SOUL_FIRE)
                         || supportState.is(Blocks.WITHER_ROSE)
                         || supportState.is(Blocks.SWEET_BERRY_BUSH)
+                        || supportState.is(Blocks.POWDER_SNOW)
+                        || supportState.is(Blocks.POINTED_DRIPSTONE)
+                        || supportState.is(Blocks.TNT)
+                        || supportState.is(Blocks.RESPAWN_ANCHOR)
                         || !minecraft.level.getBlockState(waterPosition).isAir()
                         || !minecraft.level.getFluidState(waterPosition).isEmpty()) {
                         continue;
@@ -292,8 +296,25 @@ public final class AutoClutchController {
             return null;
         }
 
-        BlockPos above = blockHit.getBlockPos().above();
-        if (!minecraft.level.getBlockState(above).getCollisionShape(minecraft.level, above).isEmpty()
+        BlockPos support = blockHit.getBlockPos();
+        BlockPos above = support.above();
+        net.minecraft.world.level.block.state.BlockState supportState = minecraft.level.getBlockState(support);
+        if (supportState.hasBlockEntity()
+            || supportState.getBlock() instanceof FallingBlock
+            || !supportState.isSolidRender()
+            || supportState.is(Blocks.CACTUS)
+            || supportState.is(Blocks.MAGMA_BLOCK)
+            || supportState.is(Blocks.CAMPFIRE)
+            || supportState.is(Blocks.SOUL_CAMPFIRE)
+            || supportState.is(Blocks.FIRE)
+            || supportState.is(Blocks.SOUL_FIRE)
+            || supportState.is(Blocks.WITHER_ROSE)
+            || supportState.is(Blocks.SWEET_BERRY_BUSH)
+            || supportState.is(Blocks.POWDER_SNOW)
+            || supportState.is(Blocks.POINTED_DRIPSTONE)
+            || supportState.is(Blocks.TNT)
+            || supportState.is(Blocks.RESPAWN_ANCHOR)
+            || !minecraft.level.getBlockState(above).getCollisionShape(minecraft.level, above).isEmpty()
             || !minecraft.level.getFluidState(above).isEmpty()) {
             return null;
         }
