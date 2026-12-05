@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.mixin.client;
 
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.FarmPickupFilterController;
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.goals.GoalNear;
@@ -46,6 +47,12 @@ public abstract class FarmProcessMixin {
 
     @Shadow
     private boolean active;
+
+    @Unique
+    private int potatoCraft$pickupScanCooldownTicks;
+
+    @Unique
+    private List<Goal> potatoCraft$cachedPickupGoals = List.of();
 
     /**
      * Keeps the farm alive when Baritone's current path fails while crop drops or immature crops
@@ -99,6 +106,18 @@ public abstract class FarmProcessMixin {
 
     @Unique
     private List<Goal> potatoCraft$findCropPickupGoals() {
+        if (!AutonomousGatheringController.isCropFarmingActive()) {
+            potatoCraft$cachedPickupGoals = List.of();
+            potatoCraft$pickupScanCooldownTicks = 0;
+            return List.of();
+        }
+
+        if (potatoCraft$pickupScanCooldownTicks > 0) {
+            potatoCraft$pickupScanCooldownTicks--;
+            return potatoCraft$cachedPickupGoals;
+        }
+        potatoCraft$pickupScanCooldownTicks = 5;
+
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || minecraft.player == null) {
             return List.of();
@@ -114,11 +133,12 @@ public abstract class FarmProcessMixin {
                 && FarmPickupFilterController.shouldPickupCropItem(itemEntity.getItem().getItem())
         );
 
-        return droppedItems.stream()
+        potatoCraft$cachedPickupGoals = droppedItems.stream()
             .sorted(Comparator.comparingDouble(minecraft.player::distanceToSqr))
             .limit(32)
             .map(itemEntity -> (Goal) new GoalNear(itemEntity.blockPosition(), 1))
             .toList();
+        return potatoCraft$cachedPickupGoals;
     }
 
     @Inject(
