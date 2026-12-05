@@ -11,7 +11,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - On entering critical mode, PotatoCraft stops click automation, macros, movement toggles, gathering, crafting, inventory dumping, active Baritone feature tasks, and command-deck-owned processes.
 - It deliberately keeps the emergency systems alive: threat handling, Auto Totem, emergency water extinguishing, and fall clutching.
 - It dismounts the player and closes an open screen so a GUI or mount cannot hold up the Home route.
-- It looks for a saved waypoint named exactly `Home`. If found, it travels there. It remains in critical mode until health recovers above **50%**.
+- It looks for a saved waypoint named `Home` (case-insensitive; the newest matching waypoint wins). If found, it travels there. Failed or interrupted routes are retried, and if the player is displaced from Home while still recovering, it routes back once nearby hostiles clear. It remains in critical mode until health recovers above **50%**.
 - While returning Home, newly opened screens are closed and the player is dismounted again if needed.
 - If no Home waypoint exists, automation is stopped and the status reports that no Home destination is available. It does not invent a destination.
 
