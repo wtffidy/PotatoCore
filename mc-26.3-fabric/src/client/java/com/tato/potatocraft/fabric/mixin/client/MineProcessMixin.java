@@ -6,6 +6,8 @@ import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
@@ -255,8 +257,28 @@ public abstract class MineProcessMixin {
         BlockState state = minecraft.level.getBlockState(position);
         return state.isAir()
             || state.hasBlockEntity()
+            || state.getBlock() instanceof FallingBlock
             || !state.getFluidState().isEmpty()
             || state.getDestroySpeed(minecraft.level, position) < 0.0F
+            || state.is(Blocks.RESPAWN_ANCHOR)
+            || state.is(Blocks.TNT)
+            || state.is(Blocks.END_PORTAL)
+            || state.is(Blocks.END_GATEWAY)
+            || state.is(Blocks.END_PORTAL_FRAME)
+            || state.is(Blocks.NETHER_PORTAL)
+            || state.is(Blocks.BEDROCK)
+            || state.is(Blocks.BARRIER)
+            || state.is(Blocks.REINFORCED_DEEPSLATE)
+            || state.is(Blocks.CACTUS)
+            || state.is(Blocks.MAGMA_BLOCK)
+            || state.is(Blocks.CAMPFIRE)
+            || state.is(Blocks.SOUL_CAMPFIRE)
+            || state.is(Blocks.FIRE)
+            || state.is(Blocks.SOUL_FIRE)
+            || state.is(Blocks.WITHER_ROSE)
+            || state.is(Blocks.SWEET_BERRY_BUSH)
+            || state.is(Blocks.POWDER_SNOW)
+            || state.is(Blocks.POINTED_DRIPSTONE)
             || (filter != null && !filter.has(state));
     }
 
