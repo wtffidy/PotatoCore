@@ -200,6 +200,11 @@ public final class ThreatHandlingController {
                     applyPathingAvoidance();
                     currentThreat = refreshThreat(minecraft, false);
                     List<Mob> nearbyPressures = findPressuringHostiles(player);
+                    if (currentThreat == null && !nearbyPressures.isEmpty()) {
+                        currentThreat = nearbyPressures.stream()
+                            .min(Comparator.comparingDouble(player::distanceToSqr))
+                            .orElse(null);
+                    }
                     boolean immediateThreat = (currentThreat != null
                         && (player.distanceToSqr(currentThreat) <= 144.0D || currentThreat.getTarget() == player))
                         || !nearbyPressures.isEmpty();
