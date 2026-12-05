@@ -56,6 +56,7 @@ public final class ClientRuntime {
             ThreatHandlingController.tick(minecraft);
             AutoClutchController.tick(minecraft);
             ZoomController.tick(minecraft);
+            MovementController.tick(minecraft);
             return;
         }
 
