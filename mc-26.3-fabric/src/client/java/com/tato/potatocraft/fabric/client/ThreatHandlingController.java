@@ -374,6 +374,23 @@ public final class ThreatHandlingController {
                 return;
             }
 
+            if (ClientConfig.threatEmergencyRetreatEnabled && !isSafeToMelee(currentThreat) && !rangedThreat) {
+                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(escapeGoal);
+                pauseProcess.setActive(true);
+                retreating = true;
+                groupRetreating = false;
+                groupRetreatGoal = null;
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                restoreShield(minecraft, player);
+                status = escapeGoal == null
+                    ? "Dangerous ranged or boss threat nearby, but no safe escape was found"
+                    : "Retreating from " + currentThreat.getName().getString();
+                return;
+            }
+
             boolean miningDefense = isMiningAutomationActive()
                 && (currentThreat.getTarget() == player || isCloseMiningThreat(player, currentThreat));
             boolean shouldEngage = !recoveryActive
@@ -880,7 +897,8 @@ public final class ThreatHandlingController {
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
         return switch (entityId) {
             case "skeleton", "stray", "bogged", "pillager" ->
-                player.distanceToSqr(threat) <= 20.0D * 20.0D
+                (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0)
+                    && player.distanceToSqr(threat) <= 20.0D * 20.0D
                     && (threat.getTarget() == player
                         || wasRecentlyAttackedBy(player, threat)
                         || (isAutomationDefenseActive() && !isMiningAutomationActive())
