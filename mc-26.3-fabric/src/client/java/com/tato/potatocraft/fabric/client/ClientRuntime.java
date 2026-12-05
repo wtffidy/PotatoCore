@@ -38,11 +38,15 @@ public final class ClientRuntime {
             AutonomousGatheringController.stop();
             BaritoneCommandController.discardPending();
             ThreatHandlingController.reset();
+            AutoClutchController.reset();
+            AutoTameController.reset();
             BaritoneFeatureController.stop();
             return;
         }
 
         AutoToolSwitcher.tick(minecraft);
+        AutoClutchController.tick(minecraft);
+        AutoTameController.tick(minecraft);
 
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
             ClickAutomation.toggleLeft();
