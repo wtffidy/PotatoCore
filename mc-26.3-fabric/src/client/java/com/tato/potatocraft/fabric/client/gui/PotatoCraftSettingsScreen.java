@@ -250,7 +250,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 420 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
+            case WAYPOINTS -> 440 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
             case SURVIVAL -> 320;
         };
@@ -814,7 +814,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 if (waypoints.isEmpty()) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 394, COLOR_MUTED);
+                int statusRow = Math.max(row + 394, waypointRow + 12);
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, statusRow, COLOR_MUTED);
             }
             case FARMING -> {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
