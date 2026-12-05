@@ -68,6 +68,7 @@ public final class ClientConfig {
     public static boolean inventoryRestockEnabled;
     public static boolean survivalAutoEatEnabled = true;
     public static boolean survivalAutoReturnHomeEnabled = true;
+    public static boolean autoTotemEnabled = true;
     public static String inventoryRestockRules = "minecraft:torch=64,minecraft:cooked_beef=32";
 
     private ClientConfig() {
@@ -148,6 +149,7 @@ public final class ClientConfig {
             inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
             survivalAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled)));
             survivalAutoReturnHomeEnabled = Boolean.parseBoolean(properties.getProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled)));
+            autoTotemEnabled = Boolean.parseBoolean(properties.getProperty("autoTotemEnabled", Boolean.toString(autoTotemEnabled)));
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
@@ -220,6 +222,7 @@ public final class ClientConfig {
         properties.setProperty("inventoryRestockRules", inventoryRestockRules);
         properties.setProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled));
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
+        properties.setProperty("autoTotemEnabled", Boolean.toString(autoTotemEnabled));
 
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
