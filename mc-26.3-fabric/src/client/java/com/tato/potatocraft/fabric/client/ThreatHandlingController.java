@@ -177,13 +177,23 @@ public final class ThreatHandlingController {
 
             boolean miningAutomationActive = isMiningAutomationActive();
             boolean recoveryActive = DeathRecoveryController.isRunning();
+            boolean hasWeapon = currentThreat != null && hasMeleeWeaponAvailable(minecraft, player);
+            boolean preferCropFarmCombat = currentThreat != null
+                && isCropFarmingActive()
+                && !recoveryActive
+                && ClientConfig.threatAutoDefenseEnabled
+                && hasWeapon
+                && isSafeToMelee(currentThreat);
+            boolean miningThreatRequiresRetreat = miningAutomationActive
+                && !preferCropFarmCombat
+                && currentThreat != null
+                && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat);
             boolean healthRequiresRetreat = player.getHealth() + player.getAbsorptionAmount() <= ClientConfig.threatRetreatHealth;
             if (!retreating
                 && currentThreat != null
                 && ClientConfig.threatEmergencyRetreatEnabled
                 && !retreatSuppressed
-                && ((miningAutomationActive
-                        && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
+                && (miningThreatRequiresRetreat
                     || (isEmergencyRetreatThreat(currentThreat)
                         && player.distanceToSqr(currentThreat) <= getMiningRetreatTriggerDistanceSquared(currentThreat))
                     || (recoveryActive && currentThreat.getTarget() == player)
@@ -256,7 +266,6 @@ public final class ThreatHandlingController {
             }
 
             double distanceSquared = player.distanceToSqr(currentThreat);
-            boolean hasWeapon = hasMeleeWeaponAvailable(minecraft, player);
             boolean shouldEngage = !recoveryActive
                 && (!miningAutomationActive || isCropFarmingActive())
                 && ClientConfig.threatAutoDefenseEnabled
