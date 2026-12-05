@@ -1341,7 +1341,8 @@ public final class BaritoneFeatureController {
 
         try {
             IBaritone baritone = primary();
-            updateAutoEating(minecraft, baritone);
+            if (SurvivalController.isCriticalHealthMode()) stopAutoEating(minecraft);
+            else updateAutoEating(minecraft, baritone);
             if (activeFeature.equals("Exploration")) {
                 if (minecraft.player == null || explorationOrigin == null) {
                     baritone.getExploreProcess().onLostControl();
