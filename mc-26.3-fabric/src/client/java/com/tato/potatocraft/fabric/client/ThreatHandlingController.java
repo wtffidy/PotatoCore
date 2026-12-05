@@ -330,9 +330,44 @@ public final class ThreatHandlingController {
         return status;
     }
 
+    public static boolean isEnabledForHud() {
+        return ClientConfig.threatHandlingEnabled
+            && (ClientConfig.threatAutoDefenseEnabled
+                || ClientConfig.threatAfkProtectionEnabled
+                || currentThreat != null);
+    }
+
+    public static boolean hasCurrentThreat() {
+        return currentThreat != null && currentThreat.isAlive();
+    }
+
     /** Returns the nearest hostile currently inside the configured detection radius. */
     public static String getCurrentThreatName() {
         return currentThreat == null ? "None" : currentThreat.getName().getString();
+    }
+
+    /** Returns actionable threat details for the on-screen activity monitor. */
+    public static String getHudDetails(LocalPlayer player) {
+        if (currentThreat == null || player == null || !currentThreat.isAlive()) {
+            return "Combat: no hostile currently selected";
+        }
+
+        double distance = Math.sqrt(player.distanceToSqr(currentThreat));
+        BlockPos position = currentThreat.blockPosition();
+        String intent = currentThreat.getTarget() == player ? "TARGETING YOU" : "not targeting you";
+        String health = String.format(java.util.Locale.ROOT, "%.1f/%.1f HP", currentThreat.getHealth(), currentThreat.getMaxHealth());
+        return String.format(
+            java.util.Locale.ROOT,
+            "Combat: %s | %s | %s | %d %d %d | %.1f blocks | %s",
+            status,
+            currentThreat.getName().getString(),
+            intent,
+            position.getX(),
+            position.getY(),
+            position.getZ(),
+            distance,
+            health
+        );
     }
 
     /** Restores Baritone settings and releases any temporary combat state. */
