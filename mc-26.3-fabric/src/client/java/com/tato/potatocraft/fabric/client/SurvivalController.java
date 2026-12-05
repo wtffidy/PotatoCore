@@ -131,6 +131,8 @@ public final class SurvivalController {
     private static void beginCriticalReturn(Minecraft minecraft) {
         homeReturnTriggered = true;
         stopAllAutomation(minecraft);
+        if (minecraft.player.isPassenger()) minecraft.player.stopRiding();
+        if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
 
         IWaypoint home = BaritoneFeatureController.getWaypoints().stream()
             .filter(waypoint -> waypoint.getName().equalsIgnoreCase("Home"))
@@ -146,8 +148,6 @@ public final class SurvivalController {
         }
 
         homeTarget = home.getLocation().immutable();
-        if (minecraft.player.isPassenger()) minecraft.player.stopRiding();
-        if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
         returningHome = BaritoneFeatureController.travelToWaypoint(home.getName());
         status = returningHome
             ? "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ")."
