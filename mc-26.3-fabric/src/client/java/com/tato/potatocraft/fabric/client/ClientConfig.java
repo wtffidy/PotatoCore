@@ -24,7 +24,7 @@ public final class ClientConfig {
     public static String miningSelector = "#minecraft:ores";
     public static int miningQuantity = 64;
     public static boolean miningPrecisionMode = true;
-    public static String excavationFilter = "stone";
+    public static String excavationFilter = "all_safe";
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
     public static int farmRange = 32;
