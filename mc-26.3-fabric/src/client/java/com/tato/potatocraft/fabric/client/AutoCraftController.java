@@ -188,7 +188,7 @@ public final class AutoCraftController {
             return null;
         }
 
-        var context = SlotDisplayContext.fromLevel(minecraft.level);
+        ContextMap context = SlotDisplayContext.fromLevel(minecraft.level);
         for (RecipeCollection collection : player.getRecipeBook().getCollections()) {
             for (RecipeDisplayEntry entry : collection.getRecipes()) {
                 if (entry.resultItems(context).stream().noneMatch(stack -> stack.getItem() == step.output())) {
