@@ -1297,6 +1297,8 @@ public final class ThreatHandlingController {
         private boolean goalIssued;
         private boolean retryRequested;
         private int retryCooldownTicks;
+        private Vec3 lastRetreatPosition;
+        private int retreatStuckTicks;
         private boolean combatGoalIssued;
         private boolean combatRetryRequested;
         private int combatRetryCooldownTicks;
@@ -1311,6 +1313,8 @@ public final class ThreatHandlingController {
                 goalIssued = false;
                 retryRequested = false;
                 retryCooldownTicks = 0;
+                lastRetreatPosition = null;
+                retreatStuckTicks = 0;
                 combatGoalIssued = false;
                 combatRetryRequested = false;
                 combatRetryCooldownTicks = 0;
@@ -1333,6 +1337,8 @@ public final class ThreatHandlingController {
             this.goalIssued = false;
             this.retryRequested = false;
             this.retryCooldownTicks = 0;
+            this.lastRetreatPosition = null;
+            this.retreatStuckTicks = 0;
         }
 
         private void setCombatGoal(BlockPos combatGoal) {
@@ -1372,10 +1378,22 @@ public final class ThreatHandlingController {
                     return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
                 }
 
+                boolean retreatPathActive = isRetreatPathActive();
+                if (lastRetreatPosition == null
+                    || player.position().distanceToSqr(lastRetreatPosition) >= 0.04D) {
+                    lastRetreatPosition = player.position();
+                    retreatStuckTicks = 0;
+                } else if (retreatPathActive && ++retreatStuckTicks >= 60) {
+                    retryRequested = true;
+                    retryCooldownTicks = 0;
+                    goalIssued = false;
+                    retreatStuckTicks = 0;
+                }
+
                 if (retryCooldownTicks > 0) {
                     retryCooldownTicks--;
                 }
-                if (calcFailed || (goalIssued && !isRetreatPathActive())) {
+                if (calcFailed || (goalIssued && !retreatPathActive)) {
                     retryRequested = true;
                 }
 
@@ -1448,6 +1466,8 @@ public final class ThreatHandlingController {
             combatRetryCooldownTicks = 0;
             lastCombatPosition = null;
             combatStuckTicks = 0;
+            lastRetreatPosition = null;
+            retreatStuckTicks = 0;
         }
 
         @Override
