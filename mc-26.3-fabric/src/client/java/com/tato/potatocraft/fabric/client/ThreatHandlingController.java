@@ -539,7 +539,7 @@ public final class ThreatHandlingController {
             || (isCreeperThreat(currentThreat)
                 && (player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED
                     || (!player.hasLineOfSight(currentThreat) && currentThreat.getTarget() != player
-                        && !wasRecentlyAttackedBy(player, currentThreat))))) {
+                        && !wasRecentlyAttackedBy(player, currentThreat)))))) {
             currentThreat = null;
         }
 
@@ -632,7 +632,7 @@ public final class ThreatHandlingController {
                                 || mob.getTarget() == player || isCreeperThreat(mob))
                             && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
                         || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob))))
+                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
             .stream()
             .min(Comparator.<Mob>comparingInt(mob -> mob == recentAttacker ? -1 : getThreatPriority(player, mob))
