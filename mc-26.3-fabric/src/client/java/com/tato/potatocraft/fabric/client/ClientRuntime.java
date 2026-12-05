@@ -28,8 +28,7 @@ public final class ClientRuntime {
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (!DeathRecoveryController.isWaitingForRespawn()) {
-                SurvivalController.tick(minecraft);
-        ThreatHandlingController.tick(minecraft);
+                ThreatHandlingController.tick(minecraft);
             }
             return;
         }
@@ -51,6 +50,14 @@ public final class ClientRuntime {
             return;
         }
         worldUnavailableTicks = 0;
+
+        SurvivalController.tick(minecraft);
+        if (SurvivalController.isCriticalHealthMode()) {
+            ThreatHandlingController.tick(minecraft);
+            AutoClutchController.tick(minecraft);
+            ZoomController.tick(minecraft);
+            return;
+        }
 
         AutoToolSwitcher.tick(minecraft);
         AutoTameController.tick(minecraft);
