@@ -1,0 +1,90 @@
+# Survival and combat safety audit
+
+**Review date:** 2026-12-05  
+**Scope:** PotatoCraft Fabric 26.3 client automation on the current `main` branch.
+
+This is a source-level audit. CI compilation can validate API compatibility, but it cannot prove that the target server accepts interactions or that every survival scenario succeeds in a live world.
+
+## Critical health response
+
+- Critical health is defined as health at or below **25%** of maximum health.
+- On entering critical mode, PotatoCraft stops click automation, macros, movement toggles, gathering, crafting, inventory dumping, active Baritone feature tasks, and command-deck-owned processes.
+- It deliberately keeps the emergency systems alive: threat handling, Auto Totem, emergency water extinguishing, and fall clutching.
+- It dismounts the player and closes an open screen so a GUI or mount cannot hold up the Home route.
+- It looks for a saved waypoint named exactly `Home`. If found, it travels there. It remains in critical mode until health recovers above **50%**.
+- While returning Home, newly opened screens are closed and the player is dismounted again if needed.
+- If no Home waypoint exists, automation is stopped and the status reports that no Home destination is available. It does not invent a destination.
+
+## Food selection and restoration
+
+- Normal auto-eating begins below the configured hunger threshold (default 14).
+- When injured, the controller targets full hunger to support natural regeneration.
+- It scores available food by nutrition and saturation rather than blindly eating the first stack.
+- It avoids foods with known negative or disruptive effects, including rotten flesh, spider eyes, poisonous potatoes, pufferfish, raw chicken, chorus fruit, suspicious stew, and golden apples.
+- Food may be selected from the hotbar or moved temporarily from the main inventory.
+- Inventory swaps retain a snapshot of the displaced hotbar stack. If the player changes that slot while the GUI is open, PotatoCraft does not blindly swap over the changed contents.
+- Deferred restoration is retried after the GUI closes.
+
+## Automatic Totem protection
+
+- Auto Totem is enabled by default and can be disabled in the Survival tab.
+- It equips a spare Totem of Undying at or below **55%** health, or at or below **75%** health while a threat is active.
+- It can equip a replacement after a totem is consumed if another is available.
+- The original offhand item is tracked and restored only after health reaches **90%**, no threat is active, and **80 safe ticks** have elapsed.
+- It coordinates with combat shield handling and waits for a temporary shield swap to finish before restoring the original offhand item.
+- It does not overwrite a manually changed offhand or inventory slot. If a tracked slot no longer matches its snapshot, it leaves the current inventory untouched.
+- It requires a spare totem in the player's inventory. It cannot create one or retrieve one from a chest.
+
+## Combat and threat response
+
+- Creepers receive a dedicated proximity scan out to **6 blocks**, even before they have selected the player as their target, provided they are visible or actively targeting the player.
+- A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
+- Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled.
+- Retreat goals are selected from checked standable positions, reject dangerous support blocks and block entities, and favor distance from the threat.
+- Retreat pathing has a progress watchdog. If the player makes no meaningful progress for 60 ticks while a retreat path is active, the route is replanned.
+- Dangerous ranged and boss-type threats that cannot be safely engaged in melee trigger retreat when no usable shield response is available.
+- Skeleton, stray, bogged, and pillager threats can trigger shield use when a shield is available. Shield swaps are restored after the threat clears.
+- At critical health, any nearby hostile is treated as a reason to create distance before continuing Home.
+- The emergency retreat setting is exposed in the Threats tab. Disabling it does not make creepers safe to melee; it suppresses the automatic retreat behavior and reports the disabled state.
+
+## Fall clutch and fire response
+
+- Fall clutching can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
+- Water buckets and safe full blocks can be found in the main inventory, not only the hotbar.
+- Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
+- Water placement is followed by a delayed pickup attempt. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
+- Emergency extinguishing uses a water bucket and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
+
+## Baritone and excavation safety
+
+- Ordinary navigation profiles disable block breaking and block placement. Waypoint travel, following, exploration, and item pickup should route around obstacles rather than tunnel through them.
+- Mining profiles explicitly enable breaking, but reject stale targets, block entities, fluids, falling blocks, explosive/portal blocks, and known environmental hazards.
+- Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
+- Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
+- Raw `cleararea`, `tunnel`, and `explore` commands are rejected in the command deck because they bypass PotatoCraft's bounded task validation. Use the bounded UI workflows instead.
+
+## Remaining limitations
+
+- This is client-side automation. The server remains authoritative for movement, block breaking, placement, inventory swaps, and interactions.
+- There is no automatic cross-dimension Home travel.
+- There is no PvP player-combat controller; threat handling focuses on hostile mobs.
+- There is no automatic fire-resistance potion use in the Nether.
+- Auto Totem and clutch actions require the relevant items to already be in inventory.
+- The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
+- No in-game test has been performed as part of this source audit. All gameplay behavior below remains to be verified.
+
+## In-game validation checklist
+
+1. Put a shield in the offhand and a spare totem in inventory. Trigger a low-health state and confirm the totem equips, then confirm the shield returns after recovery.
+2. Repeat with an empty offhand and with a totem consumed, ensuring another totem is equipped if available.
+3. Move or change the original offhand item while Auto Totem is active. Confirm the controller does not overwrite the manual change.
+4. Approach a creeper before it targets the player. Confirm it is detected and retreat begins without a melee chase.
+5. Allow two or more mobs to pressure the player. Confirm the controller retreats as a group rather than spinning between targets.
+6. Test a skeleton with and without a shield. Confirm shield use when available and retreat when unavailable.
+7. Trigger critical health with a saved `Home` waypoint. Confirm other automation stops, the GUI closes, the player dismounts, and Home travel begins.
+8. Repeat without a `Home` waypoint. Confirm automation stops and the missing destination is reported.
+9. Fall with a water bucket in the main inventory and blocks in the main inventory. Confirm the clutch can swap and restore inventory safely.
+10. Test the Nether separately. Confirm no water bucket is wasted there and understand that fire-resistance potion use is not automated.
+11. Open inventory during food or water restoration, move an item in the tracked slot, then close the GUI. Confirm PotatoCraft preserves the manual inventory layout.
+12. Start a bounded excavation with TNT, a respawn anchor, a block entity, falling blocks, or lava inside the selected region. Confirm it refuses to start.
+
