@@ -41,6 +41,7 @@ public final class ThreatHandlingController {
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
     private static final double LAVA_CLEARANCE_DISTANCE = 2.25D;
     private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
+    private static final double LAVA_GOAL_MINIMUM_CLEARANCE = 3.25D;
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
@@ -133,7 +134,9 @@ public final class ThreatHandlingController {
                 if (hazardSource == null && currentThreat != null) {
                     hazardSource = currentThreat.position();
                 }
-                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
+                BlockPos escapeGoal = lavaTooClose && !player.isOnFire() && !player.isInLava()
+                    ? createLavaClearanceGoal(minecraft, player, nearbyLava)
+                    : createSafeRetreatGoal(minecraft, player, hazardSource);
                 hazardRetreating = true;
                 retreating = true;
                 retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
@@ -993,6 +996,60 @@ public final class ThreatHandlingController {
         }
 
         return nearest == null ? null : Vec3.atCenterOf(nearest);
+    }
+
+    /** Finds the nearest safe standing block that creates a full extra gap from nearby lava. */
+    private static BlockPos createLavaClearanceGoal(Minecraft minecraft, LocalPlayer player, Vec3 lavaSource) {
+        Vec3 away = player.position().subtract(lavaSource);
+        double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        if (horizontalLength < 0.001D) {
+            Vec3 motion = player.getDeltaMovement();
+            away = new Vec3(motion.x, 0.0D, motion.z);
+            horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        }
+        if (horizontalLength < 0.001D) {
+            Vec3 look = player.getLookAngle();
+            away = new Vec3(-look.x, 0.0D, -look.z);
+            horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
+        }
+        if (horizontalLength < 0.001D) return null;
+
+        double directionX = away.x / horizontalLength;
+        double directionZ = away.z / horizontalLength;
+        BlockPos nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (int distance = 1; distance <= 6; distance++) {
+            for (int lateral = -3; lateral <= 3; lateral++) {
+                int x = (int) Math.round(player.getX() + directionX * distance - directionZ * lateral);
+                int z = (int) Math.round(player.getZ() + directionZ * distance + directionX * lateral);
+                for (int vertical = 1; vertical >= -2; vertical--) {
+                    BlockPos feet = BlockPos.containing(x, player.getY() + vertical, z);
+                    BlockPos head = feet.above();
+                    BlockPos floor = feet.below();
+                    if (!minecraft.level.hasChunkAt(feet)
+                        || !minecraft.level.hasChunkAt(head)
+                        || !minecraft.level.hasChunkAt(floor)) continue;
+
+                    Vec3 candidate = Vec3.atCenterOf(feet);
+                    if (candidate.distanceToSqr(lavaSource) < LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE) continue;
+                    BlockState feetState = minecraft.level.getBlockState(feet);
+                    BlockState headState = minecraft.level.getBlockState(head);
+                    BlockState floorState = minecraft.level.getBlockState(floor);
+                    if (!feetState.isAir() || !headState.isAir()
+                        || !feetState.getFluidState().isEmpty() || !headState.getFluidState().isEmpty()
+                        || !floorState.getFluidState().isEmpty()
+                        || floorState.getCollisionShape(minecraft.level, floor).isEmpty()) continue;
+
+                    double playerDistance = player.distanceToSqr(candidate);
+                    if (playerDistance < nearestDistance) {
+                        nearestDistance = playerDistance;
+                        nearest = feet;
+                    }
+                }
+            }
+        }
+
+        return nearest;
     }
 
     private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
