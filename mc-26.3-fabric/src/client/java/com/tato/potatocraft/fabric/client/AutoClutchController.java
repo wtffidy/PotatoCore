@@ -95,7 +95,7 @@ public final class AutoClutchController {
     private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
         int slot = findHotbarItem(player, Items.WATER_BUCKET);
         if (slot < 0
-            || minecraft.level.dimensionType().ultraWarm()
+            || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
             || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()) {
             return false;
         }
