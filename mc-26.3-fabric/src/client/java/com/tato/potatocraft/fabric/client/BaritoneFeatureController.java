@@ -1337,12 +1337,18 @@ public final class BaritoneFeatureController {
             && minecraft.level != null && !DeathRecoveryController.isRunning()) {
             navigationDeathResumePending = false;
             try {
+                // Death recovery restores the pre-task Baritone settings; reapply the safe
+                // navigation profile before restarting any retained navigation objective.
+                BaritoneSettingsGuard.applyNavigationProfile();
                 IBaritone baritone = primary();
                 switch (activeFeature) {
                     case "Waypoint travel" -> {
                         if (activeWaypointTarget != null) {
                             baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(activeWaypointTarget.getLocation()));
                             status = "Resuming waypoint travel to " + activeWaypointTarget.getName();
+                        } else {
+                            activeFeature = "";
+                            status = "Waypoint travel could not resume because its saved target is unavailable.";
                         }
                     }
                     case "Waypoint route" -> {
@@ -1366,6 +1372,7 @@ public final class BaritoneFeatureController {
                     default -> {
                     }
                 }
+                if (activeFeature.isBlank()) BaritoneSettingsGuard.restore();
             } catch (RuntimeException exception) {
                 status = "Could not resume " + activeFeature + " after death: " + message(exception);
                 activeFeature = "";
