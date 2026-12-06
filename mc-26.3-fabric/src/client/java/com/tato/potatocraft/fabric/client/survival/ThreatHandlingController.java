@@ -703,7 +703,7 @@ public final class ThreatHandlingController {
         if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
             || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius
             || (isCreeperThreat(currentThreat)
-                && player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED)) {
+                && player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED))) {
             currentThreat = null;
             currentThreatLockTicks = 0;
         }
