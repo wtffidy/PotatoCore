@@ -84,6 +84,10 @@ public final class DeathRecoveryController {
 
     /** Advances respawn, Death Stone return, and optional death-drop recovery. */
     public static void tick(Minecraft minecraft) {
+        if (minecraft == null) {
+            return;
+        }
+
         try {
             tickInternal(minecraft);
         } catch (RuntimeException exception) {
@@ -92,6 +96,16 @@ public final class DeathRecoveryController {
             BaritoneSettingsGuard.restore();
             AutonomousGatheringController.cancelDeathResume();
             state = RecoveryState.IDLE;
+            deathPosition = null;
+            deathDimension = null;
+            respawnRequested = false;
+            deathStonePickupStarted = false;
+            respawnRetryTicks = 0;
+            stableGroundTicks = 0;
+            lastStablePosition = null;
+            tickCounter = 0;
+            noWorldTicks = 0;
+            pendingFinishStatus = "Recovery complete";
             status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
         }
     }
