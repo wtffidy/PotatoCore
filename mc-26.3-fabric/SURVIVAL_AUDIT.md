@@ -1,6 +1,6 @@
 # Survival and combat safety audit
 
-**Review date:** 2026-12-05  
+**Review date:** 2026-12-06  
 **Scope:** PotatoCraft Fabric 26.3 client automation on the current `main` branch.
 
 This is a source-level audit. CI compilation can validate API compatibility, but it cannot prove that the target server accepts interactions or that every survival scenario succeeds in a live world.
@@ -40,6 +40,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Creepers receive a dedicated proximity scan out to **6 blocks**, even before they have selected the player as their target, provided they are visible or actively targeting the player.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
 - Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled.
+- Melee defense selects a weapon using material, weapon type, and durability scoring. It searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
 - Retreat goals are selected from checked standable positions, reject dangerous support blocks and block entities, and favor distance from the threat.
 - Retreat pathing has a progress watchdog. If the player makes no meaningful progress for 60 ticks while a retreat path is active, the route is replanned.
 - Dangerous ranged and boss-type threats that cannot be safely engaged in melee trigger retreat when no usable shield response is available.
@@ -50,15 +51,17 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 ## Fall clutch and fire response
 
 - Fall clutching can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
-- Water buckets and safe full blocks can be found in the main inventory, not only the hotbar.
+- Water buckets and safe full blocks can be found in the main inventory, not only the hotbar. The delayed water pickup also restores the displaced hotbar stack only if its full item components and count still match.
+- Boats/rafts, wind charges, and ender pearls are still hotbar-only clutch options.
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
 - Water placement is followed by a delayed pickup attempt. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
-- Emergency extinguishing uses a water bucket and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
+- Emergency extinguishing uses a water bucket from the hotbar or main inventory and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
 
 ## Baritone and excavation safety
 
 - Ordinary navigation profiles disable block breaking and block placement. Waypoint travel, following, exploration, and item pickup should route around obstacles rather than tunnel through them.
-- Mining profiles explicitly enable breaking, but reject stale targets, block entities, fluids, falling blocks, explosive/portal blocks, and known environmental hazards.
+- Mining profiles explicitly enable breaking, but reject stale targets, block entities, fluids, falling blocks, explosive/portal blocks, and known environmental hazards. Automatic tool selection can move the best eligible tool from the main inventory into the hotbar; threat defense separately selects swords/axes by tier and durability.
+- Deep mining holes tracked by PotatoCraft can be covered with a safe block from the hotbar or main inventory when the player is directly above a verified deep opening.
 - Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
 - Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck because they bypass PotatoCraft's task-specific limits and inventory/target safeguards. Use the guarded UI workflows instead.
@@ -71,7 +74,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- No in-game test has been performed as part of this source audit. All gameplay behavior below remains to be verified.
+- The latest Java 25 CI build, bundled Baritone mixin-target check, installer PowerShell validation, and Windows installer compilation passed. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
 
 ## In-game validation checklist
 
