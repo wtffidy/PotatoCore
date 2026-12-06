@@ -720,7 +720,7 @@ public final class InventoryDumpController {
 
         for (String encoded : getWorldPoints(minecraft)) {
             BlockPos position = decode(encoded);
-            if (position == null || !minecraft.level.hasChunkAt(position)) continue;
+            if (position == null) continue;
 
             String role = roleOf(encoded);
             if (role.equals("CUSTOM")) {
