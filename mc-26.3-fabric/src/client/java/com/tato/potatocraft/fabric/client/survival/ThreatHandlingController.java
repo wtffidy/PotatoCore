@@ -54,7 +54,6 @@ public final class ThreatHandlingController {
     private static final double RETREAT_DISTANCE = 10.0D;
     private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
-    private static final double RETREAT_REPLAN_DISTANCE_SQUARED = 8.0D * 8.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
@@ -350,10 +349,19 @@ public final class ThreatHandlingController {
 
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2
                 && !isCreeperThreat(currentThreat)) {
-                if (!groupRetreating || groupRetreatGoal == null
-                    || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
+                boolean currentGoalUnsafe = groupRetreatGoal != null
+                    && !isSafeRetreatDestination(minecraft, groupRetreatGoal);
+                boolean currentGoalReached = groupRetreatGoal != null
+                    && player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D;
+                if (!groupRetreating || groupRetreatRefreshTicks <= 0 || currentGoalUnsafe || currentGoalReached) {
                     groupRetreatGoal = createGroupRetreatGoal(minecraft, player, pressuringHostiles);
+                    groupRetreatRefreshTicks = groupRetreatGoal == null
+                        ? RETREAT_PATH_RETRY_INTERVAL_TICKS
+                        : RETREAT_REPLAN_INTERVAL_TICKS;
+                } else {
+                    groupRetreatRefreshTicks--;
                 }
+
                 groupRetreating = true;
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(groupRetreatGoal);
@@ -363,7 +371,7 @@ public final class ThreatHandlingController {
                 restoreSelectedSlot(player);
                 restoreShield(minecraft, player);
                 status = groupRetreatGoal == null
-                    ? "Outnumbered by " + pressuringHostiles.size() + " hostiles: no safe escape route found"
+                    ? "Outnumbered by " + pressuringHostiles.size() + " hostiles: waiting before another safe-route search"
                     : "Outnumbered by " + pressuringHostiles.size() + " hostiles: retreating instead of fighting";
                 return;
             }
@@ -371,6 +379,7 @@ public final class ThreatHandlingController {
             if (groupRetreating) {
                 groupRetreating = false;
                 groupRetreatGoal = null;
+                groupRetreatRefreshTicks = 0;
                 retreating = false;
                 pauseProcess.setRetreatGoal(null);
                 if (currentThreat == null) pauseProcess.setActive(false);
@@ -1742,15 +1751,8 @@ public final class ThreatHandlingController {
                 return;
             }
 
-            Minecraft minecraft = Minecraft.getInstance();
-            LocalPlayer player = minecraft.player;
-            boolean currentGoalReached = this.retreatGoal != null && player != null
-                && new GoalBlock(this.retreatGoal).isInGoal(player.blockPosition());
-            if (this.retreatGoal != null && retreatGoal != null && !currentGoalReached
-                && this.retreatGoal.distSqr(retreatGoal) < RETREAT_REPLAN_DISTANCE_SQUARED) {
-                return;
-            }
-
+            // Destination searches already cache validated goals. Accept a changed goal
+            // immediately so a source that invalidated that cache cannot keep an old path.
             this.retreatGoal = retreatGoal;
             this.goalIssued = false;
             this.retryRequested = false;
