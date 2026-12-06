@@ -49,6 +49,8 @@ public final class AutoClutchController {
     private static LocalPlayer placedWaterOwner;
     private static String placedWaterDimension;
     private static boolean clutchAttemptPending;
+    private static BlockHitResult pendingWaterHit;
+    private static int pendingWaterWaitTicks;
     private static int waterPickupDelayTicks;
     private static int waterPlacementWaitTicks;
     private static boolean waterPickupRequested;
@@ -497,6 +499,11 @@ public final class AutoClutchController {
             tickWaterPickup(minecraft, player);
             return;
         }
+        if (pendingWaterHit != null) {
+            setClutchPauseActive(minecraft, true);
+            tickPendingWaterPlacement(minecraft, player);
+            return;
+        }
 
         if (!ClientConfig.autoClutchEnabled
             || player.isSpectator()
@@ -545,17 +552,27 @@ public final class AutoClutchController {
         SurvivalController.stopAutoEatingForSafety(minecraft);
         BaritoneFeatureController.stopAutoEating(minecraft);
 
-        // Do not even enter the water-placement path unless a filled bucket is present.
+        // A usable water bucket always takes priority. Do not mask a rejected bucket
+        // interaction by silently placing an unrelated block instead.
         int waterBucketSlot = findWaterBucketSlot(player);
-        if (waterBucketSlot >= 0) {
+        boolean waterPlacementUnavailable = minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
+            || !minecraft.level.getFluidState(landingHit.getBlockPos()).isEmpty();
+        if (waterBucketSlot >= 0 && !waterPlacementUnavailable) {
             if (tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
                 clutchAttemptPending = false;
                 return;
             }
-            status = "Water clutch was rejected; checking alternate fall clutches";
-        } else {
-            status = "No water bucket available; checking alternate fall clutches";
+
+            clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
+            actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
+            status = "Water bucket placement was not accepted; skipped block fallback";
+            return;
         }
+
+        status = waterBucketSlot < 0
+            ? "No water bucket available; checking alternate fall clutches"
+            : "Water cannot be placed in this dimension or at this landing surface; checking alternate fall clutches";
 
         if (tryBlockClutch(minecraft, player, landingHit)) {
             status = "Fall clutch: placed a safe block";
@@ -676,32 +693,93 @@ public final class AutoClutchController {
             || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()
             || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)
-            || (slot >= 9 && minecraft.gameMode == null)) {
+            || minecraft.gameMode == null) {
+            status = "Water bucket found, but the inventory or landing target is not ready";
             return false;
         }
 
         int previousSlot = player.getInventory().getSelectedSlot();
         placedWaterSlot = slot >= 9 ? previousSlot : slot;
         placedWaterSwapHotbarSlot = placedWaterSlot;
+        originalSelectedSlot = previousSlot;
+        placedWaterOwner = player;
+        placedWaterDimension = minecraft.level.dimension().toString();
+
         if (slot >= 9) {
             placedWaterInventorySlot = slot;
             displacedWaterHotbarItem = player.getInventory().getItem(placedWaterSlot).copy();
+            pendingWaterHit = hit;
+            pendingWaterWaitTicks = 0;
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 placedWaterInventorySlot,
-                placedWaterSlot,
+                placedWaterSwapHotbarSlot,
                 net.minecraft.world.inventory.ContainerInput.SWAP,
                 player
             );
-            if (!player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
-                restoreWaterInventorySwap(minecraft, player);
-                clearWaterState();
-                return false;
-            }
-        } else {
-            player.getInventory().setSelectedSlot(placedWaterSlot);
+            status = "Equipping water bucket from inventory before clutching";
+            setClutchPauseActive(minecraft, true);
+            return true;
         }
 
+        player.getInventory().setSelectedSlot(placedWaterSlot);
+        return placeWaterBucket(minecraft, player, hit);
+    }
+
+    private static void tickPendingWaterPlacement(Minecraft minecraft, LocalPlayer player) {
+        if (placedWaterOwner != null && placedWaterOwner != player) {
+            if (canRebindWaterState(player)) {
+                placedWaterOwner = player;
+            } else {
+                cancelPendingWaterPlacement(minecraft, player, "Water bucket swap could not be safely recovered after respawn");
+                return;
+            }
+        }
+
+        if (placedWaterDimension == null
+            || !minecraft.level.dimension().toString().equals(placedWaterDimension)) {
+            cancelPendingWaterPlacement(minecraft, player, "Water clutch cancelled after dimension change");
+            return;
+        }
+
+        if (minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+            return;
+        }
+
+        if (player.getInventory().getSelectedSlot() != placedWaterSwapHotbarSlot) {
+            cancelPendingWaterPlacement(minecraft, player, "Water clutch cancelled because the selected slot changed");
+            return;
+        }
+
+        if (placedWaterSlot >= 0
+            && player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
+            BlockHitResult hit = pendingWaterHit;
+            pendingWaterHit = null;
+            pendingWaterWaitTicks = 0;
+            if (!placeWaterBucket(minecraft, player, hit)) {
+                clutchAttemptPending = false;
+                setClutchPauseActive(minecraft, false);
+            }
+            return;
+        }
+
+        if (++pendingWaterWaitTicks >= 8) {
+            cancelPendingWaterPlacement(minecraft, player, "Water bucket swap was not confirmed; no block fallback was used");
+        }
+    }
+
+    private static boolean placeWaterBucket(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
+        int previousSlot = originalSelectedSlot >= 0
+            ? originalSelectedSlot
+            : player.getInventory().getSelectedSlot();
+        if (placedWaterSlot < 0
+            || !player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
+            cancelPendingWaterPlacement(minecraft, player, "Water bucket was not present in the selected clutch slot");
+            return false;
+        }
+
+        player.getInventory().setSelectedSlot(placedWaterSlot);
         net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
             player,
             InteractionHand.MAIN_HAND,
@@ -709,9 +787,11 @@ public final class AutoClutchController {
         );
         if (!result.consumesAction()) {
             restoreWaterInventorySwap(minecraft, player);
-            player.getInventory().setSelectedSlot(previousSlot);
+            restoreSelectedSlot(player);
             clearWaterState();
             actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
+            status = "Water bucket interaction was rejected; no block fallback was used";
+            setClutchPauseActive(minecraft, false);
             return false;
         }
 
@@ -730,6 +810,16 @@ public final class AutoClutchController {
         actionCooldownTicks = 2;
         waterPickupDelayTicks = 4;
         return true;
+    }
+
+    private static void cancelPendingWaterPlacement(Minecraft minecraft, LocalPlayer player, String finalStatus) {
+        if (!restoreWaterInventorySwap(minecraft, player)) return;
+        restoreSelectedSlot(player);
+        clearWaterState();
+        clutchAttemptPending = false;
+        actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
+        status = finalStatus;
+        setClutchPauseActive(minecraft, false);
     }
 
     private static boolean tryBlockClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
@@ -1061,6 +1151,8 @@ public final class AutoClutchController {
         placedWaterOwner = null;
         placedWaterDimension = null;
         clutchAttemptPending = false;
+        pendingWaterHit = null;
+        pendingWaterWaitTicks = 0;
         waterPickupDelayTicks = 0;
         waterPlacementWaitTicks = 0;
         waterPickupRequested = false;
@@ -1135,6 +1227,7 @@ public final class AutoClutchController {
     public static boolean isClutchPending() {
         return clutchAttemptPending
             || placedWaterPosition != null
+            || pendingWaterHit != null
             || emergencyWaterPosition != null
             || emergencyWaterPlayer != null
             || placedWaterInventorySlot >= 9
@@ -1193,6 +1286,8 @@ public final class AutoClutchController {
             displacedWaterHotbarItem = ItemStack.EMPTY;
             originalSelectedSlot = -1;
             placedWaterPosition = null;
+            pendingWaterHit = null;
+            pendingWaterWaitTicks = 0;
             placedWaterOwner = null;
             placedWaterDimension = null;
             waterPickupDelayTicks = 0;
