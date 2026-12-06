@@ -413,36 +413,38 @@ public final class AutoClutchController {
 
     private static boolean restoreEmergencyWaterSlot(Minecraft minecraft, LocalPlayer player) {
         if (player == null) return false;
+
         if (emergencyWaterInventorySlot >= 9) {
             if (minecraft == null || minecraft.gameMode == null || minecraft.gui.screen() != null
-                    || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
-                    return false;
-                }
-
-                ItemStack currentSource = player.getInventory().getItem(emergencyWaterInventorySlot);
-                ItemStack currentHotbar = player.getInventory().getItem(emergencyWaterHotbarSlot);
-                boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
-                    || currentHotbar.is(Items.BUCKET)
-                    || currentHotbar.isEmpty();
-                if (matchesStackSnapshot(currentSource, emergencyDisplacedHotbarItem) && expectedBucket) {
-                    minecraft.gameMode.handleContainerInput(
-                        player.inventoryMenu.containerId,
-                        emergencyWaterInventorySlot,
-                        emergencyWaterHotbarSlot,
-                        net.minecraft.world.inventory.ContainerInput.SWAP,
-                        player
-                    );
-                }
-                emergencyWaterInventorySlot = -1;
-                emergencyDisplacedHotbarItem = ItemStack.EMPTY;
+                || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+                return false;
             }
+
+            ItemStack currentSource = player.getInventory().getItem(emergencyWaterInventorySlot);
+            ItemStack currentHotbar = player.getInventory().getItem(emergencyWaterHotbarSlot);
+            boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
+                || currentHotbar.is(Items.BUCKET)
+                || currentHotbar.isEmpty();
+            if (matchesStackSnapshot(currentSource, emergencyDisplacedHotbarItem) && expectedBucket) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    emergencyWaterInventorySlot,
+                    emergencyWaterHotbarSlot,
+                    net.minecraft.world.inventory.ContainerInput.SWAP,
+                    player
+                );
+            }
+
+            emergencyWaterInventorySlot = -1;
+            emergencyDisplacedHotbarItem = ItemStack.EMPTY;
         }
 
-        if (player != null && emergencyWaterOriginalSlot >= 0
+        if (emergencyWaterOriginalSlot >= 0
             && (player.getInventory().getSelectedSlot() == emergencyWaterHotbarSlot
                 || player.getInventory().getSelectedSlot() == emergencyWaterPickupSlot)) {
             player.getInventory().setSelectedSlot(emergencyWaterOriginalSlot);
         }
+
         emergencyWaterOriginalSlot = -1;
         emergencyWaterHotbarSlot = -1;
         emergencyWaterPlayer = null;
