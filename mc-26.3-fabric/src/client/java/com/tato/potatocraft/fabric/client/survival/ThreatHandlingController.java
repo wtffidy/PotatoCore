@@ -306,7 +306,10 @@ public final class ThreatHandlingController {
             }
 
             boolean recoveryActive = DeathRecoveryController.isRunning();
-            if (pauseProcess != null && !isCreeperThreat(currentThreat) && !groupRetreating) {
+            boolean emergencyRetreatRequired = ClientConfig.threatEmergencyRetreatEnabled
+                && currentThreat != null
+                && (isCreeperThreat(currentThreat) || !isSafeToMelee(currentThreat));
+            if (pauseProcess != null && !emergencyRetreatRequired && !groupRetreating) {
                 pauseProcess.setRetreatGoal(null);
                 retreating = false;
                 retreatGoalRefreshTicks = 0;
@@ -411,6 +414,9 @@ public final class ThreatHandlingController {
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(escapeGoal);
                 pauseProcess.setActive(true);
+                retreating = escapeGoal != null;
+                groupRetreating = false;
+                groupRetreatGoal = null;
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 status = escapeGoal == null
@@ -424,7 +430,7 @@ public final class ThreatHandlingController {
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(escapeGoal);
                 pauseProcess.setActive(true);
-                retreating = true;
+                retreating = escapeGoal != null;
                 groupRetreating = false;
                 groupRetreatGoal = null;
                 restoreCombatMovementProfile();

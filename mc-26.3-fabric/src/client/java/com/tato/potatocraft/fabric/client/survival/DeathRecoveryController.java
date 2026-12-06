@@ -41,6 +41,7 @@ public final class DeathRecoveryController {
     private static final int RECOVERY_SETTLE_TIMEOUT_TICKS = 100;
     private static final int DEATH_STONE_SEARCH_TIMEOUT_TICKS = 80;
     private static final int DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS = 10;
+    private static final int DEATH_STONE_USE_RETRY_INTERVAL_TICKS = 10;
     private static final int TELEPORT_TIMEOUT_TICKS = 160;
     private static final int DEATH_ITEM_PICKUP_RADIUS = 8;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 20;
@@ -68,6 +69,7 @@ public final class DeathRecoveryController {
     private static boolean respawnRequested;
     private static boolean deathStonePickupStarted;
     private static int respawnRetryTicks;
+    private static int deathStoneUseRetryTicks;
     private static int stableGroundTicks;
     private static BlockPos lastStablePosition;
     private static String pendingFinishStatus = "Recovery complete";
@@ -105,6 +107,7 @@ public final class DeathRecoveryController {
             lastStablePosition = null;
             tickCounter = 0;
             noWorldTicks = 0;
+            deathStoneUseRetryTicks = 0;
             pendingFinishStatus = "Recovery complete";
             status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
         }
@@ -147,6 +150,11 @@ public final class DeathRecoveryController {
                 state = RecoveryState.IDLE;
                 tickCounter = 0;
                 noWorldTicks = 0;
+                deathStoneUseRetryTicks = 0;
+                deathPosition = null;
+                deathDimension = null;
+                respawnRequested = false;
+                deathStonePickupStarted = false;
                 AutonomousGatheringController.cancelDeathResume();
                 originalSelectedSlot = -1;
                 deathStoneHotbarSlot = -1;
@@ -202,6 +210,7 @@ public final class DeathRecoveryController {
         respawnRequested = false;
         deathStonePickupStarted = false;
         respawnRetryTicks = 0;
+        deathStoneUseRetryTicks = 0;
         stableGroundTicks = 0;
         lastStablePosition = null;
         tickCounter = 0;
@@ -268,7 +277,15 @@ public final class DeathRecoveryController {
             return;
         }
 
+        if (deathStoneUseRetryTicks > 0) {
+            deathStoneUseRetryTicks--;
+            return;
+        }
+
         if (minecraft.gameMode == null) {
+            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+                finish("Death Stone recovery timed out while waiting for the game connection");
+            }
             return;
         }
 
@@ -346,8 +363,21 @@ public final class DeathRecoveryController {
         }
         deathStoneHotbarSlot = hotbarSlot;
         player.getInventory().setSelectedSlot(hotbarSlot);
-        minecraft.gameMode.useItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        net.minecraft.world.InteractionResult useResult = minecraft.gameMode.useItem(
+            player,
+            net.minecraft.world.InteractionHand.MAIN_HAND
+        );
+        if (!useResult.consumesAction()) {
+            restoreSelectedSlot(player);
+            deathStoneUseRetryTicks = DEATH_STONE_USE_RETRY_INTERVAL_TICKS;
+            status = "Death Stone use was not accepted; retrying";
+            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+                finish("Death Stone use was repeatedly rejected by the server");
+            }
+            return;
+        }
 
+        deathStoneUseRetryTicks = 0;
         state = RecoveryState.WAITING_FOR_TELEPORT;
         tickCounter = 0;
         status = "Using Death Stone to return to your death location";
@@ -488,6 +518,7 @@ public final class DeathRecoveryController {
 
     private static void finish(String finalStatus) {
         stopPickupProcess();
+        deathStoneUseRetryTicks = 0;
         Minecraft minecraft = Minecraft.getInstance();
         restoreSelectedSlot(minecraft.player);
         BaritoneSettingsGuard.restore();

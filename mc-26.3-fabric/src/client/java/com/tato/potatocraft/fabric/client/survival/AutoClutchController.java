@@ -296,17 +296,12 @@ public final class AutoClutchController {
 
     private static BlockHitResult findLandingSurface(Minecraft minecraft, LocalPlayer player) {
         double sampleOffset = Math.min(0.24D, player.getBbWidth() * 0.35D);
-        double[][] sampleOffsets = {
-            {0.0D, 0.0D},
-            {sampleOffset, 0.0D},
-            {-sampleOffset, 0.0D},
-            {0.0D, sampleOffset},
-            {0.0D, -sampleOffset}
-        };
         BlockHitResult nearestLanding = null;
 
-        for (double[] offset : sampleOffsets) {
-            Vec3 start = player.position().add(offset[0], 0.1D, offset[1]);
+        for (int sample = 0; sample < 5; sample++) {
+            double offsetX = sample == 1 ? sampleOffset : sample == 2 ? -sampleOffset : 0.0D;
+            double offsetZ = sample == 3 ? sampleOffset : sample == 4 ? -sampleOffset : 0.0D;
+            Vec3 start = player.position().add(offsetX, 0.1D, offsetZ);
             Vec3 end = start.add(0.0D, -16.0D, 0.0D);
             HitResult result = minecraft.level.clip(new ClipContext(
                 start,
@@ -549,14 +544,15 @@ public final class AutoClutchController {
 
         BlockPos waterPosition = placedWaterPosition;
         if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
-            restoreWaterInventorySwap(minecraft, player);
+            if (!restoreWaterInventorySwap(minecraft, player)) return;
+            restoreSelectedSlot(player);
             clearWaterState();
             return;
         }
         if (!minecraft.level.hasChunkAt(waterPosition)
             || !minecraft.level.getFluidState(waterPosition).isSource()
             || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
-            restoreWaterInventorySwap(minecraft, player);
+            if (!restoreWaterInventorySwap(minecraft, player)) return;
             restoreSelectedSlot(player);
             clearWaterState();
             return;
@@ -579,35 +575,41 @@ public final class AutoClutchController {
             player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         }
 
-        restoreWaterInventorySwap(minecraft, player);
+        if (!restoreWaterInventorySwap(minecraft, player)) return;
         restoreSelectedSlot(player);
         clearWaterState();
     }
 
-    private static void restoreWaterInventorySwap(Minecraft minecraft, LocalPlayer player) {
-        if (placedWaterInventorySlot >= 9 && placedWaterSlot >= 0
-            && minecraft != null && minecraft.gameMode != null
-            && minecraft.gui.screen() == null
-            && player != null
-            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
-            ItemStack currentSource = player.getInventory().getItem(placedWaterInventorySlot);
-            ItemStack currentHotbar = player.getInventory().getItem(placedWaterSlot);
-            boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
-                || currentHotbar.is(Items.BUCKET)
-                || currentHotbar.isEmpty();
-            if (matchesStackSnapshot(currentSource, displacedWaterHotbarItem) && expectedBucket) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    placedWaterInventorySlot,
-                    placedWaterSlot,
-                    net.minecraft.world.inventory.ContainerInput.SWAP,
-                    player
-                );
-            }
+    private static boolean restoreWaterInventorySwap(Minecraft minecraft, LocalPlayer player) {
+        if (placedWaterInventorySlot < 9 || placedWaterSlot < 0) return true;
+        if (player == null) {
+            placedWaterInventorySlot = -1;
+            displacedWaterHotbarItem = ItemStack.EMPTY;
+            return true;
+        }
+        if (minecraft == null || minecraft.gameMode == null || minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+            return false;
+        }
+
+        ItemStack currentSource = player.getInventory().getItem(placedWaterInventorySlot);
+        ItemStack currentHotbar = player.getInventory().getItem(placedWaterSlot);
+        boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
+            || currentHotbar.is(Items.BUCKET)
+            || currentHotbar.isEmpty();
+        if (matchesStackSnapshot(currentSource, displacedWaterHotbarItem) && expectedBucket) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                placedWaterInventorySlot,
+                placedWaterSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
         }
 
         placedWaterInventorySlot = -1;
         displacedWaterHotbarItem = ItemStack.EMPTY;
+        return true;
     }
 
     private static int findSafeBlockSlot(LocalPlayer player) {
@@ -680,16 +682,18 @@ public final class AutoClutchController {
         if (player != null && emergencyWaterPlayer == player) {
             restoreEmergencyWaterSlot(minecraft, player);
         }
-        restoreWaterInventorySwap(minecraft, player);
+        boolean waterSwapRestored = restoreWaterInventorySwap(minecraft, player);
         if (player != null) restoreSelectedSlot(player);
 
         actionCooldownTicks = 0;
-        placedWaterSlot = -1;
-        placedWaterInventorySlot = -1;
-        displacedWaterHotbarItem = ItemStack.EMPTY;
-        originalSelectedSlot = -1;
-        placedWaterPosition = null;
-        waterPickupDelayTicks = 0;
+        if (waterSwapRestored) {
+            placedWaterSlot = -1;
+            placedWaterInventorySlot = -1;
+            displacedWaterHotbarItem = ItemStack.EMPTY;
+            originalSelectedSlot = -1;
+            placedWaterPosition = null;
+            waterPickupDelayTicks = 0;
+        }
         emergencyWaterPosition = null;
         emergencyWaterOriginalSlot = -1;
         emergencyWaterHotbarSlot = -1;
