@@ -25,6 +25,8 @@ public final class AutoClutchController {
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
+    private static int placedWaterInventorySlot = -1;
+    private static ItemStack displacedWaterHotbarItem = ItemStack.EMPTY;
     private static int originalSelectedSlot = -1;
     private static BlockPos placedWaterPosition;
     private static int waterPickupDelayTicks;
@@ -322,23 +324,48 @@ public final class AutoClutchController {
     }
 
     private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
-        int slot = findHotbarItem(player, Items.WATER_BUCKET);
+        int slot = findWaterBucketSlot(player);
         if (slot < 0
             || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
-            || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()) {
+            || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()
+            || (slot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu))) {
             return false;
         }
 
         int previousSlot = player.getInventory().getSelectedSlot();
-        player.getInventory().setSelectedSlot(slot);
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        placedWaterSlot = slot >= 9 ? previousSlot : slot;
+        if (slot >= 9) {
+            placedWaterInventorySlot = slot;
+            displacedWaterHotbarItem = player.getInventory().getItem(placedWaterSlot).copy();
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                placedWaterInventorySlot,
+                placedWaterSlot,
+                net.minecraft.world.inventory.ContainerInput.SWAP,
+                player
+            );
+            if (!player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
+                restoreWaterInventorySwap(minecraft, player);
+                clearWaterState();
+                return false;
+            }
+        } else {
+            player.getInventory().setSelectedSlot(placedWaterSlot);
+        }
+
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+            player,
+            InteractionHand.MAIN_HAND,
+            hit
+        );
         if (!result.consumesAction()) {
+            restoreWaterInventorySwap(minecraft, player);
             player.getInventory().setSelectedSlot(previousSlot);
+            clearWaterState();
             return false;
         }
 
         originalSelectedSlot = previousSlot;
-        placedWaterSlot = slot;
         placedWaterPosition = hit.getBlockPos().above();
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         actionCooldownTicks = 2;
@@ -468,11 +495,13 @@ public final class AutoClutchController {
 
         BlockPos waterPosition = placedWaterPosition;
         if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
+            restoreWaterInventorySwap(minecraft, player);
             clearWaterState();
             return;
         }
         if (!minecraft.level.getFluidState(waterPosition).isSource()
             || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
+            restoreWaterInventorySwap(minecraft, player);
             restoreSelectedSlot(player);
             clearWaterState();
             return;
@@ -495,8 +524,35 @@ public final class AutoClutchController {
             player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         }
 
+        restoreWaterInventorySwap(minecraft, player);
         restoreSelectedSlot(player);
         clearWaterState();
+    }
+
+    private static void restoreWaterInventorySwap(Minecraft minecraft, LocalPlayer player) {
+        if (placedWaterInventorySlot >= 9 && placedWaterSlot >= 0
+            && minecraft != null && minecraft.gameMode != null
+            && minecraft.gui.screen() == null
+            && player != null
+            && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
+            ItemStack currentSource = player.getInventory().getItem(placedWaterInventorySlot);
+            ItemStack currentHotbar = player.getInventory().getItem(placedWaterSlot);
+            boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
+                || currentHotbar.is(Items.BUCKET)
+                || currentHotbar.isEmpty();
+            if (matchesStackSnapshot(currentSource, displacedWaterHotbarItem) && expectedBucket) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    placedWaterInventorySlot,
+                    placedWaterSlot,
+                    net.minecraft.world.inventory.ContainerInput.SWAP,
+                    player
+                );
+            }
+        }
+
+        placedWaterInventorySlot = -1;
+        displacedWaterHotbarItem = ItemStack.EMPTY;
     }
 
     private static int findSafeBlockSlot(LocalPlayer player) {
@@ -557,6 +613,8 @@ public final class AutoClutchController {
 
     private static void clearWaterState() {
         placedWaterSlot = -1;
+        placedWaterInventorySlot = -1;
+        displacedWaterHotbarItem = ItemStack.EMPTY;
         placedWaterPosition = null;
         waterPickupDelayTicks = 0;
     }
@@ -567,10 +625,13 @@ public final class AutoClutchController {
         if (player != null && emergencyWaterPlayer == player) {
             restoreEmergencyWaterSlot(minecraft, player);
         }
+        restoreWaterInventorySwap(minecraft, player);
         if (player != null) restoreSelectedSlot(player);
 
         actionCooldownTicks = 0;
         placedWaterSlot = -1;
+        placedWaterInventorySlot = -1;
+        displacedWaterHotbarItem = ItemStack.EMPTY;
         originalSelectedSlot = -1;
         placedWaterPosition = null;
         waterPickupDelayTicks = 0;
