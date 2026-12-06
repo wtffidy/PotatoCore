@@ -70,6 +70,7 @@ public final class SurvivalController {
     private static int foodInventorySlot = -1;
     private static int foodHotbarSlot = -1;
     private static ItemStack displacedHotbarItem = ItemStack.EMPTY;
+    private static LocalPlayer foodSwapOwner;
     private static IBaritone registeredBaritone;
     private static EatingPauseProcess eatingPauseProcess;
     private static String status = "Survival checks idle";
@@ -85,6 +86,7 @@ public final class SurvivalController {
         }
 
         LocalPlayer player = minecraft.player;
+        rebindFoodSwap(player);
         if (returningHome && homeTarget != null
             && player.blockPosition().distSqr(homeTarget) <= 9.0D) {
             BaritoneFeatureController.stop();
@@ -184,10 +186,9 @@ public final class SurvivalController {
         homeTarget = null;
         foodCooldownTicks = 0;
         eatingFood = false;
-        originalSelectedSlot = -1;
-        foodInventorySlot = -1;
-        foodHotbarSlot = -1;
-        displacedHotbarItem = ItemStack.EMPTY;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && player.isUsingItem()) player.stopUsingItem();
+        restoreFoodSelection(Minecraft.getInstance());
         status = "Survival checks idle";
     }
 
@@ -315,6 +316,7 @@ public final class SurvivalController {
             foodInventorySlot = inventoryFoodSlot;
             foodHotbarSlot = selectedSlot;
             displacedHotbarItem = inventory.getItem(foodHotbarSlot).copy();
+            foodSwapOwner = player;
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 foodInventorySlot,
@@ -344,10 +346,8 @@ public final class SurvivalController {
     private static void restoreFoodSelection(Minecraft minecraft) {
         LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (player == null) {
-            originalSelectedSlot = -1;
-            foodInventorySlot = -1;
-            foodHotbarSlot = -1;
-            displacedHotbarItem = ItemStack.EMPTY;
+            if (foodInventorySlot >= 9) return;
+            clearFoodSelectionState();
             return;
         }
 
@@ -355,7 +355,10 @@ public final class SurvivalController {
 
         if (foodInventorySlot >= 9) {
             if (minecraft.gameMode == null || !(player.containerMenu instanceof InventoryMenu)) return;
-            if (matchesStackSnapshot(player.getInventory().getItem(foodInventorySlot), displacedHotbarItem)) {
+            ItemStack currentSource = player.getInventory().getItem(foodInventorySlot);
+            ItemStack currentHotbar = player.getInventory().getItem(foodHotbarSlot);
+            if (matchesStackSnapshot(currentSource, displacedHotbarItem)
+                && (currentHotbar.isEmpty() || isFood(currentHotbar))) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,
                     foodInventorySlot,
@@ -373,10 +376,36 @@ public final class SurvivalController {
             player.getInventory().setSelectedSlot(originalSelectedSlot);
         }
 
+        clearFoodSelectionState();
+    }
+
+    private static void rebindFoodSwap(LocalPlayer player) {
+        if (player == null || foodInventorySlot < 9 || foodSwapOwner == player) return;
+
+        boolean slotsValid = foodInventorySlot < player.getInventory().getContainerSize()
+            && foodHotbarSlot >= 0
+            && foodHotbarSlot < 9
+            && matchesStackSnapshot(
+                player.getInventory().getItem(foodInventorySlot),
+                displacedHotbarItem
+            );
+        ItemStack hotbarFood = slotsValid
+            ? player.getInventory().getItem(foodHotbarSlot)
+            : ItemStack.EMPTY;
+        if (slotsValid && (hotbarFood.isEmpty() || isFood(hotbarFood))) {
+            foodSwapOwner = player;
+        } else {
+            status = "Food swap could not be safely restored after reconnect; inventory was left untouched.";
+            clearFoodSelectionState();
+        }
+    }
+
+    private static void clearFoodSelectionState() {
         originalSelectedSlot = -1;
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
         displacedHotbarItem = ItemStack.EMPTY;
+        foodSwapOwner = null;
     }
 
     /** Stops survival auto-eating and restores any temporary hotbar swap before a clutch. */
