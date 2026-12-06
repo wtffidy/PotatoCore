@@ -97,6 +97,7 @@ public final class ThreatHandlingController {
     private static int weaponInventorySlot = -1;
     private static int weaponHotbarSlot = -1;
     private static int shieldInventorySlot = -1;
+    private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static boolean shieldBlocking;
     private static int shieldBlockTicks;
     private static int shieldAttackWindowTicks;
@@ -969,6 +970,15 @@ public final class ThreatHandlingController {
     }
 
     /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) {
+            return current.isEmpty() && snapshot.isEmpty();
+        }
+
+        return ItemStack.isSameItemSameComponents(current, snapshot)
+            && current.getCount() == snapshot.getCount();
+    }
+
     private static int findShieldSlot(LocalPlayer player) {
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
@@ -986,6 +996,7 @@ public final class ThreatHandlingController {
                 shieldInventorySlot = findShieldSlot(player);
             }
             if (shieldInventorySlot < 0) return false;
+            displacedShieldOffhand = player.getOffhandItem().copy();
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 shieldInventorySlot,
@@ -1017,15 +1028,22 @@ public final class ThreatHandlingController {
         if (shieldInventorySlot >= 0 && minecraft.gameMode != null
             && minecraft.gui.screen() == null && player != null
             && player.containerMenu instanceof InventoryMenu) {
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                shieldInventorySlot,
-                40,
-                ContainerInput.SWAP,
-                player
-            );
+            ItemStack currentSource = player.getInventory().getItem(shieldInventorySlot);
+            ItemStack currentOffhand = player.getOffhandItem();
+            if (matchesStackSnapshot(currentSource, displacedShieldOffhand)
+                && (currentOffhand.is(Items.SHIELD) || currentOffhand.isEmpty())) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    shieldInventorySlot,
+                    40,
+                    ContainerInput.SWAP,
+                    player
+                );
+            }
         }
         shieldInventorySlot = -1;
+        displacedShieldOffhand = ItemStack.EMPTY;
+        displacedShieldOffhand = ItemStack.EMPTY;
         shieldBlocking = false;
         shieldBlockTicks = 0;
         shieldAttackWindowTicks = 0;
