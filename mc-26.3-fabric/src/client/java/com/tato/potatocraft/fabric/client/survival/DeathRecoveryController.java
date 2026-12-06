@@ -675,6 +675,15 @@ public final class DeathRecoveryController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
+            if (player.isOnFire() || player.isInLava()
+                || player.isPassenger() || player.isFallFlying()) {
+                pathNeedsRefresh = true;
+                status = player.isInLava() || player.isOnFire()
+                    ? "Waiting for survival hazards to clear before collecting death drops"
+                    : "Waiting until the player is out of a vehicle or flight before collecting death drops";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
             boolean nearbyHostile = !minecraft.level.getEntitiesOfClass(
                     net.minecraft.world.entity.Mob.class,
                     player.getBoundingBox().inflate(16.0D),

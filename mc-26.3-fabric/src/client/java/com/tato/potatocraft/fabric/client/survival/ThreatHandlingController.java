@@ -1543,8 +1543,8 @@ public final class ThreatHandlingController {
         BlockState feetState = minecraft.level.getBlockState(feet);
         BlockState headState = minecraft.level.getBlockState(head);
         BlockState floorState = minecraft.level.getBlockState(floor);
-        return feetState.isAir()
-            && headState.isAir()
+        return feetState.getCollisionShape(minecraft.level, feet).isEmpty()
+            && headState.getCollisionShape(minecraft.level, head).isEmpty()
             && feetState.getFluidState().isEmpty()
             && headState.getFluidState().isEmpty()
             && floorState.getFluidState().isEmpty()
