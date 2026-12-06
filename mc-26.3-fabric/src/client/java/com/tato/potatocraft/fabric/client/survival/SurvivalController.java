@@ -353,8 +353,6 @@ public final class SurvivalController {
         int inventoryScore = inventoryFoodSlot >= 9 ? getFoodScore(inventory.getItem(inventoryFoodSlot)) : -1;
 
         foodItemsConsumed = 0;
-        foodContinuationFailures = 0;
-        foodContinuationRetryTicks = 0;
         if (offhandScore >= hotbarScore && offhandScore >= inventoryScore) {
             if (offhandScore < 0) return false;
             foodHand = InteractionHand.OFF_HAND;
