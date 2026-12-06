@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
+
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
 import baritone.api.BaritoneAPI;
