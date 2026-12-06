@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client;
 
 
 import com.tato.potatocraft.fabric.client.integration.jei.AutoCraftController;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
@@ -1855,6 +1856,10 @@ public final class BaritoneFeatureController {
     /** Keeps food and manual item use from being interrupted during any Baritone gathering task. */
     public static void tickAutoEatingForGathering(Minecraft minecraft) {
         try {
+            if (AutoClutchController.isClutchPending()) {
+                stopAutoEating(minecraft);
+                return;
+            }
             if (minecraft.player == null || minecraft.level == null) {
                 autoEatPauseRequested = false;
                 restoreEatingSelection(minecraft);

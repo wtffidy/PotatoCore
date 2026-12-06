@@ -256,6 +256,7 @@ public final class DeathRecoveryController {
         MovementController.reset();
         AutonomousGatheringController.suspendForDeath();
         BaritoneFeatureController.suspendForDeath();
+        AutoClutchController.reset();
         ThreatHandlingController.reset();
 
         noWorldTicks = 0;

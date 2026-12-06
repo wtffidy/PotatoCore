@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 
 import baritone.api.BaritoneAPI;
@@ -249,7 +250,8 @@ public final class InventoryDumpController {
 
     /** Starts a dump when the player's main inventory is approaching capacity. */
     public static boolean requestIfNeeded(Minecraft minecraft) {
-        if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
+        if (AutoClutchController.isClutchPending()
+            || !ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
             || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
             || minecraft.player.isPassenger()
             || ThreatHandlingController.hasCurrentThreat()
@@ -307,6 +309,7 @@ public final class InventoryDumpController {
 
     /** Advances navigation, chest interaction, and server-confirmed quick-move transfers. */
     public static void tick(Minecraft minecraft) {
+        if (AutoClutchController.isClutchPending()) return;
         if (!running) {
             if (!ThreatHandlingController.hasCurrentThreat()
                 && !ThreatHandlingController.isRetreating()
@@ -456,6 +459,18 @@ public final class InventoryDumpController {
             }
             finish("Inventory dump failed safely: " + message(exception));
         }
+    }
+
+    /** Stops inventory dumping before emergency fall protection needs exclusive input and movement. */
+    public static void stopForSafety(String reason) {
+        if (!running) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
+            minecraft.player.closeContainer();
+        }
+        finish(reason == null || reason.isBlank()
+            ? "Inventory dump paused for survival protection."
+            : reason);
     }
 
     /** Cancels an active dump when the owning gathering task is explicitly stopped. */

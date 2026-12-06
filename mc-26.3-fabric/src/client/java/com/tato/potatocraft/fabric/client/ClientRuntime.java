@@ -32,6 +32,7 @@ import java.util.Locale;
 
 public final class ClientRuntime {
     private static boolean worldUnavailableResetApplied;
+    private static boolean clutchInputResetApplied;
 
     private ClientRuntime() {
     }
@@ -75,6 +76,7 @@ public final class ClientRuntime {
                 AutomationBlockTracker.clear();
                 ClaimProtectionTracker.resetSession();
                 BaritoneFeatureController.stop();
+                clutchInputResetApplied = false;
                 worldUnavailableResetApplied = true;
             }
             return;
@@ -90,6 +92,25 @@ public final class ClientRuntime {
             MovementController.tick(minecraft);
             return;
         }
+
+        ThreatHandlingController.tick(minecraft);
+        AutoTotemController.tick(minecraft);
+        AutoClutchController.tick(minecraft);
+
+        if (AutoClutchController.isClutchPending()) {
+            if (!clutchInputResetApplied) {
+                ClickAutomation.stopAll();
+                MacroEngine.stop();
+                MovementController.reset();
+                InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
+                BaritoneFeatureController.stopAutoEating(minecraft);
+                clutchInputResetApplied = true;
+            }
+            ZoomController.tick(minecraft);
+            MovementController.tick(minecraft);
+            return;
+        }
+        clutchInputResetApplied = false;
 
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
             ClickAutomation.toggleLeft();
@@ -171,14 +192,8 @@ public final class ClientRuntime {
             showDumpFeedback(minecraft);
         }
 
-        ThreatHandlingController.tick(minecraft);
-        AutoTotemController.tick(minecraft);
-        AutoClutchController.tick(minecraft);
-        boolean clutchPending = AutoClutchController.isClutchPending();
-        if (!clutchPending) {
-            AutoToolSwitcher.tick(minecraft);
-            AutoTameController.tick(minecraft);
-        }
+        AutoToolSwitcher.tick(minecraft);
+        AutoTameController.tick(minecraft);
 
         InventoryDumpController.tick(minecraft);
         if (AutonomousGatheringController.isRunning()
@@ -196,10 +211,8 @@ public final class ClientRuntime {
         ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
-        if (!AutoClutchController.isClutchPending()) {
-            ClickAutomation.tick(minecraft, now);
-            MacroEngine.tick(minecraft, now);
-        }
+        ClickAutomation.tick(minecraft, now);
+        MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
     }
 

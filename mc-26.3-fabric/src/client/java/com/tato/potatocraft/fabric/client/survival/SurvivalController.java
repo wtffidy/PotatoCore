@@ -232,6 +232,11 @@ public final class SurvivalController {
     }
 
     private static void tickAutoEating(Minecraft minecraft, LocalPlayer player) {
+        if (AutoClutchController.isClutchPending()) {
+            stopEating(minecraft);
+            return;
+        }
+
         if (!eatingFood && (originalSelectedSlot >= 0 || foodInventorySlot >= 9)) {
             restoreFoodSelection(minecraft);
         }

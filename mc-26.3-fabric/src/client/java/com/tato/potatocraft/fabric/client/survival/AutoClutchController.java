@@ -323,6 +323,7 @@ public final class AutoClutchController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (minecraft == null) return;
         if (actionCooldownTicks > 0) actionCooldownTicks--;
         if (minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) {
             reset();
@@ -347,6 +348,7 @@ public final class AutoClutchController {
             if (player.onGround() || player.isInWater() || player.isSpectator()
                 || player.isFallFlying() || player.isPassenger()) {
                 clutchAttemptPending = false;
+                setClutchPauseActive(minecraft, false);
             }
             return;
         }
@@ -361,6 +363,7 @@ public final class AutoClutchController {
         }
 
         clutchAttemptPending = true;
+        setClutchPauseActive(minecraft, true);
         if (minecraft.gui.screen() != null) {
             minecraft.gui.setScreen(null);
             if (!(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
@@ -389,9 +392,11 @@ public final class AutoClutchController {
             || tryWindCharge(minecraft, player, landingHit)
             || tryPearlClutch(minecraft, player, landingHit)) {
             clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
             return;
         }
         clutchAttemptPending = false;
+        setClutchPauseActive(minecraft, false);
     }
 
     private static BlockHitResult findLandingSurface(Minecraft minecraft, LocalPlayer player) {
@@ -655,7 +660,13 @@ public final class AutoClutchController {
     }
 
     private static void tickWaterPickup(Minecraft minecraft, LocalPlayer player) {
-        if (minecraft.gui.screen() != null) return;
+        if (minecraft.gui.screen() != null) {
+            minecraft.gui.setScreen(null);
+            if (!(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+                player.closeContainer();
+                return;
+            }
+        }
         if (waterPickupDelayTicks > 0) {
             waterPickupDelayTicks--;
             return;
@@ -854,7 +865,7 @@ public final class AutoClutchController {
 
         @Override
         public double priority() {
-            return 99.0D;
+            return 110.0D;
         }
 
         @Override
