@@ -56,6 +56,7 @@ public final class ThreatHandlingController {
     private static final double RETREAT_HEALTH_BUFFER = 4.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
+    private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
     private static final Set<String> NON_MELEE_THREAT_IDS = Set.of(
         "creeper",
@@ -98,13 +99,16 @@ public final class ThreatHandlingController {
     private static boolean retreating;
     private static boolean hazardRetreating;
     private static boolean retreatSuppressed;
-    private static int retreatGoalRefreshTicks;
     private static Level cachedLavaGoalLevel;
     private static BlockPos cachedLavaClearanceGoal;
     private static Vec3 cachedLavaClearanceSource;
+    private static BlockPos cachedLavaFailureCenter;
+    private static int cachedLavaFailureTicks;
     private static Level cachedRetreatGoalLevel;
     private static BlockPos cachedSafeRetreatGoal;
     private static Vec3 cachedRetreatSource;
+    private static BlockPos cachedRetreatFailureCenter;
+    private static int cachedRetreatFailureTicks;
     private static Level cachedHazardScanLevel;
     private static BlockPos cachedHazardScanCenter;
     private static BlockPos cachedNearestHazardBlock;
@@ -165,7 +169,6 @@ public final class ThreatHandlingController {
                 hazardRetreating = false;
                 groupRetreating = false;
                 groupRetreatGoal = null;
-                retreatGoalRefreshTicks = 0;
                 status = "Paused while emergency fall protection completes";
                 return;
             }
@@ -189,7 +192,6 @@ public final class ThreatHandlingController {
                     : createSafeRetreatGoal(minecraft, player, hazardSource);
                 hazardRetreating = true;
                 retreating = true;
-                retreatGoalRefreshTicks = RETREAT_REPLAN_INTERVAL_TICKS;
                 pauseProcess.setVehiclePaused(false);
                 if (minecraft.gui.screen() != null) {
                     minecraft.gui.setScreen(null);
@@ -213,7 +215,6 @@ public final class ThreatHandlingController {
             if (hazardRetreating) {
                 hazardRetreating = false;
                 retreating = false;
-                retreatGoalRefreshTicks = 0;
                 pauseProcess.setRetreatGoal(null);
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setActive(false);
@@ -232,7 +233,6 @@ public final class ThreatHandlingController {
                 retreating = false;
                 groupRetreating = false;
                 groupRetreatGoal = null;
-                retreatGoalRefreshTicks = 0;
                 currentThreat = null;
                 pressuringHostiles = List.of();
                 restoreCombatMovementProfile();
@@ -268,7 +268,6 @@ public final class ThreatHandlingController {
                         retreating = false;
                         groupRetreating = false;
                         groupRetreatGoal = null;
-                        retreatGoalRefreshTicks = 0;
                         restoreSelectedSlot(player);
                         restoreShield(minecraft, player);
                         status = "Paused while a screen is open; no immediate hostile nearby";
@@ -345,7 +344,6 @@ public final class ThreatHandlingController {
             if (pauseProcess != null && !emergencyRetreatRequired && !groupRetreating) {
                 pauseProcess.setRetreatGoal(null);
                 retreating = false;
-                retreatGoalRefreshTicks = 0;
             }
 
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2
@@ -531,7 +529,6 @@ public final class ThreatHandlingController {
             retreating = false;
             groupRetreating = false;
             groupRetreatGoal = null;
-            retreatGoalRefreshTicks = 0;
             restoreSelectedSlot(minecraft.player);
             restoreShield(minecraft, minecraft.player);
             status = "Threat handling error: " + message(exception);
@@ -631,7 +628,6 @@ public final class ThreatHandlingController {
         groupRetreatGoal = null;
         hazardRetreating = false;
         retreatSuppressed = false;
-        retreatGoalRefreshTicks = 0;
         clearRetreatGoalCaches();
         status = "Idle";
     }
@@ -1470,6 +1466,16 @@ public final class ThreatHandlingController {
         )) {
             return cachedLavaClearanceGoal;
         }
+        if (cachedLavaClearanceGoal == null
+            && cachedLavaFailureTicks > 0
+            && cachedLavaGoalLevel == minecraft.level
+            && cachedLavaFailureCenter != null
+            && player.blockPosition().distSqr(cachedLavaFailureCenter) <= 1.0D
+            && cachedLavaClearanceSource != null
+            && cachedLavaClearanceSource.distanceToSqr(lavaSource) <= 16.0D) {
+            cachedLavaFailureTicks--;
+            return null;
+        }
 
         Vec3 away = player.position().subtract(lavaSource);
         double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
@@ -1525,6 +1531,8 @@ public final class ThreatHandlingController {
         cachedLavaGoalLevel = minecraft.level;
         cachedLavaClearanceGoal = nearest;
         cachedLavaClearanceSource = lavaSource;
+        cachedLavaFailureTicks = nearest == null ? RETREAT_FAILURE_RETRY_INTERVAL_TICKS : 0;
+        cachedLavaFailureCenter = nearest == null ? player.blockPosition().immutable() : null;
         return nearest;
     }
 
@@ -1539,6 +1547,18 @@ public final class ThreatHandlingController {
             false
         )) {
             return cachedSafeRetreatGoal;
+        }
+        boolean sameFailureSource = (cachedRetreatSource == null && hazardSource == null)
+            || (cachedRetreatSource != null && hazardSource != null
+                && cachedRetreatSource.distanceToSqr(hazardSource) <= 16.0D);
+        if (cachedSafeRetreatGoal == null
+            && cachedRetreatFailureTicks > 0
+            && cachedRetreatGoalLevel == minecraft.level
+            && cachedRetreatFailureCenter != null
+            && player.blockPosition().distSqr(cachedRetreatFailureCenter) <= 1.0D
+            && sameFailureSource) {
+            cachedRetreatFailureTicks--;
+            return null;
         }
 
         Vec3 away = hazardSource == null
@@ -1575,6 +1595,8 @@ public final class ThreatHandlingController {
                         cachedRetreatGoalLevel = minecraft.level;
                         cachedSafeRetreatGoal = feet;
                         cachedRetreatSource = hazardSource;
+                        cachedRetreatFailureTicks = 0;
+                        cachedRetreatFailureCenter = null;
                         return feet;
                     }
                 }
@@ -1584,6 +1606,8 @@ public final class ThreatHandlingController {
         cachedRetreatGoalLevel = minecraft.level;
         cachedSafeRetreatGoal = null;
         cachedRetreatSource = hazardSource;
+        cachedRetreatFailureCenter = player.blockPosition().immutable();
+        cachedRetreatFailureTicks = RETREAT_FAILURE_RETRY_INTERVAL_TICKS;
         return null;
     }
 
@@ -1652,9 +1676,13 @@ public final class ThreatHandlingController {
         cachedLavaGoalLevel = null;
         cachedLavaClearanceGoal = null;
         cachedLavaClearanceSource = null;
+        cachedLavaFailureCenter = null;
+        cachedLavaFailureTicks = 0;
         cachedRetreatGoalLevel = null;
         cachedSafeRetreatGoal = null;
         cachedRetreatSource = null;
+        cachedRetreatFailureCenter = null;
+        cachedRetreatFailureTicks = 0;
         cachedHazardScanLevel = null;
         cachedHazardScanCenter = null;
         cachedNearestHazardBlock = null;
