@@ -5,8 +5,6 @@ import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.MovementController;
-import com.tato.potatocraft.fabric.client.SurvivalController;
-import com.tato.potatocraft.fabric.client.ThreatHandlingController;
 
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;

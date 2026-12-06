@@ -1,17 +1,17 @@
 package com.tato.potatocraft.fabric.client.gui;
 
-import com.tato.potatocraft.fabric.client.AutoTotemController;
+import com.tato.potatocraft.fabric.client.survival.AutoTotemController;
 import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
-import com.tato.potatocraft.fabric.client.DeathRecoveryController;
+import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.MovementController;
-import com.tato.potatocraft.fabric.client.SurvivalController;
-import com.tato.potatocraft.fabric.client.ThreatHandlingController;
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;

@@ -8,7 +8,6 @@ import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
-import com.tato.potatocraft.fabric.client.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.MovementController;
 
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
