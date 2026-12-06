@@ -96,7 +96,10 @@ public final class AutomationBlockTracker {
     /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
     public static boolean tickForestryCleanup(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
-            || minecraft.gameMode == null || minecraft.gui.screen() != null) return false;
+            || minecraft.gameMode == null || minecraft.gui.screen() != null
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) return false;
         ensureWorld(minecraft);
         if (pendingScaffoldCleanup != null) {
             if (ClaimProtectionTracker.getDenialCount() > pendingScaffoldCleanupDenialCount) {
