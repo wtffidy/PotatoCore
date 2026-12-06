@@ -278,7 +278,6 @@ public final class ThreatHandlingController {
                     pauseProcess.setRetreatGoal(null);
                     pauseProcess.setCombatGoal(null);
                     restoreCombatMovementProfile();
-                    if (retreating) retreatGoalRefreshTicks = 0;
                     restoreSelectedSlot(player);
                     restoreShield(minecraft, player);
                     restorePathingAvoidance();
