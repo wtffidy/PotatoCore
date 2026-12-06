@@ -244,6 +244,15 @@ public final class AutonomousGatheringController {
     }
 
     public static void tick() {
+        if (ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
+            if (running || inventoryDumpResumePending || deathResumeProcess != DeathResumeProcess.NONE) {
+                status = "Gathering paused while survival protection handles nearby threats.";
+            }
+            return;
+        }
+
         if (deathResumeProcess != DeathResumeProcess.NONE
             && Minecraft.getInstance().player != null
             && Minecraft.getInstance().level != null
