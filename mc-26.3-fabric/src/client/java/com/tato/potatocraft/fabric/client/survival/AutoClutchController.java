@@ -536,7 +536,7 @@ public final class AutoClutchController {
 
         // Release both food controllers before touching the selected slot or swapping a clutch item.
         if (player.isUsingItem()) player.stopUsingItem();
-        SurvivalController.stopAutoEatingForClutch(minecraft);
+        SurvivalController.stopAutoEatingForSafety(minecraft);
         BaritoneFeatureController.stopAutoEating(minecraft);
 
         // Do not even enter the water-placement path unless a filled bucket is present.

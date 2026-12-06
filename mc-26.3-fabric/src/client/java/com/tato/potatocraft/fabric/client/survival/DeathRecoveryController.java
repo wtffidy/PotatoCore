@@ -177,6 +177,7 @@ public final class DeathRecoveryController {
                 }
 
                 respawnRetryTicks = 0;
+                SurvivalController.stopAutoEatingForSafety(minecraft);
                 state = RecoveryState.FINDING_DEATH_STONE;
                 tickCounter = 0;
                 status = "Looking for the Death Stone";

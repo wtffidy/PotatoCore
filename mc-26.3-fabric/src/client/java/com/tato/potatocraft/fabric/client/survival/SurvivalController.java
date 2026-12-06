@@ -408,8 +408,8 @@ public final class SurvivalController {
         foodSwapOwner = null;
     }
 
-    /** Stops survival auto-eating and restores any temporary hotbar swap before a clutch. */
-    public static void stopAutoEatingForClutch(Minecraft minecraft) {
+    /** Stops survival auto-eating and restores its temporary hotbar swap before an emergency action. */
+    public static void stopAutoEatingForSafety(Minecraft minecraft) {
         stopEating(minecraft);
     }
 
