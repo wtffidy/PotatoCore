@@ -17,6 +17,7 @@ The Fabric edition is intentionally independent from the Forge projects in `mc-2
 | `client` | Shared runtime orchestration, configuration, key mappings, cross-system controllers, and Baritone coordination |
 | `client/gathering` | Automatic tool selection, crop pickup filtering, resource selectors, tree harvesting, and automation block tracking |
 | `client/inventory` | Inventory dump workflow and dropped-item pickup filtering |
+| `client/baritone` | Baritone command orchestration, screen-pause integration, and settings safeguards |
 | `client/ui` | Status HUD and zoom presentation |
 | `client/gui` | Main PotatoCraft settings screen |
 | `client/integration/jei` | JEI plugin lifecycle and schematic material planning |
@@ -27,6 +28,7 @@ The Fabric edition is intentionally independent from the Forge projects in `mc-2
 - Feature packages expose public controller methods to the runtime, GUI, and mixins. Keep cross-package calls explicit with imports.
 - `AutonomousGatheringController` remains in the shared `client` package for now because it coordinates Baritone, survival safeguards, death recovery, inventory dumping, and forestry/farming state.
 - Combat, survival, navigation, and shared runtime controllers remain together until their dependencies can be separated without weakening package-level access or changing behavior.
+- Baritone integration helpers belong under `client/baritone`; broad cross-feature coordination in `BaritoneFeatureController` remains in the shared client package until its dependencies are separated.
 - JEI-dependent code belongs under `client/integration/jei`; optional JEI availability must continue to degrade safely.
 - Mixins should remain thin adapters. Feature logic belongs in controllers, not in mixin injection methods unless the hook itself requires it.
 
