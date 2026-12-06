@@ -59,6 +59,7 @@ public final class AutoClutchController {
     private static int emergencyWaterInventorySlot = -1;
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
+    private static int emergencyWaterRetryTicks;
     private static int emergencyWaterPlacementWaitTicks;
     private static boolean emergencyWaterPickupRequested;
     private static int emergencyWaterPickupAttempts;
@@ -79,6 +80,10 @@ public final class AutoClutchController {
         if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
 
         LocalPlayer player = minecraft.player;
+        if (emergencyWaterRetryTicks > 0) {
+            emergencyWaterRetryTicks--;
+            return;
+        }
         if (emergencyWaterPlayer != null && emergencyWaterPlayer != player) {
             if (canRebindEmergencyWater(player)) {
                 emergencyWaterPlayer = player;
@@ -93,6 +98,7 @@ public final class AutoClutchController {
                 emergencyWaterInventorySlot = -1;
                 emergencyWaterPickupDelayTicks = 0;
                 emergencyWaterWaitTicks = 0;
+                emergencyWaterRetryTicks = 0;
                 emergencyWaterPickupRequested = false;
                 emergencyWaterPickupAttempts = 0;
                 emergencyWaterPickupRetryTicks = 0;
@@ -120,8 +126,9 @@ public final class AutoClutchController {
             if (!restoreEmergencyWaterSlot(minecraft, player)) return;
         }
 
-        if ((!player.isOnFire() && !player.isInLava())
-            || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER) {
+        if (!player.isOnFire() && !player.isInLava()) return;
+        if (minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER) {
+            status = "Emergency water unavailable in the Nether";
             return;
         }
 
@@ -139,8 +146,14 @@ public final class AutoClutchController {
         if (player.isUsingItem()) player.stopUsingItem();
 
         int bucketSlot = findWaterBucketSlot(player);
-        if (bucketSlot < 0
-            || (bucketSlot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu))) return;
+        if (bucketSlot < 0) {
+            status = "Emergency extinguish: no water bucket in inventory";
+            return;
+        }
+        if (bucketSlot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+            status = "Emergency extinguish: inventory is not available for bucket swap";
+            return;
+        }
 
         emergencyWaterPlayer = player;
         emergencyWaterPickupSlot = -1;
@@ -158,6 +171,8 @@ public final class AutoClutchController {
             );
             if (!player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.WATER_BUCKET)) {
                 restoreEmergencyWaterSlot(minecraft, player);
+                emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
+                status = "Emergency water bucket swap was rejected";
                 return;
             }
         } else {
@@ -168,6 +183,8 @@ public final class AutoClutchController {
         BlockPos support = findEmergencyWaterSupport(minecraft, player);
         if (support == null) {
             restoreEmergencyWaterSlot(minecraft, player);
+            emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
+            status = "Emergency extinguish: no safe water placement surface nearby";
             return;
         }
 
@@ -180,6 +197,8 @@ public final class AutoClutchController {
         net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
         if (!result.consumesAction()) {
             restoreEmergencyWaterSlot(minecraft, player);
+            emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
+            status = "Emergency water placement was rejected; retrying";
             return;
         }
 
@@ -191,6 +210,7 @@ public final class AutoClutchController {
         emergencyWaterPickupRetryTicks = 0;
         emergencyWaterPickupConfirmationTicks = 0;
         status = "Emergency water placed; waiting for server confirmation";
+        emergencyWaterRetryTicks = 0;
         setClutchPauseActive(minecraft, true);
         emergencyWaterPickupDelayTicks = 6;
         emergencyWaterWaitTicks = 0;
@@ -516,19 +536,30 @@ public final class AutoClutchController {
 
         // Do not even enter the water-placement path unless a filled bucket is present.
         int waterBucketSlot = findWaterBucketSlot(player);
-        if (waterBucketSlot < 0) status = "No water bucket available; checking alternate fall clutches";
-        if (waterBucketSlot >= 0 && tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
-            clutchAttemptPending = false;
-            return;
+        if (waterBucketSlot >= 0) {
+            if (tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
+                clutchAttemptPending = false;
+                return;
+            }
+            status = "Water clutch was rejected; checking alternate fall clutches";
+        } else {
+            status = "No water bucket available; checking alternate fall clutches";
         }
-        if (tryBlockClutch(minecraft, player, landingHit)
-            || tryBoatClutch(minecraft, player, landingHit)
-            || tryWindCharge(minecraft, player, landingHit)
-            || tryPearlClutch(minecraft, player, landingHit)) {
-            clutchAttemptPending = false;
-            setClutchPauseActive(minecraft, false);
-            return;
+
+        if (tryBlockClutch(minecraft, player, landingHit)) {
+            status = "Fall clutch: placed a safe block";
+        } else if (tryBoatClutch(minecraft, player, landingHit)) {
+            status = "Fall clutch: deployed a boat";
+        } else if (tryWindCharge(minecraft, player, landingHit)) {
+            status = "Fall clutch: used a wind charge";
+        } else if (tryPearlClutch(minecraft, player, landingHit)) {
+            status = "Fall clutch: used an ender pearl";
+        } else {
+            status = waterBucketSlot < 0
+                ? "Fall clutch unavailable: no water bucket or alternate clutch item"
+                : "Fall clutch unavailable: no clutch item was accepted";
         }
+
         clutchAttemptPending = false;
         setClutchPauseActive(minecraft, false);
     }
@@ -1151,6 +1182,7 @@ public final class AutoClutchController {
             emergencyWaterInventorySlot = -1;
             emergencyWaterPickupDelayTicks = 0;
             emergencyWaterWaitTicks = 0;
+            emergencyWaterRetryTicks = 0;
             emergencyWaterPickupRequested = false;
             emergencyWaterPickupAttempts = 0;
             emergencyWaterPickupRetryTicks = 0;
@@ -1161,6 +1193,8 @@ public final class AutoClutchController {
         }
         if (waterSwapRestored && emergencyWaterRestored) {
             clutchAttemptPending = false;
+            emergencyWaterRetryTicks = 0;
+            status = "Idle";
             setClutchPauseActive(minecraft, false);
         }
     }
