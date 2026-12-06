@@ -279,7 +279,7 @@ public final class DeathRecoveryController {
             stopPickupProcess();
         }
 
-        if (!(player.containerMenu instanceof InventoryMenu)) {
+        if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) {
             player.closeContainer();
             return;
         }
@@ -466,6 +466,7 @@ public final class DeathRecoveryController {
             originalSelectedSlot = -1;
             deathStoneHotbarSlot = -1;
             deathStoneInventorySlot = -1;
+            displacedDeathStoneHotbarItem = ItemStack.EMPTY;
             status = finalStatus;
             return;
         }
@@ -602,6 +603,11 @@ public final class DeathRecoveryController {
             LocalPlayer player = minecraft.player;
             if (!active || player == null || minecraft.level == null) {
                 active = false;
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+            if (minecraft.gui.screen() != null) {
+                pathNeedsRefresh = true;
+                status = "Paused while a screen is open";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
