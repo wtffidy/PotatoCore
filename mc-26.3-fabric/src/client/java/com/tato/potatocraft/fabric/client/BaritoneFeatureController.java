@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
+
 import com.tato.potatocraft.fabric.client.integration.jei.SchematicMaterialPlanner;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;

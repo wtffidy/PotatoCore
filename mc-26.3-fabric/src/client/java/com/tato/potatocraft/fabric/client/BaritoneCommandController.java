@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
+
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
 
 import com.tato.potatocraft.fabric.client.ui.ZoomController;

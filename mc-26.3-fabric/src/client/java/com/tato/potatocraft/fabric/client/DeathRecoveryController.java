@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
+
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.pathing.goals.GoalNear;

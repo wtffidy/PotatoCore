@@ -1,7 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
-import com.tato.potatocraft.fabric.client.BaritoneSettingsGuard;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;
