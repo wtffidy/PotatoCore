@@ -8,7 +8,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.DeathRecoveryController;
-import com.tato.potatocraft.fabric.client.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.SurvivalController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;

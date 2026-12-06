@@ -1,4 +1,11 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.inventory;
+
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.BaritoneSettingsGuard;
+import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.SurvivalController;
+import com.tato.potatocraft.fabric.client.ThreatHandlingController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
