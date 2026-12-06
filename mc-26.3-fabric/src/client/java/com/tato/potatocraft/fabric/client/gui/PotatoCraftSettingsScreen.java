@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client.gui;
 
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.AutoTotemController;
 import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 
@@ -911,6 +912,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 298, COLOR_TEXT);
                 this.addLabel("Totem: " + AutoTotemController.getStatus(), left + 4, row + 318, COLOR_MUTED);
                 this.addLabel("The previous offhand item is restored after danger clears.", left + 4, row + 336, COLOR_MUTED);
+                this.addLabel("Clutch: " + AutoClutchController.getStatus(), left + 4, row + 356, COLOR_MUTED);
             }
             case THREATS -> {
                 this.addToggle(

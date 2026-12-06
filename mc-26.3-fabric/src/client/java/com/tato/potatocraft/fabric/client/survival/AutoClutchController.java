@@ -34,6 +34,9 @@ public final class AutoClutchController {
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static final int FAILED_ACTION_RETRY_TICKS = 3;
     private static final int WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS = 20;
+    private static final int WATER_PICKUP_CONFIRM_TIMEOUT_TICKS = 12;
+    private static final int WATER_PICKUP_RETRY_INTERVAL_TICKS = 3;
+    private static final int WATER_PICKUP_MAX_ATTEMPTS = 5;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
     private static int placedWaterInventorySlot = -1;
@@ -45,6 +48,10 @@ public final class AutoClutchController {
     private static boolean clutchAttemptPending;
     private static int waterPickupDelayTicks;
     private static int waterPlacementWaitTicks;
+    private static boolean waterPickupRequested;
+    private static int waterPickupAttempts;
+    private static int waterPickupRetryTicks;
+    private static int waterPickupConfirmationTicks;
     private static BlockPos emergencyWaterPosition;
     private static String emergencyWaterDimension;
     private static int emergencyWaterOriginalSlot = -1;
@@ -53,11 +60,16 @@ public final class AutoClutchController {
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
     private static int emergencyWaterPlacementWaitTicks;
+    private static boolean emergencyWaterPickupRequested;
+    private static int emergencyWaterPickupAttempts;
+    private static int emergencyWaterPickupRetryTicks;
+    private static int emergencyWaterPickupConfirmationTicks;
     private static LocalPlayer emergencyWaterPlayer;
     private static int emergencyWaterPickupSlot = -1;
     private static ItemStack emergencyDisplacedHotbarItem = ItemStack.EMPTY;
     private static IBaritone registeredClutchBaritone;
     private static ClutchPauseProcess clutchPauseProcess;
+    private static String status = "Idle";
 
     private AutoClutchController() {
     }
@@ -76,6 +88,10 @@ public final class AutoClutchController {
             emergencyWaterInventorySlot = -1;
             emergencyWaterPickupDelayTicks = 0;
             emergencyWaterWaitTicks = 0;
+            emergencyWaterPickupRequested = false;
+            emergencyWaterPickupAttempts = 0;
+            emergencyWaterPickupRetryTicks = 0;
+            emergencyWaterPickupConfirmationTicks = 0;
             emergencyWaterPlayer = null;
             emergencyWaterPickupSlot = -1;
             emergencyDisplacedHotbarItem = ItemStack.EMPTY;
@@ -163,6 +179,11 @@ public final class AutoClutchController {
         emergencyWaterPosition = support.above();
         emergencyWaterDimension = minecraft.level.dimension().toString();
         emergencyWaterPlacementWaitTicks = 0;
+        emergencyWaterPickupRequested = false;
+        emergencyWaterPickupAttempts = 0;
+        emergencyWaterPickupRetryTicks = 0;
+        emergencyWaterPickupConfirmationTicks = 0;
+        status = "Emergency water placed; waiting for server confirmation";
         setClutchPauseActive(minecraft, true);
         emergencyWaterPickupDelayTicks = 6;
         emergencyWaterWaitTicks = 0;
@@ -231,72 +252,111 @@ public final class AutoClutchController {
         }
         if (emergencyWaterDimension == null
             || !minecraft.level.dimension().toString().equals(emergencyWaterDimension)) {
-            if (restoreEmergencyWaterSlot(minecraft, player)) {
-                emergencyWaterPosition = null;
-                emergencyWaterWaitTicks = 0;
-                setClutchPauseActive(minecraft, false);
-            }
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water pickup cancelled after dimension change");
             return;
         }
         if (emergencyWaterPickupDelayTicks > 0) {
             emergencyWaterPickupDelayTicks--;
             return;
         }
+
         int selectedSlot = player.getInventory().getSelectedSlot();
         if (selectedSlot != emergencyWaterHotbarSlot && selectedSlot != emergencyWaterPickupSlot) {
-            if (restoreEmergencyWaterSlot(minecraft, player)) {
-                emergencyWaterPosition = null;
-                emergencyWaterWaitTicks = 0;
-                setClutchPauseActive(minecraft, false);
-            }
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water pickup cancelled because the selected slot changed");
             return;
         }
         if (player.isOnFire() || player.isInLava()) {
-            if (++emergencyWaterWaitTicks > 60 && restoreEmergencyWaterSlot(minecraft, player)) {
-                emergencyWaterPosition = null;
-                emergencyWaterWaitTicks = 0;
-                setClutchPauseActive(minecraft, false);
+            if (++emergencyWaterWaitTicks > 60) {
+                finishEmergencyWaterPickup(minecraft, player, "Emergency water retrieval stopped while hazards persisted");
             }
             return;
         }
 
-        if (!minecraft.level.hasChunkAt(emergencyWaterPosition)
-            || !minecraft.level.getFluidState(emergencyWaterPosition).isSource()
-            || !minecraft.level.getFluidState(emergencyWaterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
-            if (++emergencyWaterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
-            if (restoreEmergencyWaterSlot(minecraft, player)) {
-                emergencyWaterPosition = null;
-                emergencyWaterWaitTicks = 0;
-                setClutchPauseActive(minecraft, false);
+        boolean sourceStillWater = minecraft.level.hasChunkAt(emergencyWaterPosition)
+            && minecraft.level.getFluidState(emergencyWaterPosition).isSource()
+            && minecraft.level.getFluidState(emergencyWaterPosition).is(net.minecraft.tags.FluidTags.WATER);
+
+        if (emergencyWaterPickupRequested) {
+            ItemStack pickupStack = emergencyWaterPickupSlot >= 0
+                ? player.getInventory().getItem(emergencyWaterPickupSlot)
+                : ItemStack.EMPTY;
+            if (pickupStack.is(Items.WATER_BUCKET)) {
+                finishEmergencyWaterPickup(minecraft, player, "Emergency water bucket recovered");
+                return;
+            }
+
+            if (!sourceStillWater) {
+                if (++emergencyWaterPickupConfirmationTicks < WATER_PICKUP_CONFIRM_TIMEOUT_TICKS) return;
+                finishEmergencyWaterPickup(minecraft, player, "Emergency water was removed, but bucket return was not confirmed");
+                return;
+            }
+
+            if (++emergencyWaterPickupConfirmationTicks < WATER_PICKUP_CONFIRM_TIMEOUT_TICKS) return;
+            emergencyWaterPickupConfirmationTicks = 0;
+            emergencyWaterPickupRequested = false;
+            if (emergencyWaterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+                finishEmergencyWaterPickup(minecraft, player, "Emergency water bucket retrieval was not confirmed");
+            } else {
+                emergencyWaterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+                status = "Emergency water pickup not confirmed; retrying";
             }
             return;
         }
-        emergencyWaterPlacementWaitTicks = 0;
+
+        if (!sourceStillWater) {
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water source disappeared before pickup");
+            return;
+        }
+        if (emergencyWaterPickupRetryTicks > 0) {
+            emergencyWaterPickupRetryTicks--;
+            return;
+        }
 
         int bucketSlot = emergencyWaterHotbarSlot >= 0
             && player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
             ? emergencyWaterHotbarSlot
             : findHotbarItem(player, Items.BUCKET);
-        if (bucketSlot >= 0 && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu) {
-            emergencyWaterPickupSlot = bucketSlot;
-            player.getInventory().setSelectedSlot(bucketSlot);
-            BlockHitResult waterHit = new BlockHitResult(
-                Vec3.atCenterOf(emergencyWaterPosition),
-                Direction.UP,
-                emergencyWaterPosition,
-                false
-            );
-            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
-            if (result.consumesAction()) {
-                player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
-            }
+        if (bucketSlot < 0 || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water placed, but no empty bucket is available to retrieve it");
+            return;
         }
 
-        if (restoreEmergencyWaterSlot(minecraft, player)) {
-            emergencyWaterPosition = null;
-            emergencyWaterWaitTicks = 0;
-            setClutchPauseActive(minecraft, false);
+        emergencyWaterPickupSlot = bucketSlot;
+        player.getInventory().setSelectedSlot(bucketSlot);
+        BlockHitResult waterHit = new BlockHitResult(
+            Vec3.atCenterOf(emergencyWaterPosition),
+            Direction.UP,
+            emergencyWaterPosition,
+            false
+        );
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        emergencyWaterPickupAttempts++;
+        if (result.consumesAction()) {
+            emergencyWaterPickupRequested = true;
+            emergencyWaterPickupConfirmationTicks = 0;
+            status = "Emergency water pickup accepted; waiting for bucket return";
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+            return;
         }
+
+        status = "Emergency water pickup rejected; retrying";
+        if (emergencyWaterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water pickup was repeatedly rejected");
+        } else {
+            emergencyWaterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+        }
+    }
+
+    private static void finishEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player, String finalStatus) {
+        if (!restoreEmergencyWaterSlot(minecraft, player)) return;
+        emergencyWaterPosition = null;
+        emergencyWaterWaitTicks = 0;
+        emergencyWaterPickupRequested = false;
+        emergencyWaterPickupAttempts = 0;
+        emergencyWaterPickupRetryTicks = 0;
+        emergencyWaterPickupConfirmationTicks = 0;
+        status = finalStatus;
+        setClutchPauseActive(minecraft, false);
     }
 
     private static boolean restoreEmergencyWaterSlot(Minecraft minecraft, LocalPlayer player) {
@@ -405,6 +465,7 @@ public final class AutoClutchController {
 
         // Do not even enter the water-placement path unless a filled bucket is present.
         int waterBucketSlot = findWaterBucketSlot(player);
+        if (waterBucketSlot < 0) status = "No water bucket available; checking alternate fall clutches";
         if (waterBucketSlot >= 0 && tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
             clutchAttemptPending = false;
             return;
@@ -564,6 +625,11 @@ public final class AutoClutchController {
         placedWaterOwner = player;
         placedWaterDimension = minecraft.level.dimension().toString();
         waterPlacementWaitTicks = 0;
+        waterPickupRequested = false;
+        waterPickupAttempts = 0;
+        waterPickupRetryTicks = 0;
+        waterPickupConfirmationTicks = 0;
+        status = "Water placed; waiting for server confirmation";
         setClutchPauseActive(minecraft, true);
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         actionCooldownTicks = 2;
@@ -700,56 +766,97 @@ public final class AutoClutchController {
         BlockPos waterPosition = placedWaterPosition;
         if (placedWaterOwner != null && placedWaterOwner != player) {
             clearWaterState();
+            status = "Water clutch cancelled after player changed";
             setClutchPauseActive(minecraft, false);
             return;
         }
         if (placedWaterDimension == null
             || !minecraft.level.dimension().toString().equals(placedWaterDimension)) {
-            if (!restoreWaterInventorySwap(minecraft, player)) return;
-            restoreSelectedSlot(player);
-            clearWaterState();
-            setClutchPauseActive(minecraft, false);
+            finishWaterPickup(minecraft, player, "Water clutch cancelled after dimension change");
             return;
         }
         if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
-            if (!restoreWaterInventorySwap(minecraft, player)) return;
-            restoreSelectedSlot(player);
-            clearWaterState();
-            setClutchPauseActive(minecraft, false);
+            finishWaterPickup(minecraft, player, "Water pickup cancelled because the selected slot changed");
             return;
         }
-        if (!minecraft.level.hasChunkAt(waterPosition)
-            || !minecraft.level.getFluidState(waterPosition).isSource()
-            || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
+
+        boolean sourceStillWater = minecraft.level.hasChunkAt(waterPosition)
+            && minecraft.level.getFluidState(waterPosition).isSource()
+            && minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER);
+
+        if (!sourceStillWater) {
             if (++waterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
-            if (!restoreWaterInventorySwap(minecraft, player)) return;
-            restoreSelectedSlot(player);
-            clearWaterState();
-            setClutchPauseActive(minecraft, false);
+            finishWaterPickup(minecraft, player, "Water placement or pickup was not confirmed by the server");
             return;
         }
         waterPlacementWaitTicks = 0;
+
+        if (waterPickupRequested) {
+            ItemStack pickupStack = placedWaterSlot >= 0
+                ? player.getInventory().getItem(placedWaterSlot)
+                : ItemStack.EMPTY;
+            if (pickupStack.is(Items.WATER_BUCKET)) {
+                finishWaterPickup(minecraft, player, "Water clutch completed; bucket recovered");
+                return;
+            }
+
+            if (++waterPickupConfirmationTicks < WATER_PICKUP_CONFIRM_TIMEOUT_TICKS) return;
+            waterPickupConfirmationTicks = 0;
+            waterPickupRequested = false;
+            if (waterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+                finishWaterPickup(minecraft, player, "Water was placed, but bucket return was not confirmed");
+            } else {
+                waterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+                status = "Water pickup not confirmed; retrying";
+            }
+            return;
+        }
+
+        if (waterPickupRetryTicks > 0) {
+            waterPickupRetryTicks--;
+            return;
+        }
 
         int bucketSlot = placedWaterSlot >= 0
             && player.getInventory().getItem(placedWaterSlot).is(Items.BUCKET)
             ? placedWaterSlot
             : findHotbarItem(player, Items.BUCKET);
-        if (bucketSlot >= 0) {
-            placedWaterSlot = bucketSlot;
-            player.getInventory().setSelectedSlot(bucketSlot);
-            BlockHitResult waterHit = new BlockHitResult(
-                Vec3.atCenterOf(waterPosition),
-                Direction.UP,
-                waterPosition,
-                false
-            );
-            minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
-            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        if (bucketSlot < 0) {
+            finishWaterPickup(minecraft, player, "Water placed, but no empty bucket is available to retrieve it");
+            return;
         }
 
+        placedWaterSlot = bucketSlot;
+        player.getInventory().setSelectedSlot(bucketSlot);
+        BlockHitResult waterHit = new BlockHitResult(
+            Vec3.atCenterOf(waterPosition),
+            Direction.UP,
+            waterPosition,
+            false
+        );
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        waterPickupAttempts++;
+        if (result.consumesAction()) {
+            waterPickupRequested = true;
+            waterPickupConfirmationTicks = 0;
+            status = "Water pickup accepted; waiting for bucket return";
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+            return;
+        }
+
+        status = "Water pickup rejected; retrying";
+        if (waterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+            finishWaterPickup(minecraft, player, "Water bucket pickup was repeatedly rejected");
+        } else {
+            waterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+        }
+    }
+
+    private static void finishWaterPickup(Minecraft minecraft, LocalPlayer player, String finalStatus) {
         if (!restoreWaterInventorySwap(minecraft, player)) return;
         restoreSelectedSlot(player);
         clearWaterState();
+        status = finalStatus;
         setClutchPauseActive(minecraft, false);
     }
 
@@ -851,6 +958,10 @@ public final class AutoClutchController {
         clutchAttemptPending = false;
         waterPickupDelayTicks = 0;
         waterPlacementWaitTicks = 0;
+        waterPickupRequested = false;
+        waterPickupAttempts = 0;
+        waterPickupRetryTicks = 0;
+        waterPickupConfirmationTicks = 0;
     }
 
     private static void setClutchPauseActive(Minecraft minecraft, boolean active) {
@@ -910,6 +1021,11 @@ public final class AutoClutchController {
         }
     }
 
+    /** Returns the latest water/emergency clutch lifecycle state for the Survival settings tab. */
+    public static String getStatus() {
+        return status;
+    }
+
     /** Returns whether a clutch currently owns the selected hotbar slot or bucket placement state. */
     public static boolean isClutchPending() {
         return clutchAttemptPending
@@ -962,6 +1078,10 @@ public final class AutoClutchController {
             emergencyWaterInventorySlot = -1;
             emergencyWaterPickupDelayTicks = 0;
             emergencyWaterWaitTicks = 0;
+            emergencyWaterPickupRequested = false;
+            emergencyWaterPickupAttempts = 0;
+            emergencyWaterPickupRetryTicks = 0;
+            emergencyWaterPickupConfirmationTicks = 0;
             emergencyWaterPlayer = null;
             emergencyWaterPickupSlot = -1;
             emergencyDisplacedHotbarItem = ItemStack.EMPTY;
