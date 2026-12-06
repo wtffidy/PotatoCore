@@ -784,13 +784,6 @@ public final class AutoClutchController {
             && minecraft.level.getFluidState(waterPosition).isSource()
             && minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER);
 
-        if (!sourceStillWater) {
-            if (++waterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
-            finishWaterPickup(minecraft, player, "Water placement or pickup was not confirmed by the server");
-            return;
-        }
-        waterPlacementWaitTicks = 0;
-
         if (waterPickupRequested) {
             ItemStack pickupStack = placedWaterSlot >= 0
                 ? player.getInventory().getItem(placedWaterSlot)
@@ -802,6 +795,11 @@ public final class AutoClutchController {
 
             if (++waterPickupConfirmationTicks < WATER_PICKUP_CONFIRM_TIMEOUT_TICKS) return;
             waterPickupConfirmationTicks = 0;
+            if (!sourceStillWater) {
+                finishWaterPickup(minecraft, player, "Water source was removed, but bucket return was not confirmed");
+                return;
+            }
+
             waterPickupRequested = false;
             if (waterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
                 finishWaterPickup(minecraft, player, "Water was placed, but bucket return was not confirmed");
@@ -811,6 +809,13 @@ public final class AutoClutchController {
             }
             return;
         }
+
+        if (!sourceStillWater) {
+            if (++waterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
+            finishWaterPickup(minecraft, player, "Water placement was not confirmed by the server");
+            return;
+        }
+        waterPlacementWaitTicks = 0;
 
         if (waterPickupRetryTicks > 0) {
             waterPickupRetryTicks--;
@@ -1053,6 +1058,10 @@ public final class AutoClutchController {
             emergencyWaterInventorySlot = -1;
             emergencyWaterPickupDelayTicks = 0;
             emergencyWaterWaitTicks = 0;
+            emergencyWaterPickupRequested = false;
+            emergencyWaterPickupAttempts = 0;
+            emergencyWaterPickupRetryTicks = 0;
+            emergencyWaterPickupConfirmationTicks = 0;
             emergencyWaterPickupSlot = -1;
             emergencyDisplacedHotbarItem = ItemStack.EMPTY;
         }
@@ -1070,6 +1079,10 @@ public final class AutoClutchController {
             placedWaterDimension = null;
             waterPickupDelayTicks = 0;
             waterPlacementWaitTicks = 0;
+            waterPickupRequested = false;
+            waterPickupAttempts = 0;
+            waterPickupRetryTicks = 0;
+            waterPickupConfirmationTicks = 0;
         }
         if (emergencyWaterRestored) {
             emergencyWaterPosition = null;
