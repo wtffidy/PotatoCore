@@ -151,7 +151,10 @@ public final class DeathRecoveryController {
                 tickCounter = 0;
                 status = "Looking for the Death Stone";
             }
-            case FINDING_DEATH_STONE -> findAndUseDeathStone(minecraft, player);
+            case FINDING_DEATH_STONE -> {
+                restoreSelectedSlot(player);
+                findAndUseDeathStone(minecraft, player);
+            }
             case WAITING_FOR_TELEPORT -> verifyDeathStoneTeleport(minecraft, player);
             case PICKING_UP_DEATH_ITEMS -> updateDeathItemPickup();
             case SETTLING_AFTER_RECOVERY -> settleAfterRecovery(player);
