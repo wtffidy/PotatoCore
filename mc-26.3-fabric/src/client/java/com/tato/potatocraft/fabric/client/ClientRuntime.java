@@ -30,8 +30,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Locale;
 
 public final class ClientRuntime {
-    private static final int WORLD_UNAVAILABLE_RESET_TICKS = 100;
-    private static int worldUnavailableTicks;
+    private static boolean worldUnavailableResetApplied;
 
     private ClientRuntime() {
     }
@@ -60,7 +59,7 @@ public final class ClientRuntime {
         }
 
         if (minecraft.player == null || minecraft.level == null) {
-            if (++worldUnavailableTicks >= WORLD_UNAVAILABLE_RESET_TICKS) {
+            if (!worldUnavailableResetApplied) {
                 ClickAutomation.stopAll();
                 MacroEngine.stop();
                 MovementController.reset();
@@ -75,10 +74,11 @@ public final class ClientRuntime {
                 AutomationBlockTracker.clear();
                 ClaimProtectionTracker.resetSession();
                 BaritoneFeatureController.stop();
+                worldUnavailableResetApplied = true;
             }
             return;
         }
-        worldUnavailableTicks = 0;
+        worldUnavailableResetApplied = false;
 
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
