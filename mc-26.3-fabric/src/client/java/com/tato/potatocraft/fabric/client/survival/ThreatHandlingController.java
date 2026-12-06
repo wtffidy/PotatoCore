@@ -193,6 +193,8 @@ public final class ThreatHandlingController {
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(escapeGoal);
                 pauseProcess.setActive(true);
+                stopShieldUse(player);
+                restoreShield(minecraft, player);
                 restoreSelectedSlot(player);
                 status = escapeGoal == null
                     ? "Emergency escape paused: no verified safe destination nearby"

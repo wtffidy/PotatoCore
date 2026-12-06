@@ -99,6 +99,9 @@ public final class AutoTotemController {
 
     /** Restores a displaced offhand item when possible and clears transient state on world changes. */
     public static void reset() {
+        // Keep the displaced-offhand snapshot while disconnected so the next player object
+        // can safely rebind it after respawn instead of losing the restoration information.
+        if (Minecraft.getInstance().player == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player != null && owner == player) {
