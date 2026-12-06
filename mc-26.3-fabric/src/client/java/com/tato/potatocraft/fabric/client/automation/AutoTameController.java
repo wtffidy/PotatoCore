@@ -56,7 +56,10 @@ public final class AutoTameController {
             .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
 
-        if (target == null) return;
+        if (target == null) {
+            retryTicks = RETRY_INTERVAL_TICKS;
+            return;
+        }
 
         int previousSlot = player.getInventory().getSelectedSlot();
         boolean switchedToEmptyHand = false;

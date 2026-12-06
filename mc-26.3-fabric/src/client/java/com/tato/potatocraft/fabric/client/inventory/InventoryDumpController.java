@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -74,6 +75,9 @@ public final class InventoryDumpController {
     private static Map<String, Integer> cachedRestockTargets = Map.of();
     private static String cachedCustomFilter;
     private static Set<String> cachedCustomFilterItems = Set.of();
+    private static String cachedWorldPointsKey;
+    private static String cachedWorldPointsConfig;
+    private static List<String> cachedWorldPoints = List.of();
 
     private InventoryDumpController() {
     }
@@ -791,11 +795,23 @@ public final class InventoryDumpController {
     }
 
     private static List<String> getWorldPoints(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null) {
+            return List.of();
+        }
+
         String key = worldKey(minecraft);
         String all = ClientConfig.inventoryDumpPoints;
-        if (all == null || all.isBlank()) {
-            return new ArrayList<>();
+        if (key.equals(cachedWorldPointsKey) && Objects.equals(all, cachedWorldPointsConfig)) {
+            return cachedWorldPoints;
         }
+
+        if (all == null || all.isBlank()) {
+            cachedWorldPointsKey = key;
+            cachedWorldPointsConfig = all;
+            cachedWorldPoints = List.of();
+            return cachedWorldPoints;
+        }
+
         List<String> points = new ArrayList<>();
         for (String entry : all.split(";")) {
             int separator = entry.indexOf('=');
@@ -806,7 +822,11 @@ public final class InventoryDumpController {
                 }
             }
         }
-        return points;
+
+        cachedWorldPointsKey = key;
+        cachedWorldPointsConfig = all;
+        cachedWorldPoints = List.copyOf(points);
+        return cachedWorldPoints;
     }
 
     private static void saveWorldPoints(Minecraft minecraft, List<String> points) {
