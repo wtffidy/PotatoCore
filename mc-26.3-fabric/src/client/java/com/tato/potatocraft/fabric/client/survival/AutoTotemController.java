@@ -35,7 +35,19 @@ public final class AutoTotemController {
 
         LocalPlayer player = minecraft.player;
         if (owner != null && owner != player) {
-            clearTracking();
+            boolean slotUnchanged = displacedSlot >= 0
+                && displacedSlot < player.getInventory().getContainerSize()
+                && matchesSnapshot(player.getInventory().getItem(displacedSlot), displacedOffhand);
+            boolean offhandRecoverable = player.getOffhandItem().isEmpty()
+                || player.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
+
+            if (slotUnchanged && offhandRecoverable) {
+                owner = player;
+                safeTicks = SAFE_RESTORE_TICKS;
+                status = "Recovered totem restoration state after respawn";
+            } else {
+                clearTracking();
+            }
         }
 
         if (!ClientConfig.autoTotemEnabled) {
