@@ -41,6 +41,8 @@ import java.util.Set;
 public final class SurvivalController {
     private static final float CRITICAL_HEALTH_RATIO = 0.25F;
     private static final float RECOVERY_RESET_HEALTH_RATIO = 0.50F;
+    // Keep enough hunger for natural health regeneration without filling the bar unnecessarily.
+    private static final int HEALING_FOOD_THRESHOLD = 18;
     private static final int NORMAL_FOOD_THRESHOLD = 14;
     private static final Set<String> UNSAFE_FOOD_IDS = Set.of(
         "rotten_flesh",
@@ -338,19 +340,24 @@ public final class SurvivalController {
             && isFood(getCurrentFood(player));
     }
 
+    private static int getFoodTarget(LocalPlayer player) {
+        return player.getHealth() < player.getMaxHealth()
+            ? HEALING_FOOD_THRESHOLD
+            : NORMAL_FOOD_THRESHOLD;
+    }
+
     private static boolean needsFood(LocalPlayer player) {
-        int foodLevel = player.getFoodData().getFoodLevel();
-        int threshold = player.getHealth() < player.getMaxHealth() ? 20 : NORMAL_FOOD_THRESHOLD;
-        return foodLevel < threshold;
+        return player.getFoodData().getFoodLevel() < getFoodTarget(player);
     }
 
     private static boolean startEating(Minecraft minecraft, LocalPlayer player) {
         Inventory inventory = player.getInventory();
-        int offhandScore = getFoodScore(player.getOffhandItem());
-        int hotbarFoodSlot = findFoodSlot(inventory, 0, 9);
-        int inventoryFoodSlot = findFoodSlot(inventory, 9, 36);
-        int hotbarScore = hotbarFoodSlot >= 0 ? getFoodScore(inventory.getItem(hotbarFoodSlot)) : -1;
-        int inventoryScore = inventoryFoodSlot >= 9 ? getFoodScore(inventory.getItem(inventoryFoodSlot)) : -1;
+        int foodDeficit = getFoodTarget(player) - player.getFoodData().getFoodLevel();
+        int offhandScore = getFoodScore(player.getOffhandItem(), foodDeficit);
+        int hotbarFoodSlot = findFoodSlot(inventory, 0, 9, foodDeficit);
+        int inventoryFoodSlot = findFoodSlot(inventory, 9, 36, foodDeficit);
+        int hotbarScore = hotbarFoodSlot >= 0 ? getFoodScore(inventory.getItem(hotbarFoodSlot), foodDeficit) : -1;
+        int inventoryScore = inventoryFoodSlot >= 9 ? getFoodScore(inventory.getItem(inventoryFoodSlot), foodDeficit) : -1;
 
         foodItemsConsumed = 0;
         if (offhandScore >= hotbarScore && offhandScore >= inventoryScore) {
@@ -548,19 +555,28 @@ public final class SurvivalController {
         ).isEmpty();
     }
 
-    private static int getFoodScore(ItemStack stack) {
+    /** Scores food by how closely one serving covers the current hunger deficit. */
+    private static int getFoodScore(ItemStack stack, int foodDeficit) {
         if (!isFood(stack)) return -1;
         FoodProperties food = stack.get(DataComponents.FOOD);
         if (food == null) return -1;
 
-        return food.nutrition() * 100 + Math.round(food.saturation() * 10.0F);
+        int nutrition = food.nutrition();
+        int saturationScore = Math.round(food.saturation() * 100.0F);
+        if (nutrition >= foodDeficit) {
+            // Prefer the smallest serving that reaches the target, then use saturation as a tiebreaker.
+            return 1_000_000 - (nutrition - foodDeficit) * 10_000 + saturationScore;
+        }
+
+        // If no single serving can reach the target, prefer the most useful partial serving.
+        return nutrition * 10_000 + saturationScore;
     }
 
-    private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot) {
+    private static int findFoodSlot(Inventory inventory, int startSlot, int endSlot, int foodDeficit) {
         int bestSlot = -1;
         int bestScore = -1;
         for (int slot = startSlot; slot < endSlot; slot++) {
-            int score = getFoodScore(inventory.getItem(slot));
+            int score = getFoodScore(inventory.getItem(slot), foodDeficit);
             if (score > bestScore) {
                 bestScore = score;
                 bestSlot = slot;
