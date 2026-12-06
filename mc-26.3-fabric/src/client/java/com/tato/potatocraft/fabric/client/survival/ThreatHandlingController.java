@@ -104,6 +104,10 @@ public final class ThreatHandlingController {
     private static Level cachedRetreatGoalLevel;
     private static BlockPos cachedSafeRetreatGoal;
     private static Vec3 cachedRetreatSource;
+    private static Level cachedHazardScanLevel;
+    private static BlockPos cachedHazardScanCenter;
+    private static BlockPos cachedNearestHazardBlock;
+    private static int hazardScanCooldownTicks;
     private static int originalSelectedSlot = -1;
     private static int weaponSelectedSlot = -1;
     private static int weaponInventorySlot = -1;
@@ -1347,22 +1351,35 @@ public final class ThreatHandlingController {
 
     private static Vec3 findNearestHazardPosition(Minecraft minecraft, LocalPlayer player) {
         BlockPos center = player.blockPosition();
+        if (cachedHazardScanLevel == minecraft.level
+            && cachedHazardScanCenter != null
+            && center.distSqr(cachedHazardScanCenter) <= 4.0D
+            && hazardScanCooldownTicks > 0) {
+            hazardScanCooldownTicks--;
+            if (cachedNearestHazardBlock == null) return null;
+            if (minecraft.level.hasChunkAt(cachedNearestHazardBlock)) {
+                BlockState cachedState = minecraft.level.getBlockState(cachedNearestHazardBlock);
+                boolean cachedHazard = cachedState.getFluidState().is(FluidTags.LAVA)
+                    || cachedState.is(Blocks.FIRE)
+                    || cachedState.is(Blocks.SOUL_FIRE);
+                if (cachedHazard && player.distanceToSqr(Vec3.atCenterOf(cachedNearestHazardBlock)) <= 100.0D) {
+                    return Vec3.atCenterOf(cachedNearestHazardBlock);
+                }
+            }
+        }
+
         BlockPos nearest = null;
         double nearestDistance = Double.MAX_VALUE;
         for (int x = -8; x <= 8; x++) {
             for (int y = -3; y <= 3; y++) {
                 for (int z = -8; z <= 8; z++) {
                     BlockPos position = center.offset(x, y, z);
-                    if (!minecraft.level.hasChunkAt(position)) {
-                        continue;
-                    }
+                    if (!minecraft.level.hasChunkAt(position)) continue;
                     BlockState state = minecraft.level.getBlockState(position);
                     boolean hazard = state.getFluidState().is(FluidTags.LAVA)
                         || state.is(Blocks.FIRE)
                         || state.is(Blocks.SOUL_FIRE);
-                    if (!hazard) {
-                        continue;
-                    }
+                    if (!hazard) continue;
 
                     double distance = player.distanceToSqr(Vec3.atCenterOf(position));
                     if (distance < nearestDistance) {
@@ -1373,6 +1390,10 @@ public final class ThreatHandlingController {
             }
         }
 
+        cachedHazardScanLevel = minecraft.level;
+        cachedHazardScanCenter = center.immutable();
+        cachedNearestHazardBlock = nearest;
+        hazardScanCooldownTicks = 4;
         return nearest == null ? null : Vec3.atCenterOf(nearest);
     }
 
@@ -1574,6 +1595,10 @@ public final class ThreatHandlingController {
         cachedRetreatGoalLevel = null;
         cachedSafeRetreatGoal = null;
         cachedRetreatSource = null;
+        cachedHazardScanLevel = null;
+        cachedHazardScanCenter = null;
+        cachedNearestHazardBlock = null;
+        hazardScanCooldownTicks = 0;
     }
 
     /** Rejects retreat positions with damaging blocks or lava inside the player's immediate footprint. */
