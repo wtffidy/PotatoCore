@@ -180,9 +180,8 @@ public final class AutoTotemController {
             return current.isEmpty() && snapshot.isEmpty();
         }
 
-        return current.getItem() == snapshot.getItem()
-            && current.getCount() == snapshot.getCount()
-            && current.getDamageValue() == snapshot.getDamageValue();
+        return ItemStack.isSameItemSameComponents(current, snapshot)
+            && current.getCount() == snapshot.getCount();
     }
 
     private static void clearTracking() {
