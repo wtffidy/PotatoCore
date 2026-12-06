@@ -73,7 +73,9 @@ public final class AutoToolSwitcher {
     /** Selects the best usable tool for the targeted block, including tools in the main inventory. */
     public static void switchForBlock(LocalPlayer player, Level level, BlockPos position) {
         boolean automatedMining = isAutomatedMiningActive();
-        if (!ClientConfig.autoToolSwitchEnabled || player.isSpectator()) {
+        if (!ClientConfig.autoToolSwitchEnabled
+            || player.isSpectator()
+            || SurvivalController.isAutoEatingActive()) {
             return;
         }
 
