@@ -1,4 +1,16 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.ui;
+
+import com.tato.potatocraft.fabric.client.AutoTotemController;
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.ClickAutomation;
+import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.MacroEngine;
+import com.tato.potatocraft.fabric.client.MovementController;
+import com.tato.potatocraft.fabric.client.SurvivalController;
+import com.tato.potatocraft.fabric.client.ThreatHandlingController;
+import com.tato.potatocraft.fabric.client.ZoomController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;

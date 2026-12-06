@@ -5,7 +5,7 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ClientKeyMappings;
 import com.tato.potatocraft.fabric.client.ClientRuntime;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
-import com.tato.potatocraft.fabric.client.StatusHud;
+import com.tato.potatocraft.fabric.client.ui.StatusHud;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
