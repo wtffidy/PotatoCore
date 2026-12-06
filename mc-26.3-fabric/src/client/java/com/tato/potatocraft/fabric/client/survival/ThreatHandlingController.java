@@ -1425,7 +1425,11 @@ public final class ThreatHandlingController {
                         || !minecraft.level.hasChunkAt(floor)) continue;
 
                     Vec3 candidate = Vec3.atCenterOf(feet);
-                    if (candidate.distanceToSqr(lavaSource) < LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE) continue;
+                    double minimumClearanceSquared = Math.max(
+                        LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE,
+                        player.position().distanceToSqr(lavaSource) + 4.0D
+                    );
+                    if (candidate.distanceToSqr(lavaSource) < minimumClearanceSquared) continue;
                     if (!isSafeRetreatDestination(minecraft, feet)) continue;
 
                     double playerDistance = player.distanceToSqr(candidate);
@@ -1444,7 +1448,7 @@ public final class ThreatHandlingController {
     }
 
     private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
-        if (hazardSource != null && isCachedRetreatGoalValid(
+        if (isCachedRetreatGoalValid(
             minecraft,
             player,
             cachedRetreatGoalLevel,
@@ -1512,22 +1516,28 @@ public final class ThreatHandlingController {
         boolean requireLavaClearance
     ) {
         if (minecraft == null || minecraft.level == null || player == null
-            || cachedGoal == null || cachedSource == null || currentSource == null
+            || cachedGoal == null
+            || (cachedSource == null) != (currentSource == null)
             || cachedLevel != minecraft.level
-            || cachedSource.distanceToSqr(currentSource) > 16.0D
+            || (cachedSource != null && cachedSource.distanceToSqr(currentSource) > 16.0D)
             || player.blockPosition().distSqr(cachedGoal) <= 4.0D
             || !isSafeRetreatDestination(minecraft, cachedGoal)) {
             return false;
         }
 
+        if (currentSource == null) return true;
+
         Vec3 destination = Vec3.atCenterOf(cachedGoal);
+        double playerDistanceFromHazard = player.position().distanceToSqr(currentSource);
         if (requireLavaClearance) {
-            return destination.distanceToSqr(currentSource)
-                >= LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE;
+            double minimumClearanceSquared = Math.max(
+                LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE,
+                playerDistanceFromHazard + 4.0D
+            );
+            return destination.distanceToSqr(currentSource) >= minimumClearanceSquared;
         }
 
-        return destination.distanceToSqr(currentSource)
-            >= player.position().distanceToSqr(currentSource) + 4.0D;
+        return destination.distanceToSqr(currentSource) >= playerDistanceFromHazard + 4.0D;
     }
 
     private static boolean isSafeRetreatDestination(Minecraft minecraft, BlockPos feet) {
