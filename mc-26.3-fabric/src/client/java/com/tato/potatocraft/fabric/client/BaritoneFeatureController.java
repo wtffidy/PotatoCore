@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.integration.jei.AutoCraftController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
@@ -1856,7 +1857,8 @@ public final class BaritoneFeatureController {
     /** Keeps food and manual item use from being interrupted during any Baritone gathering task. */
     public static void tickAutoEatingForGathering(Minecraft minecraft) {
         try {
-            if (AutoClutchController.isClutchPending()) {
+            if (AutoClutchController.isClutchPending()
+                || SurvivalController.isAutoEatingActive()) {
                 stopAutoEating(minecraft);
                 return;
             }
@@ -1872,6 +1874,15 @@ public final class BaritoneFeatureController {
             restoreEatingSelection(minecraft);
             status = "Auto-eat error: " + message(exception);
         }
+    }
+
+    /** Returns whether gathering auto-eat or manual-use protection owns Baritone's pause process. */
+    public static boolean isAutoEatingActive() {
+        return autoEatPauseRequested
+            || autoEatWantsFood
+            || originalEatingSelectedSlot >= 0
+            || swappedFoodInventorySlot >= 9
+            || eatingItemStarted;
     }
 
     /** Releases the temporary auto-eat pause when another gathering controller stops. */

@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 
 import baritone.api.BaritoneAPI;
@@ -531,8 +532,10 @@ public final class AutoClutchController {
             return;
         }
 
-        // A clutch takes priority over an item currently being used when the predicted landing is damaging.
+        // Release both food controllers before touching the selected slot or swapping a clutch item.
         if (player.isUsingItem()) player.stopUsingItem();
+        SurvivalController.stopAutoEatingForClutch(minecraft);
+        BaritoneFeatureController.stopAutoEating(minecraft);
 
         // Do not even enter the water-placement path unless a filled bucket is present.
         int waterBucketSlot = findWaterBucketSlot(player);

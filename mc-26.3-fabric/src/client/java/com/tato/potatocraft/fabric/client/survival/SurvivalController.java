@@ -255,6 +255,8 @@ public final class SurvivalController {
             return;
         }
 
+        if (BaritoneFeatureController.isAutoEatingActive()) return;
+
         if (foodCooldownTicks > 0) {
             foodCooldownTicks--;
             return;
@@ -375,6 +377,16 @@ public final class SurvivalController {
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
         displacedHotbarItem = ItemStack.EMPTY;
+    }
+
+    /** Stops survival auto-eating and restores any temporary hotbar swap before a clutch. */
+    public static void stopAutoEatingForClutch(Minecraft minecraft) {
+        stopEating(minecraft);
+    }
+
+    /** Returns whether survival auto-eating currently owns an item-use or inventory swap. */
+    public static boolean isAutoEatingActive() {
+        return eatingFood || originalSelectedSlot >= 0 || foodInventorySlot >= 9;
     }
 
     private static void stopEating(Minecraft minecraft) {
