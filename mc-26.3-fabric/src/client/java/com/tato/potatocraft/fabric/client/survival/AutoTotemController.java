@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -131,9 +132,16 @@ public final class AutoTotemController {
             owner = player;
         }
 
+        int totemMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(totemSlot);
+        if (totemMenuSlot < 0) {
+            status = "Could not map the Totem inventory slot";
+            clearTracking();
+            return;
+        }
+
         minecraft.gameMode.handleContainerInput(
             player.inventoryMenu.containerId,
-            totemSlot,
+            totemMenuSlot,
             OFFHAND_SWAP_BUTTON,
             ContainerInput.SWAP,
             player
@@ -177,14 +185,19 @@ public final class AutoTotemController {
 
         ItemStack current = player.getInventory().getItem(displacedSlot);
         if (matchesSnapshot(current, displacedOffhand)) {
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                displacedSlot,
-                OFFHAND_SWAP_BUTTON,
-                ContainerInput.SWAP,
-                player
-            );
-            status = "Restored previous offhand item";
+            int displacedMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(displacedSlot);
+            if (displacedMenuSlot >= 0) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    displacedMenuSlot,
+                    OFFHAND_SWAP_BUTTON,
+                    ContainerInput.SWAP,
+                    player
+                );
+                status = "Restored previous offhand item";
+            } else {
+                status = "Could not map the previous offhand inventory slot; leaving it untouched";
+            }
         } else {
             status = "Totem safety ended; inventory slot changed, so it was left untouched";
         }

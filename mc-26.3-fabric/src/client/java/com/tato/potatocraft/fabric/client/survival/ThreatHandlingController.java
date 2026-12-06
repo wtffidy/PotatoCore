@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client.survival;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -1071,9 +1072,14 @@ public final class ThreatHandlingController {
             if (shieldInventorySlot < 0) return false;
             displacedShieldOffhand = player.getOffhandItem().copy();
             shieldSwapOwner = player;
+            int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
+            if (shieldMenuSlot < 0) {
+                clearShieldSwapState();
+                return false;
+            }
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
-                shieldInventorySlot,
+                shieldMenuSlot,
                 40,
                 ContainerInput.SWAP,
                 player
@@ -1110,13 +1116,16 @@ public final class ThreatHandlingController {
             ItemStack currentOffhand = player.getOffhandItem();
             if (matchesStackSnapshot(currentSource, displacedShieldOffhand)
                 && (currentOffhand.is(Items.SHIELD) || currentOffhand.isEmpty())) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    shieldInventorySlot,
-                    40,
-                    ContainerInput.SWAP,
-                    player
-                );
+                int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
+                if (shieldMenuSlot >= 0) {
+                    minecraft.gameMode.handleContainerInput(
+                        player.inventoryMenu.containerId,
+                        shieldMenuSlot,
+                        40,
+                        ContainerInput.SWAP,
+                        player
+                    );
+                }
             }
         }
 
