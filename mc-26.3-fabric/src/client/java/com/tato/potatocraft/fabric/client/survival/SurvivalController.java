@@ -400,7 +400,10 @@ public final class SurvivalController {
         minecraft.options.keyUse.setDown(true);
         setEatingPaused(true);
         status = "Eating to restore health and maintain regeneration";
-        return startCurrentFoodUse(minecraft, player);
+        if (startCurrentFoodUse(minecraft, player)) return true;
+
+        stopEating(minecraft);
+        return false;
     }
 
     private static boolean startCurrentFoodUse(Minecraft minecraft, LocalPlayer player) {
