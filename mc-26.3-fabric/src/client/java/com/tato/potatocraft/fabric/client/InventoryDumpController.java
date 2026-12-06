@@ -270,6 +270,7 @@ public final class InventoryDumpController {
             ensureProcess(baritone);
             AutonomousGatheringController.pauseForInventoryDump(minecraft);
             BaritoneFeatureController.pauseForInventoryDump(minecraft);
+            BaritoneSettingsGuard.applyTemporaryNavigationProfile();
             PROCESS.activate();
             running = true;
             dumpTargets = List.copyOf(points);
@@ -448,6 +449,7 @@ public final class InventoryDumpController {
             minecraft.player.closeContainer();
         }
         PROCESS.deactivate();
+        BaritoneSettingsGuard.restoreTemporaryNavigationProfile();
         running = false;
         target = null;
         targetRole = "MIXED";
@@ -843,6 +845,7 @@ public final class InventoryDumpController {
 
     private static void finish(String message) {
         PROCESS.deactivate();
+        BaritoneSettingsGuard.restoreTemporaryNavigationProfile();
         running = false;
         target = null;
         dumpTargets = List.of();
