@@ -46,6 +46,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
     private EditBox inventoryDumpChestFilterEdit;
+    private String inventoryDumpChestFilterDraft;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
     private int schematicPage;
@@ -460,11 +461,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("CUSTOM CHEST ITEM FILTER", left + 4, row + 492, COLOR_ACCENT);
                 this.inventoryDumpChestFilterEdit = new EditBox(this.font, left, row + 512, this.contentWidth - 20, 22, Component.literal("minecraft:rotten_flesh,minecraft:spider_eye"));
                 this.inventoryDumpChestFilterEdit.setMaxLength(1024);
-                this.inventoryDumpChestFilterEdit.setValue(InventoryDumpController.getLookedAtChestFilter(this.minecraft));
+                this.inventoryDumpChestFilterEdit.setValue(this.inventoryDumpChestFilterDraft == null
+                    ? InventoryDumpController.getLookedAtChestFilter(this.minecraft)
+                    : this.inventoryDumpChestFilterDraft);
+                this.inventoryDumpChestFilterEdit.setResponder(value -> this.inventoryDumpChestFilterDraft = value);
                 this.addRenderableWidget(this.inventoryDumpChestFilterEdit);
                 this.addRenderableWidget(Button.builder(Component.literal("Apply filter to looked-at chest"), button -> {
                     if (this.inventoryDumpChestFilterEdit != null) {
-                        InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterEdit.getValue());
+                        this.inventoryDumpChestFilterDraft = this.inventoryDumpChestFilterEdit.getValue();
+                        InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterDraft);
                     }
                     this.rebuildWidgets();
                 }).bounds(left, row + 540, 206, 22).build());
@@ -1034,7 +1039,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             ClientConfig.inventoryRestockRules = this.inventoryRestockRulesEdit.getValue().trim();
         }
         if (this.inventoryDumpChestFilterEdit != null) {
-            InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterEdit.getValue());
+            this.inventoryDumpChestFilterDraft = this.inventoryDumpChestFilterEdit.getValue();
+            InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterDraft);
         }
     }
 
