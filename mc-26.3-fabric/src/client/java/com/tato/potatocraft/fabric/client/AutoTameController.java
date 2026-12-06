@@ -1,5 +1,8 @@
 package com.tato.potatocraft.fabric.client;
 
+
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;

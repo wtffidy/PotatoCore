@@ -1,4 +1,4 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.survival;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;

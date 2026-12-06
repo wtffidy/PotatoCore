@@ -1,5 +1,8 @@
 package com.tato.potatocraft.fabric.client.automation;
 
+
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.SurvivalController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;

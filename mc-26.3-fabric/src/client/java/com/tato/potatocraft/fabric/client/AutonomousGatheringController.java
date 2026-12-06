@@ -1,5 +1,9 @@
 package com.tato.potatocraft.fabric.client;
 
+
+import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;

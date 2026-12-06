@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.baritone;
 
+
+import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 

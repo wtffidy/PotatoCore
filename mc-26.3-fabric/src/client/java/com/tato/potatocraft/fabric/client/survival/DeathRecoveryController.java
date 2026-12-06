@@ -1,4 +1,4 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.survival;
 
 import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 
