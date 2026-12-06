@@ -255,7 +255,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BARITONE -> 370;
             case WAYPOINTS -> 440 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
-            case SURVIVAL -> 360;
+            case SURVIVAL -> 380;
         };
     }
 
