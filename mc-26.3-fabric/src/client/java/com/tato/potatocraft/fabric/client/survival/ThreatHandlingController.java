@@ -43,7 +43,7 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 12;
     private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
-    private static final double CREEPER_ALERT_DISTANCE = 6.0D;
+    private static final double CREEPER_ALERT_DISTANCE = 8.0D;
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
     private static final double LAVA_CLEARANCE_DISTANCE = 2.25D;
     private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
@@ -703,9 +703,7 @@ public final class ThreatHandlingController {
         if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
             || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius
             || (isCreeperThreat(currentThreat)
-                && (player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED
-                    || (!player.hasLineOfSight(currentThreat) && currentThreat.getTarget() != player
-                        && !wasRecentlyAttackedBy(player, currentThreat)))))) {
+                && player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED)) {
             currentThreat = null;
             currentThreatLockTicks = 0;
         }
@@ -719,8 +717,8 @@ public final class ThreatHandlingController {
 
         pressuringHostiles = findPressuringHostiles(minecraft, player);
 
+        // Proximity alone is enough to evade a creeper, even when terrain blocks line of sight.
         // A nearby creeper always outranks the mob that most recently dealt damage.
-        // Otherwise a zombie or skeleton can hold the target lock while a creeper closes in.
         Mob nearbyCreeper = minecraft.level.getEntitiesOfClass(
                 Mob.class,
                 player.getBoundingBox().inflate(CREEPER_ALERT_DISTANCE),
@@ -728,7 +726,6 @@ public final class ThreatHandlingController {
                     && mob.isAlive()
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED
-                    && (mob.getTarget() == player || player.hasLineOfSight(mob))
             )
             .stream()
             .min(Comparator.comparingDouble(player::distanceToSqr))
@@ -797,8 +794,7 @@ public final class ThreatHandlingController {
                     && !mob.isRemoved()
                     && mob instanceof Enemy
                     && player.distanceToSqr(mob) <= reactionDistanceSquared
-                    && (!isCreeperThreat(mob) || (player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED
-                        && (mob.getTarget() == player || player.hasLineOfSight(mob))))
+                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
             )
             .stream()
             .min(Comparator.<Mob>comparingInt(mob -> mob.getTarget() == player ? 0 : isCreeperThreat(mob) ? 1 : 2)
@@ -836,8 +832,7 @@ public final class ThreatHandlingController {
                 mob -> mob.isAlive()
                     && !mob.isRemoved()
                     && player.distanceToSqr(mob) <= radiusSquared
-                    && (!isCreeperThreat(mob) || (player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED
-                        && (mob == recentAttacker || mob.getTarget() == player || player.hasLineOfSight(mob))))
+                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
                     && (mob == recentAttacker || (mob.getTarget() == player && (isAutomationDefenseActive()
                             || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
                         || (isAutomationDefenseActive()
