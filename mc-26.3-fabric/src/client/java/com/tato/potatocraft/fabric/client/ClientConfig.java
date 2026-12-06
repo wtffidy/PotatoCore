@@ -5,6 +5,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 public final class ClientConfig {
@@ -83,21 +85,33 @@ public final class ClientConfig {
                     properties.load(reader);
                 }
             }
+        } catch (IOException | IllegalArgumentException exception) {
+            properties.clear();
+            try {
+                if (Files.exists(CONFIG_PATH)) {
+                    Path backupPath = CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".corrupt");
+                    Files.copy(CONFIG_PATH, backupPath, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (IOException backupException) {
+                System.err.println("[PotatoCraft Fabric] Could not preserve the invalid configuration: " + backupException.getMessage());
+            }
+            System.err.println("[PotatoCraft Fabric] Invalid configuration was backed up and defaults will be restored: " + exception.getMessage());
+        }
 
             leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
             rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
-            showHud = Boolean.parseBoolean(properties.getProperty("showHud", Boolean.toString(showHud)));
-            warnLowDurability = Boolean.parseBoolean(properties.getProperty("warnLowDurability", Boolean.toString(warnLowDurability)));
+            showHud = parseBoolean(properties, "showHud", showHud);
+            warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
             durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
-            loopMacro = Boolean.parseBoolean(properties.getProperty("loopMacro", Boolean.toString(loopMacro)));
+            loopMacro = parseBoolean(properties, "loopMacro", loopMacro);
             macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
-            autoToolSwitchEnabled = Boolean.parseBoolean(properties.getProperty("autoToolSwitchEnabled", Boolean.toString(autoToolSwitchEnabled)));
+            autoToolSwitchEnabled = parseBoolean(properties, "autoToolSwitchEnabled", autoToolSwitchEnabled);
             autoToolPickaxePriority = properties.getProperty("autoToolPickaxePriority", autoToolPickaxePriority).trim();
-            zoomEnabled = Boolean.parseBoolean(properties.getProperty("zoomEnabled", Boolean.toString(zoomEnabled)));
+            zoomEnabled = parseBoolean(properties, "zoomEnabled", zoomEnabled);
             zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
             miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
             miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
-            miningPrecisionMode = Boolean.parseBoolean(properties.getProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode)));
+            miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
             excavationFilter = properties.getProperty("excavationFilter", excavationFilter).trim().toLowerCase(java.util.Locale.ROOT);
             if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
                 excavationFilter = "stone";
@@ -105,12 +119,12 @@ public final class ClientConfig {
             forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
             forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
             farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
-            farmReplantCrops = Boolean.parseBoolean(properties.getProperty("farmReplantCrops", Boolean.toString(farmReplantCrops)));
-            farmReplantNetherWart = Boolean.parseBoolean(properties.getProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart)));
-            farmAutoRefillEnabled = Boolean.parseBoolean(properties.getProperty("farmAutoRefillEnabled", Boolean.toString(farmAutoRefillEnabled)));
-            farmWaitForGrowthEnabled = Boolean.parseBoolean(properties.getProperty("farmWaitForGrowthEnabled", Boolean.toString(farmWaitForGrowthEnabled)));
-            farmUseBoneMealEnabled = Boolean.parseBoolean(properties.getProperty("farmUseBoneMealEnabled", Boolean.toString(farmUseBoneMealEnabled)));
-            farmUseCocoaBeansEnabled = Boolean.parseBoolean(properties.getProperty("farmUseCocoaBeansEnabled", Boolean.toString(farmUseCocoaBeansEnabled)));
+            farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
+            farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
+            farmAutoRefillEnabled = parseBoolean(properties, "farmAutoRefillEnabled", farmAutoRefillEnabled);
+            farmWaitForGrowthEnabled = parseBoolean(properties, "farmWaitForGrowthEnabled", farmWaitForGrowthEnabled);
+            farmUseBoneMealEnabled = parseBoolean(properties, "farmUseBoneMealEnabled", farmUseBoneMealEnabled);
+            farmUseCocoaBeansEnabled = parseBoolean(properties, "farmUseCocoaBeansEnabled", farmUseCocoaBeansEnabled);
             farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
             if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
             itemPickupFilter = properties.getProperty("itemPickupFilter", itemPickupFilter).trim();
@@ -118,46 +132,42 @@ public final class ClientConfig {
             builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
             builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
             if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
-            builderOriginSet = Boolean.parseBoolean(properties.getProperty("builderOriginSet", Boolean.toString(builderOriginSet)));
+            builderOriginSet = parseBoolean(properties, "builderOriginSet", builderOriginSet);
             builderOriginX = parseInt(properties, "builderOriginX", builderOriginX);
             builderOriginY = parseInt(properties, "builderOriginY", builderOriginY);
             builderOriginZ = parseInt(properties, "builderOriginZ", builderOriginZ);
             builderOriginDimension = properties.getProperty("builderOriginDimension", builderOriginDimension).trim();
-            builderAutoCraftEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoCraftEnabled", Boolean.toString(builderAutoCraftEnabled)));
-            builderAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("builderAutoEatEnabled", Boolean.toString(builderAutoEatEnabled)));
+            builderAutoCraftEnabled = parseBoolean(properties, "builderAutoCraftEnabled", builderAutoCraftEnabled);
+            builderAutoEatEnabled = parseBoolean(properties, "builderAutoEatEnabled", builderAutoEatEnabled);
             autoEatStartHunger = clamp(parseInt(properties, "autoEatStartHunger", autoEatStartHunger), 6, 17);
             waypointName = properties.getProperty("waypointName", waypointName).trim();
             waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
             waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
             explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
-            threatHandlingEnabled = Boolean.parseBoolean(properties.getProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled)));
-            threatAvoidanceEnabled = Boolean.parseBoolean(properties.getProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled)));
-            threatAutoDefenseEnabled = Boolean.parseBoolean(properties.getProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled)));
-            threatAfkProtectionEnabled = Boolean.parseBoolean(properties.getProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled)));
-            autoClutchEnabled = Boolean.parseBoolean(properties.getProperty("autoClutchEnabled", Boolean.toString(autoClutchEnabled)));
-            autoTameEnabled = Boolean.parseBoolean(properties.getProperty("autoTameEnabled", Boolean.toString(autoTameEnabled)));
-            threatEmergencyRetreatEnabled = Boolean.parseBoolean(properties.getProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled)));
+            threatHandlingEnabled = parseBoolean(properties, "threatHandlingEnabled", threatHandlingEnabled);
+            threatAvoidanceEnabled = parseBoolean(properties, "threatAvoidanceEnabled", threatAvoidanceEnabled);
+            threatAutoDefenseEnabled = parseBoolean(properties, "threatAutoDefenseEnabled", threatAutoDefenseEnabled);
+            threatAfkProtectionEnabled = parseBoolean(properties, "threatAfkProtectionEnabled", threatAfkProtectionEnabled);
+            autoClutchEnabled = parseBoolean(properties, "autoClutchEnabled", autoClutchEnabled);
+            autoTameEnabled = parseBoolean(properties, "autoTameEnabled", autoTameEnabled);
+            threatEmergencyRetreatEnabled = parseBoolean(properties, "threatEmergencyRetreatEnabled", threatEmergencyRetreatEnabled);
             threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
             threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
-            autoRespawnEnabled = Boolean.parseBoolean(properties.getProperty("autoRespawnEnabled", Boolean.toString(autoRespawnEnabled)));
-            deathStoneRecoveryEnabled = Boolean.parseBoolean(properties.getProperty("deathStoneRecoveryEnabled", Boolean.toString(deathStoneRecoveryEnabled)));
-            deathItemPickupEnabled = Boolean.parseBoolean(properties.getProperty("deathItemPickupEnabled", Boolean.toString(deathItemPickupEnabled)));
-            inventoryAutoDumpEnabled = Boolean.parseBoolean(properties.getProperty("inventoryAutoDumpEnabled", Boolean.toString(inventoryAutoDumpEnabled)));
+            autoRespawnEnabled = parseBoolean(properties, "autoRespawnEnabled", autoRespawnEnabled);
+            deathStoneRecoveryEnabled = parseBoolean(properties, "deathStoneRecoveryEnabled", deathStoneRecoveryEnabled);
+            deathItemPickupEnabled = parseBoolean(properties, "deathItemPickupEnabled", deathItemPickupEnabled);
+            inventoryAutoDumpEnabled = parseBoolean(properties, "inventoryAutoDumpEnabled", inventoryAutoDumpEnabled);
             inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
             inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
-            inventoryRestockEnabled = Boolean.parseBoolean(properties.getProperty("inventoryRestockEnabled", Boolean.toString(inventoryRestockEnabled)));
+            inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
             inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
-            survivalAutoEatEnabled = Boolean.parseBoolean(properties.getProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled)));
-            survivalAutoReturnHomeEnabled = Boolean.parseBoolean(properties.getProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled)));
-            autoTotemEnabled = Boolean.parseBoolean(properties.getProperty("autoTotemEnabled", Boolean.toString(autoTotemEnabled)));
+            survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
+            survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
+            autoTotemEnabled = parseBoolean(properties, "autoTotemEnabled", autoTotemEnabled);
 
             if (macroSequence.isEmpty()) {
                 macroSequence = "ATTACK:150,WAIT:350";
             }
-        } catch (IOException exception) {
-            System.err.println("[PotatoCraft Fabric] Could not load configuration: " + exception.getMessage());
-        }
-
         save();
     }
 
@@ -224,14 +234,44 @@ public final class ClientConfig {
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
         properties.setProperty("autoTotemEnabled", Boolean.toString(autoTotemEnabled));
 
+        Path temporaryPath = null;
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
-            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
+            temporaryPath = Files.createTempFile(CONFIG_PATH.getParent(), CONFIG_PATH.getFileName().toString(), ".tmp");
+            try (Writer writer = Files.newBufferedWriter(temporaryPath)) {
                 properties.store(writer, "PotatoCraft Fabric 26.3 client configuration");
             }
+
+            try {
+                Files.move(temporaryPath, CONFIG_PATH, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temporaryPath, CONFIG_PATH, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException exception) {
+            if (temporaryPath != null) {
+                try {
+                    Files.deleteIfExists(temporaryPath);
+                } catch (IOException cleanupException) {
+                    System.err.println("[PotatoCraft Fabric] Could not clean up temporary configuration: " + cleanupException.getMessage());
+                }
+            }
             System.err.println("[PotatoCraft Fabric] Could not save configuration: " + exception.getMessage());
         }
+    }
+
+    private static boolean parseBoolean(Properties properties, String key, boolean fallback) {
+        String value = properties.getProperty(key);
+        if (value == null) {
+            return fallback;
+        }
+
+        if ("true".equalsIgnoreCase(value.trim())) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value.trim())) {
+            return false;
+        }
+        return fallback;
     }
 
     private static int parseInt(Properties properties, String key, int fallback) {
@@ -256,6 +296,6 @@ public final class ClientConfig {
     }
 
     private static float clamp(float value, float minimum, float maximum) {
-        return Math.max(minimum, Math.min(maximum, value));
+        return Float.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : minimum;
     }
 }
