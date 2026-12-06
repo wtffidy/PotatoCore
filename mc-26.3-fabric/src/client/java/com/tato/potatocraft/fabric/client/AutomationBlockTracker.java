@@ -298,7 +298,7 @@ public final class AutomationBlockTracker {
                 ItemStack currentHotbar = inventory.getItem(selected);
                 if (ItemStack.isSameItemSameComponents(currentSource, displaced)
                     && currentSource.getCount() == displaced.getCount()
-                    && currentHotbar.getItem() == stack.getItem()) {
+                    && (currentHotbar.isEmpty() || currentHotbar.getItem() == stack.getItem())) {
                     minecraft.gameMode.handleContainerInput(
                         minecraft.player.inventoryMenu.containerId,
                         slot,
