@@ -96,6 +96,7 @@ public final class ThreatHandlingController {
     private static int weaponSelectedSlot = -1;
     private static int weaponInventorySlot = -1;
     private static int weaponHotbarSlot = -1;
+    private static ItemStack displacedWeaponHotbarItem = ItemStack.EMPTY;
     private static int shieldInventorySlot = -1;
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static boolean shieldBlocking;
@@ -1114,25 +1115,33 @@ public final class ThreatHandlingController {
             originalSelectedSlot = inventory.getSelectedSlot();
         }
 
-        int bestSlot = findBestWeaponSlot(inventory, 0, 9);
-        if (bestSlot < 0
-            && weaponInventorySlot < 0
-            && minecraft.gui.screen() == null
-            && minecraft.gameMode != null
+        int bestHotbarSlot = findBestWeaponSlot(inventory, 0, 9);
+        int bestInventorySlot = -1;
+        if (minecraft.gui.screen() == null && minecraft.gameMode != null
             && player.containerMenu instanceof InventoryMenu) {
-            int inventoryWeaponSlot = findBestWeaponSlot(inventory, 9, 36);
+            bestInventorySlot = findBestWeaponSlot(inventory, 9, 36);
+        }
+
+        int bestSlot = bestHotbarSlot;
+        if (bestInventorySlot >= 9
+            && (bestHotbarSlot < 0
+                || getWeaponScore(inventory.getItem(bestInventorySlot)) > getWeaponScore(inventory.getItem(bestHotbarSlot)))) {
             int hotbarSlot = inventory.getSelectedSlot();
-            if (inventoryWeaponSlot >= 9) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    inventoryWeaponSlot,
-                    hotbarSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
-                weaponInventorySlot = inventoryWeaponSlot;
-                weaponHotbarSlot = hotbarSlot;
+            weaponInventorySlot = bestInventorySlot;
+            weaponHotbarSlot = hotbarSlot;
+            displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                bestInventorySlot,
+                hotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+            if (isWeapon(inventory.getItem(hotbarSlot))) {
                 bestSlot = hotbarSlot;
+            } else {
+                restoreSelectedSlot(player);
+                return;
             }
         }
 
@@ -1146,23 +1155,37 @@ public final class ThreatHandlingController {
         int bestSlot = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (int slot = startSlot; slot < endSlot; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !(stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
-                continue;
-            }
-
-            double weaponTypeScore = stack.is(ItemTags.SWORDS) ? 1000.0D : 500.0D;
-            double durabilityScore = stack.getMaxDamage() <= 0
-                ? 1.0D
-                : (double) (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage();
-            double score = weaponTypeScore + durabilityScore;
+            double score = getWeaponScore(inventory.getItem(slot));
             if (score > bestScore) {
-                bestScore = score;
                 bestSlot = slot;
+                bestScore = score;
             }
         }
-
         return bestSlot;
+    }
+
+    private static boolean isWeapon(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES));
+    }
+
+    private static double getWeaponScore(ItemStack stack) {
+        if (!isWeapon(stack)) return Double.NEGATIVE_INFINITY;
+
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        double materialScore = switch (itemPath) {
+            case "wooden_sword", "wooden_axe" -> 1.0D;
+            case "stone_sword", "stone_axe" -> 2.0D;
+            case "iron_sword", "iron_axe" -> 3.0D;
+            case "golden_sword", "golden_axe" -> 2.5D;
+            case "diamond_sword", "diamond_axe" -> 4.0D;
+            case "netherite_sword", "netherite_axe" -> 5.0D;
+            default -> 2.0D;
+        };
+        double weaponTypeScore = stack.is(ItemTags.SWORDS) ? 100.0D : 50.0D;
+        double durabilityScore = stack.getMaxDamage() <= 0
+            ? 1.0D
+            : (double) (stack.getMaxDamage() - stack.getDamageValue()) / stack.getMaxDamage();
+        return weaponTypeScore + materialScore * 10.0D + durabilityScore;
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
@@ -1171,6 +1194,7 @@ public final class ThreatHandlingController {
             weaponSelectedSlot = -1;
             weaponInventorySlot = -1;
             weaponHotbarSlot = -1;
+        displacedWeaponHotbarItem = ItemStack.EMPTY;
             return;
         }
 
@@ -1187,13 +1211,17 @@ public final class ThreatHandlingController {
                 return;
             }
 
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                weaponInventorySlot,
-                weaponHotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
+            ItemStack currentSource = inventory.getItem(weaponInventorySlot);
+            ItemStack currentHotbar = inventory.getItem(weaponHotbarSlot);
+            if (matchesStackSnapshot(currentSource, displacedWeaponHotbarItem) && isWeapon(currentHotbar)) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    weaponInventorySlot,
+                    weaponHotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+            }
         }
 
         if (originalSelectedSlot >= 0
@@ -1206,6 +1234,7 @@ public final class ThreatHandlingController {
         weaponSelectedSlot = -1;
         weaponInventorySlot = -1;
         weaponHotbarSlot = -1;
+        displacedWeaponHotbarItem = ItemStack.EMPTY;
     }
 
     private static boolean isRetreatPathActive() {
