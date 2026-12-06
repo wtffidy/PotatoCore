@@ -17,9 +17,10 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 
 ## Food selection and restoration
 
-- Normal auto-eating begins below the configured hunger threshold (default 14).
-- When injured, the controller targets full hunger to support natural regeneration.
-- It scores available food by nutrition and saturation rather than blindly eating the first stack.
+- When health is full, auto-eating begins below the normal hunger reserve of **14**.
+- When injured, the controller targets **18** hunger rather than full hunger. This retains the hunger level required for natural regeneration without consuming food to fill the last two hunger points.
+- Food is selected against the current hunger deficit: it prefers the smallest single serving that reaches the target, uses saturation as a tiebreaker, and chooses the most useful partial serving when no single item can reach the target.
+- A continuous eating session keeps the selected food available between servings and restores the original hotbar item only when the target is reached, the food stack runs out, or a safety condition interrupts eating.
 - It avoids foods with known negative or disruptive effects, including rotten flesh, spider eyes, poisonous potatoes, pufferfish, raw chicken, chorus fruit, suspicious stew, and golden apples.
 - Food may be selected from the hotbar or moved temporarily from the main inventory.
 - Main-inventory food swaps retain snapshots of both the displaced hotbar stack and the food moved into the hotbar. Restoration accepts the unchanged food stack or the expected one-item consumption, but rejects a different manually selected food stack.
@@ -84,7 +85,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- Java 25 CI run **47660425845** on commit `b8fa12a` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
+- Java 25 CI run **47665190917** on commit `74b0773` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
 
 ## In-game validation checklist
 
@@ -104,4 +105,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 14. Resume waypoint travel, exploration, follow, item pickup, excavation, tunnel, branch mining, or Builder after death. Confirm the correct task-specific Baritone profile is active and the task's safety bounds remain enforced.
 15. Fall without a water bucket or alternate clutch item. Confirm no bucket interaction is attempted; repeat with a water bucket in the main inventory and verify the original hotbar slot is restored after pickup.
 16. During a water clutch, make the originally selected hotbar slot unavailable for bucket pickup while another empty bucket exists. Confirm the displaced item returns to its original slot.
+17. At full health, test auto-eating with 19 hunger points. Confirm it does not consume food just to fill the missing half-shank.
+18. While injured, test at 19, 18, and 17 hunger points. Confirm it waits at 19 and 18, then eats only enough to reach 18.
+19. Put low-nutrition and high-nutrition foods in separate inventory slots with a small hunger deficit. Confirm the selector chooses the smallest serving that reaches the configured target.
 
