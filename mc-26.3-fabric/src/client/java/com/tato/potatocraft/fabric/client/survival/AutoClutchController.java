@@ -201,7 +201,7 @@ public final class AutoClutchController {
             support,
             false
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, placedWaterHand, waterHit);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
         if (!result.consumesAction()) {
             restoreEmergencyWaterSlot(minecraft, player);
             emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
@@ -410,14 +410,12 @@ public final class AutoClutchController {
     }
 
     private static boolean canRebindWaterState(LocalPlayer player) {
-        if (player == null || placedWaterSlot < 0 || placedWaterSlot >= player.getInventory().getContainerSize()) {
-            return false;
-        }
-
+        if (player == null) return false;
         if (placedWaterHand == InteractionHand.OFF_HAND) {
             ItemStack offhand = player.getOffhandItem();
             return offhand.is(Items.WATER_BUCKET) || offhand.is(Items.BUCKET) || offhand.isEmpty();
         }
+        if (placedWaterSlot < 0 || placedWaterSlot >= player.getInventory().getContainerSize()) return false;
 
         ItemStack hotbar = player.getInventory().getItem(placedWaterSlot);
         boolean expectedBucket = hotbar.is(Items.WATER_BUCKET)
@@ -1062,7 +1060,7 @@ public final class AutoClutchController {
             waterPosition,
             false
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, placedWaterHand, waterHit);
         waterPickupAttempts++;
         if (result.consumesAction()) {
             waterPickupRequested = true;
