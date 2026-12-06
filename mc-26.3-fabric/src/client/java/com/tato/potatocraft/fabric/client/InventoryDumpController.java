@@ -240,7 +240,10 @@ public final class InventoryDumpController {
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
             || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
-            || ThreatHandlingController.hasCurrentThreat() || SurvivalController.isCriticalHealthMode()) {
+            || minecraft.player.isPassenger()
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
             return false;
         }
 
@@ -294,7 +297,9 @@ public final class InventoryDumpController {
     /** Advances navigation, chest interaction, and server-confirmed quick-move transfers. */
     public static void tick(Minecraft minecraft) {
         if (!running) {
-            if (!ThreatHandlingController.hasCurrentThreat() && !SurvivalController.isCriticalHealthMode()) {
+            if (!ThreatHandlingController.hasCurrentThreat()
+                && !ThreatHandlingController.isRetreating()
+                && !SurvivalController.isCriticalHealthMode()) {
                 tickRestockFromOpenChest(minecraft);
             }
             return;
