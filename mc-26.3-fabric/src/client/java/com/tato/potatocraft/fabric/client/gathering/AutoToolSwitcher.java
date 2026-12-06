@@ -4,7 +4,6 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;
-import com.tato.potatocraft.fabric.client.TreeHarvestController;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
