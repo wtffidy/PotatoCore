@@ -134,7 +134,9 @@ public abstract class FarmProcessMixin {
 
         java.util.PriorityQueue<ItemEntity> nearestItems = new java.util.PriorityQueue<>(
             32,
-            Comparator.comparingDouble(minecraft.player::distanceToSqr).reversed()
+            Comparator.comparingDouble(
+                (ItemEntity itemEntity) -> minecraft.player.distanceToSqr(itemEntity)
+            ).reversed()
         );
         for (ItemEntity itemEntity : droppedItems) {
             if (nearestItems.size() < 32) {
