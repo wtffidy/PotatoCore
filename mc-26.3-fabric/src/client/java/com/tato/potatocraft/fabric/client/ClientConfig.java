@@ -5,7 +5,6 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
@@ -98,76 +97,76 @@ public final class ClientConfig {
             System.err.println("[PotatoCraft Fabric] Invalid configuration was backed up and defaults will be restored: " + exception.getMessage());
         }
 
-            leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
-            rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
-            showHud = parseBoolean(properties, "showHud", showHud);
-            warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
-            durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
-            loopMacro = parseBoolean(properties, "loopMacro", loopMacro);
-            macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
-            autoToolSwitchEnabled = parseBoolean(properties, "autoToolSwitchEnabled", autoToolSwitchEnabled);
-            autoToolPickaxePriority = properties.getProperty("autoToolPickaxePriority", autoToolPickaxePriority).trim();
-            zoomEnabled = parseBoolean(properties, "zoomEnabled", zoomEnabled);
-            zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
-            miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
-            miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
-            miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
-            excavationFilter = properties.getProperty("excavationFilter", excavationFilter).trim().toLowerCase(java.util.Locale.ROOT);
-            if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
-                excavationFilter = "stone";
-            }
-            forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
-            forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
-            farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
-            farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
-            farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
-            farmAutoRefillEnabled = parseBoolean(properties, "farmAutoRefillEnabled", farmAutoRefillEnabled);
-            farmWaitForGrowthEnabled = parseBoolean(properties, "farmWaitForGrowthEnabled", farmWaitForGrowthEnabled);
-            farmUseBoneMealEnabled = parseBoolean(properties, "farmUseBoneMealEnabled", farmUseBoneMealEnabled);
-            farmUseCocoaBeansEnabled = parseBoolean(properties, "farmUseCocoaBeansEnabled", farmUseCocoaBeansEnabled);
-            farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
-            if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
-            itemPickupFilter = properties.getProperty("itemPickupFilter", itemPickupFilter).trim();
-            if (itemPickupFilter.isEmpty()) itemPickupFilter = "*";
-            builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
-            builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
-            if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
-            builderOriginSet = parseBoolean(properties, "builderOriginSet", builderOriginSet);
-            builderOriginX = parseInt(properties, "builderOriginX", builderOriginX);
-            builderOriginY = parseInt(properties, "builderOriginY", builderOriginY);
-            builderOriginZ = parseInt(properties, "builderOriginZ", builderOriginZ);
-            builderOriginDimension = properties.getProperty("builderOriginDimension", builderOriginDimension).trim();
-            builderAutoCraftEnabled = parseBoolean(properties, "builderAutoCraftEnabled", builderAutoCraftEnabled);
-            builderAutoEatEnabled = parseBoolean(properties, "builderAutoEatEnabled", builderAutoEatEnabled);
-            autoEatStartHunger = clamp(parseInt(properties, "autoEatStartHunger", autoEatStartHunger), 6, 17);
-            waypointName = properties.getProperty("waypointName", waypointName).trim();
-            waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
-            waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
-            explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
-            threatHandlingEnabled = parseBoolean(properties, "threatHandlingEnabled", threatHandlingEnabled);
-            threatAvoidanceEnabled = parseBoolean(properties, "threatAvoidanceEnabled", threatAvoidanceEnabled);
-            threatAutoDefenseEnabled = parseBoolean(properties, "threatAutoDefenseEnabled", threatAutoDefenseEnabled);
-            threatAfkProtectionEnabled = parseBoolean(properties, "threatAfkProtectionEnabled", threatAfkProtectionEnabled);
-            autoClutchEnabled = parseBoolean(properties, "autoClutchEnabled", autoClutchEnabled);
-            autoTameEnabled = parseBoolean(properties, "autoTameEnabled", autoTameEnabled);
-            threatEmergencyRetreatEnabled = parseBoolean(properties, "threatEmergencyRetreatEnabled", threatEmergencyRetreatEnabled);
-            threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
-            threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
-            autoRespawnEnabled = parseBoolean(properties, "autoRespawnEnabled", autoRespawnEnabled);
-            deathStoneRecoveryEnabled = parseBoolean(properties, "deathStoneRecoveryEnabled", deathStoneRecoveryEnabled);
-            deathItemPickupEnabled = parseBoolean(properties, "deathItemPickupEnabled", deathItemPickupEnabled);
-            inventoryAutoDumpEnabled = parseBoolean(properties, "inventoryAutoDumpEnabled", inventoryAutoDumpEnabled);
-            inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
-            inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
-            inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
-            inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
-            survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
-            survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
-            autoTotemEnabled = parseBoolean(properties, "autoTotemEnabled", autoTotemEnabled);
+        leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
+        rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
+        showHud = parseBoolean(properties, "showHud", showHud);
+        warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
+        durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
+        loopMacro = parseBoolean(properties, "loopMacro", loopMacro);
+        macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
+        autoToolSwitchEnabled = parseBoolean(properties, "autoToolSwitchEnabled", autoToolSwitchEnabled);
+        autoToolPickaxePriority = properties.getProperty("autoToolPickaxePriority", autoToolPickaxePriority).trim();
+        zoomEnabled = parseBoolean(properties, "zoomEnabled", zoomEnabled);
+        zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
+        miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
+        miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
+        miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
+        excavationFilter = properties.getProperty("excavationFilter", excavationFilter).trim().toLowerCase(java.util.Locale.ROOT);
+        if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
+            excavationFilter = "stone";
+        }
+        forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
+        forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
+        farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
+        farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
+        farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
+        farmAutoRefillEnabled = parseBoolean(properties, "farmAutoRefillEnabled", farmAutoRefillEnabled);
+        farmWaitForGrowthEnabled = parseBoolean(properties, "farmWaitForGrowthEnabled", farmWaitForGrowthEnabled);
+        farmUseBoneMealEnabled = parseBoolean(properties, "farmUseBoneMealEnabled", farmUseBoneMealEnabled);
+        farmUseCocoaBeansEnabled = parseBoolean(properties, "farmUseCocoaBeansEnabled", farmUseCocoaBeansEnabled);
+        farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
+        if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
+        itemPickupFilter = properties.getProperty("itemPickupFilter", itemPickupFilter).trim();
+        if (itemPickupFilter.isEmpty()) itemPickupFilter = "*";
+        builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
+        builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
+        builderOriginSet = parseBoolean(properties, "builderOriginSet", builderOriginSet);
+        builderOriginX = parseInt(properties, "builderOriginX", builderOriginX);
+        builderOriginY = parseInt(properties, "builderOriginY", builderOriginY);
+        builderOriginZ = parseInt(properties, "builderOriginZ", builderOriginZ);
+        builderOriginDimension = properties.getProperty("builderOriginDimension", builderOriginDimension).trim();
+        builderAutoCraftEnabled = parseBoolean(properties, "builderAutoCraftEnabled", builderAutoCraftEnabled);
+        builderAutoEatEnabled = parseBoolean(properties, "builderAutoEatEnabled", builderAutoEatEnabled);
+        autoEatStartHunger = clamp(parseInt(properties, "autoEatStartHunger", autoEatStartHunger), 6, 17);
+        waypointName = properties.getProperty("waypointName", waypointName).trim();
+        waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
+        waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
+        explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
+        threatHandlingEnabled = parseBoolean(properties, "threatHandlingEnabled", threatHandlingEnabled);
+        threatAvoidanceEnabled = parseBoolean(properties, "threatAvoidanceEnabled", threatAvoidanceEnabled);
+        threatAutoDefenseEnabled = parseBoolean(properties, "threatAutoDefenseEnabled", threatAutoDefenseEnabled);
+        threatAfkProtectionEnabled = parseBoolean(properties, "threatAfkProtectionEnabled", threatAfkProtectionEnabled);
+        autoClutchEnabled = parseBoolean(properties, "autoClutchEnabled", autoClutchEnabled);
+        autoTameEnabled = parseBoolean(properties, "autoTameEnabled", autoTameEnabled);
+        threatEmergencyRetreatEnabled = parseBoolean(properties, "threatEmergencyRetreatEnabled", threatEmergencyRetreatEnabled);
+        threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
+        threatRetreatHealth = clamp(parseFloat(properties, "threatRetreatHealth", threatRetreatHealth), 2.0f, 36.0f);
+        autoRespawnEnabled = parseBoolean(properties, "autoRespawnEnabled", autoRespawnEnabled);
+        deathStoneRecoveryEnabled = parseBoolean(properties, "deathStoneRecoveryEnabled", deathStoneRecoveryEnabled);
+        deathItemPickupEnabled = parseBoolean(properties, "deathItemPickupEnabled", deathItemPickupEnabled);
+        inventoryAutoDumpEnabled = parseBoolean(properties, "inventoryAutoDumpEnabled", inventoryAutoDumpEnabled);
+        inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
+        inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
+        inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
+        inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
+        survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
+        survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
+        autoTotemEnabled = parseBoolean(properties, "autoTotemEnabled", autoTotemEnabled);
 
-            if (macroSequence.isEmpty()) {
-                macroSequence = "ATTACK:150,WAIT:350";
-            }
+        if (macroSequence.isEmpty()) {
+            macroSequence = "ATTACK:150,WAIT:350";
+        }
         save();
     }
 

@@ -1329,7 +1329,11 @@ public final class ThreatHandlingController {
             away = new Vec3(-look.x, 0.0D, -look.z);
             horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
         }
-        if (horizontalLength < 0.001D) return null;
+        if (horizontalLength < 0.001D) {
+            double radians = Math.toRadians(player.getYRot());
+            away = new Vec3(-Math.sin(radians), 0.0D, Math.cos(radians));
+            horizontalLength = 1.0D;
+        }
 
         double directionX = away.x / horizontalLength;
         double directionZ = away.z / horizontalLength;
@@ -1355,6 +1359,9 @@ public final class ThreatHandlingController {
                     if (!feetState.isAir() || !headState.isAir()
                         || !feetState.getFluidState().isEmpty() || !headState.getFluidState().isEmpty()
                         || !floorState.getFluidState().isEmpty()
+                        || floorState.hasBlockEntity()
+                        || floorState.getBlock() instanceof FallingBlock
+                        || isDangerousRetreatSupport(floorState)
                         || floorState.getCollisionShape(minecraft.level, floor).isEmpty()) continue;
 
                     double playerDistance = player.distanceToSqr(candidate);
