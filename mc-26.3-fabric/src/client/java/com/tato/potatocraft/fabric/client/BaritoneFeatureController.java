@@ -1337,9 +1337,25 @@ public final class BaritoneFeatureController {
             && minecraft.level != null && !DeathRecoveryController.isRunning()) {
             navigationDeathResumePending = false;
             try {
-                // Death recovery restores the pre-task Baritone settings; reapply the safe
-                // navigation profile before restarting any retained navigation objective.
-                BaritoneSettingsGuard.applyNavigationProfile();
+                switch (activeFeature) {
+                    case "Waypoint travel", "Waypoint route", "Exploration", "Follow players", "Item pickup" ->
+                        BaritoneSettingsGuard.applyNavigationProfile();
+                    case "Excavation", "Tunnel", "Branch mining" ->
+                        BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+                    case "Builder" -> BaritoneSettingsGuard.applyBuilderProfile();
+                    case "Auto crafting" -> {
+                        BaritoneSettingsGuard.restore();
+                        status = "Resuming automatic crafting after death";
+                        return;
+                    }
+                    default -> {
+                        BaritoneSettingsGuard.restore();
+                        status = "Could not resume unsupported feature state after death: " + activeFeature;
+                        activeFeature = "";
+                        return;
+                    }
+                }
+
                 IBaritone baritone = primary();
                 switch (activeFeature) {
                     case "Waypoint travel" -> {
@@ -1369,9 +1385,8 @@ public final class BaritoneFeatureController {
                         baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
                         status = "Resuming dropped-item collection";
                     }
-                    case "Excavation", "Tunnel", "Branch mining", "Builder", "Auto crafting" -> {
-                        // These native feature processes retain their objectives through death.
-                        // Reapplying the navigation profile is sufficient to resume them safely.
+                    case "Excavation", "Tunnel", "Branch mining", "Builder" -> {
+                        // These native feature processes retain their bounded objectives through death.
                         status = "Resuming " + activeFeature + " after death";
                     }
                     default -> {
