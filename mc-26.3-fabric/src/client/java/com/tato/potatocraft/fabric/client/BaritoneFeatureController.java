@@ -1307,6 +1307,17 @@ public final class BaritoneFeatureController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
+            if (!activeFeature.isBlank() || materialGatherDumpResumePending
+                || navigationDeathResumePending || materialGatherDeathResumePending) {
+                stopAutoEating(minecraft);
+                status = "Automation paused while survival protection handles nearby threats.";
+            }
+            return;
+        }
+
         if (navigationDeathResumePending && minecraft != null && minecraft.player != null
             && minecraft.level != null && !DeathRecoveryController.isRunning()) {
             navigationDeathResumePending = false;
