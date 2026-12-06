@@ -41,6 +41,7 @@ public final class AutoClutchController {
     private static final int WATER_PICKUP_MAX_ATTEMPTS = 5;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
+    private static int placedWaterSwapHotbarSlot = -1;
     private static int placedWaterInventorySlot = -1;
     private static ItemStack displacedWaterHotbarItem = ItemStack.EMPTY;
     private static int originalSelectedSlot = -1;
@@ -563,6 +564,7 @@ public final class AutoClutchController {
             status = waterBucketSlot < 0
                 ? "Fall clutch unavailable: no water bucket or alternate clutch item"
                 : "Fall clutch unavailable: no clutch item was accepted";
+            actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
         }
 
         clutchAttemptPending = false;
@@ -675,6 +677,7 @@ public final class AutoClutchController {
 
         int previousSlot = player.getInventory().getSelectedSlot();
         placedWaterSlot = slot >= 9 ? previousSlot : slot;
+        placedWaterSwapHotbarSlot = placedWaterSlot;
         if (slot >= 9) {
             placedWaterInventorySlot = slot;
             displacedWaterHotbarItem = player.getInventory().getItem(placedWaterSlot).copy();
@@ -959,14 +962,15 @@ public final class AutoClutchController {
     private static boolean restoreWaterInventorySwap(Minecraft minecraft, LocalPlayer player) {
         if (placedWaterPosition == null && placedWaterSlot < 0) return true;
         if (player == null) return false;
-        if (placedWaterInventorySlot < 9 || placedWaterSlot < 0) return true;
+        if (placedWaterInventorySlot < 9) return true;
+        if (placedWaterSwapHotbarSlot < 0 || placedWaterSwapHotbarSlot >= 9) return false;
         if (minecraft == null || minecraft.gameMode == null || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
             return false;
         }
 
         ItemStack currentSource = player.getInventory().getItem(placedWaterInventorySlot);
-        ItemStack currentHotbar = player.getInventory().getItem(placedWaterSlot);
+        ItemStack currentHotbar = player.getInventory().getItem(placedWaterSwapHotbarSlot);
         boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
             || currentHotbar.is(Items.BUCKET)
             || currentHotbar.isEmpty();
@@ -974,13 +978,14 @@ public final class AutoClutchController {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 placedWaterInventorySlot,
-                placedWaterSlot,
+                placedWaterSwapHotbarSlot,
                 net.minecraft.world.inventory.ContainerInput.SWAP,
                 player
             );
         }
 
         placedWaterInventorySlot = -1;
+        placedWaterSwapHotbarSlot = -1;
         displacedWaterHotbarItem = ItemStack.EMPTY;
         return true;
     }
@@ -1044,6 +1049,7 @@ public final class AutoClutchController {
 
     private static void clearWaterState() {
         placedWaterSlot = -1;
+        placedWaterSwapHotbarSlot = -1;
         placedWaterInventorySlot = -1;
         displacedWaterHotbarItem = ItemStack.EMPTY;
         placedWaterPosition = null;
@@ -1177,6 +1183,7 @@ public final class AutoClutchController {
         actionCooldownTicks = 0;
         if (waterSwapRestored) {
             placedWaterSlot = -1;
+            placedWaterSwapHotbarSlot = -1;
             placedWaterInventorySlot = -1;
             displacedWaterHotbarItem = ItemStack.EMPTY;
             originalSelectedSlot = -1;
