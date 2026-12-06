@@ -1,9 +1,8 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.integration.jei;
 
 
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
-import com.tato.potatocraft.fabric.client.integration.jei.SchematicMaterialPlanner;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.recipebook.RecipeCollection;

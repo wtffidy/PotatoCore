@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
 
+import com.tato.potatocraft.fabric.client.integration.jei.AutoCraftController;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
