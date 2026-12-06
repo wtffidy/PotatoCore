@@ -51,6 +51,7 @@ public final class ClientRuntime {
                 AutoTotemController.reset();
                 AutoTameController.reset();
                 AutomationBlockTracker.clear();
+                ClaimProtectionTracker.resetSession();
                 BaritoneFeatureController.stop();
             }
             return;
