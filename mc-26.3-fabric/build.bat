@@ -121,7 +121,7 @@ echo [INFO] Installing PotatoCraft into your Minecraft mods folder...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\install-mod.ps1" -BuildDirectory "%~dp0build\libs"
 if errorlevel 1 (
     echo [WARNING] The build succeeded, but automatic installation did not complete.
-    echo [INFO] You can run install-mod.ps1 later to install the built JAR.
+    echo [INFO] You can run installer\install-mod.ps1 later to install the built JAR.
     pause
     exit /b 1
 )
