@@ -33,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -116,6 +117,11 @@ public final class ThreatHandlingController {
     private static boolean originalAllowParkour;
     private static boolean originalAllowParkourAscend;
     private static boolean originalAllowSprint;
+    private static boolean originalAllowDownward;
+    private static boolean originalAllowWaterBucketFall;
+    private static boolean originalAssumeWalkOnLava;
+    private static int originalMaxFallHeightNoWater;
+    private static List<net.minecraft.world.level.block.Block> originalBlocksToAvoid = List.of();
     private static String status = "Idle";
 
     private ThreatHandlingController() {
@@ -679,6 +685,11 @@ public final class ThreatHandlingController {
             originalAllowParkour = settings.allowParkour.value;
             originalAllowParkourAscend = settings.allowParkourAscend.value;
             originalAllowSprint = settings.allowSprint.value;
+            originalAllowDownward = settings.allowDownward.value;
+            originalAllowWaterBucketFall = settings.allowWaterBucketFall.value;
+            originalAssumeWalkOnLava = settings.assumeWalkOnLava.value;
+            originalMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
+            originalBlocksToAvoid = List.copyOf(settings.blocksToAvoid.value);
             combatSettingsCaptured = true;
         }
 
@@ -686,6 +697,14 @@ public final class ThreatHandlingController {
         settings.allowParkour.value = true;
         settings.allowParkourAscend.value = true;
         settings.allowSprint.value = true;
+        settings.allowDownward.value = false;
+        settings.allowWaterBucketFall.value = false;
+        settings.assumeWalkOnLava.value = false;
+        settings.maxFallHeightNoWater.value = Math.min(originalMaxFallHeightNoWater, 3);
+
+        List<net.minecraft.world.level.block.Block> blocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
+        addHazardBlocks(blocksToAvoid);
+        settings.blocksToAvoid.value = blocksToAvoid;
     }
 
     private static void restoreCombatMovementProfile() {
@@ -697,11 +716,17 @@ public final class ThreatHandlingController {
             settings.allowParkour.value = originalAllowParkour;
             settings.allowParkourAscend.value = originalAllowParkourAscend;
             settings.allowSprint.value = originalAllowSprint;
+            settings.allowDownward.value = originalAllowDownward;
+            settings.allowWaterBucketFall.value = originalAllowWaterBucketFall;
+            settings.assumeWalkOnLava.value = originalAssumeWalkOnLava;
+            settings.maxFallHeightNoWater.value = originalMaxFallHeightNoWater;
+            settings.blocksToAvoid.value = new ArrayList<>(originalBlocksToAvoid);
         } catch (RuntimeException ignored) {
             // Baritone may already be unavailable during shutdown.
         }
 
         combatSettingsCaptured = false;
+        originalBlocksToAvoid = List.of();
     }
 
     private static Mob refreshThreat(Minecraft minecraft, boolean force) {
@@ -1366,7 +1391,8 @@ public final class ThreatHandlingController {
                         || floorState.hasBlockEntity()
                         || floorState.getBlock() instanceof FallingBlock
                         || isDangerousRetreatSupport(floorState)
-                        || floorState.getCollisionShape(minecraft.level, floor).isEmpty()) continue;
+                        || floorState.getCollisionShape(minecraft.level, floor).isEmpty()
+                        || !hasSafeHazardClearance(minecraft, feet)) continue;
 
                     double playerDistance = player.distanceToSqr(candidate);
                     if (playerDistance < nearestDistance) {
@@ -1424,7 +1450,8 @@ public final class ThreatHandlingController {
                         && !floorState.hasBlockEntity()
                         && !(floorState.getBlock() instanceof FallingBlock)
                         && !isDangerousRetreatSupport(floorState)
-                        && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()) {
+                        && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()
+                        && hasSafeHazardClearance(minecraft, feet)) {
                         return feet;
                     }
                 }
@@ -1432,6 +1459,33 @@ public final class ThreatHandlingController {
         }
 
         return null;
+    }
+
+    /** Rejects retreat positions with damaging blocks or lava inside the player's immediate footprint. */
+    private static boolean hasSafeHazardClearance(Minecraft minecraft, BlockPos feet) {
+        for (int x = -1; x <= 1; x++) {
+            for (int y = -1; y <= 1; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    BlockPos position = feet.offset(x, y, z);
+                    if (!minecraft.level.hasChunkAt(position)) return false;
+                    if (position.equals(feet.below())) continue;
+                    BlockState state = minecraft.level.getBlockState(position);
+                    if (state.getFluidState().is(FluidTags.LAVA) || isDangerousRetreatSupport(state)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void addHazardBlocks(List<net.minecraft.world.level.block.Block> blocks) {
+        for (net.minecraft.world.level.block.Block block : new net.minecraft.world.level.block.Block[] {
+            Blocks.LAVA, Blocks.MAGMA_BLOCK, Blocks.CACTUS, Blocks.CAMPFIRE, Blocks.SOUL_CAMPFIRE,
+            Blocks.FIRE, Blocks.SOUL_FIRE, Blocks.WITHER_ROSE, Blocks.SWEET_BERRY_BUSH,
+            Blocks.POWDER_SNOW, Blocks.POINTED_DRIPSTONE, Blocks.RESPAWN_ANCHOR, Blocks.TNT,
+            Blocks.END_PORTAL, Blocks.END_GATEWAY, Blocks.NETHER_PORTAL
+        }) {
+            if (!blocks.contains(block)) blocks.add(block);
+        }
     }
 
     private static boolean isDangerousRetreatSupport(BlockState state) {
