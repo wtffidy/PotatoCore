@@ -21,10 +21,12 @@ import net.minecraft.world.phys.Vec3;
 
 /** Performs client-side fall clutches using safe items from the hotbar or main inventory. */
 public final class AutoClutchController {
-    private static final float MINIMUM_FALL_DISTANCE = 1.5F;
-    private static final double MAXIMUM_CLUTCH_HEIGHT = 3.25D;
-    private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 18.0D;
+    private static final float FALL_DAMAGE_THRESHOLD = 3.0F;
+    private static final double MINIMUM_FALL_SPEED = -0.15D;
+    private static final double MAXIMUM_CLUTCH_HEIGHT = 4.5D;
+    private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 20.25D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
+    private static final int FAILED_ACTION_RETRY_TICKS = 3;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
     private static int placedWaterInventorySlot = -1;
@@ -269,8 +271,8 @@ public final class AutoClutchController {
             || player.isFallFlying()
             || player.isPassenger()
             || player.onGround()
-            || player.getDeltaMovement().y >= -0.55D
-            || player.fallDistance < MINIMUM_FALL_DISTANCE
+            || player.isInWater()
+            || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED
             || actionCooldownTicks > 0) {
             return;
         }
@@ -278,11 +280,14 @@ public final class AutoClutchController {
         BlockHitResult landingHit = findLandingSurface(minecraft, player);
         if (landingHit == null
             || player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
-            || player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
+            || player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED
+            || !wouldLandingCauseFallDamage(player, landingHit)) {
             return;
         }
 
-        if (tryWaterClutch(minecraft, player, landingHit)) return;
+        // Do not even enter the water-placement path unless a filled bucket is present.
+        int waterBucketSlot = findWaterBucketSlot(player);
+        if (waterBucketSlot >= 0 && tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) return;
         if (tryBlockClutch(minecraft, player, landingHit)) return;
         if (tryBoatClutch(minecraft, player, landingHit)) return;
         if (tryWindCharge(minecraft, player, landingHit)) return;
@@ -290,51 +295,93 @@ public final class AutoClutchController {
     }
 
     private static BlockHitResult findLandingSurface(Minecraft minecraft, LocalPlayer player) {
-        Vec3 start = player.position().add(0.0D, 0.1D, 0.0D);
-        Vec3 end = start.add(0.0D, -16.0D, 0.0D);
-        HitResult result = minecraft.level.clip(new ClipContext(
-            start,
-            end,
-            ClipContext.Block.COLLIDER,
-            ClipContext.Fluid.NONE,
-            player
-        ));
-        if (result.getType() != HitResult.Type.BLOCK || !(result instanceof BlockHitResult blockHit)
-            || blockHit.getDirection() != Direction.UP) {
-            return null;
+        double sampleOffset = Math.min(0.24D, player.getBbWidth() * 0.35D);
+        double[][] sampleOffsets = {
+            {0.0D, 0.0D},
+            {sampleOffset, 0.0D},
+            {-sampleOffset, 0.0D},
+            {0.0D, sampleOffset},
+            {0.0D, -sampleOffset}
+        };
+        BlockHitResult nearestLanding = null;
+
+        for (double[] offset : sampleOffsets) {
+            Vec3 start = player.position().add(offset[0], 0.1D, offset[1]);
+            Vec3 end = start.add(0.0D, -16.0D, 0.0D);
+            HitResult result = minecraft.level.clip(new ClipContext(
+                start,
+                end,
+                ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE,
+                player
+            ));
+            if (result.getType() != HitResult.Type.BLOCK || !(result instanceof BlockHitResult blockHit)
+                || blockHit.getDirection() != Direction.UP || !isSafeLandingSurface(minecraft, blockHit)) {
+                continue;
+            }
+
+            if (nearestLanding == null || blockHit.getLocation().y > nearestLanding.getLocation().y) {
+                nearestLanding = blockHit;
+            }
         }
 
-        BlockPos support = blockHit.getBlockPos();
-        BlockPos above = support.above();
-        net.minecraft.world.level.block.state.BlockState supportState = minecraft.level.getBlockState(support);
-        if (supportState.hasBlockEntity()
-            || supportState.getBlock() instanceof FallingBlock
-            || !supportState.isSolidRender()
-            || supportState.is(Blocks.CACTUS)
-            || supportState.is(Blocks.MAGMA_BLOCK)
-            || supportState.is(Blocks.CAMPFIRE)
-            || supportState.is(Blocks.SOUL_CAMPFIRE)
-            || supportState.is(Blocks.FIRE)
-            || supportState.is(Blocks.SOUL_FIRE)
-            || supportState.is(Blocks.WITHER_ROSE)
-            || supportState.is(Blocks.SWEET_BERRY_BUSH)
-            || supportState.is(Blocks.POWDER_SNOW)
-            || supportState.is(Blocks.POINTED_DRIPSTONE)
-            || supportState.is(Blocks.TNT)
-            || supportState.is(Blocks.RESPAWN_ANCHOR)
-            || !minecraft.level.getBlockState(above).getCollisionShape(minecraft.level, above).isEmpty()
-            || !minecraft.level.getFluidState(above).isEmpty()) {
-            return null;
-        }
-        return blockHit;
+        return nearestLanding;
     }
 
-    private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
-        int slot = findWaterBucketSlot(player);
+    private static boolean isSafeLandingSurface(Minecraft minecraft, BlockHitResult hit) {
+        BlockPos support = hit.getBlockPos();
+        BlockPos feet = support.above();
+        BlockPos head = feet.above();
+        if (!minecraft.level.hasChunkAt(support)
+            || !minecraft.level.hasChunkAt(feet)
+            || !minecraft.level.hasChunkAt(head)) return false;
+
+        BlockState supportState = minecraft.level.getBlockState(support);
+        BlockState feetState = minecraft.level.getBlockState(feet);
+        BlockState headState = minecraft.level.getBlockState(head);
+        return !supportState.hasBlockEntity()
+            && !(supportState.getBlock() instanceof FallingBlock)
+            && !supportState.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+            && !isDangerousClutchSurface(supportState)
+            && !supportState.getCollisionShape(minecraft.level, support).isEmpty()
+            && !feetState.hasBlockEntity()
+            && !headState.hasBlockEntity()
+            && feetState.getCollisionShape(minecraft.level, feet).isEmpty()
+            && headState.getCollisionShape(minecraft.level, head).isEmpty()
+            && feetState.getFluidState().isEmpty()
+            && headState.getFluidState().isEmpty();
+    }
+
+    private static boolean isDangerousClutchSurface(BlockState state) {
+        return state.is(Blocks.CACTUS)
+            || state.is(Blocks.MAGMA_BLOCK)
+            || state.is(Blocks.CAMPFIRE)
+            || state.is(Blocks.SOUL_CAMPFIRE)
+            || state.is(Blocks.FIRE)
+            || state.is(Blocks.SOUL_FIRE)
+            || state.is(Blocks.WITHER_ROSE)
+            || state.is(Blocks.SWEET_BERRY_BUSH)
+            || state.is(Blocks.POWDER_SNOW)
+            || state.is(Blocks.POINTED_DRIPSTONE)
+            || state.is(Blocks.TNT)
+            || state.is(Blocks.RESPAWN_ANCHOR)
+            || state.is(Blocks.SLIME_BLOCK)
+            || state.is(Blocks.COBWEB);
+    }
+
+    private static boolean wouldLandingCauseFallDamage(LocalPlayer player, BlockHitResult landingHit) {
+        double remainingFallDistance = Math.max(0.0D, player.getY() - landingHit.getLocation().y);
+        return player.fallDistance + remainingFallDistance > FALL_DAMAGE_THRESHOLD;
+    }
+
+    private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit, int slot) {
         if (slot < 0
+            || !player.getInventory().getItem(slot).is(Items.WATER_BUCKET)
             || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
             || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()
-            || (slot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu))) {
+            || minecraft.gui.screen() != null
+            || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)
+            || (slot >= 9 && minecraft.gameMode == null)) {
             return false;
         }
 
@@ -368,6 +415,7 @@ public final class AutoClutchController {
             restoreWaterInventorySwap(minecraft, player);
             player.getInventory().setSelectedSlot(previousSlot);
             clearWaterState();
+            actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
             return false;
         }
 
@@ -505,7 +553,8 @@ public final class AutoClutchController {
             clearWaterState();
             return;
         }
-        if (!minecraft.level.getFluidState(waterPosition).isSource()
+        if (!minecraft.level.hasChunkAt(waterPosition)
+            || !minecraft.level.getFluidState(waterPosition).isSource()
             || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
             restoreWaterInventorySwap(minecraft, player);
             restoreSelectedSlot(player);
