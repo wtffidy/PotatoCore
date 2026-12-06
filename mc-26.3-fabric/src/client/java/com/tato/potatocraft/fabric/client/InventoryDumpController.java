@@ -302,7 +302,9 @@ public final class InventoryDumpController {
             reset("Inventory dump stopped because the world is unavailable.");
             return;
         }
-        if (ThreatHandlingController.hasImmediateThreat() || SurvivalController.isCriticalHealthMode()) {
+        if (ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
             status = "Inventory dumping paused while survival protection is active.";
             return;
         }
@@ -444,13 +446,6 @@ public final class InventoryDumpController {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
             minecraft.player.closeContainer();
-        }
-        try {
-            if (registeredBaritone != null) {
-                registeredBaritone.getPathingBehavior().cancelEverything();
-            }
-        } catch (RuntimeException ignored) {
-            // Baritone may already be shutting down.
         }
         PROCESS.deactivate();
         running = false;
@@ -841,13 +836,6 @@ public final class InventoryDumpController {
 
     private static void finish(String message) {
         PROCESS.deactivate();
-        try {
-            if (registeredBaritone != null) {
-                registeredBaritone.getPathingBehavior().cancelEverything();
-            }
-        } catch (RuntimeException ignored) {
-            // The active Baritone task will be restarted by its owning controller if needed.
-        }
         running = false;
         target = null;
         dumpTargets = List.of();
