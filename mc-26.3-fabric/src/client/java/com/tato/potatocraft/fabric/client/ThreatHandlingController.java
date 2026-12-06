@@ -97,6 +97,7 @@ public final class ThreatHandlingController {
     private static int weaponInventorySlot = -1;
     private static int weaponHotbarSlot = -1;
     private static ItemStack displacedWeaponHotbarItem = ItemStack.EMPTY;
+    private static net.minecraft.world.item.Item equippedWeaponItem;
     private static int shieldInventorySlot = -1;
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static boolean shieldBlocking;
@@ -979,7 +980,6 @@ public final class ThreatHandlingController {
             && current.getCount() == snapshot.getCount();
     }
 
-    /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
     private static int findShieldSlot(LocalPlayer player) {
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
@@ -987,6 +987,7 @@ public final class ThreatHandlingController {
         return -1;
     }
 
+    /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
     private static boolean holdShield(Minecraft minecraft, LocalPlayer player) {
         if (minecraft.gameMode == null || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof InventoryMenu)) return false;
@@ -1138,6 +1139,7 @@ public final class ThreatHandlingController {
                 player
             );
             if (isWeapon(inventory.getItem(hotbarSlot))) {
+                equippedWeaponItem = inventory.getItem(hotbarSlot).getItem();
                 bestSlot = hotbarSlot;
             } else {
                 restoreSelectedSlot(player);
@@ -1194,7 +1196,8 @@ public final class ThreatHandlingController {
             weaponSelectedSlot = -1;
             weaponInventorySlot = -1;
             weaponHotbarSlot = -1;
-        displacedWeaponHotbarItem = ItemStack.EMPTY;
+            displacedWeaponHotbarItem = ItemStack.EMPTY;
+            equippedWeaponItem = null;
             return;
         }
 
@@ -1213,7 +1216,9 @@ public final class ThreatHandlingController {
 
             ItemStack currentSource = inventory.getItem(weaponInventorySlot);
             ItemStack currentHotbar = inventory.getItem(weaponHotbarSlot);
-            if (matchesStackSnapshot(currentSource, displacedWeaponHotbarItem) && isWeapon(currentHotbar)) {
+            if (matchesStackSnapshot(currentSource, displacedWeaponHotbarItem)
+                && isWeapon(currentHotbar)
+                && currentHotbar.getItem() == equippedWeaponItem) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,
                     weaponInventorySlot,
@@ -1235,6 +1240,7 @@ public final class ThreatHandlingController {
         weaponInventorySlot = -1;
         weaponHotbarSlot = -1;
         displacedWeaponHotbarItem = ItemStack.EMPTY;
+        equippedWeaponItem = null;
     }
 
     private static boolean isRetreatPathActive() {
