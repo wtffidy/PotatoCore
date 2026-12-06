@@ -31,13 +31,14 @@ This is a client-side heuristic, not a server-side tree classifier.
 - Log connectivity includes all 26 neighboring positions, allowing diagonal branches.
 - A candidate cluster must have nearby blocks in the Minecraft leaves tag.
 - Search is limited to a 12-block horizontal radius, 8 blocks below the player, and 24 blocks above.
-- The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases.
+- The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases. Crop-drop fallback scans are throttled to once every five ticks and are limited to the configured farm radius.
 - Clusters above 256 logs are rejected.
 - Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
 - Replanting can use a matching sapling/fungus from the hotbar or main inventory. If the source inventory slot changes before restoration, the controller avoids overwriting the changed slot.
-- Forestry pauses direct replant and cleanup interactions while a GUI is open. Unexpected controller exceptions stop forestry safely instead of escaping the client tick.
+- Forestry pauses direct replant and cleanup interactions while a GUI is open or while threat handling/critical-health recovery is active. Unexpected controller exceptions stop forestry safely instead of escaping the client tick.
+- Inventory dumping temporarily pauses forestry and uses non-destructive Baritone routing; the active tree target is retained for resumption.
 - The server remains authoritative. Region protections, claim rules, spawn protection, and server-side anti-cheat can reject block breaking or placement.
 
 ## Safety and cleanup
