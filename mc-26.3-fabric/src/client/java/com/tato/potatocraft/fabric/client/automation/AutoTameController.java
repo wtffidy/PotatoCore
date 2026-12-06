@@ -31,6 +31,7 @@ public final class AutoTameController {
             || minecraft.level == null
             || minecraft.gameMode == null
             || minecraft.gui.screen() != null
+            || player.isUsingItem()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || player.getHealth() <= player.getMaxHealth() * 0.70F
@@ -57,9 +58,37 @@ public final class AutoTameController {
 
         if (target == null) return;
 
-        EntityHitResult targetHit = new EntityHitResult(target, target.getBoundingBox().getCenter());
-        minecraft.gameMode.interact(player, target, targetHit, InteractionHand.MAIN_HAND);
-        retryTicks = RETRY_INTERVAL_TICKS;
+        int previousSlot = player.getInventory().getSelectedSlot();
+        boolean switchedToEmptyHand = false;
+        if (!player.getMainHandItem().isEmpty()) {
+            int emptySlot = findEmptyHotbarSlot(player);
+            if (emptySlot < 0) {
+                retryTicks = RETRY_INTERVAL_TICKS;
+                return;
+            }
+
+            player.getInventory().setSelectedSlot(emptySlot);
+            switchedToEmptyHand = true;
+        }
+
+        try {
+            EntityHitResult targetHit = new EntityHitResult(target, target.getBoundingBox().getCenter());
+            minecraft.gameMode.interact(player, target, targetHit, InteractionHand.MAIN_HAND);
+            retryTicks = RETRY_INTERVAL_TICKS;
+        } finally {
+            if (switchedToEmptyHand) {
+                player.getInventory().setSelectedSlot(previousSlot);
+            }
+        }
+    }
+
+    private static int findEmptyHotbarSlot(LocalPlayer player) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (player.getInventory().getItem(slot).isEmpty()) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     public static void reset() {
