@@ -260,6 +260,13 @@ public final class SurvivalController {
         }
 
         if (foodSessionActive) {
+            if (!matchesSelectedFoodSnapshot(getCurrentFood(player))) {
+                stopEating(minecraft);
+                foodCooldownTicks = FOOD_RETRY_TICKS;
+                status = "Food selection changed manually; auto-eating stopped.";
+                return;
+            }
+
             if (player.isUsingItem()) {
                 if (!isFood(player.getUseItem())) {
                     stopEating(minecraft);
