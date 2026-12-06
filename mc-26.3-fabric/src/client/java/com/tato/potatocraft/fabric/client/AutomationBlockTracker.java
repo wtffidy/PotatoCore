@@ -222,13 +222,22 @@ public final class AutomationBlockTracker {
     private static boolean placeCover(Minecraft minecraft, BlockPos hole) {
         Inventory inventory = minecraft.player.getInventory();
         int selected = inventory.getSelectedSlot();
-        for (int slot = 0; slot < 9; slot++) {
+        for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
+
             String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
             if (!SAFE_COVER_BLOCKS.contains(itemPath)) continue;
+
             BlockState cover = blockItem.getBlock().defaultBlockState();
-            if (!cover.isSolidRender() || !cover.getFluidState().isEmpty()) continue;
+            if (!cover.isSolidRender() || !cover.getFluidState().isEmpty()
+                || cover.hasBlockEntity()
+                || cover.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
+                continue;
+            }
+            if (slot >= 9 && !(minecraft.player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
+                continue;
+            }
 
             BlockPos support = null;
             Direction face = null;
@@ -254,10 +263,54 @@ public final class AutomationBlockTracker {
             }
             if (support == null || face == null) continue;
 
-            inventory.setSelectedSlot(slot);
+            ItemStack displaced = ItemStack.EMPTY;
+            if (slot >= 9) {
+                displaced = inventory.getItem(selected).copy();
+                minecraft.gameMode.handleContainerInput(
+                    minecraft.player.inventoryMenu.containerId,
+                    slot,
+                    selected,
+                    net.minecraft.world.inventory.ContainerInput.SWAP,
+                    minecraft.player
+                );
+                if (inventory.getItem(selected).getItem() != stack.getItem()) {
+                    if (ItemStack.isSameItemSameComponents(inventory.getItem(slot), displaced)
+                        && inventory.getItem(slot).getCount() == displaced.getCount()) {
+                        minecraft.gameMode.handleContainerInput(
+                            minecraft.player.inventoryMenu.containerId,
+                            slot,
+                            selected,
+                            net.minecraft.world.inventory.ContainerInput.SWAP,
+                            minecraft.player
+                        );
+                    }
+                    continue;
+                }
+            } else {
+                inventory.setSelectedSlot(slot);
+            }
+
             BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
             minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
-            inventory.setSelectedSlot(selected);
+
+            if (slot >= 9) {
+                ItemStack currentSource = inventory.getItem(slot);
+                ItemStack currentHotbar = inventory.getItem(selected);
+                if (ItemStack.isSameItemSameComponents(currentSource, displaced)
+                    && currentSource.getCount() == displaced.getCount()
+                    && currentHotbar.getItem() == stack.getItem()) {
+                    minecraft.gameMode.handleContainerInput(
+                        minecraft.player.inventoryMenu.containerId,
+                        slot,
+                        selected,
+                        net.minecraft.world.inventory.ContainerInput.SWAP,
+                        minecraft.player
+                    );
+                }
+            } else {
+                inventory.setSelectedSlot(selected);
+            }
+
             // Treat an attempted placement as work so a rejected server action receives the retry cooldown.
             return true;
         }
