@@ -22,10 +22,12 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Food is selected against the current hunger deficit: it prefers the smallest single serving that reaches the target, uses saturation as a tiebreaker, and chooses the most useful partial serving when no single item can reach the target.
 - A continuous eating session keeps the selected food available between servings and restores the original hotbar item only when the target is reached, the food stack runs out, or a safety condition interrupts eating.
 - It avoids foods with known negative or disruptive effects, including rotten flesh, spider eyes, poisonous potatoes, pufferfish, raw chicken, chorus fruit, suspicious stew, and golden apples.
-- Food may be selected from the hotbar or moved temporarily from the main inventory.
+- Food may be selected from the offhand, hotbar, or main inventory. The survival controller chooses the smallest one-serving option that reaches its current target, using saturation as a tiebreaker.
 - Main-inventory food swaps retain snapshots of both the displaced hotbar stack and the food moved into the hotbar. Restoration accepts the unchanged food stack or the expected one-item consumption, but rejects a different manually selected food stack.
 - Food swap ownership is rebound after a reconnect only when the inventory and hotbar snapshots still match. Otherwise the current inventory layout is left untouched.
+- A manual food-slot change ends the auto-eating session instead of letting the controller continue with a different item.
 - Deferred restoration is retried after the GUI closes.
+- Baritone gathering and Builder use their own pause process, but now follow the same food-safety policy: 18 hunger while injured, the configured reserve while healthy, unsafe foods excluded, serving selection based on the hunger deficit, and guarded inventory restoration.
 
 ## Death recovery and reconnect safety
 
@@ -61,7 +63,10 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 ## Fall clutch and fire response
 
 - Fall clutching can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
-- Water buckets and safe full blocks can be found in the main inventory, not only the hotbar. The delayed water pickup also restores the displaced hotbar stack only if its full item components and count still match.
+- Water buckets can be used from the offhand, hotbar, or main inventory; safe full blocks can be found in the main inventory as well. When a water bucket is available and water placement is valid, the bucket takes priority over block fallbacks.
+- Main-inventory bucket swaps wait for the water bucket to appear in the chosen hotbar slot before placing. If the swap or water interaction is rejected, the clutch stops rather than silently placing an unrelated block.
+- The delayed water pickup restores the displaced hotbar stack only if its full item components and count still match. The original swap slot is tracked separately from the slot used to retrieve an empty bucket.
+- Water is not attempted in the Nether or on a landing block that already contains fluid; alternate clutches are considered in those cases.
 - Boats/rafts, wind charges, and ender pearls are still hotbar-only clutch options.
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
 - Water placement is followed by a delayed pickup attempt. The original hotbar swap slot is tracked separately from the slot temporarily selected to retrieve the bucket, so a fallback bucket cannot redirect the displaced item into another slot. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
@@ -72,6 +77,9 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 
 - Ordinary navigation profiles disable block breaking and block placement. Waypoint travel, following, exploration, and item pickup should route around obstacles rather than tunnel through them.
 - Mining profiles explicitly enable breaking, but reject stale targets, block entities, fluids, falling blocks, explosive/portal blocks, and known environmental hazards. Automatic tool selection can move the best eligible tool from the main inventory into the hotbar; threat defense separately selects swords/axes by tier and durability.
+- Both the tick-based and direct left-click auto-tool entry points decline to swap tools while a fall clutch, active threat, or retreat owns survival control.
+- Ore selector aliases (`#minecraft:ores`, `#ores`, `c:ores`, and bare `ores`) resolve from block tags first. When an ore tag is missing or has not synchronized, the selector falls back to conventional ore registry names so the Gather tab preview and mining target list remain populated.
+- Death Stones are protected from automatic inventory dumping by their item ID suffix, so a configured dump chest does not silently move the recovery item out of the player's inventory.
 - Deep mining holes tracked by PotatoCraft can be covered with a safe block from the hotbar or main inventory when the player is directly above a verified deep opening.
 - Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
 - Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
@@ -85,7 +93,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- Java 25 CI run **47665190917** on commit `74b0773` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
+- Java 25 CI run **47669324604** on the current code commit passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This validates source/API compatibility and packaging only; it does not prove that a target server accepts interactions or that every gameplay scenario works. The in-game checks below remain to be performed.
 
 ## In-game validation checklist
 
@@ -108,4 +116,9 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 17. At full health, test auto-eating with 19 hunger points. Confirm it does not consume food just to fill the missing half-shank.
 18. While injured, test at 19, 18, and 17 hunger points. Confirm it waits at 19 and 18, then eats only enough to reach 18.
 19. Put low-nutrition and high-nutrition foods in separate inventory slots with a small hunger deficit. Confirm the selector chooses the smallest serving that reaches the configured target.
+20. Put a water bucket in the offhand and fall toward a safe solid surface. Confirm the water bucket is used instead of a carried block, then confirm the bucket is recovered when possible.
+21. Put the water bucket in the main inventory with a valuable item in the selected hotbar slot. Confirm the delayed swap is validated before placement and the displaced item is restored after pickup.
+22. In Gather, enter `#minecraft:ores`, `#ores`, `c:ores`, and `ores` separately. Confirm the right-side preview cycles through matching ore blocks and Start mining receives the same resolved target set.
+23. Start Builder or gathering with multiple foods available, including a small serving and a large serving. Confirm the smallest useful serving is selected, unsafe foods are skipped, and a manual food-slot change stops auto-eating without overwriting the manual choice.
+24. Configure a dump chest and keep a Death Stone in the main inventory. Trigger inventory dumping and confirm the Death Stone remains with the player.
 
