@@ -1369,7 +1369,14 @@ public final class BaritoneFeatureController {
                         baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
                         status = "Resuming dropped-item collection";
                     }
+                    case "Excavation", "Tunnel", "Branch mining", "Builder", "Auto crafting" -> {
+                        // These native feature processes retain their objectives through death.
+                        // Reapplying the navigation profile is sufficient to resume them safely.
+                        status = "Resuming " + activeFeature + " after death";
+                    }
                     default -> {
+                        status = "Could not resume unsupported feature state after death: " + activeFeature;
+                        activeFeature = "";
                     }
                 }
                 if (activeFeature.isBlank()) BaritoneSettingsGuard.restore();
@@ -1782,7 +1789,7 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (List.of("Waypoint travel", "Waypoint route", "Exploration", "Follow players", "Item pickup").contains(activeFeature)) {
+        if (!activeFeature.equals("Material gathering")) {
             navigationDeathResumePending = true;
         }
 
