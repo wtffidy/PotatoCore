@@ -48,7 +48,16 @@ public abstract class FarmProcessMixin {
     private boolean active;
 
     @Unique
+    private static final int POTATOCRAFT_GROWTH_SCAN_INTERVAL_TICKS = 20;
+
+    @Unique
     private int potatoCraft$pickupScanCooldownTicks;
+
+    @Unique
+    private int potatoCraft$growthScanCooldownTicks;
+
+    @Unique
+    private boolean potatoCraft$cachedHasImmatureCrop;
 
     @Unique
     private List<Goal> potatoCraft$cachedPickupGoals = List.of();
@@ -129,6 +138,7 @@ public abstract class FarmProcessMixin {
             searchArea,
             itemEntity -> itemEntity.isAlive()
                 && itemEntity.onGround()
+                && itemEntity.blockPosition().distSqr(center) <= (long) searchRange * searchRange
                 && FarmPickupFilterController.shouldPickupCropItem(itemEntity.getItem().getItem())
         );
 
@@ -224,12 +234,19 @@ public abstract class FarmProcessMixin {
 
     @Unique
     private boolean potatoCraft$hasImmatureCrop() {
+        if (potatoCraft$growthScanCooldownTicks > 0) {
+            potatoCraft$growthScanCooldownTicks--;
+            return potatoCraft$cachedHasImmatureCrop;
+        }
+
+        potatoCraft$growthScanCooldownTicks = POTATOCRAFT_GROWTH_SCAN_INTERVAL_TICKS;
+        potatoCraft$cachedHasImmatureCrop = false;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || locations == null || center == null) {
             return false;
         }
 
-        int maxDistanceSquared = range * range;
+        long maxDistanceSquared = (long) range * range;
         for (BlockPos position : locations) {
             if (range != 0 && position.distSqr(center) > maxDistanceSquared) {
                 continue;
@@ -237,13 +254,10 @@ public abstract class FarmProcessMixin {
             if (!minecraft.level.hasChunkAt(position)) continue;
 
             BlockState state = minecraft.level.getBlockState(position);
-            if (state.getBlock() instanceof CropBlock crop && !crop.isMaxAge(state)) {
-                return true;
-            }
-            if (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) < 3) {
-                return true;
-            }
-            if (state.is(Blocks.COCOA) && state.getValue(CocoaBlock.AGE) < 2) {
+            if ((state.getBlock() instanceof CropBlock crop && !crop.isMaxAge(state))
+                || (state.is(Blocks.NETHER_WART) && state.getValue(NetherWartBlock.AGE) < 3)
+                || (state.is(Blocks.COCOA) && state.getValue(CocoaBlock.AGE) < 2)) {
+                potatoCraft$cachedHasImmatureCrop = true;
                 return true;
             }
         }
