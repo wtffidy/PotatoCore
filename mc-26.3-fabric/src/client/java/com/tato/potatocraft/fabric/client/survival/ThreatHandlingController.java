@@ -114,8 +114,10 @@ public final class ThreatHandlingController {
     private static int weaponHotbarSlot = -1;
     private static ItemStack displacedWeaponHotbarItem = ItemStack.EMPTY;
     private static net.minecraft.world.item.Item equippedWeaponItem;
+    private static LocalPlayer weaponSwapOwner;
     private static int shieldInventorySlot = -1;
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
+    private static LocalPlayer shieldSwapOwner;
     private static boolean shieldBlocking;
     private static int shieldBlockTicks;
     private static int shieldAttackWindowTicks;
@@ -148,6 +150,7 @@ public final class ThreatHandlingController {
         try {
             ensurePauseProcess();
             LocalPlayer player = minecraft.player;
+            rebindCombatInventorySwaps(player);
             AutoClutchController.tickEmergencyExtinguish(minecraft);
             if (AutoClutchController.isClutchPending()) {
                 pauseProcess.setVehiclePaused(false);
@@ -1067,6 +1070,7 @@ public final class ThreatHandlingController {
             }
             if (shieldInventorySlot < 0) return false;
             displacedShieldOffhand = player.getOffhandItem().copy();
+            shieldSwapOwner = player;
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 shieldInventorySlot,
@@ -1096,10 +1100,7 @@ public final class ThreatHandlingController {
     private static void restoreShield(Minecraft minecraft, LocalPlayer player) {
         stopShieldUse(player);
         if (shieldInventorySlot >= 0) {
-            if (player == null) {
-                clearShieldSwapState();
-                return;
-            }
+            if (player == null) return;
             if (minecraft == null || minecraft.gameMode == null || minecraft.gui.screen() != null
                 || !(player.containerMenu instanceof InventoryMenu)) {
                 return;
@@ -1125,6 +1126,7 @@ public final class ThreatHandlingController {
     private static void clearShieldSwapState() {
         shieldInventorySlot = -1;
         displacedShieldOffhand = ItemStack.EMPTY;
+        shieldSwapOwner = null;
         shieldBlocking = false;
         shieldBlockTicks = 0;
         shieldAttackWindowTicks = 0;
@@ -1199,6 +1201,7 @@ public final class ThreatHandlingController {
             weaponInventorySlot = bestInventorySlot;
             weaponHotbarSlot = hotbarSlot;
             displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
+            weaponSwapOwner = player;
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 bestInventorySlot,
@@ -1260,12 +1263,9 @@ public final class ThreatHandlingController {
 
     private static void restoreSelectedSlot(LocalPlayer player) {
         if (player == null) {
-            originalSelectedSlot = -1;
-            weaponSelectedSlot = -1;
-            weaponInventorySlot = -1;
-            weaponHotbarSlot = -1;
-            displacedWeaponHotbarItem = ItemStack.EMPTY;
-            equippedWeaponItem = null;
+            // Preserve inventory-slot swaps until the next player object can validate and restore them.
+            if (weaponInventorySlot >= 9) return;
+            clearWeaponSwapState();
             return;
         }
 
@@ -1303,12 +1303,51 @@ public final class ThreatHandlingController {
             inventory.setSelectedSlot(originalSelectedSlot);
         }
 
+        clearWeaponSwapState();
+    }
+
+    private static void clearWeaponSwapState() {
         originalSelectedSlot = -1;
         weaponSelectedSlot = -1;
         weaponInventorySlot = -1;
         weaponHotbarSlot = -1;
         displacedWeaponHotbarItem = ItemStack.EMPTY;
         equippedWeaponItem = null;
+        weaponSwapOwner = null;
+    }
+
+    private static void rebindCombatInventorySwaps(LocalPlayer player) {
+        if (player == null) return;
+
+        if (shieldInventorySlot >= 0 && shieldSwapOwner != player) {
+            boolean slotValid = shieldInventorySlot < player.getInventory().getContainerSize()
+                && matchesStackSnapshot(
+                    player.getInventory().getItem(shieldInventorySlot),
+                    displacedShieldOffhand
+                );
+            boolean offhandValid = player.getOffhandItem().is(Items.SHIELD)
+                || player.getOffhandItem().isEmpty();
+            if (slotValid && offhandValid) shieldSwapOwner = player;
+            else clearShieldSwapState();
+        }
+
+        if (weaponInventorySlot >= 9 && weaponSwapOwner != player) {
+            boolean slotsValid = weaponInventorySlot < player.getInventory().getContainerSize()
+                && weaponHotbarSlot >= 0
+                && weaponHotbarSlot < 9
+                && matchesStackSnapshot(
+                    player.getInventory().getItem(weaponInventorySlot),
+                    displacedWeaponHotbarItem
+                );
+            ItemStack hotbarWeapon = slotsValid
+                ? player.getInventory().getItem(weaponHotbarSlot)
+                : ItemStack.EMPTY;
+            if (slotsValid && isWeapon(hotbarWeapon) && hotbarWeapon.getItem() == equippedWeaponItem) {
+                weaponSwapOwner = player;
+            } else {
+                clearWeaponSwapState();
+            }
+        }
     }
 
     private static boolean isRetreatPathActive() {
