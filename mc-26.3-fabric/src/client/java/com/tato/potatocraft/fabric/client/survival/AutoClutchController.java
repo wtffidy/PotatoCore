@@ -1134,6 +1134,16 @@ public final class AutoClutchController {
     public static void reset() {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
+        if (player == null) {
+            // Preserve bucket/inventory snapshots for a safe rebind after respawn,
+            // but never leave Baritone's temporary clutch pause active while disconnected.
+            clutchAttemptPending = false;
+            actionCooldownTicks = 0;
+            emergencyWaterRetryTicks = 0;
+            setClutchPauseActive(minecraft, false);
+            return;
+        }
+
         boolean emergencyWaterRestored = true;
         if (player != null && emergencyWaterPlayer == player) {
             emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
