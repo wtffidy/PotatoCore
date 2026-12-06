@@ -47,6 +47,16 @@ public final class BaritoneSettingsGuard {
     /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
     public static void applyNavigationProfile() {
         Settings settings = capture();
+        applyNavigationSettings(
+            settings,
+            previousCostVerificationLookahead,
+            previousBlocksToAvoid,
+            previousBlocksToDisallowBreaking
+        );
+    }
+
+    private static void applyNavigationSettings(Settings settings, int costLookahead, List<Block> existingAvoid,
+        List<Block> existingDisallowBreaking) {
         settings.allowBreak.value = false;
         settings.allowPlace.value = false;
         settings.allowDownward.value = false;
@@ -57,14 +67,14 @@ public final class BaritoneSettingsGuard {
         settings.allowOvershootDiagonalDescend.value = false;
         settings.allowWaterBucketFall.value = false;
         // Revalidate the route farther ahead so a movement near a changed liquid edge is abandoned early.
-        settings.costVerificationLookahead.value = Math.max(previousCostVerificationLookahead, 10);
+        settings.costVerificationLookahead.value = Math.max(costLookahead, 10);
         // Preserve the user's strict-liquid setting. Baritone documents it for modded
         // fluid physics; forcing it on can make ordinary vanilla routes unnecessarily restrictive.
         settings.assumeWalkOnLava.value = false;
         settings.allowPlaceInFluidsSource.value = false;
         settings.allowPlaceInFluidsFlow.value = false;
 
-        List<Block> blocksToAvoid = new ArrayList<>(previousBlocksToAvoid);
+        List<Block> blocksToAvoid = new ArrayList<>(existingAvoid);
         addIfMissing(blocksToAvoid, Blocks.LAVA);
         addIfMissing(blocksToAvoid, Blocks.MAGMA_BLOCK);
         addIfMissing(blocksToAvoid, Blocks.CACTUS);
@@ -85,7 +95,7 @@ public final class BaritoneSettingsGuard {
         addIfMissing(blocksToAvoid, Blocks.REINFORCED_DEEPSLATE);
         settings.blocksToAvoid.value = blocksToAvoid;
 
-        List<Block> blocksToDisallowBreaking = new ArrayList<>(previousBlocksToDisallowBreaking);
+        List<Block> blocksToDisallowBreaking = new ArrayList<>(existingDisallowBreaking);
         addIfMissing(blocksToDisallowBreaking, Blocks.LAVA);
         addIfMissing(blocksToDisallowBreaking, Blocks.MAGMA_BLOCK);
         addIfMissing(blocksToDisallowBreaking, Blocks.CACTUS);
@@ -106,7 +116,6 @@ public final class BaritoneSettingsGuard {
         addIfMissing(blocksToDisallowBreaking, Blocks.REINFORCED_DEEPSLATE);
         settings.blocksToDisallowBreaking.value = blocksToDisallowBreaking;
     }
-
     /** Applies throttled, non-shaft mining on top of the conservative navigation profile. */
     public static void applyMiningProfile(boolean allowSprint) {
         Settings settings = capture();
@@ -175,7 +184,12 @@ public final class BaritoneSettingsGuard {
         restoreTemporaryNavigationProfile();
         Settings settings = BaritoneAPI.getSettings();
         temporaryNavigationSnapshot = new TemporaryNavigationSnapshot(settings);
-        applyNavigationProfile();
+        applyNavigationSettings(
+            settings,
+            settings.costVerificationLookahead.value,
+            settings.blocksToAvoid.value,
+            settings.blocksToDisallowBreaking.value
+        );
     }
 
     /** Restores the exact active Baritone profile that was in place before temporary routing. */
