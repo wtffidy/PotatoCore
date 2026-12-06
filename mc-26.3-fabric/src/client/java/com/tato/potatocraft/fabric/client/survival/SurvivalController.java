@@ -66,6 +66,12 @@ public final class SurvivalController {
     private static BlockPos homeTarget;
     private static int foodCooldownTicks;
     private static boolean eatingFood;
+    private static boolean foodSessionActive;
+    private static int foodContinuationRetryTicks;
+    private static int foodContinuationFailures;
+    private static int foodUseStartCount = -1;
+    private static int foodItemsConsumed;
+    private static InteractionHand foodHand = InteractionHand.MAIN_HAND;
     private static int originalSelectedSlot = -1;
     private static int foodInventorySlot = -1;
     private static int foodHotbarSlot = -1;
@@ -239,52 +245,100 @@ public final class SurvivalController {
             return;
         }
 
-        if (!eatingFood && (originalSelectedSlot >= 0 || foodInventorySlot >= 9)) {
-            restoreFoodSelection(minecraft);
-        }
-
         if (eatingFood) {
             if (player.isUsingItem()) return;
-            setEatingPaused(false);
-            restoreFoodSelection(minecraft);
+            recordCompletedFoodUse(player);
             eatingFood = false;
-            foodCooldownTicks = FOOD_RETRY_TICKS;
-            status = "Finished eating";
+            setEatingPaused(false);
+            foodContinuationRetryTicks = 1;
         }
 
         if (!ClientConfig.survivalAutoEatEnabled) {
-            restoreFoodSelection(minecraft);
+            stopEating(minecraft);
             return;
         }
 
-        if (BaritoneFeatureController.isAutoEatingActive()) return;
+        if (BaritoneFeatureController.isAutoEatingActive()) {
+            if (foodSessionActive) stopEating(minecraft);
+            return;
+        }
+
+        if (foodSessionActive) {
+            if (!shouldContinueEating(minecraft, player)) {
+                boolean ranOutOfFood = !isFood(getCurrentFood(player));
+                setEatingPaused(false);
+                restoreFoodSelection(minecraft);
+                foodCooldownTicks = ranOutOfFood ? FOOD_RETRY_TICKS : 0;
+                status = "Finished eating";
+                return;
+            }
+
+            if (foodContinuationRetryTicks > 0) {
+                foodContinuationRetryTicks--;
+                return;
+            }
+
+            if (startCurrentFoodUse(minecraft, player)) return;
+
+            if (!isFood(getCurrentFood(player)) || ++foodContinuationFailures >= 3) {
+                setEatingPaused(false);
+                restoreFoodSelection(minecraft);
+                foodCooldownTicks = FOOD_RETRY_TICKS;
+                status = "Finished eating";
+            } else {
+                foodContinuationRetryTicks = foodContinuationFailures * 2;
+            }
+            return;
+        }
 
         if (foodCooldownTicks > 0) {
             foodCooldownTicks--;
             return;
         }
 
-        if (player.isUsingItem()
-            || player.isPassenger()
-            || player.isInLava()
-            || player.isOnFire()
-            || minecraft.gui.screen() != null
-            || minecraft.gameMode == null
-            || !player.canEat(false)
-            || ThreatHandlingController.hasCurrentThreat()
-            || ThreatHandlingController.isRetreating()
-            || hasNearbyHostile(minecraft, player)) {
-            return;
-        }
-
-        int foodLevel = player.getFoodData().getFoodLevel();
-        int threshold = player.getHealth() < player.getMaxHealth() ? 20 : NORMAL_FOOD_THRESHOLD;
-        if (foodLevel >= threshold) return;
+        if (!shouldStartEating(minecraft, player)) return;
 
         if (!startEating(minecraft, player)) {
             foodCooldownTicks = NO_FOOD_RETRY_TICKS;
             status = "Hungry, but no usable food is available in the inventory.";
         }
+    }
+
+    private static boolean shouldStartEating(Minecraft minecraft, LocalPlayer player) {
+        return !player.isUsingItem()
+            && !player.isPassenger()
+            && !player.isInLava()
+            && !player.isOnFire()
+            && minecraft.gui.screen() == null
+            && minecraft.gameMode != null
+            && player.canEat(false)
+            && !ThreatHandlingController.hasCurrentThreat()
+            && !ThreatHandlingController.isRetreating()
+            && !hasNearbyHostile(minecraft, player)
+            && needsFood(player);
+    }
+
+    private static boolean shouldContinueEating(Minecraft minecraft, LocalPlayer player) {
+        return ClientConfig.survivalAutoEatEnabled
+            && !AutoClutchController.isClutchPending()
+            && !player.isPassenger()
+            && !player.isInLava()
+            && !player.isOnFire()
+            && minecraft.gui.screen() == null
+            && minecraft.gameMode != null
+            && !player.isUsingItem()
+            && player.canEat(false)
+            && !ThreatHandlingController.hasCurrentThreat()
+            && !ThreatHandlingController.isRetreating()
+            && !hasNearbyHostile(minecraft, player)
+            && needsFood(player)
+            && isFood(getCurrentFood(player));
+    }
+
+    private static boolean needsFood(LocalPlayer player) {
+        int foodLevel = player.getFoodData().getFoodLevel();
+        int threshold = player.getHealth() < player.getMaxHealth() ? 20 : NORMAL_FOOD_THRESHOLD;
+        return foodLevel < threshold;
     }
 
     private static boolean startEating(Minecraft minecraft, LocalPlayer player) {
@@ -295,20 +349,18 @@ public final class SurvivalController {
         int hotbarScore = hotbarFoodSlot >= 0 ? getFoodScore(inventory.getItem(hotbarFoodSlot)) : -1;
         int inventoryScore = inventoryFoodSlot >= 9 ? getFoodScore(inventory.getItem(inventoryFoodSlot)) : -1;
 
+        foodItemsConsumed = 0;
+        foodContinuationFailures = 0;
+        foodContinuationRetryTicks = 0;
         if (offhandScore >= hotbarScore && offhandScore >= inventoryScore) {
             if (offhandScore < 0) return false;
-            InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.OFF_HAND);
-            if (!result.consumesAction()) return false;
+            foodHand = InteractionHand.OFF_HAND;
         } else if (hotbarScore >= inventoryScore) {
             if (hotbarFoodSlot < 0) return false;
             originalSelectedSlot = inventory.getSelectedSlot();
             foodHotbarSlot = hotbarFoodSlot;
             inventory.setSelectedSlot(hotbarFoodSlot);
-            InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            if (!result.consumesAction()) {
-                restoreFoodSelection(minecraft);
-                return false;
-            }
+            foodHand = InteractionHand.MAIN_HAND;
         } else {
             if (!(player.containerMenu instanceof InventoryMenu) || minecraft.gui.screen() != null) return false;
 
@@ -326,24 +378,55 @@ public final class SurvivalController {
                 player
             );
 
-            ItemStack selectedFood = inventory.getItem(foodHotbarSlot);
-            if (!isFood(selectedFood)) {
+            if (!isFood(inventory.getItem(foodHotbarSlot))) {
                 restoreFoodSelection(minecraft);
                 return false;
             }
-            selectedFoodSnapshot = selectedFood.copy();
+            foodHand = InteractionHand.MAIN_HAND;
+        }
 
-            InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-            if (!result.consumesAction()) {
-                restoreFoodSelection(minecraft);
-                return false;
-            }
+        selectedFoodSnapshot = getCurrentFood(player).copy();
+        if (startCurrentFoodUse(minecraft, player)) {
+            foodSessionActive = true;
+            return true;
+        }
+
+        restoreFoodSelection(minecraft);
+        return false;
+    }
+
+    private static boolean startCurrentFoodUse(Minecraft minecraft, LocalPlayer player) {
+        ItemStack food = getCurrentFood(player);
+        if (minecraft.gameMode == null || !isFood(food)) return false;
+
+        foodUseStartCount = food.getCount();
+        InteractionResult result = minecraft.gameMode.useItem(player, foodHand);
+        if (!result.consumesAction()) {
+            foodUseStartCount = -1;
+            return false;
         }
 
         eatingFood = true;
+        foodSessionActive = true;
+        foodContinuationFailures = 0;
         setEatingPaused(true);
         status = "Eating to restore health and maintain regeneration";
         return true;
+    }
+
+    private static ItemStack getCurrentFood(LocalPlayer player) {
+        return foodHand == InteractionHand.OFF_HAND
+            ? player.getOffhandItem()
+            : player.getMainHandItem();
+    }
+
+    private static void recordCompletedFoodUse(LocalPlayer player) {
+        if (foodUseStartCount < 0) return;
+
+        ItemStack currentFood = getCurrentFood(player);
+        int remainingCount = currentFood.isEmpty() ? 0 : currentFood.getCount();
+        foodItemsConsumed += Math.max(0, foodUseStartCount - remainingCount);
+        foodUseStartCount = -1;
     }
 
     private static void restoreFoodSelection(Minecraft minecraft) {
@@ -404,12 +487,13 @@ public final class SurvivalController {
     }
 
     private static boolean matchesSelectedFoodSnapshot(ItemStack current) {
-        if (current.isEmpty()) return selectedFoodSnapshot.getCount() == 1;
-        if (selectedFoodSnapshot.isEmpty()
-            || !ItemStack.isSameItemSameComponents(current, selectedFoodSnapshot)) return false;
+        if (selectedFoodSnapshot.isEmpty()) return false;
+        if (current.isEmpty()) return foodItemsConsumed >= selectedFoodSnapshot.getCount();
+        if (!ItemStack.isSameItemSameComponents(current, selectedFoodSnapshot)) return false;
 
-        return current.getCount() == selectedFoodSnapshot.getCount()
-            || current.getCount() == selectedFoodSnapshot.getCount() - 1;
+        int expectedCount = Math.max(0, selectedFoodSnapshot.getCount() - foodItemsConsumed);
+        return current.getCount() == expectedCount
+            || current.getCount() == expectedCount - 1;
     }
 
     private static void clearFoodSelectionState() {
@@ -419,6 +503,12 @@ public final class SurvivalController {
         displacedHotbarItem = ItemStack.EMPTY;
         selectedFoodSnapshot = ItemStack.EMPTY;
         foodSwapOwner = null;
+        foodHand = InteractionHand.MAIN_HAND;
+        foodUseStartCount = -1;
+        foodItemsConsumed = 0;
+        foodContinuationRetryTicks = 0;
+        foodContinuationFailures = 0;
+        foodSessionActive = false;
     }
 
     /** Stops survival auto-eating and restores its temporary hotbar swap before an emergency action. */
@@ -428,7 +518,7 @@ public final class SurvivalController {
 
     /** Returns whether survival auto-eating currently owns an item-use or inventory swap. */
     public static boolean isAutoEatingActive() {
-        return eatingFood || originalSelectedSlot >= 0 || foodInventorySlot >= 9;
+        return foodSessionActive || eatingFood || originalSelectedSlot >= 0 || foodInventorySlot >= 9;
     }
 
     private static void stopEating(Minecraft minecraft) {
