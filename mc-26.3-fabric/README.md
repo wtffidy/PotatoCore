@@ -17,6 +17,10 @@ Run build.bat on Windows. It locates or downloads Eclipse Temurin JDK 25, downlo
 
 On the first successful build, the installer asks for your mods folder and asks you to confirm it. The confirmed path is remembered in `%APPDATA%\\PotatoCraft\\fabric-install-location.txt`. On later builds, it shows the saved path and asks whether to install there or choose a new folder. The installed file uses the stable name `PotatoCraft-Fabric-26.3.jar`, replacing the previous PotatoCraft Fabric 26.3 install instead of leaving multiple versioned copies behind. The original versioned build artifact remains in `build/libs/`.
 
+## Source layout
+
+The current client package responsibilities and refactoring boundaries are documented in [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Current client features
 
 Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](docs/audits/MINING_AUDIT.md). Survival, combat retreat, Auto Totem, food selection, and clutch safety are documented in [SURVIVAL_AUDIT.md](docs/audits/SURVIVAL_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](docs/audits/FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](docs/audits/INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](docs/audits/FARMING_AUDIT.md).
