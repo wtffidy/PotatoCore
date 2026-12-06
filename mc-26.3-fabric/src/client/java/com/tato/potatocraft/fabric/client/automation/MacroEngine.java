@@ -31,12 +31,11 @@ public final class MacroEngine {
     }
 
     public static boolean start() {
+        stop();
         List<MacroStep> parsedSteps = parse(ClientConfig.macroSequence);
         if (parsedSteps.isEmpty()) {
             return false;
         }
-
-        stop();
         steps = parsedSteps;
         currentStep = 0;
         nextStepAt = 0L;
@@ -49,7 +48,8 @@ public final class MacroEngine {
             return;
         }
 
-        if (minecraft.player == null || minecraft.gui.screen() != null || minecraft.isPaused()
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || minecraft.gui.screen() != null || minecraft.isPaused()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) {
