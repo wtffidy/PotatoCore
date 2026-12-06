@@ -30,6 +30,9 @@ public final class MovementController {
     public static void tick(Minecraft minecraft) {
         if (minecraft.player == null
             || BaritoneFeatureController.isAutomationActive()
+            || AutonomousGatheringController.isRunning()
+            || InventoryDumpController.isRunning()
+            || DeathRecoveryController.isRunning()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) {
