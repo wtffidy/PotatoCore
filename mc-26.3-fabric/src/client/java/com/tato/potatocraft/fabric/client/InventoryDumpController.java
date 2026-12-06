@@ -741,6 +741,8 @@ public final class InventoryDumpController {
         return stack.isDamageableItem()
             || stack.isEnchanted()
             || stack.is(Items.ENCHANTED_BOOK)
+            || stack.has(DataComponents.CUSTOM_NAME)
+            || stack.has(DataComponents.LORE)
             || (stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE))
             || itemPath.contains("potion")
             || itemPath.contains("ominous_bottle")
