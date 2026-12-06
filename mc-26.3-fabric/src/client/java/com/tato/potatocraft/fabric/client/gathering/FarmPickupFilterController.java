@@ -1,4 +1,6 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.gathering;
+
+import com.tato.potatocraft.fabric.client.ClientConfig;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;

@@ -1,7 +1,7 @@
 package com.tato.potatocraft.fabric.mixin.client;
 
 import com.tato.potatocraft.fabric.client.ClientConfig;
-import com.tato.potatocraft.fabric.client.FarmPickupFilterController;
+import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalComposite;
