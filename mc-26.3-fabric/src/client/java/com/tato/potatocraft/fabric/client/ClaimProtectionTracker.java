@@ -10,8 +10,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Recognizes server-side claim denial messages without depending on a specific protection plugin. */
 public final class ClaimProtectionTracker {
-    private static long denialCount;
-    private static String lastMessage = "";
+    private static final int MAX_DENIED_TARGETS = 4096;
+    private static volatile long denialCount;
+    private static volatile String lastMessage = "";
     private static volatile BlockPos lastDeniedTarget;
     private static final Set<BlockPos> DENIED_TARGETS = ConcurrentHashMap.newKeySet();
 
@@ -43,6 +44,9 @@ public final class ClaimProtectionTracker {
                     lastDeniedTarget = baritone.getPlayerContext().getSelectedBlock().orElse(null);
                     if (lastDeniedTarget != null) {
                         lastDeniedTarget = lastDeniedTarget.immutable();
+                        if (DENIED_TARGETS.size() >= MAX_DENIED_TARGETS) {
+                            DENIED_TARGETS.clear();
+                        }
                         DENIED_TARGETS.add(lastDeniedTarget);
                     }
                 }
