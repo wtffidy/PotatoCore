@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -97,6 +98,12 @@ public final class ThreatHandlingController {
     private static boolean hazardRetreating;
     private static boolean retreatSuppressed;
     private static int retreatGoalRefreshTicks;
+    private static Level cachedLavaGoalLevel;
+    private static BlockPos cachedLavaClearanceGoal;
+    private static Vec3 cachedLavaClearanceSource;
+    private static Level cachedRetreatGoalLevel;
+    private static BlockPos cachedSafeRetreatGoal;
+    private static Vec3 cachedRetreatSource;
     private static int originalSelectedSlot = -1;
     private static int weaponSelectedSlot = -1;
     private static int weaponInventorySlot = -1;
@@ -605,6 +612,7 @@ public final class ThreatHandlingController {
         hazardRetreating = false;
         retreatSuppressed = false;
         retreatGoalRefreshTicks = 0;
+        clearRetreatGoalCaches();
         status = "Idle";
     }
 
@@ -629,6 +637,7 @@ public final class ThreatHandlingController {
         currentThreatLockTicks = 0;
         recentAttackerTicks = 0;
         threatScanCooldownTicks = 0;
+        clearRetreatGoalCaches();
         if (minecraft.player != null) {
             restoreSelectedSlot(minecraft.player);
             restoreShield(minecraft, minecraft.player);
@@ -1367,8 +1376,20 @@ public final class ThreatHandlingController {
         return nearest == null ? null : Vec3.atCenterOf(nearest);
     }
 
-    /** Finds the nearest safe standing block that creates a full extra gap from nearby lava. */
+    /** Finds a safe standing destination that preserves extra clearance from nearby lava. */
     private static BlockPos createLavaClearanceGoal(Minecraft minecraft, LocalPlayer player, Vec3 lavaSource) {
+        if (isCachedRetreatGoalValid(
+            minecraft,
+            player,
+            cachedLavaGoalLevel,
+            cachedLavaClearanceGoal,
+            cachedLavaClearanceSource,
+            lavaSource,
+            true
+        )) {
+            return cachedLavaClearanceGoal;
+        }
+
         Vec3 away = player.position().subtract(lavaSource);
         double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
         if (horizontalLength < 0.001D) {
@@ -1405,17 +1426,7 @@ public final class ThreatHandlingController {
 
                     Vec3 candidate = Vec3.atCenterOf(feet);
                     if (candidate.distanceToSqr(lavaSource) < LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE) continue;
-                    BlockState feetState = minecraft.level.getBlockState(feet);
-                    BlockState headState = minecraft.level.getBlockState(head);
-                    BlockState floorState = minecraft.level.getBlockState(floor);
-                    if (!feetState.isAir() || !headState.isAir()
-                        || !feetState.getFluidState().isEmpty() || !headState.getFluidState().isEmpty()
-                        || !floorState.getFluidState().isEmpty()
-                        || floorState.hasBlockEntity()
-                        || floorState.getBlock() instanceof FallingBlock
-                        || isDangerousRetreatSupport(floorState)
-                        || floorState.getCollisionShape(minecraft.level, floor).isEmpty()
-                        || !hasSafeHazardClearance(minecraft, feet)) continue;
+                    if (!isSafeRetreatDestination(minecraft, feet)) continue;
 
                     double playerDistance = player.distanceToSqr(candidate);
                     if (playerDistance < nearestDistance) {
@@ -1426,10 +1437,25 @@ public final class ThreatHandlingController {
             }
         }
 
+        cachedLavaGoalLevel = minecraft.level;
+        cachedLavaClearanceGoal = nearest;
+        cachedLavaClearanceSource = lavaSource;
         return nearest;
     }
 
     private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
+        if (hazardSource != null && isCachedRetreatGoalValid(
+            minecraft,
+            player,
+            cachedRetreatGoalLevel,
+            cachedSafeRetreatGoal,
+            cachedRetreatSource,
+            hazardSource,
+            false
+        )) {
+            return cachedSafeRetreatGoal;
+        }
+
         Vec3 away = hazardSource == null
             ? player.getDeltaMovement()
             : player.position().subtract(hazardSource);
@@ -1460,28 +1486,84 @@ public final class ThreatHandlingController {
                         || !minecraft.level.hasChunkAt(floor)) {
                         continue;
                     }
-                    BlockState feetState = minecraft.level.getBlockState(feet);
-                    BlockState headState = minecraft.level.getBlockState(head);
-                    BlockState floorState = minecraft.level.getBlockState(floor);
-                    if (feetState.isAir()
-                        && headState.isAir()
-                        && feetState.getFluidState().isEmpty()
-                        && headState.getFluidState().isEmpty()
-                        && floorState.getFluidState().isEmpty()
-                        && !feetState.hasBlockEntity()
-                        && !headState.hasBlockEntity()
-                        && !floorState.hasBlockEntity()
-                        && !(floorState.getBlock() instanceof FallingBlock)
-                        && !isDangerousRetreatSupport(floorState)
-                        && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()
-                        && hasSafeHazardClearance(minecraft, feet)) {
+                    if (isSafeRetreatDestination(minecraft, feet)) {
+                        cachedRetreatGoalLevel = minecraft.level;
+                        cachedSafeRetreatGoal = feet;
+                        cachedRetreatSource = hazardSource;
                         return feet;
                     }
                 }
             }
         }
 
+        cachedRetreatGoalLevel = minecraft.level;
+        cachedSafeRetreatGoal = null;
+        cachedRetreatSource = hazardSource;
         return null;
+    }
+
+    private static boolean isCachedRetreatGoalValid(
+        Minecraft minecraft,
+        LocalPlayer player,
+        Level cachedLevel,
+        BlockPos cachedGoal,
+        Vec3 cachedSource,
+        Vec3 currentSource,
+        boolean requireLavaClearance
+    ) {
+        if (minecraft == null || minecraft.level == null || player == null
+            || cachedGoal == null || cachedSource == null || currentSource == null
+            || cachedLevel != minecraft.level
+            || cachedSource.distanceToSqr(currentSource) > 16.0D
+            || player.blockPosition().distSqr(cachedGoal) <= 4.0D
+            || !isSafeRetreatDestination(minecraft, cachedGoal)) {
+            return false;
+        }
+
+        Vec3 destination = Vec3.atCenterOf(cachedGoal);
+        if (requireLavaClearance) {
+            return destination.distanceToSqr(currentSource)
+                >= LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE;
+        }
+
+        return destination.distanceToSqr(currentSource)
+            >= player.position().distanceToSqr(currentSource) + 4.0D;
+    }
+
+    private static boolean isSafeRetreatDestination(Minecraft minecraft, BlockPos feet) {
+        if (minecraft == null || minecraft.level == null || feet == null) return false;
+        BlockPos head = feet.above();
+        BlockPos floor = feet.below();
+        if (!minecraft.level.hasChunkAt(feet)
+            || !minecraft.level.hasChunkAt(head)
+            || !minecraft.level.hasChunkAt(floor)) {
+            return false;
+        }
+
+        BlockState feetState = minecraft.level.getBlockState(feet);
+        BlockState headState = minecraft.level.getBlockState(head);
+        BlockState floorState = minecraft.level.getBlockState(floor);
+        return feetState.isAir()
+            && headState.isAir()
+            && feetState.getFluidState().isEmpty()
+            && headState.getFluidState().isEmpty()
+            && floorState.getFluidState().isEmpty()
+            && !feetState.hasBlockEntity()
+            && !headState.hasBlockEntity()
+            && !floorState.hasBlockEntity()
+            && !(floorState.getBlock() instanceof FallingBlock)
+            && !isDangerousRetreatSupport(floorState)
+            && !floorState.getCollisionShape(minecraft.level, floor).isEmpty()
+            && hasSafeHazardClearance(minecraft, feet);
+    }
+
+    private static void clearRetreatGoalCaches() {
+        cachedLavaGoalLevel = null;
+        cachedLavaClearanceGoal = null;
+        cachedLavaClearanceSource = null;
+        cachedRetreatGoalLevel = null;
+        cachedSafeRetreatGoal = null;
+        cachedRetreatSource = null;
     }
 
     /** Rejects retreat positions with damaging blocks or lava inside the player's immediate footprint. */
