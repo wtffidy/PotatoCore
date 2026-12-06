@@ -174,8 +174,11 @@ public final class ClientRuntime {
         ThreatHandlingController.tick(minecraft);
         AutoTotemController.tick(minecraft);
         AutoClutchController.tick(minecraft);
-        AutoToolSwitcher.tick(minecraft);
-        AutoTameController.tick(minecraft);
+        boolean clutchPending = AutoClutchController.isClutchPending();
+        if (!clutchPending) {
+            AutoToolSwitcher.tick(minecraft);
+            AutoTameController.tick(minecraft);
+        }
 
         InventoryDumpController.tick(minecraft);
         if (AutonomousGatheringController.isRunning()
@@ -193,8 +196,10 @@ public final class ClientRuntime {
         ZoomController.tick(minecraft);
 
         long now = System.currentTimeMillis();
-        ClickAutomation.tick(minecraft, now);
-        MacroEngine.tick(minecraft, now);
+        if (!AutoClutchController.isClutchPending()) {
+            ClickAutomation.tick(minecraft, now);
+            MacroEngine.tick(minecraft, now);
+        }
         MovementController.tick(minecraft);
     }
 

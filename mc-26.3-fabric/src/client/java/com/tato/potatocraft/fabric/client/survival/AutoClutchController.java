@@ -286,7 +286,6 @@ public final class AutoClutchController {
             || player.isSpectator()
             || player.isFallFlying()
             || player.isPassenger()
-            || player.isUsingItem()
             || player.onGround()
             || player.isInWater()
             || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED
@@ -301,6 +300,9 @@ public final class AutoClutchController {
             || !wouldLandingCauseFallDamage(player, landingHit)) {
             return;
         }
+
+        // A clutch takes priority over an item currently being used when the predicted landing is damaging.
+        if (player.isUsingItem()) player.stopUsingItem();
 
         // Do not even enter the water-placement path unless a filled bucket is present.
         int waterBucketSlot = findWaterBucketSlot(player);
@@ -709,6 +711,15 @@ public final class AutoClutchController {
         displacedWaterHotbarItem = ItemStack.EMPTY;
         placedWaterPosition = null;
         waterPickupDelayTicks = 0;
+    }
+
+    /** Returns whether a clutch currently owns the selected hotbar slot or bucket placement state. */
+    public static boolean isClutchPending() {
+        return placedWaterPosition != null
+            || emergencyWaterPosition != null
+            || emergencyWaterPlayer != null
+            || placedWaterInventorySlot >= 9
+            || emergencyWaterInventorySlot >= 9;
     }
 
     public static void reset() {

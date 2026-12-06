@@ -1559,6 +1559,15 @@ public final class ThreatHandlingController {
                 return;
             }
 
+            Minecraft minecraft = Minecraft.getInstance();
+            LocalPlayer player = minecraft.player;
+            boolean currentGoalReached = this.retreatGoal != null && player != null
+                && new GoalBlock(this.retreatGoal).isInGoal(player.blockPosition());
+            if (this.retreatGoal != null && retreatGoal != null && !currentGoalReached
+                && this.retreatGoal.distSqr(retreatGoal) < RETREAT_REPLAN_DISTANCE_SQUARED) {
+                return;
+            }
+
             this.retreatGoal = retreatGoal;
             this.goalIssued = false;
             this.retryRequested = false;
