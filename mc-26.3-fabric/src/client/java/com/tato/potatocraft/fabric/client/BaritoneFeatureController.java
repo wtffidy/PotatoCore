@@ -2007,10 +2007,12 @@ public final class BaritoneFeatureController {
 
         rebindEatingSwap(player);
         ItemStack currentFood = getCurrentEatingFood(player);
-        if (!selectedEatingFoodSnapshot.isEmpty() && !matchesEatingFoodSnapshot(currentFood)) {
-            restoreEatingSelection(minecraft);
-        } else if (isFood(currentFood)) {
-            return useCurrentFood(minecraft, player);
+        if (!selectedEatingFoodSnapshot.isEmpty()) {
+            if (!matchesEatingFoodSnapshot(currentFood)) {
+                restoreEatingSelection(minecraft);
+                return false;
+            }
+            if (isFood(currentFood)) return useCurrentFood(minecraft, player);
         }
 
         if (originalEatingSelectedSlot >= 0 || swappedFoodInventorySlot >= 9) {
