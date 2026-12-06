@@ -15,6 +15,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -495,6 +496,7 @@ public final class AutoClutchController {
             || player.isSpectator()
             || player.isFallFlying()
             || player.isPassenger()
+            || player.hasEffect(MobEffects.SLOW_FALLING)
             || player.onGround()
             || player.isInWater()
             || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED) {
