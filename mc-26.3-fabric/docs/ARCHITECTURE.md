@@ -15,6 +15,7 @@ The Fabric edition is intentionally independent from the Forge projects in `mc-2
 | --- | --- |
 | `com.tato.potatocraft.fabric` | Fabric client entry point and initialization |
 | `client` | Shared runtime orchestration, configuration, key mappings, cross-system controllers, and Baritone coordination |
+| `client/automation` | Macro playback and click automation |
 | `client/gathering` | Automatic tool selection, crop pickup filtering, resource selectors, tree harvesting, and automation block tracking |
 | `client/inventory` | Inventory dump workflow and dropped-item pickup filtering |
 | `client/baritone` | Baritone command orchestration, screen-pause integration, and settings safeguards |
