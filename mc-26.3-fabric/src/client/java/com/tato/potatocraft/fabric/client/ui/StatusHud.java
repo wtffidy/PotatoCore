@@ -10,7 +10,7 @@ import com.tato.potatocraft.fabric.client.MacroEngine;
 import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.SurvivalController;
 import com.tato.potatocraft.fabric.client.ThreatHandlingController;
-import com.tato.potatocraft.fabric.client.ZoomController;
+
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;

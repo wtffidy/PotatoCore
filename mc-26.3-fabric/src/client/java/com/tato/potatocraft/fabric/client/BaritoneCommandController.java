@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.ui.ZoomController;
+
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import net.minecraft.client.Minecraft;

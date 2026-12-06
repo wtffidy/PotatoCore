@@ -1,4 +1,7 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.ui;
+
+import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.ClientKeyMappings;
 
 import net.minecraft.client.Minecraft;
 

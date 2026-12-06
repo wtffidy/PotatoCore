@@ -1,6 +1,6 @@
 package com.tato.potatocraft.fabric.mixin.client;
 
-import com.tato.potatocraft.fabric.client.ZoomController;
+import com.tato.potatocraft.fabric.client.ui.ZoomController;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
