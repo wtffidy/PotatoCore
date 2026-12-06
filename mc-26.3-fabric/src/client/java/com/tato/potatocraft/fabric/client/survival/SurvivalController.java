@@ -70,6 +70,7 @@ public final class SurvivalController {
     private static int foodInventorySlot = -1;
     private static int foodHotbarSlot = -1;
     private static ItemStack displacedHotbarItem = ItemStack.EMPTY;
+    private static ItemStack selectedFoodSnapshot = ItemStack.EMPTY;
     private static LocalPlayer foodSwapOwner;
     private static IBaritone registeredBaritone;
     private static EatingPauseProcess eatingPauseProcess;
@@ -325,10 +326,12 @@ public final class SurvivalController {
                 player
             );
 
-            if (!isFood(inventory.getItem(foodHotbarSlot))) {
+            ItemStack selectedFood = inventory.getItem(foodHotbarSlot);
+            if (!isFood(selectedFood)) {
                 restoreFoodSelection(minecraft);
                 return false;
             }
+            selectedFoodSnapshot = selectedFood.copy();
 
             InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             if (!result.consumesAction()) {
@@ -358,7 +361,7 @@ public final class SurvivalController {
             ItemStack currentSource = player.getInventory().getItem(foodInventorySlot);
             ItemStack currentHotbar = player.getInventory().getItem(foodHotbarSlot);
             if (matchesStackSnapshot(currentSource, displacedHotbarItem)
-                && (currentHotbar.isEmpty() || isFood(currentHotbar))) {
+                && matchesSelectedFoodSnapshot(currentHotbar)) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,
                     foodInventorySlot,
@@ -392,7 +395,7 @@ public final class SurvivalController {
         ItemStack hotbarFood = slotsValid
             ? player.getInventory().getItem(foodHotbarSlot)
             : ItemStack.EMPTY;
-        if (slotsValid && (hotbarFood.isEmpty() || isFood(hotbarFood))) {
+        if (slotsValid && matchesSelectedFoodSnapshot(hotbarFood)) {
             foodSwapOwner = player;
         } else {
             status = "Food swap could not be safely restored after reconnect; inventory was left untouched.";
@@ -400,11 +403,21 @@ public final class SurvivalController {
         }
     }
 
+    private static boolean matchesSelectedFoodSnapshot(ItemStack current) {
+        if (current.isEmpty()) return selectedFoodSnapshot.getCount() == 1;
+        if (selectedFoodSnapshot.isEmpty()
+            || !ItemStack.isSameItemSameComponents(current, selectedFoodSnapshot)) return false;
+
+        return current.getCount() == selectedFoodSnapshot.getCount()
+            || current.getCount() == selectedFoodSnapshot.getCount() - 1;
+    }
+
     private static void clearFoodSelectionState() {
         originalSelectedSlot = -1;
         foodInventorySlot = -1;
         foodHotbarSlot = -1;
         displacedHotbarItem = ItemStack.EMPTY;
+        selectedFoodSnapshot = ItemStack.EMPTY;
         foodSwapOwner = null;
     }
 
