@@ -799,6 +799,8 @@ public final class InventoryDumpController {
             || itemPath.equals("nether_wart")
             || itemPath.equals("cocoa_beans")
             || itemPath.contains("totem")
+            || itemPath.endsWith("death_stone")
+            || itemPath.endsWith("deathstone")
             || itemPath.equals("bucket")
             || itemPath.endsWith("_bucket")
             || itemPath.contains("ender_pearl")
