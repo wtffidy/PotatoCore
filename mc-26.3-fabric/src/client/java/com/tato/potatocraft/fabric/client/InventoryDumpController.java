@@ -716,13 +716,20 @@ public final class InventoryDumpController {
     }
 
     private static boolean isEligibleForAnyDump(ItemStack stack, Minecraft minecraft) {
-        if (!isProtected(stack)) return true;
         if (minecraft == null || minecraft.level == null) return false;
+
         for (String encoded : getWorldPoints(minecraft)) {
-            if (!roleOf(encoded).equals("CUSTOM")) continue;
             BlockPos position = decode(encoded);
-            if (position != null && matchesCustomFilter(stack, position)) return true;
+            if (position == null || !minecraft.level.hasChunkAt(position)) continue;
+
+            String role = roleOf(encoded);
+            if (role.equals("CUSTOM")) {
+                if (matchesCustomFilter(stack, position)) return true;
+            } else if (!isProtected(stack) && matchesRole(stack, role, position)) {
+                return true;
+            }
         }
+
         return false;
     }
 
