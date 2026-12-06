@@ -350,7 +350,7 @@ public final class ThreatHandlingController {
                 boolean currentGoalUnsafe = groupRetreatGoal != null
                     && !isSafeRetreatDestination(minecraft, groupRetreatGoal);
                 boolean currentGoalReached = groupRetreatGoal != null
-                    && player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D;
+                    && player.blockPosition().equals(groupRetreatGoal);
                 if (!groupRetreating || groupRetreatRefreshTicks <= 0 || currentGoalUnsafe || currentGoalReached) {
                     groupRetreatGoal = createGroupRetreatGoal(minecraft, player, pressuringHostiles);
                     groupRetreatRefreshTicks = groupRetreatGoal == null
@@ -1624,7 +1624,7 @@ public final class ThreatHandlingController {
             || (cachedSource == null) != (currentSource == null)
             || cachedLevel != minecraft.level
             || (cachedSource != null && cachedSource.distanceToSqr(currentSource) > 16.0D)
-            || player.blockPosition().distSqr(cachedGoal) <= 4.0D
+            || player.blockPosition().equals(cachedGoal)
             || !isSafeRetreatDestination(minecraft, cachedGoal)) {
             return false;
         }
