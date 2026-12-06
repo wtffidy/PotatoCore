@@ -54,8 +54,8 @@ public final class ClientRuntime {
                 if (!DeathRecoveryController.isWaitingForRespawn()) {
                     ThreatHandlingController.tick(minecraft);
                 }
-                if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
                 AutoClutchController.tick(minecraft);
+                if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
             }
             handleClutchInputLockout(minecraft);
             return;
@@ -87,8 +87,8 @@ public final class ClientRuntime {
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
             ThreatHandlingController.tick(minecraft);
-            if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
             AutoClutchController.tick(minecraft);
+            if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
             handleClutchInputLockout(minecraft);
             ZoomController.tick(minecraft);
             MovementController.tick(minecraft);
@@ -96,8 +96,8 @@ public final class ClientRuntime {
         }
 
         ThreatHandlingController.tick(minecraft);
-        if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
         AutoClutchController.tick(minecraft);
+        if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
         if (handleClutchInputLockout(minecraft)) {
             ZoomController.tick(minecraft);
             MovementController.tick(minecraft);

@@ -33,6 +33,7 @@ public final class AutoClutchController {
     private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 20.25D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static final int FAILED_ACTION_RETRY_TICKS = 3;
+    private static final int WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS = 20;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
     private static int placedWaterInventorySlot = -1;
@@ -40,14 +41,18 @@ public final class AutoClutchController {
     private static int originalSelectedSlot = -1;
     private static BlockPos placedWaterPosition;
     private static LocalPlayer placedWaterOwner;
+    private static String placedWaterDimension;
     private static boolean clutchAttemptPending;
     private static int waterPickupDelayTicks;
+    private static int waterPlacementWaitTicks;
     private static BlockPos emergencyWaterPosition;
+    private static String emergencyWaterDimension;
     private static int emergencyWaterOriginalSlot = -1;
     private static int emergencyWaterHotbarSlot = -1;
     private static int emergencyWaterInventorySlot = -1;
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
+    private static int emergencyWaterPlacementWaitTicks;
     private static LocalPlayer emergencyWaterPlayer;
     private static int emergencyWaterPickupSlot = -1;
     private static ItemStack emergencyDisplacedHotbarItem = ItemStack.EMPTY;
@@ -64,6 +69,8 @@ public final class AutoClutchController {
         LocalPlayer player = minecraft.player;
         if (emergencyWaterPlayer != null && emergencyWaterPlayer != player) {
             emergencyWaterPosition = null;
+            emergencyWaterDimension = null;
+            emergencyWaterPlacementWaitTicks = 0;
             emergencyWaterOriginalSlot = -1;
             emergencyWaterHotbarSlot = -1;
             emergencyWaterInventorySlot = -1;
@@ -154,6 +161,8 @@ public final class AutoClutchController {
         }
 
         emergencyWaterPosition = support.above();
+        emergencyWaterDimension = minecraft.level.dimension().toString();
+        emergencyWaterPlacementWaitTicks = 0;
         setClutchPauseActive(minecraft, true);
         emergencyWaterPickupDelayTicks = 6;
         emergencyWaterWaitTicks = 0;
@@ -220,6 +229,15 @@ public final class AutoClutchController {
                 return;
             }
         }
+        if (emergencyWaterDimension == null
+            || !minecraft.level.dimension().toString().equals(emergencyWaterDimension)) {
+            if (restoreEmergencyWaterSlot(minecraft, player)) {
+                emergencyWaterPosition = null;
+                emergencyWaterWaitTicks = 0;
+                setClutchPauseActive(minecraft, false);
+            }
+            return;
+        }
         if (emergencyWaterPickupDelayTicks > 0) {
             emergencyWaterPickupDelayTicks--;
             return;
@@ -245,6 +263,7 @@ public final class AutoClutchController {
         if (!minecraft.level.hasChunkAt(emergencyWaterPosition)
             || !minecraft.level.getFluidState(emergencyWaterPosition).isSource()
             || !minecraft.level.getFluidState(emergencyWaterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
+            if (++emergencyWaterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
             if (restoreEmergencyWaterSlot(minecraft, player)) {
                 emergencyWaterPosition = null;
                 emergencyWaterWaitTicks = 0;
@@ -252,6 +271,7 @@ public final class AutoClutchController {
             }
             return;
         }
+        emergencyWaterPlacementWaitTicks = 0;
 
         int bucketSlot = emergencyWaterHotbarSlot >= 0
             && player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
@@ -317,6 +337,8 @@ public final class AutoClutchController {
         emergencyWaterOriginalSlot = -1;
         emergencyWaterHotbarSlot = -1;
         emergencyWaterPlayer = null;
+        emergencyWaterDimension = null;
+        emergencyWaterPlacementWaitTicks = 0;
         emergencyWaterPickupSlot = -1;
         emergencyDisplacedHotbarItem = ItemStack.EMPTY;
         return true;
@@ -540,6 +562,8 @@ public final class AutoClutchController {
         originalSelectedSlot = previousSlot;
         placedWaterPosition = hit.getBlockPos().above();
         placedWaterOwner = player;
+        placedWaterDimension = minecraft.level.dimension().toString();
+        waterPlacementWaitTicks = 0;
         setClutchPauseActive(minecraft, true);
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         actionCooldownTicks = 2;
@@ -679,6 +703,14 @@ public final class AutoClutchController {
             setClutchPauseActive(minecraft, false);
             return;
         }
+        if (placedWaterDimension == null
+            || !minecraft.level.dimension().toString().equals(placedWaterDimension)) {
+            if (!restoreWaterInventorySwap(minecraft, player)) return;
+            restoreSelectedSlot(player);
+            clearWaterState();
+            setClutchPauseActive(minecraft, false);
+            return;
+        }
         if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
             if (!restoreWaterInventorySwap(minecraft, player)) return;
             restoreSelectedSlot(player);
@@ -689,12 +721,14 @@ public final class AutoClutchController {
         if (!minecraft.level.hasChunkAt(waterPosition)
             || !minecraft.level.getFluidState(waterPosition).isSource()
             || !minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER)) {
+            if (++waterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
             if (!restoreWaterInventorySwap(minecraft, player)) return;
             restoreSelectedSlot(player);
             clearWaterState();
             setClutchPauseActive(minecraft, false);
             return;
         }
+        waterPlacementWaitTicks = 0;
 
         int bucketSlot = placedWaterSlot >= 0
             && player.getInventory().getItem(placedWaterSlot).is(Items.BUCKET)
@@ -813,8 +847,10 @@ public final class AutoClutchController {
         displacedWaterHotbarItem = ItemStack.EMPTY;
         placedWaterPosition = null;
         placedWaterOwner = null;
+        placedWaterDimension = null;
         clutchAttemptPending = false;
         waterPickupDelayTicks = 0;
+        waterPlacementWaitTicks = 0;
     }
 
     private static void setClutchPauseActive(Minecraft minecraft, boolean active) {
@@ -894,6 +930,8 @@ public final class AutoClutchController {
         } else if (emergencyWaterPlayer != null && emergencyWaterPlayer != player) {
             emergencyWaterPlayer = null;
             emergencyWaterPosition = null;
+            emergencyWaterDimension = null;
+            emergencyWaterPlacementWaitTicks = 0;
             emergencyWaterOriginalSlot = -1;
             emergencyWaterHotbarSlot = -1;
             emergencyWaterInventorySlot = -1;
@@ -913,7 +951,9 @@ public final class AutoClutchController {
             originalSelectedSlot = -1;
             placedWaterPosition = null;
             placedWaterOwner = null;
+            placedWaterDimension = null;
             waterPickupDelayTicks = 0;
+            waterPlacementWaitTicks = 0;
         }
         if (emergencyWaterRestored) {
             emergencyWaterPosition = null;
