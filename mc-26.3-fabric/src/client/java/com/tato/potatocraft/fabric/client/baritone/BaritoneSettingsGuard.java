@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.baritone;
 
+import com.tato.potatocraft.fabric.client.ClientConfig;
+
 import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
 import net.minecraft.world.level.block.Block;
