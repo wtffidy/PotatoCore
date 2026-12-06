@@ -1,4 +1,4 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.integration.jei;
 
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
