@@ -69,6 +69,8 @@ A tag can still resolve differently on a server if the server's synced tags or m
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck so they cannot bypass the guarded PotatoCraft workflows.
 - Mining stops when no inventory space remains for matching drops.
 - Mining stops on lava contact.
+- Mining-hole repair tracks only openings created during an owned mining action, verifies a four-block-deep shaft below the opening, and uses only known safe full-block covers. Covers may be sourced from the main inventory; the displaced hotbar stack is checked before restoration.
+- Inventory dumping temporarily applies a non-destructive navigation profile so Baritone cannot mine through walls on the way to a chest. The exact mining/farming settings active before the trip are restored afterward.
 - Baritone's active mine/farm processes are explicitly cancelled on stop.
 
 ## Validation still required in game
@@ -102,7 +104,7 @@ These BuilderProcess-based excavation workflows are source-implemented but requi
 ## Claim-aware ore target skipping (0.1.22 development)
 
 - When a recognized server claim-denial message arrives during an active Baritone MineProcess, PotatoCraft records the block under the player's current crosshair when one is available.
-- The MineProcess mixin filters recorded denied positions from Baritone's known ore target list before each mining tick and after each asynchronous rescan. When a target is removed, the cached goal command is invalidated so Baritone recalculates its next target.
+- The MineProcess mixin filters recorded denied positions and unsafe targets from Baritone's known ore target list on the client thread. Target-list checks are throttled to once every 10 ticks, with an immediate check when a new claim denial is recorded, and are also applied after each rescan. When a target is removed, the cached goal command is invalidated so Baritone recalculates its next target.
 - The denial counter remains session-scoped, and the denied-position set is cleared on server disconnect.
 - If a denial arrives but no target position can be identified, PotatoCraft retains the conservative behavior and stops mining rather than risk repeating an unknown protected action.
 - Mining status reports the number of unique protected positions skipped during the session.
