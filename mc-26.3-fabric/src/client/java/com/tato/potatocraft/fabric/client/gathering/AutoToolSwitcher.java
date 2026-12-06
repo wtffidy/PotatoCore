@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 
 import net.minecraft.client.Minecraft;
@@ -41,6 +42,7 @@ public final class AutoToolSwitcher {
     /** Rechecks the targeted block while the attack key is held, including after a tool breaks. */
     public static void tick(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || SurvivalController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()) {
