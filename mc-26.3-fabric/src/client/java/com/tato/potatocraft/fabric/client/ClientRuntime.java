@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
+
 import com.tato.potatocraft.fabric.client.ui.ZoomController;
 
 import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;

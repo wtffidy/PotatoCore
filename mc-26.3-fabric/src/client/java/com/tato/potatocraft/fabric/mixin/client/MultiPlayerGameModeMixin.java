@@ -1,6 +1,6 @@
 package com.tato.potatocraft.fabric.mixin.client;
 
-import com.tato.potatocraft.fabric.client.AutomationBlockTracker;
+import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
