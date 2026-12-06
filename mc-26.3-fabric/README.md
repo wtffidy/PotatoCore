@@ -19,7 +19,7 @@ On the first successful build, the installer asks for your mods folder and asks 
 
 ## Current client features
 
-Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](MINING_AUDIT.md). Survival, combat retreat, Auto Totem, food selection, and clutch safety are documented in [SURVIVAL_AUDIT.md](SURVIVAL_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](FARMING_AUDIT.md).
+Mining lifecycle, safety behavior, known limitations, and the live-game validation checklist are documented in [MINING_AUDIT.md](docs/audits/MINING_AUDIT.md). Survival, combat retreat, Auto Totem, food selection, and clutch safety are documented in [SURVIVAL_AUDIT.md](docs/audits/SURVIVAL_AUDIT.md). Forestry/chopping behavior is documented in [FORESTRY_AUDIT.md](docs/audits/FORESTRY_AUDIT.md). Automatic chest unloading, item protection, and task-resume behavior are documented in [INVENTORY_DUMP_AUDIT.md](docs/audits/INVENTORY_DUMP_AUDIT.md). Crop support, scan behavior, replanting, bone meal, and growth waiting are documented in [FARMING_AUDIT.md](docs/audits/FARMING_AUDIT.md).
 
 - Independent left- and right-click automation with separate intervals.
 - Timed macros for attack, use, jump, movement, sprint, sneak, drop, offhand, and wait actions.
@@ -92,20 +92,22 @@ Movement, jump, sprint, and sneak actions are held for their duration. Attack, u
 
 ## CurseForge app import
 
-Every GitHub prerelease also includes `PotatoCraft-Fabric-26.3-CurseForge-VERSION.zip`. In the CurseForge app, open Minecraft, choose **Import** / **Import Profile .zip**, and select this ZIP without extracting it. CurseForge creates a separate PotatoCraft profile.
+The repository includes a pack manifest and a pack-building script, but the current GitHub Actions release workflow does **not** automatically publish a CurseForge ZIP. The script can be run manually after building the mod:
 
-The ZIP uses CurseForge's standard `manifest.json` + `overrides/` layout. It includes the exact PotatoCraft JAR, compatible Fabric API, pinned Sodium and Iris versions, and the four shader archives under `overrides/`. The profile is self-contained, so CurseForge does not need to resolve those mods from its project catalogue. It does not include a Java runtime; the Minecraft 26.3 profile requires Java 25. Check the profile's Java settings if the launcher does not select a compatible runtime automatically.
+```powershell
+python scripts/build-curseforge-pack.py --manifest pack-manifest.json --jar build/libs/PotatoCraft-Fabric-26.3-<version>.jar --output build/PotatoCraft-Fabric-26.3-CurseForge.zip
+```
 
-This is a private/custom profile import package, not a published CurseForge project listing. The standalone Windows installer remains available for Prism, MultiMC, and vanilla launcher installs.
+The script downloads the manifest's pinned compatible mods and shader packs, verifies their SHA-512 hashes, and creates a CurseForge import ZIP. The generated ZIP is local build output unless separately published.
 
-## GitHub Release installer
+## Windows installer
 
-For Windows users, download both `Install-PotatoCraft-Fabric-26.3.bat` and `Install-PotatoCraft-Fabric-26.3.ps1` from the same GitHub prerelease and run the BAT file. It checks for Java 25, finds Minecraft 26.3 instances in common CurseForge, Prism, MultiMC, and vanilla locations, verifies Fabric Loader, installs a compatible Fabric API build, PotatoCraft, the pinned Sodium + Iris pair, and four curated shader packs from Modrinth. Downloads are hash-verified and unrelated mods are preserved.
+The supported release download is **PotatoCraft-Setup-<version>.exe** from the latest PotatoCraft Fabric 26.3 GitHub prerelease. The installer detects supported Minecraft instances, installs PotatoCraft and its required dependencies, and preserves unrelated mods.
 
-For the official Minecraft Launcher, it can install Fabric Loader 0.20.1 if missing. For CurseForge and Prism, create a Fabric 26.3 instance in the launcher first if Fabric is missing. The installer intentionally does not rewrite launcher-managed modpack metadata. It configures Prism's Java override to use the private Java 25 runtime it installs.
+See [the installation guide](docs/INSTALLATION.md) for launcher-specific setup, Java 25, troubleshooting, and manual installation instructions.
 
-The mod JAR is also available directly in every prerelease for manual installation. Required versions: Minecraft 26.3, Fabric Loader 0.20.1+, Fabric API 0.167.0+26.3+, and Java 25+. Baritone is bundled. JEI is optional. The installer also installs Sodium 0.9.2 + Iris 1.11.7 for Fabric 26.3, plus Complementary Reimagined, Complementary Unbound, BSL, and MakeUp Ultra Fast shader packs. Shader archives are downloaded from Modrinth and placed in the instance's shaderpacks folder. The installer is currently Windows-only.
+For developers, `installer/` contains the Inno Setup project and its PowerShell installation engine. `install-mod.ps1` is the simpler local-build installer that asks for a mods folder and remembers the confirmed destination.
 
 ## Release process
 
-Successful pushes to `main` build and publish a GitHub prerelease containing the versioned JAR, Windows installer, CurseForge import ZIP, client-pack manifest, and SHA-256 checksums. Pull requests are build-checked without publishing. No GitHub Actions build artifacts are uploaded.
+Successful pushes to `main` build PotatoCraft, validate the bundled Baritone mixin targets and installer script, compile the Windows setup wizard, and publish the setup EXE as a GitHub prerelease. Pull requests are build-checked without publishing. The current workflow does not publish separate JAR, CurseForge ZIP, or Actions artifact downloads.
