@@ -92,10 +92,10 @@ Movement, jump, sprint, and sneak actions are held for their duration. Attack, u
 
 ## CurseForge app import
 
-The repository includes a pack manifest and a pack-building script, but the current GitHub Actions release workflow does **not** automatically publish a CurseForge ZIP. The script can be run manually after building the mod:
+The repository includes a pack manifest and a pack-building script, but the current GitHub Actions release workflow does **not** automatically publish a CurseForge ZIP. The manifest lives in `packaging/`, and the builder lives in `scripts/`. The script can be run manually after building the mod:
 
 ```powershell
-python scripts/build-curseforge-pack.py --manifest pack-manifest.json --jar build/libs/PotatoCraft-Fabric-26.3-<version>.jar --output build/PotatoCraft-Fabric-26.3-CurseForge.zip
+python scripts/build-curseforge-pack.py --manifest packaging/pack-manifest.json --jar build/libs/PotatoCraft-Fabric-26.3-<version>.jar --output build/PotatoCraft-Fabric-26.3-CurseForge.zip
 ```
 
 The script downloads the manifest's pinned compatible mods and shader packs, verifies their SHA-512 hashes, and creates a CurseForge import ZIP. The generated ZIP is local build output unless separately published.
@@ -106,7 +106,7 @@ The supported release download is **PotatoCraft-Setup-<version>.exe** from the l
 
 See [the installation guide](docs/INSTALLATION.md) for launcher-specific setup, Java 25, troubleshooting, and manual installation instructions.
 
-For developers, `installer/` contains the Inno Setup project and its PowerShell installation engine. `install-mod.ps1` is the simpler local-build installer that asks for a mods folder and remembers the confirmed destination.
+For developers, `installer/` contains the Inno Setup project, its PowerShell installation engine, and the local-build installer. `scripts/` contains the Java setup helper and CurseForge pack builder. `packaging/` contains the CurseForge pack manifest.
 
 ## Release process
 

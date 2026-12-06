@@ -66,7 +66,7 @@ echo.
 set "JAVA_RESULT=%TEMP%\PotatoCraft-Fabric-Java25.txt"
 if exist "%JAVA_RESULT%" del "%JAVA_RESULT%"
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup-java25.ps1" -OutputFile "%JAVA_RESULT%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\setup-java25.ps1" -OutputFile "%JAVA_RESULT%"
 if errorlevel 1 (
     echo [ERROR] Java 25 could not be located or installed.
     pause
@@ -118,7 +118,7 @@ echo [SUCCESS] PotatoCraft Fabric 26.3 built.
 echo [INFO] Output: %~dp0build\libs\
 echo.
 echo [INFO] Installing PotatoCraft into your Minecraft mods folder...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-mod.ps1" -BuildDirectory "%~dp0build\libs"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\install-mod.ps1" -BuildDirectory "%~dp0build\libs"
 if errorlevel 1 (
     echo [WARNING] The build succeeded, but automatic installation did not complete.
     echo [INFO] You can run install-mod.ps1 later to install the built JAR.
