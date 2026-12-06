@@ -969,7 +969,6 @@ public final class ThreatHandlingController {
         };
     }
 
-    /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
     private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
         if (current.isEmpty() || snapshot.isEmpty()) {
             return current.isEmpty() && snapshot.isEmpty();
@@ -979,6 +978,7 @@ public final class ThreatHandlingController {
             && current.getCount() == snapshot.getCount();
     }
 
+    /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
     private static int findShieldSlot(LocalPlayer player) {
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
@@ -1025,9 +1025,16 @@ public final class ThreatHandlingController {
     /** Returns an automatically equipped shield to its original inventory slot after danger passes. */
     private static void restoreShield(Minecraft minecraft, LocalPlayer player) {
         stopShieldUse(player);
-        if (shieldInventorySlot >= 0 && minecraft.gameMode != null
-            && minecraft.gui.screen() == null && player != null
-            && player.containerMenu instanceof InventoryMenu) {
+        if (shieldInventorySlot >= 0) {
+            if (player == null) {
+                clearShieldSwapState();
+                return;
+            }
+            if (minecraft == null || minecraft.gameMode == null || minecraft.gui.screen() != null
+                || !(player.containerMenu instanceof InventoryMenu)) {
+                return;
+            }
+
             ItemStack currentSource = player.getInventory().getItem(shieldInventorySlot);
             ItemStack currentOffhand = player.getOffhandItem();
             if (matchesStackSnapshot(currentSource, displacedShieldOffhand)
@@ -1041,8 +1048,12 @@ public final class ThreatHandlingController {
                 );
             }
         }
+
+        clearShieldSwapState();
+    }
+
+    private static void clearShieldSwapState() {
         shieldInventorySlot = -1;
-        displacedShieldOffhand = ItemStack.EMPTY;
         displacedShieldOffhand = ItemStack.EMPTY;
         shieldBlocking = false;
         shieldBlockTicks = 0;
