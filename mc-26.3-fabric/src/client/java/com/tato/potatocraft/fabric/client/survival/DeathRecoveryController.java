@@ -29,8 +29,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
@@ -46,12 +48,12 @@ public final class DeathRecoveryController {
     private static final int DEATH_ITEM_PICKUP_RADIUS = 8;
     private static final int PICKUP_EMPTY_TIMEOUT_TICKS = 20;
     private static final int PICKUP_TARGET_TIMEOUT_TICKS = 30;
+    private static final int PICKUP_RETRY_COOLDOWN_TICKS = 10;
+    private static final int PICKUP_MAX_FAILED_ATTEMPTS = 3;
     private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
     private static final int PICKUP_GROUND_STABLE_TICKS = 3;
     private static final int PICKUP_PATH_RETRY_COOLDOWN_TICKS = 20;
     private static final int NO_WORLD_TIMEOUT_TICKS = 200;
-    private static final double PICKUP_REACH_DISTANCE_SQUARED = 2.25D;
-
     private enum RecoveryState {
         IDLE,
         WAITING_FOR_RESPAWN,
@@ -593,6 +595,9 @@ public final class DeathRecoveryController {
         private double lastTargetDistanceSquared = Double.MAX_VALUE;
         private boolean pathNeedsRefresh = true;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
+        private final Map<Integer, Integer> failedPickupAttempts = new HashMap<>();
+        private final Map<Integer, Integer> pickupRetryUntilTicks = new HashMap<>();
+        private int pickupProcessTicks;
         private String status = "Searching for dropped items";
 
         private ItemPickupProcess(java.util.function.Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
@@ -616,6 +621,9 @@ public final class DeathRecoveryController {
             this.lastTargetDistanceSquared = Double.MAX_VALUE;
             this.pathNeedsRefresh = true;
             this.ignoredEntityIds.clear();
+            this.failedPickupAttempts.clear();
+            this.pickupRetryUntilTicks.clear();
+            this.pickupProcessTicks = 0;
             this.status = "Searching for dropped items";
         }
 
@@ -724,10 +732,12 @@ public final class DeathRecoveryController {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
+            pickupProcessTicks++;
             if (currentTarget != null
                 && (!currentTarget.isAlive()
                     || currentTarget.getItem().isEmpty()
                     || ignoredEntityIds.contains(currentTarget.getId())
+                    || pickupRetryUntilTicks.getOrDefault(currentTarget.getId(), 0) > pickupProcessTicks
                     || player.distanceToSqr(currentTarget) > searchRadiusSquared
                     || !filter.test(currentTarget.getItem()))) {
                 currentTarget = null;
@@ -746,6 +756,7 @@ public final class DeathRecoveryController {
                             && !entity.getItem().isEmpty()
                             && filter.test(entity.getItem())
                             && !ignoredEntityIds.contains(entity.getId())
+                            && pickupRetryUntilTicks.getOrDefault(entity.getId(), 0) <= pickupProcessTicks
                             && entity.blockPosition().distSqr(searchCenter) <= searchRadiusSquared
                             && player.distanceToSqr(entity) <= searchRadiusSquared
                     )
@@ -774,16 +785,33 @@ public final class DeathRecoveryController {
                 status = "Inventory full. Free a slot to continue death recovery.";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
-            if (player.distanceToSqr(target) <= PICKUP_REACH_DISTANCE_SQUARED) {
+            if (player.getBoundingBox().inflate(0.15D).intersects(target.getBoundingBox())) {
                 currentGoal = null;
                 pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
+                status = "In pickup range; waiting for the server to collect the item";
+
                 if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
-                    ignoredEntityIds.add(target.getId());
+                    int targetId = target.getId();
+                    int failedAttempts = failedPickupAttempts.merge(targetId, 1, Integer::sum);
+                    if (failedAttempts >= PICKUP_MAX_FAILED_ATTEMPTS) {
+                        ignoredEntityIds.add(targetId);
+                        failedPickupAttempts.remove(targetId);
+                        pickupRetryUntilTicks.remove(targetId);
+                        status = "Item could not be collected after several close-range attempts; moving on";
+                    } else {
+                        pickupRetryUntilTicks.put(targetId, pickupProcessTicks + PICKUP_RETRY_COOLDOWN_TICKS);
+                        status = "Item still present after pickup wait; retrying approach";
+                    }
+
                     currentTarget = null;
+                    currentGoal = null;
                     targetRefreshTicks = 0;
                     targetWaitTicks = 0;
+                    pathNeedsRefresh = true;
+                    pathRetryCooldownTicks = 0;
                 }
+
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
@@ -831,7 +859,7 @@ public final class DeathRecoveryController {
                 status = calcFailed
                     ? "Path to a dropped item failed; retrying after a short pause"
                     : "Moving toward dropped items";
-                return new PathingCommand(new GoalNear(goal, 1), PathingCommandType.SET_GOAL_AND_PATH);
+                return new PathingCommand(new GoalNear(goal, 0), PathingCommandType.SET_GOAL_AND_PATH);
             }
 
             if (pathNeedsRefresh || !pathActive) {
