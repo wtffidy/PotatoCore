@@ -11,6 +11,7 @@ import java.util.Properties;
 
 public final class ClientConfig {
     private static final Path CONFIG_PATH = Path.of("config", "potatocraft-fabric-client.properties");
+    private static final long MAX_CONFIG_FILE_BYTES = 1_048_576L;
 
     public static int leftClickIntervalMs = 120;
     public static int rightClickIntervalMs = 250;
@@ -81,6 +82,11 @@ public final class ClientConfig {
 
         try {
             if (Files.exists(CONFIG_PATH)) {
+                long configSize = Files.size(CONFIG_PATH);
+                if (configSize > MAX_CONFIG_FILE_BYTES) {
+                    throw new IOException("Configuration file exceeds the 1 MiB safety limit.");
+                }
+
                 try (Reader reader = Files.newBufferedReader(CONFIG_PATH)) {
                     properties.load(reader);
                 }
@@ -104,19 +110,19 @@ public final class ClientConfig {
         warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
         durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
         loopMacro = parseBoolean(properties, "loopMacro", loopMacro);
-        macroSequence = properties.getProperty("macroSequence", macroSequence).trim();
+        macroSequence = readString(properties, "macroSequence", macroSequence, 4096);
         autoToolSwitchEnabled = parseBoolean(properties, "autoToolSwitchEnabled", autoToolSwitchEnabled);
-        autoToolPickaxePriority = properties.getProperty("autoToolPickaxePriority", autoToolPickaxePriority).trim();
+        autoToolPickaxePriority = readString(properties, "autoToolPickaxePriority", autoToolPickaxePriority, 256);
         zoomEnabled = parseBoolean(properties, "zoomEnabled", zoomEnabled);
         zoomMultiplier = clamp(parseFloat(properties, "zoomMultiplier", zoomMultiplier), 0.05f, 1.0f);
-        miningSelector = properties.getProperty("miningSelector", miningSelector).trim();
+        miningSelector = readString(properties, "miningSelector", miningSelector, 512);
         miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
         miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
-        excavationFilter = properties.getProperty("excavationFilter", excavationFilter).trim().toLowerCase(java.util.Locale.ROOT);
+        excavationFilter = readString(properties, "excavationFilter", excavationFilter, 32).toLowerCase(java.util.Locale.ROOT);
         if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
             excavationFilter = "stone";
         }
-        forestrySelector = properties.getProperty("forestrySelector", forestrySelector).trim();
+        forestrySelector = readString(properties, "forestrySelector", forestrySelector, 512);
         forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
         farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
         farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
@@ -125,24 +131,24 @@ public final class ClientConfig {
         farmWaitForGrowthEnabled = parseBoolean(properties, "farmWaitForGrowthEnabled", farmWaitForGrowthEnabled);
         farmUseBoneMealEnabled = parseBoolean(properties, "farmUseBoneMealEnabled", farmUseBoneMealEnabled);
         farmUseCocoaBeansEnabled = parseBoolean(properties, "farmUseCocoaBeansEnabled", farmUseCocoaBeansEnabled);
-        farmPickupFilter = properties.getProperty("farmPickupFilter", farmPickupFilter).trim();
+        farmPickupFilter = readString(properties, "farmPickupFilter", farmPickupFilter, 512);
         if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
-        itemPickupFilter = properties.getProperty("itemPickupFilter", itemPickupFilter).trim();
+        itemPickupFilter = readString(properties, "itemPickupFilter", itemPickupFilter, 512);
         if (itemPickupFilter.isEmpty()) itemPickupFilter = "*";
-        builderSchematicPath = properties.getProperty("builderSchematicPath", builderSchematicPath).trim();
-        builderRotation = properties.getProperty("builderRotation", builderRotation).trim().toUpperCase(java.util.Locale.ROOT);
+        builderSchematicPath = readString(properties, "builderSchematicPath", builderSchematicPath, 2048);
+        builderRotation = readString(properties, "builderRotation", builderRotation, 32).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) builderRotation = "NONE";
         builderOriginSet = parseBoolean(properties, "builderOriginSet", builderOriginSet);
         builderOriginX = parseInt(properties, "builderOriginX", builderOriginX);
         builderOriginY = parseInt(properties, "builderOriginY", builderOriginY);
         builderOriginZ = parseInt(properties, "builderOriginZ", builderOriginZ);
-        builderOriginDimension = properties.getProperty("builderOriginDimension", builderOriginDimension).trim();
+        builderOriginDimension = readString(properties, "builderOriginDimension", builderOriginDimension, 128);
         builderAutoCraftEnabled = parseBoolean(properties, "builderAutoCraftEnabled", builderAutoCraftEnabled);
         builderAutoEatEnabled = parseBoolean(properties, "builderAutoEatEnabled", builderAutoEatEnabled);
         autoEatStartHunger = clamp(parseInt(properties, "autoEatStartHunger", autoEatStartHunger), 6, 17);
-        waypointName = properties.getProperty("waypointName", waypointName).trim();
-        waypointTarget = properties.getProperty("waypointTarget", waypointTarget).trim();
-        waypointRoute = properties.getProperty("waypointRoute", waypointRoute).trim();
+        waypointName = readString(properties, "waypointName", waypointName, 64);
+        waypointTarget = readString(properties, "waypointTarget", waypointTarget, 256);
+        waypointRoute = readString(properties, "waypointRoute", waypointRoute, 4096);
         explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
         threatHandlingEnabled = parseBoolean(properties, "threatHandlingEnabled", threatHandlingEnabled);
         threatAvoidanceEnabled = parseBoolean(properties, "threatAvoidanceEnabled", threatAvoidanceEnabled);
@@ -158,9 +164,9 @@ public final class ClientConfig {
         deathItemPickupEnabled = parseBoolean(properties, "deathItemPickupEnabled", deathItemPickupEnabled);
         inventoryAutoDumpEnabled = parseBoolean(properties, "inventoryAutoDumpEnabled", inventoryAutoDumpEnabled);
         inventoryDumpFreeSlots = clamp(parseInt(properties, "inventoryDumpFreeSlots", inventoryDumpFreeSlots), 1, 12);
-        inventoryDumpPoints = properties.getProperty("inventoryDumpPoints", inventoryDumpPoints).trim();
+        inventoryDumpPoints = readString(properties, "inventoryDumpPoints", inventoryDumpPoints, 8192);
         inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
-        inventoryRestockRules = properties.getProperty("inventoryRestockRules", inventoryRestockRules).trim();
+        inventoryRestockRules = readString(properties, "inventoryRestockRules", inventoryRestockRules, 4096);
         survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
         survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
         autoTotemEnabled = parseBoolean(properties, "autoTotemEnabled", autoTotemEnabled);
@@ -172,6 +178,7 @@ public final class ClientConfig {
     }
 
     public static void save() {
+        normalizeStringSettings();
         Properties properties = new Properties();
         properties.setProperty("leftClickIntervalMs", Integer.toString(clamp(leftClickIntervalMs, 50, 5000)));
         properties.setProperty("rightClickIntervalMs", Integer.toString(clamp(rightClickIntervalMs, 50, 5000)));
@@ -257,6 +264,51 @@ public final class ClientConfig {
             }
             System.err.println("[PotatoCraft Fabric] Could not save configuration: " + exception.getMessage());
         }
+    }
+
+    private static void normalizeStringSettings() {
+        macroSequence = sanitizeString(macroSequence, "ATTACK:150,WAIT:350,USE:150,WAIT:500", 4096);
+        if (macroSequence.isEmpty()) macroSequence = "ATTACK:150,WAIT:350";
+
+        autoToolPickaxePriority = sanitizeString(autoToolPickaxePriority, "stone,iron,diamond,netherite,gold,wood", 256);
+        miningSelector = sanitizeString(miningSelector, "#minecraft:ores", 512);
+        excavationFilter = sanitizeString(excavationFilter, "all_safe", 32).toLowerCase(java.util.Locale.ROOT);
+        if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
+            excavationFilter = "stone";
+        }
+
+        forestrySelector = sanitizeString(forestrySelector, "*", 512);
+        farmPickupFilter = sanitizeString(farmPickupFilter, "DEFAULT", 512);
+        if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
+        itemPickupFilter = sanitizeString(itemPickupFilter, "*", 512);
+        if (itemPickupFilter.isEmpty()) itemPickupFilter = "*";
+
+        builderSchematicPath = sanitizeString(builderSchematicPath, "", 2048);
+        builderRotation = sanitizeString(builderRotation, "NONE", 32).toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("NONE", "CLOCKWISE_90", "CLOCKWISE_180", "COUNTERCLOCKWISE_90").contains(builderRotation)) {
+            builderRotation = "NONE";
+        }
+        builderOriginDimension = sanitizeString(builderOriginDimension, "", 128);
+        waypointName = sanitizeString(waypointName, "Home", 64);
+        waypointTarget = sanitizeString(waypointTarget, "Home", 256);
+        waypointRoute = sanitizeString(waypointRoute, "", 4096);
+        inventoryDumpPoints = sanitizeString(inventoryDumpPoints, "", 8192);
+        inventoryRestockRules = sanitizeString(inventoryRestockRules, "minecraft:torch=64,minecraft:cooked_beef=32", 4096);
+    }
+
+    private static String readString(Properties properties, String key, String fallback, int maximumLength) {
+        return sanitizeString(properties.getProperty(key), fallback, maximumLength);
+    }
+
+    private static String sanitizeString(String value, String fallback, int maximumLength) {
+        String safeFallback = fallback == null ? "" : fallback.trim();
+        if (safeFallback.length() > maximumLength) {
+            safeFallback = safeFallback.substring(0, maximumLength);
+        }
+
+        if (value == null) return safeFallback;
+        String normalized = value.trim();
+        return normalized.length() > maximumLength ? safeFallback : normalized;
     }
 
     private static boolean parseBoolean(Properties properties, String key, boolean fallback) {
