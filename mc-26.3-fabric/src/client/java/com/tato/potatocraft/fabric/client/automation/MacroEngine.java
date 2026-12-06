@@ -1,4 +1,7 @@
-package com.tato.potatocraft.fabric.client;
+package com.tato.potatocraft.fabric.client.automation;
+
+import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.MovementController;
 
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;

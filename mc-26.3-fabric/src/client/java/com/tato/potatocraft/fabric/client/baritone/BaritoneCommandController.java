@@ -1,7 +1,7 @@
 package com.tato.potatocraft.fabric.client.baritone;
 
-import com.tato.potatocraft.fabric.client.ClickAutomation;
-import com.tato.potatocraft.fabric.client.MacroEngine;
+import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
+import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
