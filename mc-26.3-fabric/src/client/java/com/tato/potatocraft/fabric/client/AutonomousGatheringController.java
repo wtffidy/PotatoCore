@@ -96,6 +96,15 @@ public final class AutonomousGatheringController {
 
             activeFarmCenter = minecraft.player.blockPosition();
             farmProcess.farm(ClientConfig.farmRange, activeFarmCenter);
+            if (!farmProcess.isActive()) {
+                restoreFarmSettings();
+                BaritoneSettingsGuard.restore();
+                activeProcess = ActiveProcess.NONE;
+                activeFarmCenter = null;
+                status = "Baritone rejected crop-farming startup. Check farm range and nearby mature crops.";
+                running = false;
+                return false;
+            }
             activeProcess = ActiveProcess.FARM;
             activeMiningLookup = null;
             activeQuantity = 0;
@@ -524,6 +533,12 @@ public final class AutonomousGatheringController {
                     : activeTaskName + " resumed after inventory dump.";
             } else if (activeProcess == ActiveProcess.FARM && activeFarmCenter != null) {
                 baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
+                if (!baritone.getFarmProcess().isActive()) {
+                    inventoryDumpResumePending = false;
+                    stop();
+                    status = "Crop farming could not resume after inventory dump.";
+                    return;
+                }
                 status = "Crop farming resumed after inventory dump.";
             }
             inventoryDumpResumePending = false;
