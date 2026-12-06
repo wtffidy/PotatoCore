@@ -51,12 +51,13 @@ public final class ClientRuntime {
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
-                AutoTotemController.tick(minecraft);
+                if (!DeathRecoveryController.isWaitingForRespawn()) {
+                    ThreatHandlingController.tick(minecraft);
+                }
+                if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
                 AutoClutchController.tick(minecraft);
             }
-            if (!DeathRecoveryController.isWaitingForRespawn()) {
-                ThreatHandlingController.tick(minecraft);
-            }
+            handleClutchInputLockout(minecraft);
             return;
         }
 
@@ -86,31 +87,22 @@ public final class ClientRuntime {
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
             ThreatHandlingController.tick(minecraft);
-            AutoTotemController.tick(minecraft);
+            if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
             AutoClutchController.tick(minecraft);
+            handleClutchInputLockout(minecraft);
             ZoomController.tick(minecraft);
             MovementController.tick(minecraft);
             return;
         }
 
         ThreatHandlingController.tick(minecraft);
-        AutoTotemController.tick(minecraft);
+        if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
         AutoClutchController.tick(minecraft);
-
-        if (AutoClutchController.isClutchPending()) {
-            if (!clutchInputResetApplied) {
-                ClickAutomation.stopAll();
-                MacroEngine.stop();
-                MovementController.reset();
-                InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
-                BaritoneFeatureController.stopAutoEating(minecraft);
-                clutchInputResetApplied = true;
-            }
+        if (handleClutchInputLockout(minecraft)) {
             ZoomController.tick(minecraft);
             MovementController.tick(minecraft);
             return;
         }
-        clutchInputResetApplied = false;
 
         if (ClientKeyMappings.TOGGLE_LEFT_CLICK.consumeClick()) {
             ClickAutomation.toggleLeft();
@@ -214,6 +206,25 @@ public final class ClientRuntime {
         ClickAutomation.tick(minecraft, now);
         MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
+    }
+
+    /** Releases stateful inputs once while a fall clutch owns inventory and movement. */
+    private static boolean handleClutchInputLockout(Minecraft minecraft) {
+        if (!AutoClutchController.isClutchPending()) {
+            clutchInputResetApplied = false;
+            return false;
+        }
+
+        if (!clutchInputResetApplied) {
+            ClickAutomation.stopAll();
+            MacroEngine.stop();
+            MovementController.reset();
+            InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
+            BaritoneFeatureController.stopAutoEating(minecraft);
+            clutchInputResetApplied = true;
+        }
+
+        return true;
     }
 
     private static void showFeatureFeedback(Minecraft minecraft) {

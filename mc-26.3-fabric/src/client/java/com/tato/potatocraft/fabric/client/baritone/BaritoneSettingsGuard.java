@@ -55,6 +55,7 @@ public final class BaritoneSettingsGuard {
             previousBlocksToAvoid,
             previousBlocksToDisallowBreaking
         );
+        settings.maxFallHeightNoWater.value = Math.min(previousMaxFallHeightNoWater, 3);
     }
 
     private static void applyNavigationSettings(Settings settings, int costLookahead, List<Block> existingAvoid,
@@ -192,6 +193,7 @@ public final class BaritoneSettingsGuard {
             settings.blocksToAvoid.value,
             settings.blocksToDisallowBreaking.value
         );
+        settings.maxFallHeightNoWater.value = Math.min(temporaryNavigationSnapshot.maxFallHeightNoWater, 3);
     }
 
     /** Restores the exact active Baritone profile that was in place before temporary routing. */
@@ -264,6 +266,7 @@ public final class BaritoneSettingsGuard {
         private final boolean allowPlaceInFluidsSource;
         private final boolean allowPlaceInFluidsFlow;
         private final int costVerificationLookahead;
+        private final int maxFallHeightNoWater;
         private final List<Block> blocksToAvoid;
         private final List<Block> blocksToDisallowBreaking;
 
@@ -281,6 +284,7 @@ public final class BaritoneSettingsGuard {
             allowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
             allowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
             costVerificationLookahead = settings.costVerificationLookahead.value;
+            maxFallHeightNoWater = settings.maxFallHeightNoWater.value;
             blocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
             blocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
         }
@@ -299,6 +303,7 @@ public final class BaritoneSettingsGuard {
             settings.allowPlaceInFluidsSource.value = allowPlaceInFluidsSource;
             settings.allowPlaceInFluidsFlow.value = allowPlaceInFluidsFlow;
             settings.costVerificationLookahead.value = costVerificationLookahead;
+            settings.maxFallHeightNoWater.value = maxFallHeightNoWater;
             settings.blocksToAvoid.value = new ArrayList<>(blocksToAvoid);
             settings.blocksToDisallowBreaking.value = new ArrayList<>(blocksToDisallowBreaking);
         }

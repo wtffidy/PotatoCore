@@ -343,15 +343,14 @@ public final class AutoClutchController {
             || player.isPassenger()
             || player.onGround()
             || player.isInWater()
-            || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED
-            || actionCooldownTicks > 0) {
-            if (player.onGround() || player.isInWater() || player.isSpectator()
-                || player.isFallFlying() || player.isPassenger()) {
+            || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED) {
+            if (clutchAttemptPending) {
                 clutchAttemptPending = false;
                 setClutchPauseActive(minecraft, false);
             }
             return;
         }
+        if (actionCooldownTicks > 0) return;
 
         BlockHitResult landingHit = findLandingSurface(minecraft, player);
         if (landingHit == null
@@ -359,6 +358,7 @@ public final class AutoClutchController {
             || player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED
             || !wouldLandingCauseFallDamage(player, landingHit)) {
             clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
             return;
         }
 

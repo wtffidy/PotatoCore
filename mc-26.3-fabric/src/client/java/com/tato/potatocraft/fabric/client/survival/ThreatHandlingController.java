@@ -138,6 +138,22 @@ public final class ThreatHandlingController {
             ensurePauseProcess();
             LocalPlayer player = minecraft.player;
             AutoClutchController.tickEmergencyExtinguish(minecraft);
+            if (AutoClutchController.isClutchPending()) {
+                pauseProcess.setVehiclePaused(false);
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setActive(false);
+                stopShieldUse(player);
+                restoreCombatMovementProfile();
+                restorePathingAvoidance();
+                retreating = false;
+                hazardRetreating = false;
+                groupRetreating = false;
+                groupRetreatGoal = null;
+                retreatGoalRefreshTicks = 0;
+                status = "Paused while emergency fall protection completes";
+                return;
+            }
             Vec3 nearbyLava = findNearbyLavaPosition(minecraft, player);
             boolean lavaTooClose = nearbyLava != null;
 
