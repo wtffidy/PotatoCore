@@ -81,6 +81,7 @@ public final class DeathRecoveryController {
     private static int deathStoneHotbarSlot = -1;
     private static int deathStoneInventorySlot = -1;
     private static ItemStack displacedDeathStoneHotbarItem = ItemStack.EMPTY;
+    private static LocalPlayer deathStoneSwapOwner;
     private static String status = "Idle";
 
     private DeathRecoveryController() {
@@ -135,11 +136,7 @@ public final class DeathRecoveryController {
 
         if (state == RecoveryState.IDLE) {
             noWorldTicks = 0;
-            if (minecraft.player == null || minecraft.level == null) {
-                originalSelectedSlot = -1;
-                deathStoneHotbarSlot = -1;
-                deathStoneInventorySlot = -1;
-            } else {
+            if (minecraft.player != null && minecraft.level != null) {
                 restoreSelectedSlot(minecraft.player);
             }
             return;
@@ -158,11 +155,7 @@ public final class DeathRecoveryController {
                 respawnRequested = false;
                 deathStonePickupStarted = false;
                 AutonomousGatheringController.cancelDeathResume();
-                originalSelectedSlot = -1;
-                deathStoneHotbarSlot = -1;
-                deathStoneInventorySlot = -1;
-                displacedDeathStoneHotbarItem = ItemStack.EMPTY;
-                status = "Death recovery stopped because the world was closed";
+                status = "Death recovery stopped because the world was closed; pending inventory restoration was preserved";
             }
             return;
         }
@@ -217,12 +210,9 @@ public final class DeathRecoveryController {
         lastStablePosition = null;
         tickCounter = 0;
         noWorldTicks = 0;
-        if (Minecraft.getInstance().player == null) {
-            originalSelectedSlot = -1;
-            deathStoneHotbarSlot = -1;
-            deathStoneInventorySlot = -1;
-        }
-        status = "Idle";
+        status = Minecraft.getInstance().player == null && deathStoneInventorySlot >= 9
+            ? "Idle; pending Death Stone inventory restoration preserved for reconnect"
+            : "Idle";
     }
 
     /** Returns the current death-recovery status for the Threats tab. */
@@ -339,6 +329,7 @@ public final class DeathRecoveryController {
         if (stoneSlot >= 9) {
             deathStoneInventorySlot = stoneSlot;
             deathStoneHotbarSlot = hotbarSlot;
+            deathStoneSwapOwner = player;
             originalSelectedSlot = player.getInventory().getSelectedSlot();
             displacedDeathStoneHotbarItem = player.getInventory().getItem(hotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
@@ -468,13 +459,30 @@ public final class DeathRecoveryController {
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
-        if (player == null) {
+        if (player == null) return;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) {
             return;
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui.screen() != null) {
-            return;
+        if (deathStoneInventorySlot >= 9 && deathStoneSwapOwner != player) {
+            boolean slotsValid = deathStoneInventorySlot < 36
+                && deathStoneHotbarSlot >= 0
+                && deathStoneHotbarSlot < 9
+                && matchesStackSnapshot(
+                    player.getInventory().getItem(deathStoneInventorySlot),
+                    displacedDeathStoneHotbarItem
+                );
+            ItemStack currentHotbar = slotsValid
+                ? player.getInventory().getItem(deathStoneHotbarSlot)
+                : ItemStack.EMPTY;
+            if (slotsValid && (currentHotbar.isEmpty() || isDeathStone(currentHotbar))) {
+                deathStoneSwapOwner = player;
+            } else {
+                clearDeathStoneSwapState();
+                return;
+            }
         }
 
         if (deathStoneInventorySlot >= 9) {
@@ -504,10 +512,15 @@ public final class DeathRecoveryController {
             player.getInventory().setSelectedSlot(originalSelectedSlot);
         }
 
+        clearDeathStoneSwapState();
+    }
+
+    private static void clearDeathStoneSwapState() {
         originalSelectedSlot = -1;
         deathStoneHotbarSlot = -1;
         deathStoneInventorySlot = -1;
         displacedDeathStoneHotbarItem = ItemStack.EMPTY;
+        deathStoneSwapOwner = null;
     }
 
     private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
@@ -527,11 +540,10 @@ public final class DeathRecoveryController {
         BaritoneSettingsGuard.restore();
         if (minecraft.player == null || minecraft.level == null) {
             state = RecoveryState.IDLE;
-            originalSelectedSlot = -1;
-            deathStoneHotbarSlot = -1;
-            deathStoneInventorySlot = -1;
-            displacedDeathStoneHotbarItem = ItemStack.EMPTY;
-            status = finalStatus;
+            tickCounter = 0;
+            stableGroundTicks = 0;
+            lastStablePosition = null;
+            status = finalStatus + "; pending inventory restoration was preserved";
             return;
         }
 
