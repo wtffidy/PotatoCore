@@ -75,7 +75,10 @@ public final class AutoToolSwitcher {
         boolean automatedMining = isAutomatedMiningActive();
         if (!ClientConfig.autoToolSwitchEnabled
             || player.isSpectator()
-            || SurvivalController.isAutoEatingActive()) {
+            || SurvivalController.isAutoEatingActive()
+            || AutoClutchController.isClutchPending()
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()) {
             return;
         }
 
