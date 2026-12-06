@@ -217,12 +217,16 @@ public final class AutoClutchController {
 
     private static void restoreEmergencyWaterSlot(Minecraft minecraft, LocalPlayer player) {
         if (player != null && minecraft.gameMode != null
+            && minecraft.gui.screen() == null
             && emergencyWaterInventorySlot >= 9
             && player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu
             && matchesStackSnapshot(
                 player.getInventory().getItem(emergencyWaterInventorySlot),
                 emergencyDisplacedHotbarItem
-            )) {
+            )
+            && (player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.WATER_BUCKET)
+                || player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
+                || player.getInventory().getItem(emergencyWaterHotbarSlot).isEmpty())) {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 emergencyWaterInventorySlot,
