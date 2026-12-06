@@ -91,6 +91,7 @@ public final class ThreatHandlingController {
     private static int currentThreatLockTicks;
     private static boolean groupRetreating;
     private static BlockPos groupRetreatGoal;
+    private static int groupRetreatRefreshTicks;
     private static int recentAttackerTicks;
     private static int threatScanCooldownTicks;
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
