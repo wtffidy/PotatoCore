@@ -45,7 +45,7 @@ public final class ThreatHandlingController {
     private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
     private static final double CREEPER_ALERT_DISTANCE = 8.0D;
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
-    private static final double LAVA_CLEARANCE_DISTANCE = 2.25D;
+    private static final double LAVA_CLEARANCE_DISTANCE = 2.5D;
     private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
     private static final double LAVA_GOAL_MINIMUM_CLEARANCE = 3.25D;
     private static final double RETREAT_DISTANCE = 10.0D;
@@ -123,7 +123,7 @@ public final class ThreatHandlingController {
 
     /** Updates mob avoidance, automatic defense and emergency retreat once per client tick. */
     public static void tick(Minecraft minecraft) {
-        if (minecraft.player == null || minecraft.level == null) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) {
             reset();
             return;
         }
@@ -470,6 +470,12 @@ public final class ThreatHandlingController {
                 pauseProcess.setCombatGoal(null);
             }
             restoreCombatMovementProfile();
+            restorePathingAvoidance();
+            hazardRetreating = false;
+            retreating = false;
+            groupRetreating = false;
+            groupRetreatGoal = null;
+            retreatGoalRefreshTicks = 0;
             restoreSelectedSlot(minecraft.player);
             restoreShield(minecraft, minecraft.player);
             status = "Threat handling error: " + message(exception);
@@ -1290,6 +1296,9 @@ public final class ThreatHandlingController {
             for (int y = -3; y <= 3; y++) {
                 for (int z = -8; z <= 8; z++) {
                     BlockPos position = center.offset(x, y, z);
+                    if (!minecraft.level.hasChunkAt(position)) {
+                        continue;
+                    }
                     BlockState state = minecraft.level.getBlockState(position);
                     boolean hazard = state.getFluidState().is(FluidTags.LAVA)
                         || state.is(Blocks.FIRE)
