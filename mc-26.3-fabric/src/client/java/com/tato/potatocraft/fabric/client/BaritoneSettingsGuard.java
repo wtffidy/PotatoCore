@@ -39,6 +39,7 @@ public final class BaritoneSettingsGuard {
     private static int previousCostVerificationLookahead;
     private static List<Block> previousBlocksToAvoid = List.of();
     private static List<Block> previousBlocksToDisallowBreaking = List.of();
+    private static TemporaryNavigationSnapshot temporaryNavigationSnapshot;
 
     private BaritoneSettingsGuard() {
     }
@@ -169,8 +170,30 @@ public final class BaritoneSettingsGuard {
         settings.avoidUpdatingFallingBlocks.value = true;
     }
 
+    /** Temporarily applies safe routing without losing the active mining/farming profile. */
+    public static void applyTemporaryNavigationProfile() {
+        restoreTemporaryNavigationProfile();
+        Settings settings = BaritoneAPI.getSettings();
+        temporaryNavigationSnapshot = new TemporaryNavigationSnapshot(settings);
+        applyNavigationProfile();
+    }
+
+    /** Restores the exact active Baritone profile that was in place before temporary routing. */
+    public static void restoreTemporaryNavigationProfile() {
+        if (temporaryNavigationSnapshot == null) return;
+
+        try {
+            temporaryNavigationSnapshot.restore(BaritoneAPI.getSettings());
+        } catch (RuntimeException ignored) {
+            // Baritone may already be shutting down.
+        } finally {
+            temporaryNavigationSnapshot = null;
+        }
+    }
+
     /** Restores every Baritone setting changed by this guard to its pre-task value. */
     public static void restore() {
+        restoreTemporaryNavigationProfile();
         if (!captured) {
             return;
         }
@@ -209,6 +232,60 @@ public final class BaritoneSettingsGuard {
         }
 
         captured = false;
+    }
+
+    private static final class TemporaryNavigationSnapshot {
+        private final boolean allowBreak;
+        private final boolean allowPlace;
+        private final boolean allowDownward;
+        private final boolean allowParkour;
+        private final boolean allowParkourAscend;
+        private final boolean allowParkourPlace;
+        private final boolean allowDiagonalDescend;
+        private final boolean allowOvershootDiagonalDescend;
+        private final boolean allowWaterBucketFall;
+        private final boolean assumeWalkOnLava;
+        private final boolean allowPlaceInFluidsSource;
+        private final boolean allowPlaceInFluidsFlow;
+        private final int costVerificationLookahead;
+        private final List<Block> blocksToAvoid;
+        private final List<Block> blocksToDisallowBreaking;
+
+        private TemporaryNavigationSnapshot(Settings settings) {
+            allowBreak = settings.allowBreak.value;
+            allowPlace = settings.allowPlace.value;
+            allowDownward = settings.allowDownward.value;
+            allowParkour = settings.allowParkour.value;
+            allowParkourAscend = settings.allowParkourAscend.value;
+            allowParkourPlace = settings.allowParkourPlace.value;
+            allowDiagonalDescend = settings.allowDiagonalDescend.value;
+            allowOvershootDiagonalDescend = settings.allowOvershootDiagonalDescend.value;
+            allowWaterBucketFall = settings.allowWaterBucketFall.value;
+            assumeWalkOnLava = settings.assumeWalkOnLava.value;
+            allowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
+            allowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
+            costVerificationLookahead = settings.costVerificationLookahead.value;
+            blocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
+            blocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
+        }
+
+        private void restore(Settings settings) {
+            settings.allowBreak.value = allowBreak;
+            settings.allowPlace.value = allowPlace;
+            settings.allowDownward.value = allowDownward;
+            settings.allowParkour.value = allowParkour;
+            settings.allowParkourAscend.value = allowParkourAscend;
+            settings.allowParkourPlace.value = allowParkourPlace;
+            settings.allowDiagonalDescend.value = allowDiagonalDescend;
+            settings.allowOvershootDiagonalDescend.value = allowOvershootDiagonalDescend;
+            settings.allowWaterBucketFall.value = allowWaterBucketFall;
+            settings.assumeWalkOnLava.value = assumeWalkOnLava;
+            settings.allowPlaceInFluidsSource.value = allowPlaceInFluidsSource;
+            settings.allowPlaceInFluidsFlow.value = allowPlaceInFluidsFlow;
+            settings.costVerificationLookahead.value = costVerificationLookahead;
+            settings.blocksToAvoid.value = new ArrayList<>(blocksToAvoid);
+            settings.blocksToDisallowBreaking.value = new ArrayList<>(blocksToDisallowBreaking);
+        }
     }
 
     private static Settings capture() {
