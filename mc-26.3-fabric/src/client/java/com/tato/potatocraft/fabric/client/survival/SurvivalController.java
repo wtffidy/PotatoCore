@@ -24,6 +24,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
@@ -282,10 +283,11 @@ public final class SurvivalController {
                 return;
             }
 
-            // Keep the actual use binding held. Minecraft's normal input handler then
-            // starts another serving as soon as the previous consumable finishes.
+            // Keep use held, and explicitly submit another use action once the previous
+            // serving has completed. setDown alone does not enqueue a click in 26.3.
             minecraft.options.keyUse.setDown(true);
             setEatingPaused(true);
+            if (!player.isUsingItem()) startCurrentFoodUse(minecraft, player);
             return;
         }
 
@@ -398,6 +400,19 @@ public final class SurvivalController {
         minecraft.options.keyUse.setDown(true);
         setEatingPaused(true);
         status = "Eating to restore health and maintain regeneration";
+        return startCurrentFoodUse(minecraft, player);
+    }
+
+    private static boolean startCurrentFoodUse(Minecraft minecraft, LocalPlayer player) {
+        ItemStack food = getCurrentFood(player);
+        if (minecraft.gameMode == null || !isFood(food) || player.isUsingItem()) return false;
+
+        int startingCount = food.getCount();
+        InteractionResult result = minecraft.gameMode.useItem(player, foodHand);
+        if (!result.consumesAction()) return false;
+
+        foodUseStartCount = startingCount;
+        eatingFood = true;
         return true;
     }
 
