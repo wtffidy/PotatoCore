@@ -10,7 +10,7 @@ import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.IBaritone;
-import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -21,10 +21,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityAnchorArgument;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -65,6 +68,8 @@ public final class TreeHarvestController {
     private static List<Block> allowedLogTypes = List.of();
     private static Block currentSapling;
     private static BlockPos currentTarget;
+    private static BlockPos destroyingTarget;
+    private static Direction destroyingFace;
     private static int startingDropCount;
     private static int requestedDrops;
     private static int pathStallTicks;
@@ -147,15 +152,18 @@ public final class TreeHarvestController {
             return;
         }
         if (ThreatHandlingController.hasCurrentThreat() || SurvivalController.isCriticalHealthMode()) {
+            stopDestroying(minecraft);
             status = "Forestry paused while survival protection is active.";
             return;
         }
         BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
         if (minecraft.gui.screen() != null) {
+            stopDestroying(minecraft);
             status = "Forestry paused while a screen is open.";
             return;
         }
         if (minecraft.player.isPassenger()) {
+            stopDestroying(minecraft);
             stopInternal(true);
             status = "Forestry paused by safety guard: exit your vehicle first.";
             return;
@@ -198,11 +206,35 @@ public final class TreeHarvestController {
 
         if (currentTarget != null) {
             if (!isTargetLog(minecraft, currentTarget)) {
+                stopDestroying(minecraft);
                 advanceTarget(minecraft);
                 return;
             }
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (PROCESS.consumePathFailure(currentTarget)) {
+                baritone.getPathingBehavior().cancelEverything();
+                if (pathReplanCount >= MAX_PATH_REPLANS) {
+                    status = "Skipping unreachable log at " + format(currentTarget)
+                        + " after repeated failed route calculations.";
+                    advanceTarget(minecraft);
+                    return;
+                }
+
+                pathReplanCount++;
+                pathCalculationTicks = 0;
+                pathStallTicks = 0;
+                lastProgressPosition = minecraft.player.position();
+                lastTargetDistanceSquared = horizontalDistanceSquared(
+                    minecraft.player.position(),
+                    Vec3.atCenterOf(currentTarget)
+                );
+                PROCESS.setTarget(currentTarget);
+                status = "Forestry route failed for log " + format(currentTarget)
+                    + ". Retrying (" + pathReplanCount + "/" + MAX_PATH_REPLANS + ").";
+                return;
+            }
+
             if (baritone.getPathingBehavior().getInProgress().isPresent()) {
                 if (++pathCalculationTicks >= PATH_STALL_TICKS) {
                     baritone.getPathingBehavior().cancelEverything();
@@ -227,7 +259,14 @@ public final class TreeHarvestController {
             pathCalculationTicks = 0;
             if (isBaritoneBreaking()) {
                 resetPathProgress();
-                status = "Forestry: harvesting log at " + format(currentTarget) + ".";
+                status = "Forestry: clearing an obstruction on the way to log " + format(currentTarget) + ".";
+                return;
+            }
+
+            if (tryChopTarget(minecraft)) {
+                resetPathProgress();
+                status = "Chopping tree: log " + (currentIndex + 1) + "/" + currentTree.size()
+                    + " at " + format(currentTarget) + ".";
                 return;
             }
 
@@ -555,6 +594,62 @@ public final class TreeHarvestController {
         }
     }
 
+    private static boolean tryChopTarget(Minecraft minecraft) {
+        if (minecraft.gameMode == null || currentTarget == null || !isTargetLog(minecraft, currentTarget)) {
+            stopDestroying(minecraft);
+            return false;
+        }
+
+        AutoToolSwitcher.switchForBlock(minecraft.player, minecraft.level, currentTarget);
+        minecraft.player.lookAt(
+            EntityAnchorArgument.Anchor.EYES,
+            Vec3.atCenterOf(currentTarget)
+        );
+
+        if (minecraft.player.position().distanceToSqr(Vec3.atCenterOf(currentTarget)) > 25.0D) {
+            stopDestroying(minecraft);
+            return false;
+        }
+
+        BlockHitResult hit = minecraft.level.clip(new ClipContext(
+            minecraft.player.getEyePosition(),
+            Vec3.atCenterOf(currentTarget),
+            ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE,
+            minecraft.player
+        ));
+        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(currentTarget)) {
+            stopDestroying(minecraft);
+            return false;
+        }
+
+        Direction face = hit.getDirection();
+        if (!currentTarget.equals(destroyingTarget) || destroyingFace != face) {
+            stopDestroying(minecraft);
+            if (!minecraft.gameMode.startDestroyBlock(currentTarget, face)) {
+                return false;
+            }
+
+            destroyingTarget = currentTarget.immutable();
+            destroyingFace = face;
+        } else {
+            minecraft.gameMode.continueDestroyBlock(destroyingTarget, destroyingFace);
+        }
+
+        return true;
+    }
+
+    private static void stopDestroying(Minecraft minecraft) {
+        if (destroyingTarget == null) return;
+
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.stopDestroyBlock();
+        }
+
+        destroyingTarget = null;
+        destroyingFace = null;
+    }
+
     private static double horizontalDistanceSquared(Vec3 first, Vec3 second) {
         double deltaX = first.x - second.x;
         double deltaZ = first.z - second.z;
@@ -681,6 +776,7 @@ public final class TreeHarvestController {
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
+        stopDestroying(Minecraft.getInstance());
         startingDropCount = 0;
         lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
         requestedDrops = 0;
@@ -703,6 +799,7 @@ public final class TreeHarvestController {
 
     private static final class TreeProcess implements IBaritoneProcess {
         private BlockPos target;
+        private BlockPos failedTarget;
         private boolean active;
 
         private void activate() {
@@ -712,10 +809,19 @@ public final class TreeHarvestController {
         private void deactivate() {
             active = false;
             target = null;
+            failedTarget = null;
         }
 
         private void setTarget(BlockPos position) {
+            if (target == null || !target.equals(position)) failedTarget = null;
             target = position;
+        }
+
+        private boolean consumePathFailure(BlockPos expectedTarget) {
+            if (failedTarget == null || !failedTarget.equals(expectedTarget)) return false;
+
+            failedTarget = null;
+            return true;
         }
 
         private boolean targetEquals(BlockPos position) {
@@ -729,7 +835,11 @@ public final class TreeHarvestController {
 
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-            return new PathingCommand(target == null ? null : new GoalBlock(target), PathingCommandType.REVALIDATE_GOAL_AND_PATH);
+            if (calcFailed && target != null) failedTarget = target.immutable();
+            return new PathingCommand(
+                target == null ? null : new GoalGetToBlock(target),
+                PathingCommandType.REVALIDATE_GOAL_AND_PATH
+            );
         }
 
         @Override
