@@ -114,6 +114,7 @@ public final class AutoClutchController {
             }
         }
         if (emergencyWaterPosition != null) {
+            setClutchPauseActive(minecraft, true);
             if (minecraft.gui.screen() != null) {
                 minecraft.gui.setScreen(null);
                 if (!(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
@@ -487,8 +488,12 @@ public final class AutoClutchController {
         }
 
         LocalPlayer player = minecraft.player;
-        if (emergencyWaterPosition != null || emergencyWaterPlayer == player) return;
+        if (emergencyWaterPosition != null || emergencyWaterPlayer == player) {
+            setClutchPauseActive(minecraft, true);
+            return;
+        }
         if (placedWaterPosition != null) {
+            setClutchPauseActive(minecraft, true);
             tickWaterPickup(minecraft, player);
             return;
         }
