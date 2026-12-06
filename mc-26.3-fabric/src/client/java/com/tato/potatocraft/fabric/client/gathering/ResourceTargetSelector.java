@@ -64,16 +64,23 @@ public final class ResourceTargetSelector {
 
     private static List<Block> resolveSingle(String value) {
         if (value.startsWith("#")) {
-            return resolveTag(value.substring(1));
+            String tagName = value.substring(1).trim().toLowerCase(Locale.ROOT);
+            List<Block> matches = resolveTag(tagName);
+            return matches.isEmpty() && isOreTag(tagName) ? resolveOreBlocks() : matches;
         }
         if (value.startsWith("c:")) {
             List<Block> matches = resolveTag(value);
-            if (!matches.isEmpty() || !value.equals("c:ores")) {
+            if (!matches.isEmpty() || !value.equalsIgnoreCase("c:ores")) {
                 return matches;
             }
 
-            // Common tags may not be synchronized by vanilla servers. Fall back to the vanilla ore tag.
-            return resolveTag("minecraft:ores");
+            // Common tags are not guaranteed to be synchronized by every server or mod loader.
+            List<Block> vanillaOres = resolveTag("minecraft:ores");
+            return vanillaOres.isEmpty() ? resolveOreBlocks() : vanillaOres;
+        }
+        if (value.equalsIgnoreCase("ore") || value.equalsIgnoreCase("ores")) {
+            List<Block> matches = resolveTag("minecraft:ores");
+            return matches.isEmpty() ? resolveOreBlocks() : matches;
         }
 
         if (value.contains(":")) {
@@ -109,6 +116,30 @@ public final class ResourceTargetSelector {
             }
         }
 
+        return List.copyOf(matches);
+    }
+
+    /** Recognizes the vanilla and common ore collection tag aliases. */
+    private static boolean isOreTag(String tagName) {
+        String value = tagName == null ? "" : tagName.trim().toLowerCase(Locale.ROOT);
+        return value.equals("ores")
+            || value.equals("minecraft:ores")
+            || value.equals("c:ores");
+    }
+
+    /**
+     * Provides a registry-name fallback when the ore collection tag is unavailable.
+     * This keeps the preview and gathering selector useful before datapack/common tags
+     * have synchronized, while still including modded blocks with conventional ore IDs.
+     */
+    private static List<Block> resolveOreBlocks() {
+        List<Block> matches = new ArrayList<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            String path = BuiltInRegistries.BLOCK.getKey(block).getPath().toLowerCase(Locale.ROOT);
+            if (path.endsWith("_ore") || path.contains("_ore_")) {
+                matches.add(block);
+            }
+        }
         return List.copyOf(matches);
     }
 
