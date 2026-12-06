@@ -69,7 +69,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Water is not attempted in the Nether or on a landing block that already contains fluid; alternate clutches are considered in those cases.
 - Boats/rafts, wind charges, and ender pearls are still hotbar-only clutch options.
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
-- Water placement is followed by a delayed pickup attempt. The original hotbar swap slot is tracked separately from the slot temporarily selected to retrieve the bucket, so a fallback bucket cannot redirect the displaced item into another slot. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
+- Open screens are dismissed before automatic bucket pickup, and selected-slot restoration avoids overwriting a manual slot change.
 - Failed clutch attempts use a short retry cooldown rather than repeatedly sending rejected interactions every tick. Pending water recovery reasserts Baritone's temporary pause after reconnects and process handoffs.
 - Emergency extinguishing uses a water bucket from the hotbar or main inventory and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
 
@@ -93,7 +93,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- Java 25 CI run **47669324604** on the current code commit passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This validates source/API compatibility and packaging only; it does not prove that a target server accepts interactions or that every gameplay scenario works. The in-game checks below remain to be performed.
+- Java 25 CI run **47669324604** on code commit `f592b35` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This validates source/API compatibility and packaging only; it does not prove that a target server accepts interactions or that every gameplay scenario works. This source-level audit did not include live in-game or multiplayer verification.
 
 ## In-game validation checklist
 
