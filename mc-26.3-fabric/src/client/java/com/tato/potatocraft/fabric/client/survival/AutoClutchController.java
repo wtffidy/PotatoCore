@@ -41,6 +41,7 @@ public final class AutoClutchController {
     private static final int WATER_PICKUP_MAX_ATTEMPTS = 5;
     private static int actionCooldownTicks;
     private static int placedWaterSlot = -1;
+    private static InteractionHand placedWaterHand = InteractionHand.MAIN_HAND;
     private static int placedWaterSwapHotbarSlot = -1;
     private static int placedWaterInventorySlot = -1;
     private static ItemStack displacedWaterHotbarItem = ItemStack.EMPTY;
@@ -200,7 +201,7 @@ public final class AutoClutchController {
             support,
             false
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, placedWaterHand, waterHit);
         if (!result.consumesAction()) {
             restoreEmergencyWaterSlot(minecraft, player);
             emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
@@ -228,6 +229,11 @@ public final class AutoClutchController {
             if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
         }
         return -1;
+    }
+
+    /** Includes the offhand for fall clutches without changing the emergency-extinguish slot contract. */
+    private static int findClutchWaterBucketSlot(LocalPlayer player) {
+        return player.getOffhandItem().is(Items.WATER_BUCKET) ? 40 : findWaterBucketSlot(player);
     }
 
     private static BlockPos findEmergencyWaterSupport(Minecraft minecraft, LocalPlayer player) {
@@ -408,6 +414,11 @@ public final class AutoClutchController {
             return false;
         }
 
+        if (placedWaterHand == InteractionHand.OFF_HAND) {
+            ItemStack offhand = player.getOffhandItem();
+            return offhand.is(Items.WATER_BUCKET) || offhand.is(Items.BUCKET) || offhand.isEmpty();
+        }
+
         ItemStack hotbar = player.getInventory().getItem(placedWaterSlot);
         boolean expectedBucket = hotbar.is(Items.WATER_BUCKET)
             || hotbar.is(Items.BUCKET)
@@ -554,7 +565,7 @@ public final class AutoClutchController {
 
         // A usable water bucket always takes priority. Do not mask a rejected bucket
         // interaction by silently placing an unrelated block instead.
-        int waterBucketSlot = findWaterBucketSlot(player);
+        int waterBucketSlot = findClutchWaterBucketSlot(player);
         boolean waterPlacementUnavailable = minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
             || !minecraft.level.getFluidState(landingHit.getBlockPos()).isEmpty();
         if (waterBucketSlot >= 0 && !waterPlacementUnavailable) {
@@ -687,8 +698,12 @@ public final class AutoClutchController {
     }
 
     private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit, int slot) {
+        boolean offhandBucket = slot == 40;
+        ItemStack bucket = offhandBucket ? player.getOffhandItem() : slot >= 0 && slot < 36
+            ? player.getInventory().getItem(slot)
+            : ItemStack.EMPTY;
         if (slot < 0
-            || !player.getInventory().getItem(slot).is(Items.WATER_BUCKET)
+            || !bucket.is(Items.WATER_BUCKET)
             || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
             || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()
             || minecraft.gui.screen() != null
@@ -699,11 +714,16 @@ public final class AutoClutchController {
         }
 
         int previousSlot = player.getInventory().getSelectedSlot();
-        placedWaterSlot = slot >= 9 ? previousSlot : slot;
+        placedWaterHand = offhandBucket ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        placedWaterSlot = offhandBucket ? -1 : slot >= 9 ? previousSlot : slot;
         placedWaterSwapHotbarSlot = placedWaterSlot;
         originalSelectedSlot = previousSlot;
         placedWaterOwner = player;
         placedWaterDimension = minecraft.level.dimension().toString();
+
+        if (offhandBucket) {
+            return placeWaterBucket(minecraft, player, hit);
+        }
 
         if (slot >= 9) {
             placedWaterInventorySlot = slot;
@@ -752,8 +772,9 @@ public final class AutoClutchController {
             return;
         }
 
-        if (placedWaterSlot >= 0
-            && player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
+        if ((placedWaterHand == InteractionHand.OFF_HAND && player.getOffhandItem().is(Items.WATER_BUCKET))
+            || (placedWaterHand == InteractionHand.MAIN_HAND && placedWaterSlot >= 0
+                && player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET))) {
             BlockHitResult hit = pendingWaterHit;
             pendingWaterHit = null;
             pendingWaterWaitTicks = 0;
@@ -773,16 +794,20 @@ public final class AutoClutchController {
         int previousSlot = originalSelectedSlot >= 0
             ? originalSelectedSlot
             : player.getInventory().getSelectedSlot();
-        if (placedWaterSlot < 0
-            || !player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET)) {
+        ItemStack bucket = placedWaterHand == InteractionHand.OFF_HAND
+            ? player.getOffhandItem()
+            : placedWaterSlot >= 0 ? player.getInventory().getItem(placedWaterSlot) : ItemStack.EMPTY;
+        if (!bucket.is(Items.WATER_BUCKET)) {
             cancelPendingWaterPlacement(minecraft, player, "Water bucket was not present in the selected clutch slot");
             return false;
         }
 
-        player.getInventory().setSelectedSlot(placedWaterSlot);
+        if (placedWaterHand == InteractionHand.MAIN_HAND) {
+            player.getInventory().setSelectedSlot(placedWaterSlot);
+        }
         net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
             player,
-            InteractionHand.MAIN_HAND,
+            placedWaterHand,
             hit
         );
         if (!result.consumesAction()) {
@@ -806,7 +831,9 @@ public final class AutoClutchController {
         waterPickupConfirmationTicks = 0;
         status = "Water placed; waiting for server confirmation";
         setClutchPauseActive(minecraft, true);
-        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        player.swing(placedWaterHand, (placedWaterHand == InteractionHand.OFF_HAND
+            ? player.getOffhandItem()
+            : player.getMainHandItem()).getAttackAnimation(), true);
         actionCooldownTicks = 2;
         waterPickupDelayTicks = 4;
         return true;
@@ -964,7 +991,8 @@ public final class AutoClutchController {
             finishWaterPickup(minecraft, player, "Water clutch cancelled after dimension change");
             return;
         }
-        if (placedWaterSlot >= 0 && player.getInventory().getSelectedSlot() != placedWaterSlot) {
+        if (placedWaterHand == InteractionHand.MAIN_HAND && placedWaterSlot >= 0
+            && player.getInventory().getSelectedSlot() != placedWaterSlot) {
             finishWaterPickup(minecraft, player, "Water pickup cancelled because the selected slot changed");
             return;
         }
@@ -974,9 +1002,9 @@ public final class AutoClutchController {
             && minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER);
 
         if (waterPickupRequested) {
-            ItemStack pickupStack = placedWaterSlot >= 0
-                ? player.getInventory().getItem(placedWaterSlot)
-                : ItemStack.EMPTY;
+            ItemStack pickupStack = placedWaterHand == InteractionHand.OFF_HAND
+                ? player.getOffhandItem()
+                : placedWaterSlot >= 0 ? player.getInventory().getItem(placedWaterSlot) : ItemStack.EMPTY;
             if (pickupStack.is(Items.WATER_BUCKET)) {
                 finishWaterPickup(minecraft, player, "Water clutch completed; bucket recovered");
                 return;
@@ -1011,17 +1039,23 @@ public final class AutoClutchController {
             return;
         }
 
-        int bucketSlot = placedWaterSlot >= 0
-            && player.getInventory().getItem(placedWaterSlot).is(Items.BUCKET)
-            ? placedWaterSlot
-            : findHotbarItem(player, Items.BUCKET);
+        int bucketSlot = placedWaterHand == InteractionHand.OFF_HAND && player.getOffhandItem().is(Items.BUCKET)
+            ? -2
+            : placedWaterSlot >= 0 && player.getInventory().getItem(placedWaterSlot).is(Items.BUCKET)
+                ? placedWaterSlot
+                : findHotbarItem(player, Items.BUCKET);
         if (bucketSlot < 0) {
             finishWaterPickup(minecraft, player, "Water placed, but no empty bucket is available to retrieve it");
             return;
         }
 
-        placedWaterSlot = bucketSlot;
-        player.getInventory().setSelectedSlot(bucketSlot);
+        if (bucketSlot == -2) {
+            placedWaterHand = InteractionHand.OFF_HAND;
+        } else {
+            placedWaterHand = InteractionHand.MAIN_HAND;
+            placedWaterSlot = bucketSlot;
+            player.getInventory().setSelectedSlot(bucketSlot);
+        }
         BlockHitResult waterHit = new BlockHitResult(
             Vec3.atCenterOf(waterPosition),
             Direction.UP,
@@ -1034,7 +1068,9 @@ public final class AutoClutchController {
             waterPickupRequested = true;
             waterPickupConfirmationTicks = 0;
             status = "Water pickup accepted; waiting for bucket return";
-            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+            player.swing(placedWaterHand, (placedWaterHand == InteractionHand.OFF_HAND
+                ? player.getOffhandItem()
+                : player.getMainHandItem()).getAttackAnimation(), true);
             return;
         }
 
@@ -1144,6 +1180,7 @@ public final class AutoClutchController {
 
     private static void clearWaterState() {
         placedWaterSlot = -1;
+        placedWaterHand = InteractionHand.MAIN_HAND;
         placedWaterSwapHotbarSlot = -1;
         placedWaterInventorySlot = -1;
         displacedWaterHotbarItem = ItemStack.EMPTY;
@@ -1281,6 +1318,7 @@ public final class AutoClutchController {
         actionCooldownTicks = 0;
         if (waterSwapRestored) {
             placedWaterSlot = -1;
+            placedWaterHand = InteractionHand.MAIN_HAND;
             placedWaterSwapHotbarSlot = -1;
             placedWaterInventorySlot = -1;
             displacedWaterHotbarItem = ItemStack.EMPTY;
