@@ -65,6 +65,7 @@ public final class DeathRecoveryController {
     private static int originalSelectedSlot = -1;
     private static int deathStoneHotbarSlot = -1;
     private static int deathStoneInventorySlot = -1;
+    private static ItemStack displacedDeathStoneHotbarItem = ItemStack.EMPTY;
     private static String status = "Idle";
 
     private DeathRecoveryController() {
@@ -123,6 +124,7 @@ public final class DeathRecoveryController {
                 originalSelectedSlot = -1;
                 deathStoneHotbarSlot = -1;
                 deathStoneInventorySlot = -1;
+                displacedDeathStoneHotbarItem = ItemStack.EMPTY;
                 status = "Death recovery stopped because the world was closed";
             }
             return;
@@ -286,6 +288,8 @@ public final class DeathRecoveryController {
         if (stoneSlot >= 9) {
             deathStoneInventorySlot = stoneSlot;
             deathStoneHotbarSlot = hotbarSlot;
+            originalSelectedSlot = player.getInventory().getSelectedSlot();
+            displacedDeathStoneHotbarItem = player.getInventory().getItem(hotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
                 player.containerMenu.containerId,
                 stoneSlot,
@@ -299,13 +303,16 @@ public final class DeathRecoveryController {
 
         ItemStack stone = player.getInventory().getItem(hotbarSlot);
         if (!isDeathStone(stone)) {
+            restoreSelectedSlot(player);
             if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
                 finish("Could not move the Death Stone to the hotbar");
             }
             return;
         }
 
-        originalSelectedSlot = player.getInventory().getSelectedSlot();
+        if (originalSelectedSlot < 0) {
+            originalSelectedSlot = player.getInventory().getSelectedSlot();
+        }
         deathStoneHotbarSlot = hotbarSlot;
         player.getInventory().setSelectedSlot(hotbarSlot);
         minecraft.gameMode.useItem(player, net.minecraft.world.InteractionHand.MAIN_HAND);
@@ -413,14 +420,18 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                deathStoneInventorySlot,
-                deathStoneHotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
-            deathStoneInventorySlot = -1;
+            ItemStack currentSource = player.getInventory().getItem(deathStoneInventorySlot);
+            ItemStack currentHotbar = player.getInventory().getItem(deathStoneHotbarSlot);
+            if (matchesStackSnapshot(currentSource, displacedDeathStoneHotbarItem)
+                && (currentHotbar.isEmpty() || isDeathStone(currentHotbar))) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    deathStoneInventorySlot,
+                    deathStoneHotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+            }
         }
 
         if (originalSelectedSlot >= 0
@@ -432,6 +443,17 @@ public final class DeathRecoveryController {
         originalSelectedSlot = -1;
         deathStoneHotbarSlot = -1;
         deathStoneInventorySlot = -1;
+        displacedDeathStoneHotbarItem = ItemStack.EMPTY;
+    }
+
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) {
+            return current.isEmpty() && snapshot.isEmpty();
+        }
+
+        return current.getItem() == snapshot.getItem()
+            && current.getCount() == snapshot.getCount()
+            && current.getDamageValue() == snapshot.getDamageValue();
     }
 
     private static void finish(String finalStatus) {
