@@ -42,6 +42,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
@@ -59,6 +60,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Coordinates Baritone features beyond gathering: building, exploration, and waypoints. */
@@ -98,11 +100,28 @@ public final class BaritoneFeatureController {
     private static int originalEatingSelectedSlot = -1;
     private static int swappedFoodInventorySlot = -1;
     private static int swappedFoodHotbarSlot = -1;
+    private static ItemStack displacedEatingHotbarItem = ItemStack.EMPTY;
+    private static ItemStack selectedEatingFoodSnapshot = ItemStack.EMPTY;
+    private static LocalPlayer eatingSwapOwner;
+    private static InteractionHand eatingHand = InteractionHand.MAIN_HAND;
+    private static int eatingFoodStartCount = -1;
+    private static int eatingItemsConsumed;
     private static boolean autoEatPauseRequested;
     private static boolean autoEatWantsFood;
     private static boolean eatingItemStarted;
-    private static final int AUTO_EAT_STOP_HUNGER = 18;
+    private static final int HEALING_FOOD_THRESHOLD = 18;
     private static final int AUTO_EAT_RETRY_TICKS = 100;
+    private static final Set<String> UNSAFE_GATHER_FOOD_IDS = Set.of(
+        "rotten_flesh",
+        "spider_eye",
+        "poisonous_potato",
+        "pufferfish",
+        "raw_chicken",
+        "chorus_fruit",
+        "suspicious_stew",
+        "golden_apple",
+        "enchanted_golden_apple"
+    );
 
     private BaritoneFeatureController() {
     }
@@ -1919,6 +1938,13 @@ public final class BaritoneFeatureController {
         autoEatPauseRequested = false;
         autoEatWantsFood = false;
         autoEatRetryTicks = 0;
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        if (player != null && eatingItemStarted && player.isUsingItem()
+            && player.getUsedItemHand() == eatingHand) {
+            player.stopUsingItem();
+        }
+        eatingItemStarted = false;
+        eatingFoodStartCount = -1;
         restoreEatingSelection(minecraft);
     }
 
@@ -1952,13 +1978,14 @@ public final class BaritoneFeatureController {
             return;
         }
 
-        if (player.getFoodData().getFoodLevel() <= ClientConfig.autoEatStartHunger
+        int foodTarget = getGatherFoodTarget(player);
+        if (player.getFoodData().getFoodLevel() < foodTarget
             && player.canEat(false)
             && autoEatRetryTicks == 0) {
             ensureGatherSafetyProcess(baritone);
             autoEatWantsFood = true;
             autoEatPauseRequested = true;
-        } else if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER) {
+        } else if (player.getFoodData().getFoodLevel() >= foodTarget) {
             autoEatWantsFood = false;
             autoEatPauseRequested = false;
             restoreEatingSelection(minecraft);
@@ -1976,112 +2003,214 @@ public final class BaritoneFeatureController {
     }
 
     private static boolean tryStartEating(Minecraft minecraft, LocalPlayer player) {
-        if (minecraft.gameMode == null || !player.canEat(false)) {
-            return false;
+        if (minecraft.gameMode == null || !player.canEat(false)) return false;
+
+        rebindEatingSwap(player);
+        ItemStack currentFood = getCurrentEatingFood(player);
+        if (isFood(currentFood)) {
+            return useCurrentFood(minecraft, player);
         }
 
-        InteractionHand hand = null;
-        if (isFood(player.getOffhandItem())) {
-            hand = InteractionHand.OFF_HAND;
+        if (originalEatingSelectedSlot >= 0 || swappedFoodInventorySlot >= 9) {
+            restoreEatingSelection(minecraft);
+        }
+
+        int foodDeficit = Math.max(1, getGatherFoodTarget(player) - player.getFoodData().getFoodLevel());
+        int offhandScore = getFoodScore(player.getOffhandItem(), foodDeficit);
+        int hotbarSlot = findBestFoodSlot(player, 0, 9, foodDeficit);
+        int inventorySlot = findBestFoodSlot(player, 9, 36, foodDeficit);
+        int hotbarScore = hotbarSlot >= 0 ? getFoodScore(player.getInventory().getItem(hotbarSlot), foodDeficit) : -1;
+        int inventoryScore = inventorySlot >= 9 ? getFoodScore(player.getInventory().getItem(inventorySlot), foodDeficit) : -1;
+
+        eatingItemsConsumed = 0;
+        if (offhandScore >= hotbarScore && offhandScore >= inventoryScore) {
+            if (offhandScore < 0) return false;
+            eatingHand = InteractionHand.OFF_HAND;
+        } else if (hotbarScore >= inventoryScore) {
+            if (hotbarSlot < 0) return false;
+            originalEatingSelectedSlot = player.getInventory().getSelectedSlot();
+            swappedFoodHotbarSlot = hotbarSlot;
+            player.getInventory().setSelectedSlot(hotbarSlot);
+            eatingHand = InteractionHand.MAIN_HAND;
         } else {
+            if (inventorySlot < 9 || minecraft.gui.screen() != null
+                || player.containerMenu != player.inventoryMenu) return false;
+
             int selectedSlot = player.getInventory().getSelectedSlot();
-            if (isFood(player.getInventory().getItem(selectedSlot))) {
-                hand = InteractionHand.MAIN_HAND;
-                originalEatingSelectedSlot = selectedSlot;
-                swappedFoodHotbarSlot = selectedSlot;
-            } else {
-                for (int slot = 0; slot < 9; slot++) {
-                    if (!isFood(player.getInventory().getItem(slot))) {
-                        continue;
-                    }
+            originalEatingSelectedSlot = selectedSlot;
+            swappedFoodInventorySlot = inventorySlot;
+            swappedFoodHotbarSlot = selectedSlot;
+            displacedEatingHotbarItem = player.getInventory().getItem(selectedSlot).copy();
+            selectedEatingFoodSnapshot = player.getInventory().getItem(inventorySlot).copy();
+            eatingSwapOwner = player;
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                inventorySlot,
+                selectedSlot,
+                ContainerInput.SWAP,
+                player
+            );
 
-                    originalEatingSelectedSlot = selectedSlot;
-                    swappedFoodHotbarSlot = slot;
-                    player.getInventory().setSelectedSlot(slot);
-                    hand = InteractionHand.MAIN_HAND;
-                    break;
-                }
+            if (!matchesEatingFoodSnapshot(player.getInventory().getItem(selectedSlot))) {
+                restoreEatingSelection(minecraft);
+                return false;
             }
+            eatingHand = InteractionHand.MAIN_HAND;
         }
 
-        if (hand == null && minecraft.gui.screen() == null && player.containerMenu == player.inventoryMenu) {
-            int hotbarSlot = player.getInventory().getSelectedSlot();
-            for (int slot = 9; slot < 36; slot++) {
-                if (!isFood(player.getInventory().getItem(slot))) {
-                    continue;
-                }
-
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    slot,
-                    hotbarSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
-                swappedFoodInventorySlot = slot;
-                swappedFoodHotbarSlot = hotbarSlot;
-                hand = InteractionHand.MAIN_HAND;
-                break;
-            }
-        }
-
-        if (hand == null) {
-            return false;
-        }
-
-        InteractionResult result = minecraft.gameMode.useItem(player, hand);
-        if (!result.consumesAction()) {
+        selectedEatingFoodSnapshot = getCurrentEatingFood(player).copy();
+        if (!isFood(selectedEatingFoodSnapshot)) {
             restoreEatingSelection(minecraft);
             return false;
         }
 
+        eatingFoodStartCount = selectedEatingFoodSnapshot.getCount();
+        if (useCurrentFood(minecraft, player)) return true;
+
+        restoreEatingSelection(minecraft);
+        return false;
+    }
+
+    private static boolean useCurrentFood(Minecraft minecraft, LocalPlayer player) {
+        ItemStack food = getCurrentEatingFood(player);
+        if (minecraft.gameMode == null || !isFood(food) || player.isUsingItem()) return false;
+
+        InteractionResult result = minecraft.gameMode.useItem(player, eatingHand);
+        if (!result.consumesAction()) return false;
+
+        eatingFoodStartCount = food.getCount();
         eatingItemStarted = true;
         status = "Eating before continuing material gathering";
         return true;
     }
 
+    private static int getGatherFoodTarget(LocalPlayer player) {
+        return player.getHealth() < player.getMaxHealth()
+            ? HEALING_FOOD_THRESHOLD
+            : ClientConfig.autoEatStartHunger;
+    }
+
+    private static int getFoodScore(ItemStack stack, int foodDeficit) {
+        if (!isFood(stack)) return -1;
+        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null) return -1;
+
+        int nutrition = food.nutrition();
+        int saturationScore = Math.round(food.saturation() * 100.0F);
+        return nutrition >= foodDeficit
+            ? 1_000_000 - (nutrition - foodDeficit) * 10_000 + saturationScore
+            : nutrition * 10_000 + saturationScore;
+    }
+
+    private static int findBestFoodSlot(LocalPlayer player, int startSlot, int endSlot, int foodDeficit) {
+        int bestSlot = -1;
+        int bestScore = -1;
+        for (int slot = startSlot; slot < endSlot; slot++) {
+            int score = getFoodScore(player.getInventory().getItem(slot), foodDeficit);
+            if (score > bestScore) {
+                bestScore = score;
+                bestSlot = slot;
+            }
+        }
+        return bestSlot;
+    }
+
+    private static ItemStack getCurrentEatingFood(LocalPlayer player) {
+        return eatingHand == InteractionHand.OFF_HAND
+            ? player.getOffhandItem()
+            : player.getMainHandItem();
+    }
+
+    private static void recordEatingConsumption(LocalPlayer player) {
+        if (eatingFoodStartCount < 0) return;
+        ItemStack current = getCurrentEatingFood(player);
+        int remaining = current.isEmpty() ? 0 : current.getCount();
+        if (remaining < eatingFoodStartCount) {
+            eatingItemsConsumed += eatingFoodStartCount - remaining;
+            eatingFoodStartCount = remaining;
+        }
+    }
+
     private static boolean isFood(ItemStack stack) {
-        return !stack.isEmpty() && stack.has(DataComponents.FOOD) && stack.has(DataComponents.CONSUMABLE);
+        if (stack.isEmpty() || !stack.has(DataComponents.FOOD) || !stack.has(DataComponents.CONSUMABLE)) return false;
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return !UNSAFE_GATHER_FOOD_IDS.contains(itemPath);
+    }
+
+    private static boolean matchesEatingFoodSnapshot(ItemStack current) {
+        if (selectedEatingFoodSnapshot.isEmpty()) return false;
+        if (current.isEmpty()) return eatingItemsConsumed >= selectedEatingFoodSnapshot.getCount();
+        if (!ItemStack.isSameItemSameComponents(current, selectedEatingFoodSnapshot)) return false;
+        int expectedCount = Math.max(0, selectedEatingFoodSnapshot.getCount() - eatingItemsConsumed);
+        return current.getCount() == expectedCount || current.getCount() == expectedCount - 1;
+    }
+
+    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
+        if (current.isEmpty() || snapshot.isEmpty()) return current.isEmpty() && snapshot.isEmpty();
+        return ItemStack.isSameItemSameComponents(current, snapshot) && current.getCount() == snapshot.getCount();
+    }
+
+    private static void rebindEatingSwap(LocalPlayer player) {
+        if (player == null || swappedFoodInventorySlot < 9 || eatingSwapOwner == player) return;
+        boolean slotsValid = swappedFoodInventorySlot < player.getInventory().getContainerSize()
+            && swappedFoodHotbarSlot >= 0 && swappedFoodHotbarSlot < 9
+            && matchesStackSnapshot(player.getInventory().getItem(swappedFoodInventorySlot), displacedEatingHotbarItem);
+        ItemStack hotbarFood = slotsValid ? player.getInventory().getItem(swappedFoodHotbarSlot) : ItemStack.EMPTY;
+        if (slotsValid && matchesEatingFoodSnapshot(hotbarFood)) {
+            eatingSwapOwner = player;
+        } else {
+            status = "Gathering food swap changed during reconnect; leaving the current inventory untouched.";
+            clearEatingSelectionState();
+        }
     }
 
     private static void restoreEatingSelection(Minecraft minecraft) {
-        LocalPlayer player = minecraft.player;
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (player == null) {
-            originalEatingSelectedSlot = -1;
-            swappedFoodInventorySlot = -1;
-            swappedFoodHotbarSlot = -1;
-            eatingItemStarted = false;
+            if (swappedFoodInventorySlot >= 9) return;
+            clearEatingSelectionState();
             return;
         }
+        if (player.isUsingItem() || minecraft.gui.screen() != null) return;
 
-        if (player.isUsingItem() || minecraft.gui.screen() != null) {
-            return;
-        }
-
-        if (swappedFoodInventorySlot >= 0) {
-            if (swappedFoodHotbarSlot < 0
-                || minecraft.gameMode == null
-                || player.containerMenu != player.inventoryMenu) {
-                return;
+        rebindEatingSwap(player);
+        boolean inventoryRestored = true;
+        if (swappedFoodInventorySlot >= 9) {
+            if (minecraft.gameMode == null || player.containerMenu != player.inventoryMenu) return;
+            ItemStack currentSource = player.getInventory().getItem(swappedFoodInventorySlot);
+            ItemStack currentHotbar = player.getInventory().getItem(swappedFoodHotbarSlot);
+            if (matchesStackSnapshot(currentSource, displacedEatingHotbarItem)
+                && matchesEatingFoodSnapshot(currentHotbar)) {
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    swappedFoodInventorySlot,
+                    swappedFoodHotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+            } else {
+                inventoryRestored = false;
+                status = "Gathering food inventory slot changed; preserving the current inventory layout.";
             }
-
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                swappedFoodInventorySlot,
-                swappedFoodHotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
         }
 
-        if (originalEatingSelectedSlot >= 0
+        if (inventoryRestored && originalEatingSelectedSlot >= 0 && swappedFoodHotbarSlot >= 0
             && player.getInventory().getSelectedSlot() == swappedFoodHotbarSlot) {
             player.getInventory().setSelectedSlot(originalEatingSelectedSlot);
         }
+        clearEatingSelectionState();
+    }
 
+    private static void clearEatingSelectionState() {
         originalEatingSelectedSlot = -1;
         swappedFoodInventorySlot = -1;
         swappedFoodHotbarSlot = -1;
+        displacedEatingHotbarItem = ItemStack.EMPTY;
+        selectedEatingFoodSnapshot = ItemStack.EMPTY;
+        eatingSwapOwner = null;
+        eatingHand = InteractionHand.MAIN_HAND;
+        eatingFoodStartCount = -1;
+        eatingItemsConsumed = 0;
         eatingItemStarted = false;
     }
 
@@ -2111,11 +2240,12 @@ public final class BaritoneFeatureController {
             }
 
             if (eatingItemStarted) {
+                recordEatingConsumption(player);
                 eatingItemStarted = false;
                 autoEatRetryTicks = Math.max(autoEatRetryTicks, 4);
             }
 
-            if (player.getFoodData().getFoodLevel() >= AUTO_EAT_STOP_HUNGER || !player.canEat(false)) {
+            if (player.getFoodData().getFoodLevel() >= getGatherFoodTarget(player) || !player.canEat(false)) {
                 autoEatWantsFood = false;
                 autoEatPauseRequested = false;
                 restoreEatingSelection(minecraft);
