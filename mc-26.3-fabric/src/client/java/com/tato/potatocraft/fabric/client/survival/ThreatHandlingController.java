@@ -315,7 +315,8 @@ public final class ThreatHandlingController {
                 retreatGoalRefreshTicks = 0;
             }
 
-            if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2) {
+            if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2
+                && !isCreeperThreat(currentThreat)) {
                 if (!groupRetreating || groupRetreatGoal == null
                     || player.blockPosition().distSqr(groupRetreatGoal) <= 4.0D) {
                     groupRetreatGoal = createGroupRetreatGoal(minecraft, player, pressuringHostiles);
