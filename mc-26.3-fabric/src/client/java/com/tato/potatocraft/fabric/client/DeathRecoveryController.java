@@ -79,6 +79,7 @@ public final class DeathRecoveryController {
             stopPickupProcess();
             restoreSelectedSlot(minecraft.player);
             BaritoneSettingsGuard.restore();
+            AutonomousGatheringController.cancelDeathResume();
             state = RecoveryState.IDLE;
             status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
         }
@@ -121,6 +122,7 @@ public final class DeathRecoveryController {
                 state = RecoveryState.IDLE;
                 tickCounter = 0;
                 noWorldTicks = 0;
+                AutonomousGatheringController.cancelDeathResume();
                 originalSelectedSlot = -1;
                 deathStoneHotbarSlot = -1;
                 deathStoneInventorySlot = -1;
@@ -166,6 +168,7 @@ public final class DeathRecoveryController {
     /** Stops recovery and releases any temporary item-pickup process. */
     public static void reset() {
         stopPickupProcess();
+        AutonomousGatheringController.cancelDeathResume();
         restoreSelectedSlot(Minecraft.getInstance().player);
         BaritoneSettingsGuard.restore();
         state = RecoveryState.IDLE;
@@ -485,7 +488,8 @@ public final class DeathRecoveryController {
     private static void settleAfterRecovery(LocalPlayer player) {
         tickCounter++;
         BlockPos currentPosition = player.blockPosition();
-        boolean stable = Math.abs(player.getDeltaMovement().y) <= 0.08D
+        boolean stable = player.onGround()
+            && Math.abs(player.getDeltaMovement().y) <= 0.08D
             && (lastStablePosition == null || lastStablePosition.equals(currentPosition));
 
         if (stable) {
@@ -505,6 +509,7 @@ public final class DeathRecoveryController {
         }
 
         if (tickCounter >= RECOVERY_SETTLE_TIMEOUT_TICKS) {
+            AutonomousGatheringController.cancelDeathResume();
             state = RecoveryState.IDLE;
             tickCounter = 0;
             stableGroundTicks = 0;
