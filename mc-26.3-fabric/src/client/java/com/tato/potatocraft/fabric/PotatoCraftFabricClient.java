@@ -1,6 +1,6 @@
 package com.tato.potatocraft.fabric;
 
-import com.tato.potatocraft.fabric.client.AutoToolSwitcher;
+import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ClientKeyMappings;
 import com.tato.potatocraft.fabric.client.ClientRuntime;

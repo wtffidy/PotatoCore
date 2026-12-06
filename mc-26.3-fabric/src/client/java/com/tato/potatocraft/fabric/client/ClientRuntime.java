@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
+
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
 
