@@ -22,8 +22,16 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - It scores available food by nutrition and saturation rather than blindly eating the first stack.
 - It avoids foods with known negative or disruptive effects, including rotten flesh, spider eyes, poisonous potatoes, pufferfish, raw chicken, chorus fruit, suspicious stew, and golden apples.
 - Food may be selected from the hotbar or moved temporarily from the main inventory.
-- Inventory swaps retain a snapshot of the displaced hotbar stack. If the player changes that slot while the GUI is open, PotatoCraft does not blindly swap over the changed contents.
+- Main-inventory food swaps retain snapshots of both the displaced hotbar stack and the food moved into the hotbar. Restoration accepts the unchanged food stack or the expected one-item consumption, but rejects a different manually selected food stack.
+- Food swap ownership is rebound after a reconnect only when the inventory and hotbar snapshots still match. Otherwise the current inventory layout is left untouched.
 - Deferred restoration is retried after the GUI closes.
+
+## Death recovery and reconnect safety
+
+- Survival auto-eating is stopped and its temporary food swap is restored before Death Stone recovery begins, preventing two survival systems from competing for the selected hotbar slot.
+- Death Stone swaps retain the displaced hotbar snapshot and owner across disconnects. A new player object is accepted only when the main-inventory source and hotbar still match the expected Death Stone swap; otherwise recovery leaves the inventory untouched.
+- Death recovery waits for stable ground and nearby hostiles to clear before collecting drops. It pauses for fire/lava, vehicles, flight, and open screens, retries stalled paths, and stops safely if the recovery dimension changes, the player moves away, or the inventory is full.
+- Retained Baritone objectives resume with the appropriate profile after death: conservative navigation for travel/follow/pickup, guarded mining for excavation/tunnel/branch mining, and the builder profile for schematics. Auto crafting resumes without changing Baritone settings.
 
 ## Automatic Totem protection
 
@@ -31,15 +39,16 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - It equips a spare Totem of Undying at or below **55%** health, or at or below **75%** health while a hostile is within eight blocks or a retreat is active.
 - It can equip a replacement after a totem is consumed if another is available.
 - The original offhand item is tracked and restored only after health reaches **90%**, no threat is active, and **80 safe ticks** have elapsed.
+- Offhand swaps convert player inventory indices to `InventoryMenu` slot IDs, including hotbar indices, before sending the swap action.
 - It coordinates with combat shield handling and waits for a temporary shield swap to finish before restoring the original offhand item.
 - It does not overwrite a manually changed offhand or inventory slot. If a tracked slot no longer matches its snapshot, it leaves the current inventory untouched.
 - It requires a spare totem in the player's inventory. It cannot create one or retrieve one from a chest.
 
 ## Combat and threat response
 
-- Creepers receive a dedicated proximity scan out to **6 blocks**, even before they have selected the player as their target, provided they are visible or actively targeting the player.
+- Creepers receive a dedicated proximity scan out to **8 blocks**, even before they have selected the player as their target. Proximity alone triggers detection, including through obstructing terrain.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
-- Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled.
+- Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled. Group goals are periodically refreshed and revalidated if the destination becomes unsafe or is reached; failed safe-route searches are briefly cached to avoid expensive repeated scans. Goals remain stable until the exact destination block is reached to prevent short-range oscillation.
 - Melee defense selects a weapon using material, weapon type, and durability scoring. It searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
 - Retreat goals are selected from checked standable positions, reject dangerous support blocks and block entities, and favor distance from the threat.
 - Retreat pathing has a progress watchdog. If the player makes no meaningful progress for 60 ticks while a retreat path is active, the route is replanned.
@@ -54,7 +63,8 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Water buckets and safe full blocks can be found in the main inventory, not only the hotbar. The delayed water pickup also restores the displaced hotbar stack only if its full item components and count still match.
 - Boats/rafts, wind charges, and ender pearls are still hotbar-only clutch options.
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
-- Water placement is followed by a delayed pickup attempt. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
+- Water placement is followed by a delayed pickup attempt. The original hotbar swap slot is tracked separately from the slot temporarily selected to retrieve the bucket, so a fallback bucket cannot redirect the displaced item into another slot. GUI screens pause direct bucket interactions, and selected-slot restoration avoids overwriting a manual slot change.
+- Failed clutch attempts use a short retry cooldown rather than repeatedly sending rejected interactions every tick. Pending water recovery reasserts Baritone's temporary pause after reconnects and process handoffs.
 - Emergency extinguishing uses a water bucket from the hotbar or main inventory and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
 
 ## Baritone and excavation safety
@@ -74,7 +84,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- The latest Java 25 CI build, bundled Baritone mixin-target check, installer PowerShell validation, and Windows installer compilation passed. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
+- Java 25 CI run **47660425845** on commit `b8fa12a` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This is compile/package validation only; no live in-game or multiplayer test has been performed. All gameplay behavior below remains to be verified.
 
 ## In-game validation checklist
 
@@ -90,4 +100,8 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 10. Test the Nether separately. Confirm no water bucket is wasted there and understand that fire-resistance potion use is not automated.
 11. Open inventory during food or water restoration, move an item in the tracked slot, then close the GUI. Confirm PotatoCraft preserves the manual inventory layout.
 12. Start a bounded excavation with TNT, a respawn anchor, a block entity, falling blocks, or lava inside the selected region. Confirm it refuses to start.
+13. Trigger a disconnect while food, shield, totem, water, or Death Stone is temporarily swapped. Reconnect and verify that only validated swaps are restored and manual inventory changes are preserved.
+14. Resume waypoint travel, exploration, follow, item pickup, excavation, tunnel, branch mining, or Builder after death. Confirm the correct task-specific Baritone profile is active and the task's safety bounds remain enforced.
+15. Fall without a water bucket or alternate clutch item. Confirm no bucket interaction is attempted; repeat with a water bucket in the main inventory and verify the original hotbar slot is restored after pickup.
+16. During a water clutch, make the originally selected hotbar slot unavailable for bucket pickup while another empty bucket exists. Confirm the displaced item returns to its original slot.
 
