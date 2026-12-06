@@ -383,6 +383,7 @@ public final class TreeHarvestController {
             activeTarget = BuiltInRegistries.BLOCK.getKey(logType).toString() + " tree (" + currentTree.size() + " logs)";
             resetPathProgress();
             replantWaitTicks = 0;
+            replantAttempted = false;
             PROCESS.setTarget(currentTarget);
             return true;
         }
@@ -569,7 +570,8 @@ public final class TreeHarvestController {
     }
 
     private static void finishCurrentTree(Minecraft minecraft) {
-        boolean replanted = currentBase != null && currentSapling != null
+        boolean replantExpected = currentSapling != null;
+        boolean replanted = currentBase != null && replantExpected
             && minecraft.level.getBlockState(currentBase).is(currentSapling);
         if (currentBase != null) {
             while (completedBases.size() >= MAX_COMPLETED_TREES) {
@@ -584,9 +586,15 @@ public final class TreeHarvestController {
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
+        replantWaitTicks = 0;
+        replantAttempted = false;
         PROCESS.setTarget(null);
         rescanTicks = 0;
-        status = "Tree harvested. Searching for the next nearby tree.";
+        status = !replantExpected
+            ? "Tree harvested. Searching for the next nearby tree."
+            : replanted
+                ? "Tree harvested and replanted. Searching for the next nearby tree."
+                : "Tree harvested. Replant skipped because the sapling could not be placed safely.";
     }
 
     private static Block resolveSapling(Block logBlock) {
