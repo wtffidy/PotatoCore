@@ -14,6 +14,7 @@ import java.util.List;
 /** Applies temporary, conservative Baritone settings and restores the user's exact configuration. */
 public final class BaritoneSettingsGuard {
     private static boolean captured;
+    private static long profileRevision;
     private static boolean previousAllowSprint;
     private static boolean previousAllowBreak;
     private static boolean previousAllowPlace;
@@ -46,6 +47,11 @@ public final class BaritoneSettingsGuard {
     private BaritoneSettingsGuard() {
     }
 
+    /** Returns the revision of the active guarded Baritone profile or its restoration. */
+    public static long getProfileRevision() {
+        return profileRevision;
+    }
+
     /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
     public static void applyNavigationProfile() {
         Settings settings = capture();
@@ -56,6 +62,7 @@ public final class BaritoneSettingsGuard {
             previousBlocksToDisallowBreaking
         );
         settings.maxFallHeightNoWater.value = Math.min(previousMaxFallHeightNoWater, 3);
+        profileRevision++;
     }
 
     private static void applyNavigationSettings(Settings settings, int costLookahead, List<Block> existingAvoid,
@@ -146,6 +153,7 @@ public final class BaritoneSettingsGuard {
         addIfMissing(unbreakableTargets, Blocks.TRIAL_SPAWNER);
         addIfMissing(unbreakableTargets, Blocks.VAULT);
         settings.blocksToDisallowBreaking.value = unbreakableTargets;
+        profileRevision++;
     }
 
     /**
@@ -157,6 +165,7 @@ public final class BaritoneSettingsGuard {
         applyMiningProfile(allowSprint);
         settings.allowDownward.value = false;
         settings.exploreForBlocks.value = false;
+        profileRevision++;
     }
 
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
@@ -168,6 +177,7 @@ public final class BaritoneSettingsGuard {
         settings.allowPlace.value = true;
         settings.allowInventory.value = allowInventory;
         settings.mineGoalUpdateInterval.value = 40;
+        profileRevision++;
     }
 
     /** Enables Builder inventory pulls while keeping fluid placement disabled. */
@@ -180,6 +190,7 @@ public final class BaritoneSettingsGuard {
         settings.buildSchematicRotation.value = Rotation.valueOf(ClientConfig.builderRotation);
         settings.buildInLayers.value = true;
         settings.avoidUpdatingFallingBlocks.value = true;
+        profileRevision++;
     }
 
     /** Temporarily applies safe routing without losing the active mining/farming profile. */
@@ -194,6 +205,7 @@ public final class BaritoneSettingsGuard {
             settings.blocksToDisallowBreaking.value
         );
         settings.maxFallHeightNoWater.value = Math.min(temporaryNavigationSnapshot.maxFallHeightNoWater, 3);
+        profileRevision++;
     }
 
     /** Restores the exact active Baritone profile that was in place before temporary routing. */
@@ -206,6 +218,7 @@ public final class BaritoneSettingsGuard {
             // Baritone may already be shutting down.
         } finally {
             temporaryNavigationSnapshot = null;
+            profileRevision++;
         }
     }
 
@@ -250,6 +263,7 @@ public final class BaritoneSettingsGuard {
         }
 
         captured = false;
+        profileRevision++;
     }
 
     private static final class TemporaryNavigationSnapshot {
