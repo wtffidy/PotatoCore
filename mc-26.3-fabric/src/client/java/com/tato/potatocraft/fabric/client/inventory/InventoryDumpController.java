@@ -412,9 +412,11 @@ public final class InventoryDumpController {
                     int currentCount = current.getCount();
                     boolean sameSourceStack = !current.isEmpty()
                         && ItemStack.isSameItemSameComponents(current, sourceStackBeforeMove);
-                    if (sameSourceStack && currentCount < sourceCountBeforeMove) {
+                    boolean sourceStackMoved = current.isEmpty() && !sourceStackBeforeMove.isEmpty();
+                    if (sourceStackMoved || (sameSourceStack && currentCount < sourceCountBeforeMove)) {
                         movedStacks++;
-                        if (isEligibleForTarget(current, targetRole, target) && matchesRole(current, targetRole, target)) {
+                        if (sameSourceStack && isEligibleForTarget(current, targetRole, target)
+                            && matchesRole(current, targetRole, target)) {
                             sourceCountBeforeMove = currentCount;
                             issueQuickMove(minecraft, chestMenu);
                             return;
