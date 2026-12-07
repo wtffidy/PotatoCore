@@ -1,7 +1,6 @@
 package com.tato.potatocraft.fabric.client.automation;
 
 
-import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -11,7 +10,6 @@ import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
-import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
