@@ -131,6 +131,7 @@ public final class ThreatHandlingController {
     private static double originalMobAvoidanceCoefficient;
     private static int originalMobAvoidanceRadius;
     private static boolean combatSettingsCaptured;
+    private static long combatSettingsProfileRevision;
     private static boolean originalAllowBreak;
     private static boolean originalAllowParkour;
     private static boolean originalAllowParkourAscend;
@@ -727,7 +728,8 @@ public final class ThreatHandlingController {
     /** Enables parkour, sprinting and block breaking so combat can escape mining holes. */
     private static void applyCombatMovementProfile() {
         Settings settings = BaritoneAPI.getSettings();
-        if (!combatSettingsCaptured) {
+        long currentProfileRevision = BaritoneSettingsGuard.getProfileRevision();
+        if (!combatSettingsCaptured || combatSettingsProfileRevision != currentProfileRevision) {
             originalAllowBreak = settings.allowBreak.value;
             originalAllowParkour = settings.allowParkour.value;
             originalAllowParkourAscend = settings.allowParkourAscend.value;
@@ -738,6 +740,7 @@ public final class ThreatHandlingController {
             originalMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
             originalBlocksToAvoid = List.copyOf(settings.blocksToAvoid.value);
             combatSettingsCaptured = true;
+            combatSettingsProfileRevision = currentProfileRevision;
         }
 
         settings.allowBreak.value = true;
@@ -757,6 +760,15 @@ public final class ThreatHandlingController {
     private static void restoreCombatMovementProfile() {
         if (!combatSettingsCaptured) return;
 
+        // A newer guarded profile (or its restoration) owns the current settings.
+        // Never restore a combat snapshot captured from an older task profile.
+        if (combatSettingsProfileRevision != BaritoneSettingsGuard.getProfileRevision()) {
+            combatSettingsCaptured = false;
+            combatSettingsProfileRevision = 0L;
+            originalBlocksToAvoid = List.of();
+            return;
+        }
+
         try {
             Settings settings = BaritoneAPI.getSettings();
             settings.allowBreak.value = originalAllowBreak;
@@ -773,6 +785,7 @@ public final class ThreatHandlingController {
         }
 
         combatSettingsCaptured = false;
+        combatSettingsProfileRevision = 0L;
         originalBlocksToAvoid = List.of();
     }
 
