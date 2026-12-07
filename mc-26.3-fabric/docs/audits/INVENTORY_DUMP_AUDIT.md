@@ -12,7 +12,7 @@ Automatic dumping is enabled by default. It starts when the main inventory has a
 2. The dump controller takes temporary Baritone control at higher priority and retains the interrupted task state. It applies a temporary navigation-only Baritone profile with breaking and placing disabled, then restores the exact active mining/farming profile when the dump ends.
 3. It selects the nearest registered chest, paths to it, and opens it through the normal client interaction API.
 4. It quick-moves eligible main-inventory stacks into the chest. Minecraft's normal quick-move behavior merges matching stacks before using empty slots.
-5. Each transfer is checked against the source slot after the server menu sync. Unchanged stacks are treated as rejected/full slots; items are never thrown onto the ground.
+5. Each transfer is checked against the source slot after the server menu sync, including item identity and components as well as count. If the source slot changes to a different stack while the transfer is pending, the controller does not continue moving the replacement item. Unchanged stacks are treated as rejected/full slots; items are never thrown onto the ground.
 6. If eligible items remain, it tries the next registered chest. Unreachable, invalid, and full chests are skipped.
 7. It closes the container and resumes the interrupted task.
 
