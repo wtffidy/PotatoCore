@@ -52,6 +52,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox inventoryRestockRulesEdit;
     private EditBox inventoryDumpChestFilterEdit;
     private String inventoryDumpChestFilterDraft;
+    private EditBox serverHomeCommandEdit;
     private EditBox schematicPathEdit;
     private BaritoneFeatureController.SchematicPreview schematicPreview;
     private int schematicPage;
@@ -92,6 +93,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
         this.inventoryDumpChestFilterEdit = null;
+        this.serverHomeCommandEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
@@ -259,7 +261,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BARITONE -> 370;
             case WAYPOINTS -> 440 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
-            case SURVIVAL -> 380;
+            case SURVIVAL -> 480;
         };
     }
 
@@ -892,31 +894,52 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 34
                 );
                 this.addToggle(
+                    "Use server Home command for returns and dump trips",
+                    ClientConfig.serverHomeCommandEnabled,
+                    () -> ClientConfig.serverHomeCommandEnabled = !ClientConfig.serverHomeCommandEnabled,
+                    row + 68
+                );
+                this.addLabel("SERVER HOME COMMAND", left + 4, row + 102, COLOR_ACCENT);
+                this.serverHomeCommandEdit = new EditBox(
+                    this.font,
+                    left,
+                    row + 122,
+                    this.contentWidth - 20,
+                    22,
+                    Component.literal("/home home")
+                );
+                this.serverHomeCommandEdit.setMaxLength(128);
+                this.serverHomeCommandEdit.setValue(ClientConfig.serverHomeCommand);
+                this.serverHomeCommandEdit.setResponder(value -> ClientConfig.serverHomeCommand = value);
+                this.addRenderableWidget(this.serverHomeCommandEdit);
+                this.addLabel("Example: /home home or /home base. Used before critical returns and dump-chest trips.", left + 4, row + 150, COLOR_MUTED);
+                this.addLabel("Leave the command toggle OFF in single-player; waypoint/path routing remains available.", left + 4, row + 170, COLOR_MUTED);
+                this.addToggle(
                     "Auto Clutch AI",
                     ClientConfig.autoClutchEnabled,
                     () -> ClientConfig.autoClutchEnabled = !ClientConfig.autoClutchEnabled,
-                    row + 86
+                    row + 198
                 );
                 this.addToggle(
                     "AutoTame",
                     ClientConfig.autoTameEnabled,
                     () -> ClientConfig.autoTameEnabled = !ClientConfig.autoTameEnabled,
-                    row + 120
+                    row + 232
                 );
                 this.addToggle(
                     "Auto Totem at low health or during nearby threats",
                     ClientConfig.autoTotemEnabled,
                     () -> ClientConfig.autoTotemEnabled = !ClientConfig.autoTotemEnabled,
-                    row + 154
+                    row + 266
                 );
-                this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 190, COLOR_TEXT);
-                this.addLabel("Critical return needs a saved waypoint named Home.", left + 4, row + 210, COLOR_TEXT);
-                this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 244, COLOR_TEXT);
-                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 280, COLOR_TEXT);
-                this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 298, COLOR_TEXT);
-                this.addLabel("Totem: " + AutoTotemController.getStatus(), left + 4, row + 318, COLOR_MUTED);
-                this.addLabel("The previous offhand item is restored after danger clears.", left + 4, row + 336, COLOR_MUTED);
-                this.addLabel("Clutch: " + AutoClutchController.getStatus(), left + 4, row + 356, COLOR_MUTED);
+                this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 302, COLOR_TEXT);
+                this.addLabel("Critical return sends the configured command first, then falls back to the saved Home waypoint if no teleport occurs.", left + 4, row + 322, COLOR_TEXT);
+                this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 350, COLOR_TEXT);
+                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 386, COLOR_TEXT);
+                this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 404, COLOR_TEXT);
+                this.addLabel("Totem: " + AutoTotemController.getStatus(), left + 4, row + 424, COLOR_MUTED);
+                this.addLabel("The previous offhand item is restored after danger clears.", left + 4, row + 442, COLOR_MUTED);
+                this.addLabel("Clutch: " + AutoClutchController.getStatus(), left + 4, row + 462, COLOR_MUTED);
             }
             case THREATS -> {
                 this.addToggle(
@@ -1071,6 +1094,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         }
         if (this.forestrySelectorEdit != null) {
             ClientConfig.forestrySelector = this.forestrySelectorEdit.getValue().trim();
+        }
+        if (this.serverHomeCommandEdit != null) {
+            ClientConfig.serverHomeCommand = this.serverHomeCommandEdit.getValue().trim();
         }
     }
 
@@ -1243,6 +1269,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case SURVIVAL -> {
                 ClientConfig.survivalAutoEatEnabled = true;
                 ClientConfig.survivalAutoReturnHomeEnabled = true;
+                ClientConfig.serverHomeCommandEnabled = false;
+                ClientConfig.serverHomeCommand = "/home home";
                 ClientConfig.autoClutchEnabled = false;
                 ClientConfig.autoTameEnabled = false;
                 ClientConfig.autoTotemEnabled = true;

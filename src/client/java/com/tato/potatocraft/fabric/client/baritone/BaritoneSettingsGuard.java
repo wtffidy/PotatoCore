@@ -40,6 +40,9 @@ public final class BaritoneSettingsGuard {
     private static int previousMineMaxOreLocationsCount;
     private static int previousMaxFallHeightNoWater;
     private static int previousCostVerificationLookahead;
+    private static double previousBacktrackCostFavoringCoefficient;
+    private static boolean previousCancelOnGoalInvalidation;
+    private static long previousMineDropLoiterDuration;
     private static List<Block> previousBlocksToAvoid = List.of();
     private static List<Block> previousBlocksToDisallowBreaking = List.of();
     private static TemporaryNavigationSnapshot temporaryNavigationSnapshot;
@@ -140,6 +143,14 @@ public final class BaritoneSettingsGuard {
         settings.mineGoalUpdateInterval.value = 40;
         settings.mineMaxOreLocationsCount.value = 64;
         settings.mineScanDroppedItems.value = true;
+        // Keep the path alive after the ore disappears so Baritone can collect its drop.
+        settings.cancelOnGoalInvalidation.value = false;
+        settings.mineDropLoiterDurationMSThanksLouca.value = Math.max(
+            settings.mineDropLoiterDurationMSThanksLouca.value,
+            1000L
+        );
+        // Do not let the previous route outweigh a clear one-block detour around hazards.
+        settings.backtrackCostFavoringCoefficient.value = 1.0D;
         settings.maxFallHeightNoWater.value = Math.min(previousMaxFallHeightNoWater, 3);
 
         List<Block> protectedBlocks = new ArrayList<>(settings.blocksToAvoid.value);
@@ -254,6 +265,9 @@ public final class BaritoneSettingsGuard {
             settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
+            settings.backtrackCostFavoringCoefficient.value = previousBacktrackCostFavoringCoefficient;
+            settings.cancelOnGoalInvalidation.value = previousCancelOnGoalInvalidation;
+            settings.mineDropLoiterDurationMSThanksLouca.value = previousMineDropLoiterDuration;
             settings.maxFallHeightNoWater.value = previousMaxFallHeightNoWater;
             settings.costVerificationLookahead.value = previousCostVerificationLookahead;
             settings.blocksToAvoid.value = new ArrayList<>(previousBlocksToAvoid);
@@ -280,6 +294,9 @@ public final class BaritoneSettingsGuard {
         private final boolean allowPlaceInFluidsSource;
         private final boolean allowPlaceInFluidsFlow;
         private final int costVerificationLookahead;
+        private final double backtrackCostFavoringCoefficient;
+        private final boolean cancelOnGoalInvalidation;
+        private final long mineDropLoiterDuration;
         private final int maxFallHeightNoWater;
         private final List<Block> blocksToAvoid;
         private final List<Block> blocksToDisallowBreaking;
@@ -298,6 +315,9 @@ public final class BaritoneSettingsGuard {
             allowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
             allowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
             costVerificationLookahead = settings.costVerificationLookahead.value;
+            backtrackCostFavoringCoefficient = settings.backtrackCostFavoringCoefficient.value;
+            cancelOnGoalInvalidation = settings.cancelOnGoalInvalidation.value;
+            mineDropLoiterDuration = settings.mineDropLoiterDurationMSThanksLouca.value;
             maxFallHeightNoWater = settings.maxFallHeightNoWater.value;
             blocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
             blocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
@@ -317,6 +337,9 @@ public final class BaritoneSettingsGuard {
             settings.allowPlaceInFluidsSource.value = allowPlaceInFluidsSource;
             settings.allowPlaceInFluidsFlow.value = allowPlaceInFluidsFlow;
             settings.costVerificationLookahead.value = costVerificationLookahead;
+            settings.backtrackCostFavoringCoefficient.value = backtrackCostFavoringCoefficient;
+            settings.cancelOnGoalInvalidation.value = cancelOnGoalInvalidation;
+            settings.mineDropLoiterDurationMSThanksLouca.value = mineDropLoiterDuration;
             settings.maxFallHeightNoWater.value = maxFallHeightNoWater;
             settings.blocksToAvoid.value = new ArrayList<>(blocksToAvoid);
             settings.blocksToDisallowBreaking.value = new ArrayList<>(blocksToDisallowBreaking);
@@ -352,6 +375,9 @@ public final class BaritoneSettingsGuard {
         previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
+        previousBacktrackCostFavoringCoefficient = settings.backtrackCostFavoringCoefficient.value;
+        previousCancelOnGoalInvalidation = settings.cancelOnGoalInvalidation.value;
+        previousMineDropLoiterDuration = settings.mineDropLoiterDurationMSThanksLouca.value;
         previousMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
         previousCostVerificationLookahead = settings.costVerificationLookahead.value;
         previousBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);

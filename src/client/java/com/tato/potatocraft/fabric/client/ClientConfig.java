@@ -67,6 +67,8 @@ public final class ClientConfig {
     public static boolean deathItemPickupEnabled = true;
     public static boolean inventoryAutoDumpEnabled = true;
     public static int inventoryDumpFreeSlots = 3;
+    public static boolean serverHomeCommandEnabled;
+    public static String serverHomeCommand = "/home home";
     public static String inventoryDumpPoints = "";
     public static boolean inventoryRestockEnabled;
     public static boolean survivalAutoEatEnabled = true;
@@ -169,6 +171,8 @@ public final class ClientConfig {
         inventoryRestockRules = readString(properties, "inventoryRestockRules", inventoryRestockRules, 4096);
         survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
         survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
+        serverHomeCommandEnabled = parseBoolean(properties, "serverHomeCommandEnabled", serverHomeCommandEnabled);
+        serverHomeCommand = readString(properties, "serverHomeCommand", serverHomeCommand, 128);
         autoTotemEnabled = parseBoolean(properties, "autoTotemEnabled", autoTotemEnabled);
 
         if (macroSequence.isEmpty()) {
@@ -239,6 +243,8 @@ public final class ClientConfig {
         properties.setProperty("inventoryRestockRules", inventoryRestockRules);
         properties.setProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled));
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
+        properties.setProperty("serverHomeCommandEnabled", Boolean.toString(serverHomeCommandEnabled));
+        properties.setProperty("serverHomeCommand", serverHomeCommand);
         properties.setProperty("autoTotemEnabled", Boolean.toString(autoTotemEnabled));
 
         Path temporaryPath = null;
@@ -293,6 +299,8 @@ public final class ClientConfig {
         waypointTarget = sanitizeString(waypointTarget, "Home", 256);
         waypointRoute = sanitizeString(waypointRoute, "", 4096);
         inventoryDumpPoints = sanitizeString(inventoryDumpPoints, "", 8192);
+        serverHomeCommand = sanitizeString(serverHomeCommand, "/home home", 128);
+        if (serverHomeCommand.contains("\n") || serverHomeCommand.contains("\r")) serverHomeCommand = "/home home";
         inventoryRestockRules = sanitizeString(inventoryRestockRules, "minecraft:torch=64,minecraft:cooked_beef=32", 4096);
     }
 

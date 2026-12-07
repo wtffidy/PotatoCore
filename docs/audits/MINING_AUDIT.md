@@ -42,6 +42,12 @@ The schematic planner supplies the number of missing items, but Baritone's quota
 
 Builder material gathering now computes the current matching-loot count and asks Baritone for the current count plus the missing amount. It verifies the resulting inventory count when each task ends and reports an early stop instead of silently advancing.
 
+### Mining route bias and dropped-item pickup
+
+- Mining disables Baritone's previous-path favoring coefficient while the guarded mining profile is active. This prevents an old route from being artificially preferred during replanning; ordinary navigation settings are restored after the task.
+- Mining disables `cancelOnGoalInvalidation` while active. Baritone documents that cancelling as soon as a broken ore ceases to be a goal can skip the dropped item; the mining profile now continues into the mined block's position.
+- The post-break drop loiter window is raised to at least 1,000 ms so the drop can spawn and be collected before the next target is selected. The user's prior value is restored afterward.
+
 ### Trial-spawner and vault protection had been reverted
 
 A prior safety change protecting spawners, trial spawners, and vaults, plus the three-block no-water fall limit, had been removed during a later baseline rollback. The mining profile now restores those protections and restores the user's previous settings when the task ends.
@@ -82,9 +88,10 @@ CI can compile the mod and validate the installer syntax, but cannot prove that 
 2. Multiplayer: repeat on the target server and confirm the server accepts ordinary block-breaking actions.
 3. Stop: start mining, stop it while pathing, and verify the player remains still and the process does not restart.
 4. Inventory: fill the inventory and verify mining stops before repeatedly pathing into dropped items.
-5. Safety: approach a trial spawner/vault and verify the route avoids it; verify lava and fall guards.
-6. Search: start with no matching ore visible and confirm the status shows searching/waiting rather than falsely claiming a completed quota.
-7. Builder: gather a material when some of that material is already in inventory and confirm the target is current count plus the missing amount.
+5. Safety: approach a trial spawner/vault and verify the route avoids it; verify a one-block detour around lava is accepted without reversing toward the old path; verify fall guards.
+6. Drops: mine one diamond ore without Silk Touch and confirm Baritone walks into the drop and collects it before selecting the next ore.
+7. Search: start with no matching ore visible and confirm the status shows searching/waiting rather than falsely claiming a completed quota.
+8. Builder: gather a material when some of that material is already in inventory and confirm the target is current count plus the missing amount.
 
 No source-only audit can replace those runtime tests. Server-side protection plugins, custom loot tables, and nonstandard block behavior can change what the client can successfully mine or collect.
 

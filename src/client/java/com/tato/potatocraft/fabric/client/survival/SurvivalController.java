@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client.survival;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.MovementController;
 
 import com.tato.potatocraft.fabric.client.automation.MacroEngine;
@@ -21,6 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -64,6 +66,13 @@ public final class SurvivalController {
     private static boolean homeReturnTriggered;
     private static boolean returningHome;
     private static boolean homeReached;
+    private static boolean homeCommandPending;
+    private static boolean homeCommandRouteActive;
+    private static Vec3 homeCommandStartPosition;
+    private static String homeCommandStartDimension = "";
+    private static int homeCommandWaitTicks;
+    private static final int HOME_COMMAND_WAIT_TICKS = 60;
+    private static final double HOME_COMMAND_TELEPORT_DISTANCE_SQUARED = 16.0D;
     private static int homeRouteRetryTicks;
     private static BlockPos homeTarget;
     private static int foodCooldownTicks;
@@ -94,6 +103,44 @@ public final class SurvivalController {
 
         LocalPlayer player = minecraft.player;
         rebindFoodSwap(player);
+        if (homeCommandPending) {
+            boolean dimensionChanged = !homeCommandStartDimension.equals(minecraft.level.dimension().toString());
+            boolean teleported = player.position().distanceToSqr(homeCommandStartPosition)
+                >= HOME_COMMAND_TELEPORT_DISTANCE_SQUARED;
+            if (dimensionChanged || teleported) {
+                homeCommandPending = false;
+                homeCommandStartPosition = null;
+                homeCommandStartDimension = "";
+                homeCommandWaitTicks = 0;
+                homeReached = true;
+                homeTarget = player.blockPosition().immutable();
+                homeRouteRetryTicks = 0;
+                status = "Server Home command completed. Staying safe until health recovers.";
+                showStatus(minecraft, status);
+            } else if (++homeCommandWaitTicks >= HOME_COMMAND_WAIT_TICKS) {
+                homeCommandPending = false;
+                homeCommandStartPosition = null;
+                homeCommandStartDimension = "";
+                homeCommandWaitTicks = 0;
+                if (homeTarget != null) {
+                    homeCommandRouteActive = false;
+                    returningHome = BaritoneFeatureController.travelToWaypoint("Home");
+                    if (!returningHome) homeRouteRetryTicks = 100;
+                    status = returningHome
+                        ? "No teleport detected. Falling back to the saved Home waypoint."
+                        : "Home command did not teleport and the Home waypoint route failed.";
+                } else {
+                    status = "No teleport confirmed and no Home waypoint is saved. Automation remains stopped.";
+                }
+                showStatus(minecraft, status);
+            }
+
+            if (homeCommandPending) {
+                stopEating(minecraft);
+                return;
+            }
+        }
+
         if (returningHome && homeTarget != null
             && player.blockPosition().distSqr(homeTarget) <= 9.0D) {
             BaritoneFeatureController.stop();
@@ -119,10 +166,18 @@ public final class SurvivalController {
             status = "Moved away from Home while recovering. Returning when safe.";
         }
 
-        if (homeReturnTriggered && !returningHome && !homeReached && homeTarget != null) {
+        if (homeReturnTriggered && !returningHome && !homeReached && !homeCommandPending && homeTarget != null) {
             if (homeRouteRetryTicks > 0) {
                 homeRouteRetryTicks--;
+            } else if (homeCommandRouteActive
+                && ServerHomeCommandController.sendConfiguredHomeCommand(minecraft)) {
+                beginHomeCommandWait(minecraft);
+                status = "Retrying the configured server Home command.";
+                showStatus(minecraft, status);
+                stopEating(minecraft);
+                return;
             } else {
+                homeCommandRouteActive = false;
                 returningHome = BaritoneFeatureController.travelToWaypoint("Home");
                 if (!returningHome) {
                     homeRouteRetryTicks = 100;
@@ -137,6 +192,11 @@ public final class SurvivalController {
             && player.getHealth() >= player.getMaxHealth() * RECOVERY_RESET_HEALTH_RATIO) {
             homeReturnTriggered = false;
             homeReached = false;
+            homeCommandPending = false;
+            homeCommandRouteActive = false;
+            homeCommandStartPosition = null;
+            homeCommandStartDimension = "";
+            homeCommandWaitTicks = 0;
             homeTarget = null;
             homeRouteRetryTicks = 0;
             status = "Health recovered. Survival automation resumed.";
@@ -190,6 +250,11 @@ public final class SurvivalController {
         minecraft.options.keyUse.setDown(false);
         returningHome = false;
         homeReached = false;
+        homeCommandPending = false;
+        homeCommandRouteActive = false;
+        homeCommandStartPosition = null;
+        homeCommandStartDimension = "";
+        homeCommandWaitTicks = 0;
         homeRouteRetryTicks = 0;
         homeReturnTriggered = false;
         homeTarget = null;
@@ -216,21 +281,38 @@ public final class SurvivalController {
             .max(Comparator.comparingLong(IWaypoint::getCreationTimestamp))
             .orElse(null);
 
-        if (home == null) {
+        homeTarget = home == null ? null : home.getLocation().immutable();
+        if (ServerHomeCommandController.sendConfiguredHomeCommand(minecraft)) {
+            homeCommandRouteActive = true;
+            beginHomeCommandWait(minecraft);
             returningHome = false;
-            homeTarget = null;
-            status = "CRITICAL HEALTH: automation stopped, but no Home waypoint is saved.";
+            status = "CRITICAL HEALTH: sent configured server Home command. Waiting for teleport.";
             showStatus(minecraft, status);
             return;
         }
 
-        homeTarget = home.getLocation().immutable();
+        homeCommandRouteActive = false;
+        if (home == null) {
+            returningHome = false;
+            homeTarget = null;
+            status = "CRITICAL HEALTH: automation stopped, but no server Home command or Home waypoint is available.";
+            showStatus(minecraft, status);
+            return;
+        }
+
         returningHome = BaritoneFeatureController.travelToWaypoint(home.getName());
         if (!returningHome) homeRouteRetryTicks = 100;
         status = returningHome
             ? "CRITICAL HEALTH: returning to Home (" + format(homeTarget) + ")."
             : "CRITICAL HEALTH: Home route failed. Retrying shortly: " + BaritoneFeatureController.getStatus();
         showStatus(minecraft, status);
+    }
+
+    private static void beginHomeCommandWait(Minecraft minecraft) {
+        homeCommandPending = true;
+        homeCommandStartPosition = minecraft.player.position();
+        homeCommandStartDimension = minecraft.level.dimension().toString();
+        homeCommandWaitTicks = 0;
     }
 
     private static void stopAllAutomation(Minecraft minecraft) {

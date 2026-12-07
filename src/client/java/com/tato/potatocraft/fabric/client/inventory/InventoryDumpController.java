@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
@@ -48,6 +49,8 @@ public final class InventoryDumpController {
     private static final int INTERACTION_DISTANCE_SQUARED = 16;
     private static final int MENU_SYNC_TICKS = 4;
     private static final int PATH_STALL_LIMIT_TICKS = 200;
+    private static final int HOME_COMMAND_WAIT_TICKS = 60;
+    private static final double HOME_COMMAND_TELEPORT_DISTANCE_SQUARED = 16.0D;
     private static final DumpProcess PROCESS = new DumpProcess();
 
     private static IBaritone registeredBaritone;
@@ -64,6 +67,9 @@ public final class InventoryDumpController {
     private static int pathStallTicks;
     private static net.minecraft.world.phys.Vec3 lastPathPosition;
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
+    private static Vec3 commandStartPosition;
+    private static String commandStartDimension = "";
+    private static int commandWaitTicks;
     private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
     private static DumpState state = DumpState.IDLE;
@@ -86,6 +92,7 @@ public final class InventoryDumpController {
 
     private enum DumpState {
         IDLE,
+        COMMAND_WAIT,
         PATHING,
         OPENING,
         TRANSFERRING,
@@ -302,7 +309,21 @@ public final class InventoryDumpController {
             lastPathPosition = null;
             lastTargetDistanceSquared = Double.MAX_VALUE;
             state = DumpState.PATHING;
-            status = "Travelling to dump chest at " + format(target) + ".";
+            clearHomeCommandWait();
+            if (ClientConfig.serverHomeCommandEnabled
+                && minecraft.player.blockPosition().distSqr(target) > INTERACTION_DISTANCE_SQUARED) {
+                if (ServerHomeCommandController.sendConfiguredHomeCommand(minecraft)) {
+                    commandStartPosition = minecraft.player.position();
+                    commandStartDimension = minecraft.level.dimension().toString();
+                    commandWaitTicks = 0;
+                    state = DumpState.COMMAND_WAIT;
+                    status = "Sent server Home command. Waiting before travelling to the dump chest.";
+                } else {
+                    status = "Server Home command unavailable; using the local route to the dump chest.";
+                }
+            } else {
+                status = "Travelling to dump chest at " + format(target) + ".";
+            }
             return true;
         } catch (RuntimeException exception) {
             reset("Could not start inventory dump: " + message(exception));
@@ -333,6 +354,29 @@ public final class InventoryDumpController {
         }
 
         try {
+            if (state == DumpState.COMMAND_WAIT) {
+                boolean dimensionChanged = !commandStartDimension.equals(minecraft.level.dimension().toString());
+                boolean teleported = minecraft.player.position().distanceToSqr(commandStartPosition)
+                    >= HOME_COMMAND_TELEPORT_DISTANCE_SQUARED;
+                if (dimensionChanged) {
+                    finish("Home command changed dimensions; dump stopped because the saved chests belong to the previous dimension.");
+                    return;
+                }
+                if (!teleported && ++commandWaitTicks < HOME_COMMAND_WAIT_TICKS) {
+                    status = "Waiting for the server Home command before routing to storage.";
+                    return;
+                }
+
+                clearHomeCommandWait();
+                state = DumpState.PATHING;
+                pathStallTicks = 0;
+                lastPathPosition = null;
+                lastTargetDistanceSquared = Double.MAX_VALUE;
+                status = teleported
+                    ? "Home command completed. Routing to the dump chest."
+                    : "No teleport detected. Falling back to normal pathfinding for the dump chest.";
+            }
+
             if (state == DumpState.PATHING) {
                 if (minecraft.gui.screen() != null) {
                     status = "Waiting for the open screen to close before travelling to storage.";
@@ -488,6 +532,7 @@ public final class InventoryDumpController {
             minecraft.player.closeContainer();
         }
         PROCESS.deactivate();
+        clearHomeCommandWait();
         BaritoneSettingsGuard.restoreTemporaryNavigationProfile();
         running = false;
         target = null;
@@ -905,8 +950,15 @@ public final class InventoryDumpController {
         return position.getX() + ", " + position.getY() + ", " + position.getZ();
     }
 
+    private static void clearHomeCommandWait() {
+        commandStartPosition = null;
+        commandStartDimension = "";
+        commandWaitTicks = 0;
+    }
+
     private static void finish(String message) {
         PROCESS.deactivate();
+        clearHomeCommandWait();
         BaritoneSettingsGuard.restoreTemporaryNavigationProfile();
         running = false;
         target = null;
