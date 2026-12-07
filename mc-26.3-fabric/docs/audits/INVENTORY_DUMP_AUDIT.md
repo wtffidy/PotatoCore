@@ -45,7 +45,7 @@ The add-dump-point key mapping is also available in Minecraft Controls and is un
 - Only vanilla chest blocks (including trapped chests) are supported. Barrels, shulker boxes, ender chests, and modded storage are not included.
 - Dumping is local to the current dimension. It does not teleport between dimensions.
 - Registered points can be long-distance targets, but pathfinding still depends on the server allowing travel and loading the route.
-- Each chest can be assigned a `MIXED`, `BLOCKS`, `ORES`, `FARMING`, `MOB_DROPS`, or `CUSTOM` role. Custom chests use an exact item-ID allowlist. Automatic dumping only sends an item to a matching role/filter; vanilla quick-move still handles merging and slot placement.
+- Each chest can be assigned a `MIXED`, `BLOCKS`, `ORES`, `FARMING`, `MOB_DROPS`, or `CUSTOM` role. Custom chests use an exact item-ID allowlist. The allowlist selects destinations only and cannot override the global protected-item blacklist; protected supplies, equipment, Death Stones, buckets, and other reserved items remain excluded even when explicitly listed. Automatic dumping only sends an eligible item to a matching role/filter; vanilla quick-move still handles merging and slot placement.
 - Items in the hotbar are deliberately retained. The controller does not attempt to move equipment or protected supplies.
 - Builder placement itself is not interrupted for dumping; the supported builder workflow is its schematic **material-gathering** phase.
 - Active dumping and chest restocking pause during threat handling, retreat, or critical-health recovery. If combat closes the chest, the dump releases control and the owning gathering task waits until the threat clears before resuming.
