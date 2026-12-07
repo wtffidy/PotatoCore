@@ -296,6 +296,8 @@ public final class InventoryDumpController {
             targetRole = roleForPosition(minecraft, target);
             waitTicks = 0;
             movedStacks = 0;
+            sourceCountBeforeMove = 0;
+            sourceStackBeforeMove = ItemStack.EMPTY;
             pathStallTicks = 0;
             lastPathPosition = null;
             lastTargetDistanceSquared = Double.MAX_VALUE;
@@ -493,6 +495,8 @@ public final class InventoryDumpController {
         dumpTargets = List.of();
         state = DumpState.IDLE;
         waitTicks = 0;
+        sourceCountBeforeMove = 0;
+        sourceStackBeforeMove = ItemStack.EMPTY;
         pathStallTicks = 0;
         status = "Inventory dump stopped.";
     }
