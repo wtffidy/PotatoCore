@@ -4,12 +4,12 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'mc-26.3-fabric/**'
+      - '**'
       - '.github/workflows/build-26.3-fabric.yml'
   pull_request:
     branches: [ main ]
     paths:
-      - 'mc-26.3-fabric/**'
+      - '**'
       - '.github/workflows/build-26.3-fabric.yml'
   workflow_dispatch:
 
@@ -48,8 +48,8 @@ jobs:
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $version = (Select-String -Path "mc-26.3-fabric/gradle.properties" -Pattern '^mod_version=(.+)$').Matches.Groups[1].Value
-          $modJar = "mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-$version.jar"
+          $version = (Select-String -Path "gradle.properties" -Pattern '^mod_version=(.+)$').Matches.Groups[1].Value
+          $modJar = "build/libs/PotatoCraft-Fabric-26.3-$version.jar"
           if (-not (Test-Path -LiteralPath $modJar)) { throw "Built mod JAR not found: $modJar" }
           $nestedPath = Join-Path $env:RUNNER_TEMP "baritone-unoptimized-fabric-1.20.0.jar"
           $outer = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $modJar))
@@ -78,7 +78,7 @@ jobs:
           $tokens = $null
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile(
-            "mc-26.3-fabric/installer/Install-PotatoCraft-Fabric-26.3.ps1",
+            "installer/Install-PotatoCraft-Fabric-26.3.ps1",
             [ref]$tokens,
             [ref]$errors
           ) | Out-Null
@@ -96,15 +96,15 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
-          $version = (Select-String -Path "mc-26.3-fabric/gradle.properties" -Pattern '^mod_version=(.+)$').Matches.Groups[1].Value
+          $version = (Select-String -Path "gradle.properties" -Pattern '^mod_version=(.+)$').Matches.Groups[1].Value
           if ([string]::IsNullOrWhiteSpace($version)) { throw "Could not read PotatoCraft version." }
-          $jar = "mc-26.3-fabric/build/libs/PotatoCraft-Fabric-26.3-$version.jar"
+          $jar = "build/libs/PotatoCraft-Fabric-26.3-$version.jar"
           if (-not (Test-Path -LiteralPath $jar)) { throw "Built mod JAR not found: $jar" }
           New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path -LiteralPath $compiler)) { $compiler = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
           if (-not (Test-Path -LiteralPath $compiler)) { throw "Inno Setup compiler was not installed." }
-          & $compiler "/DAppVersion=$version" "/Orelease-assets" "mc-26.3-fabric/installer/PotatoCraft.iss"
+          & $compiler "/DAppVersion=$version" "/Orelease-assets" "installer/PotatoCraft.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
           $installer = "release-assets/PotatoCraft-Setup-$version.exe"
           if (-not (Test-Path -LiteralPath $installer)) { throw "Installer output missing: $installer" }

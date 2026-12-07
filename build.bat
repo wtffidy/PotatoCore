@@ -2,9 +2,6 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
-set "REPO_ROOT=%~dp0.."
-for %%I in ("%REPO_ROOT%") do set "REPO_ROOT=%%~fI"
-
 echo.
 echo PotatoCraft Fabric 26.3 - Build
 echo --------------------------------
@@ -17,7 +14,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-for /f "delims=" %%B in ('git -C "%REPO_ROOT%" branch --show-current 2^>nul') do set "CURRENT_BRANCH=%%B"
+for /f "delims=" %%B in ('git branch --show-current 2^>nul') do set "CURRENT_BRANCH=%%B"
 if not "%CURRENT_BRANCH%"=="main" (
     echo [ERROR] This build expects the repository's main branch.
     echo [INFO] Current branch: %CURRENT_BRANCH%
@@ -27,7 +24,7 @@ if not "%CURRENT_BRANCH%"=="main" (
 )
 
 set "GIT_STATUS=%TEMP%\PotatoCraft-Fabric-GitStatus.txt"
-git -C "%REPO_ROOT%" status --porcelain > "%GIT_STATUS%"
+git status --porcelain > "%GIT_STATUS%"
 for %%A in ("%GIT_STATUS%") do if %%~zA GTR 0 (
     del "%GIT_STATUS%" >nul 2>nul
     echo [ERROR] Your working tree has local changes. Nothing was pulled.
@@ -37,32 +34,29 @@ for %%A in ("%GIT_STATUS%") do if %%~zA GTR 0 (
 )
 del "%GIT_STATUS%" >nul 2>nul
 
-echo [INFO] Checking GitHub for PotatoCore updates...
-git -C "%REPO_ROOT%" fetch origin main
+echo [INFO] Checking GitHub for PotatoCraft updates...
+git fetch origin main
 if errorlevel 1 (
     echo [ERROR] Could not fetch updates from origin/main.
     pause
     exit /b 1
 )
 
-echo [INFO] Rebasing local main commits onto origin/main (local commits are preserved)...
-git -C "%REPO_ROOT%" rebase --rebase-merges origin/main
+echo [INFO] Updating local main without discarding local commits...
+git rebase --rebase-merges origin/main
 if errorlevel 1 (
     echo.
     echo [ERROR] Could not complete the rebase automatically.
     echo [INFO] Your local commits have not been discarded.
-    echo [INFO] Resolve any conflicts, then run: git -C "%REPO_ROOT%" rebase --continue
-    echo [INFO] To cancel the rebase instead, run: git -C "%REPO_ROOT%" rebase --abort
-    echo [INFO] After the rebase is complete, run build.bat again.
-    git -C "%REPO_ROOT%" status
+    echo [INFO] Resolve conflicts, then run: git rebase --continue
+    echo [INFO] To cancel instead, run: git rebase --abort
+    git status
     pause
     exit /b 1
 )
 
 echo.
-echo [INFO] Repository is up to date.
-echo.
-
+echo [INFO] Locating Java 25...
 set "JAVA_RESULT=%TEMP%\PotatoCraft-Fabric-Java25.txt"
 if exist "%JAVA_RESULT%" del "%JAVA_RESULT%"
 
@@ -72,7 +66,6 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-
 if not exist "%JAVA_RESULT%" (
     echo [ERROR] Java setup did not return a JDK path.
     pause
@@ -106,7 +99,8 @@ if errorlevel 1 (
 )
 
 :build
-call "%GRADLE_EXE%" clean build --no-daemon
+echo [INFO] Building from the repository root...
+call "%GRADLE_EXE%" clean build --build-cache --parallel --no-daemon
 if errorlevel 1 (
     echo [ERROR] Fabric 26.3 build failed.
     pause
@@ -121,7 +115,7 @@ echo [INFO] Installing PotatoCraft into your Minecraft mods folder...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\install-mod.ps1" -BuildDirectory "%~dp0build\libs"
 if errorlevel 1 (
     echo [WARNING] The build succeeded, but automatic installation did not complete.
-    echo [INFO] You can run installer\install-mod.ps1 later to install the built JAR.
+    echo [INFO] Run installer\install-mod.ps1 later to install the built JAR.
     pause
     exit /b 1
 )

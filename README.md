@@ -1,48 +1,76 @@
-# PotatoCore
+# PotatoCraft
 
-PotatoCore is the home repository for the PotatoCraft Minecraft client projects and related ComputerCraft automation programs.
+PotatoCraft is a client-side Minecraft automation and quality-of-life mod.
 
 ## Active project
 
-**[PotatoCraft Fabric 26.3](mc-26.3-fabric/README.md)** is the actively developed client mod.
+**PotatoCraft Fabric 26.3** is the only supported Minecraft mod project in this repository.
 
 - Minecraft 26.3
 - Fabric Loader 0.20.1+
 - Fabric API 0.167.0+26.3+
 - Java 25
-- Windows installer and build instructions in the project README
-- Feature reviews and validation notes in [Fabric audit documentation](mc-26.3-fabric/docs/audits/README.md)
+- Fabric Loom 1.19-SNAPSHOT
+- Baritone bundled as a nested Fabric mod
 
-To build and install locally on Windows, run `mc-26.3-fabric/build.bat`.
+## Build
+
+The repository root is the Gradle project. There is no separate Fabric project directory.
+
+On Windows, run:
+
+```bat
+build.bat
+```
+
+This locates or installs Java 25 and Gradle 9.8.2, updates the local `main` checkout, builds the mod from the root, and offers automatic installation into a Minecraft mods folder.
+
+To build manually with Gradle 9.8.2 and Java 25:
+
+```powershell
+gradle clean build --build-cache --parallel --no-daemon
+```
+
+The mod JAR is written to `build/libs/`.
 
 ## Repository layout
 
-| Path | Purpose | Status |
-| --- | --- | --- |
-| `mc-26.3-fabric/` | PotatoCraft Fabric 26.3 | **Active** |
-| `mc-26.3/` | PotatoCraft Forge 26.3 edition | Separate edition |
-| `src/`, root Gradle files | Legacy Forge 1.20.1 / Project Infinity 0.1 | Maintained separately |
-| `computercraft/` | ComputerCraft programs and deployment guides | Shared utilities |
-| `.github/workflows/` | Independent build and release workflows | Shared CI |
+| Path | Purpose |
+| --- | --- |
+| `src/main/` | Shared resources and Fabric metadata |
+| `src/client/` | Fabric client implementation |
+| `build.gradle`, `settings.gradle`, `gradle.properties` | The single Gradle project |
+| `build.bat` | Root build and install entrypoint |
+| `installer/` | Windows installer and local installation scripts |
+| `scripts/` | Java setup and CurseForge pack tooling |
+| `packaging/` | CurseForge pack manifest |
+| `docs/` | Architecture, installation and feature audits |
+| `computercraft/` | Separate ComputerCraft automation programs |
 
-Each Minecraft edition keeps its own source sets, dependencies, build configuration, and generated output. Do not mix Fabric and Forge dependencies or copy build output between editions.
+There are no Forge projects or Forge build workflows in this repository.
 
-## Documentation
+## Features and validation
 
-- [PotatoCraft Fabric 26.3](mc-26.3-fabric/README.md)
-- [Fabric installation guide](mc-26.3-fabric/docs/INSTALLATION.md)
-- [Fabric feature audits and test checklists](mc-26.3-fabric/docs/audits/README.md)
-- [PotatoCraft Forge 26.3](mc-26.3/README.md)
-- [ComputerCraft programs](computercraft/)
+See [the feature audits](docs/audits/README.md), including survival, mining, forestry, farming, inventory dumping and safety behavior.
 
-## Legacy Forge 1.20.1
+The mod includes autonomous mining, forestry and farming; Baritone-based navigation and building; inventory management; tool selection; survival and combat protection; auto-clutching; macros; zoom; and the PotatoCraft settings interface.
 
-The repository root retains the original Project Infinity 0.1 Forge project for Minecraft 1.20.1 / Forge 47.4.28 / Java 17. Its source code and Gradle configuration remain at the repository root for compatibility with existing build and install scripts.
+## Installation
 
-Build it with `build-and-install.bat`. This legacy project is independent of the Minecraft 26.3 editions.
+The supported release download is **PotatoCraft-Setup-<version>.exe** from the latest GitHub prerelease.
+
+See [the installation guide](docs/INSTALLATION.md) for launcher setup, Java 25, troubleshooting and manual installation.
+
+## CurseForge pack import
+
+After building the mod, create a CurseForge import ZIP with:
+
+```powershell
+python scripts/build-curseforge-pack.py --manifest packaging/pack-manifest.json --jar build/libs/PotatoCraft-Fabric-26.3-<version>.jar --output build/PotatoCraft-Fabric-26.3-CurseForge.zip
+```
+
+The script downloads pinned compatible mods and shader packs and verifies their SHA-512 hashes.
 
 ## Releases
 
-PotatoCraft Fabric releases are published as GitHub prereleases by [the Fabric build workflow](.github/workflows/build-26.3-fabric.yml). The workflow currently publishes the standalone Windows setup installer. Pull requests are build-checked and do not publish releases.
-
-[View PotatoCore releases](https://github.com/wtffidy/PotatoCore/releases)
+Pushes to `main` run the Fabric build, validate the bundled Baritone mixin targets and installer, compile the Windows setup wizard, and publish the installer as a GitHub prerelease. Pull requests are build-checked without publishing.

@@ -1,8 +1,9 @@
 pluginManagement {
     repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
         gradlePluginPortal()
-        maven { url = 'https://maven.minecraftforge.net/' }
     }
 }
 
-rootProject.name = 'PotatoCore'
+rootProject.name = 'potatocraft-fabric-26.3'
