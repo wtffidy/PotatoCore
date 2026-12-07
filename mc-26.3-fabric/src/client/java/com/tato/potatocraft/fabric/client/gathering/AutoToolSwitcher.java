@@ -43,6 +43,7 @@ public final class AutoToolSwitcher {
     public static void tick(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
             || SurvivalController.isAutoEatingActive()
+            || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()) {
@@ -76,6 +77,7 @@ public final class AutoToolSwitcher {
         if (!ClientConfig.autoToolSwitchEnabled
             || player.isSpectator()
             || SurvivalController.isAutoEatingActive()
+            || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()) {
