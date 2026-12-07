@@ -1,7 +1,13 @@
 package com.tato.potatocraft.fabric.client.automation;
 
 
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
+import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
+import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import net.minecraft.client.Minecraft;
@@ -26,6 +32,12 @@ public final class AutoTameController {
         if (retryTicks > 0) retryTicks--;
         LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (SurvivalController.isCriticalHealthMode()
+            || AutoClutchController.isClutchPending()
+            || DeathRecoveryController.isRunning()
+            || AutonomousGatheringController.isRunning()
+            || BaritoneFeatureController.isAutomationActive()
+            || BaritoneCommandController.isRunning()
+            || InventoryDumpController.isRunning()
             || !ClientConfig.autoTameEnabled
             || player == null
             || minecraft.level == null
