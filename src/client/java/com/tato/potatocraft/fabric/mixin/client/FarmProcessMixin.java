@@ -30,8 +30,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Backports Baritone's farm-wait-for-growth behavior to the bundled 1.20.0 build.
- * The farm remains active when its current scan finds immature crops but no actionable goals.
+ * Keeps Baritone's farming process alive when its current scan finds no actionable goals.
+ * With "wait and rescan" enabled, an empty area is a normal idle state, not a farm failure.
  */
 @Mixin(targets = "baritone.process.FarmProcess", remap = false)
 public abstract class FarmProcessMixin {
@@ -63,8 +63,8 @@ public abstract class FarmProcessMixin {
     private List<Goal> potatoCraft$cachedPickupGoals = List.of();
 
     /**
-     * Keeps the farm alive when Baritone's current path fails while crop drops or immature crops
-     * are still present. Baritone otherwise logs "Farm failed" before the growth-wait branch runs.
+     * Keeps the farm alive when a path fails while crop drops or immature crops are still present.
+     * Baritone otherwise logs "Farm failed" before the growth-wait branch runs.
      */
     @Inject(method = "onTick", at = @At("HEAD"), cancellable = true, remap = false)
     private void potatoCraft$recoverFarmPickupOrWait(boolean calcFailed, boolean isSafeToCancel,
@@ -180,9 +180,12 @@ public abstract class FarmProcessMixin {
         cancellable = true,
         remap = false
     )
-    private void potatoCraft$waitForImmatureCrops(boolean calcFailed, boolean isSafeToCancel,
+    private void potatoCraft$waitWhenNoFarmGoals(boolean calcFailed, boolean isSafeToCancel,
         CallbackInfoReturnable<baritone.api.process.PathingCommand> callback) {
-        if (!ClientConfig.farmWaitForGrowthEnabled || !potatoCraft$hasImmatureCrop()) {
+        // This is the no-goals branch (ordinal 1), not a failed path calculation (ordinal 0).
+        // Keep the process active so Baritone's periodic world scan can discover crops later,
+        // even when the current scan contains no crops at all.
+        if (!ClientConfig.farmWaitForGrowthEnabled) {
             return;
         }
 

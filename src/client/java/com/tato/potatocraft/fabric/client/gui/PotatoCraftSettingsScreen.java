@@ -834,7 +834,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addToggle("Replant harvested crops", ClientConfig.farmReplantCrops, () -> ClientConfig.farmReplantCrops = !ClientConfig.farmReplantCrops, row);
                 this.addToggle("Replant Nether Wart", ClientConfig.farmReplantNetherWart, () -> ClientConfig.farmReplantNetherWart = !ClientConfig.farmReplantNetherWart, row + 34);
                 this.addToggle("Auto-refill planting items from inventory", ClientConfig.farmAutoRefillEnabled, () -> ClientConfig.farmAutoRefillEnabled = !ClientConfig.farmAutoRefillEnabled, row + 68);
-                this.addToggle("Wait and rescan for crops to grow", ClientConfig.farmWaitForGrowthEnabled, () -> ClientConfig.farmWaitForGrowthEnabled = !ClientConfig.farmWaitForGrowthEnabled, row + 102);
+                this.addToggle("Wait and rescan when no crop work is available", ClientConfig.farmWaitForGrowthEnabled, () -> ClientConfig.farmWaitForGrowthEnabled = !ClientConfig.farmWaitForGrowthEnabled, row + 102);
                 this.addToggle("Use bone meal automatically", ClientConfig.farmUseBoneMealEnabled, () -> ClientConfig.farmUseBoneMealEnabled = !ClientConfig.farmUseBoneMealEnabled, row + 136);
                 this.addToggle("Plant cocoa on exposed jungle logs", ClientConfig.farmUseCocoaBeansEnabled, () -> ClientConfig.farmUseCocoaBeansEnabled = !ClientConfig.farmUseCocoaBeansEnabled, row + 170);
                 this.addAdjuster(

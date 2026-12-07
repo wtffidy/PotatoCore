@@ -64,3 +64,11 @@ The FarmProcess deactivates when it loses control, so the explicit restart is re
 - Farming relies on loaded chunks and ordinary server-approved block interactions. Protection plugins can reject harvesting or planting.
 - Baritone's current process may still stop on a path calculation failure; the growth-wait behavior only keeps it alive when an immature supported crop is actually present in range.
 - In-game validation is still required for planting, bone meal behavior, multiplayer permissions, inventory dumping, and task resumption.
+
+
+## Empty-area waiting
+
+- With **Wait and rescan when no crop work is available** enabled, an empty farm scan is a normal idle state. The mixin intercepts Baritone's no-goals `onLostControl` branch (the second call inside `FarmProcess.onTick`) and returns `REQUEST_PAUSE` without deactivating the FarmProcess.
+- Baritone continues its scheduled farm-world scan, so newly planted or newly grown crops inside the configured radius can become targets without restarting farming.
+- Genuine path-calculation failures remain separate and can still enter the failed-path recovery flow.
+- The status reports that it is scanning nearby crops and waiting for work/growth rather than claiming it has stopped.

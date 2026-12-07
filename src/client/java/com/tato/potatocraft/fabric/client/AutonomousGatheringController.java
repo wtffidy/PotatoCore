@@ -348,7 +348,9 @@ public final class AutonomousGatheringController {
                     || baritone.getPathingBehavior().getInProgress().isPresent();
                 status = farmPathing
                     ? "Crop farming: travelling to harvest or planting work."
-                    : "Crop farming active: scanning, interacting, or waiting for growth.";
+                    : ClientConfig.farmWaitForGrowthEnabled
+                        ? "Crop farming active: scanning nearby crops; waiting for work or growth."
+                        : "Crop farming active: scanning for nearby crop work.";
             }
 
             if (activeProcess == ActiveProcess.MINE) {
