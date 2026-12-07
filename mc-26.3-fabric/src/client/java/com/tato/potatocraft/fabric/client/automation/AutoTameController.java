@@ -32,6 +32,8 @@ public final class AutoTameController {
         if (retryTicks > 0) retryTicks--;
         LocalPlayer player = minecraft == null ? null : minecraft.player;
         if (SurvivalController.isCriticalHealthMode()
+            || SurvivalController.isAutoEatingActive()
+            || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
             || DeathRecoveryController.isRunning()
             || AutonomousGatheringController.isRunning()
