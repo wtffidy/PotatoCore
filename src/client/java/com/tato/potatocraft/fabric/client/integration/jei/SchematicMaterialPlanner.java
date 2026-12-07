@@ -36,7 +36,7 @@ public final class SchematicMaterialPlanner {
     /** Plans missing schematic items using JEI crafting recipes and directly mineable block items. */
     public static Plan create(Minecraft minecraft, List<Target> targets) {
         if (minecraft.player == null) {
-            return new Plan(false, List.of(), List.of(), Map.of());
+            return new Plan(false, List.of(), List.of(), Map.of(), "The player is not available yet.");
         }
 
         mezz.jei.api.runtime.IJeiRuntime runtime = PotatoCraftJeiPlugin.getRuntime();
@@ -47,7 +47,7 @@ public final class SchematicMaterialPlanner {
                     unresolved.merge(target.item(), target.quantity(), Integer::sum);
                 }
             }
-            return new Plan(false, List.of(), List.of(), Map.copyOf(unresolved));
+            return new Plan(false, List.of(), List.of(), Map.copyOf(unresolved), PotatoCraftJeiPlugin.getRuntimeStatus());
         }
 
         try {
@@ -79,7 +79,7 @@ public final class SchematicMaterialPlanner {
                 .sorted(Comparator.comparing(value -> new ItemStack(value.item()).getHoverName().getString()))
                 .toList();
 
-            return new Plan(true, gatherMaterials, List.copyOf(state.crafting), Map.copyOf(state.unresolved));
+            return new Plan(true, gatherMaterials, List.copyOf(state.crafting), Map.copyOf(state.unresolved), "JEI recipe data loaded.");
         } catch (RuntimeException exception) {
             Map<Item, Integer> unresolved = new HashMap<>();
             for (Target target : targets) {
@@ -87,7 +87,14 @@ public final class SchematicMaterialPlanner {
                     unresolved.merge(target.item(), target.quantity(), Integer::sum);
                 }
             }
-            return new Plan(false, List.of(), List.of(), Map.copyOf(unresolved));
+            return new Plan(
+                false,
+                List.of(),
+                List.of(),
+                Map.copyOf(unresolved),
+                "JEI recipe scan failed: " + exception.getClass().getSimpleName()
+                    + (exception.getMessage() == null ? "" : " - " + exception.getMessage())
+            );
         }
     }
 
@@ -99,51 +106,55 @@ public final class SchematicMaterialPlanner {
         }
 
         recipeManager.createRecipeLookup(RecipeTypes.CRAFTING).get().forEach(recipe -> {
-            IRecipeLayoutDrawable<RecipeHolder<CraftingRecipe>> layout = recipeManager
-                .createRecipeLayoutDrawable(category, recipe, focusGroup)
-                .orElse(null);
-            if (layout == null) {
-                return;
-            }
-
-            List<IngredientSlot> ingredients = new ArrayList<>();
-            for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
-                List<ItemStack> stacks = slot.getItemStacks().filter(stack -> !stack.isEmpty()).toList();
-                if (stacks.isEmpty()) {
-                    continue;
+            try {
+                IRecipeLayoutDrawable<RecipeHolder<CraftingRecipe>> layout = recipeManager
+                    .createRecipeLayoutDrawable(category, recipe, focusGroup)
+                    .orElse(null);
+                if (layout == null) {
+                    return;
                 }
 
-                List<Item> choices = stacks.stream().map(ItemStack::getItem).distinct().toList();
-                int count = Math.max(1, stacks.get(0).getCount());
-                ingredients.add(new IngredientSlot(choices, count));
-            }
+                List<IngredientSlot> ingredients = new ArrayList<>();
+                for (var slot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.INPUT)) {
+                    List<ItemStack> stacks = slot.getItemStacks().filter(stack -> !stack.isEmpty()).toList();
+                    if (stacks.isEmpty()) {
+                        continue;
+                    }
 
-            if (ingredients.isEmpty()) {
-                return;
-            }
-
-            int gridWidth = 2;
-            int gridHeight = 2;
-            if (recipe.value() instanceof ShapedRecipe shapedRecipe) {
-                gridWidth = shapedRecipe.getWidth();
-                gridHeight = shapedRecipe.getHeight();
-            } else if (ingredients.size() > 4) {
-                gridWidth = 3;
-                gridHeight = (ingredients.size() + 2) / 3;
-            }
-
-            for (var outputSlot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT)) {
-                for (ItemStack output : outputSlot.getItemStacks().filter(stack -> !stack.isEmpty()).toList()) {
-                    CraftingOption option = new CraftingOption(
-                        recipe.id().identifier().toString(),
-                        output.getItem(),
-                        Math.max(1, output.getCount()),
-                        List.copyOf(ingredients),
-                        gridWidth,
-                        gridHeight
-                    );
-                    recipes.computeIfAbsent(output.getItem(), ignored -> new ArrayList<>()).add(option);
+                    List<Item> choices = stacks.stream().map(ItemStack::getItem).distinct().toList();
+                    int count = Math.max(1, stacks.get(0).getCount());
+                    ingredients.add(new IngredientSlot(choices, count));
                 }
+
+                if (ingredients.isEmpty()) {
+                    return;
+                }
+
+                int gridWidth = 2;
+                int gridHeight = 2;
+                if (recipe.value() instanceof ShapedRecipe shapedRecipe) {
+                    gridWidth = shapedRecipe.getWidth();
+                    gridHeight = shapedRecipe.getHeight();
+                } else if (ingredients.size() > 4) {
+                    gridWidth = 3;
+                    gridHeight = (ingredients.size() + 2) / 3;
+                }
+
+                for (var outputSlot : layout.getRecipeSlotsView().getSlotViews(RecipeIngredientRole.OUTPUT)) {
+                    for (ItemStack output : outputSlot.getItemStacks().filter(stack -> !stack.isEmpty()).toList()) {
+                        CraftingOption option = new CraftingOption(
+                            recipe.id().identifier().toString(),
+                            output.getItem(),
+                            Math.max(1, output.getCount()),
+                            List.copyOf(ingredients),
+                            gridWidth,
+                            gridHeight
+                        );
+                        recipes.computeIfAbsent(output.getItem(), ignored -> new ArrayList<>()).add(option);
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // A malformed or unsupported recipe must not invalidate the rest of JEI's catalogue.
             }
         });
 
@@ -326,7 +337,7 @@ public final class SchematicMaterialPlanner {
         }
     }
 
-    public record Plan(boolean jeiAvailable, List<RawMaterial> gatherMaterials, List<CraftingStep> craftingSteps, Map<Item, Integer> unresolved) {
+    public record Plan(boolean jeiAvailable, List<RawMaterial> gatherMaterials, List<CraftingStep> craftingSteps, Map<Item, Integer> unresolved, String status) {
     }
 
     private record IngredientSlot(List<Item> choices, int count) {

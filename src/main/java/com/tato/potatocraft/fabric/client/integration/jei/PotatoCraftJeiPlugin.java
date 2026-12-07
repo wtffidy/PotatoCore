@@ -9,6 +9,8 @@ import net.minecraft.resources.Identifier;
 @JeiPlugin
 public final class PotatoCraftJeiPlugin implements IModPlugin {
     private static volatile IJeiRuntime runtime;
+    private static volatile String runtimeStatus = "JEI plugin entrypoint has not received a runtime callback.";
+
 
     @Override
     public Identifier getPluginUid() {
@@ -18,14 +20,25 @@ public final class PotatoCraftJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
         runtime = jeiRuntime;
+        runtimeStatus = jeiRuntime == null ? "JEI supplied an empty runtime." : "JEI runtime ready.";
+    }
+
+    @Override
+    public void onRuntimeRefreshed() {
+        runtimeStatus = runtime == null ? runtimeStatus : "JEI runtime ready; recipe data refreshed.";
     }
 
     @Override
     public void onRuntimeUnavailable() {
         runtime = null;
+        runtimeStatus = "JEI runtime is unavailable. JEI may be stopping or the player is disconnected.";
     }
 
     public static IJeiRuntime getRuntime() {
         return runtime;
+    }
+
+    public static String getRuntimeStatus() {
+        return runtime == null ? runtimeStatus : "JEI runtime ready.";
     }
 }

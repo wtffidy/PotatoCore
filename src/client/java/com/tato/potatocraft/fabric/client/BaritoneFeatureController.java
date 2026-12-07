@@ -920,7 +920,7 @@ public final class BaritoneFeatureController {
             .toList();
         materialPlan = SchematicMaterialPlanner.create(minecraft, targets);
         if (!materialPlan.jeiAvailable()) {
-            status = "JEI recipe data is unavailable. Check that JEI is installed and loaded.";
+            status = materialPlan.status();
             return false;
         }
 
