@@ -180,8 +180,6 @@ public final class ThreatHandlingController {
             if (player.isOnFire() || player.isInLava() || lavaTooClose) {
                 stopAutoEatingForThreat(minecraft);
                 currentThreat = refreshThreat(minecraft, false);
-                if (currentThreat != null) stopAutoEatingForThreat(minecraft);
-                if (currentThreat != null) stopAutoEatingForThreat(minecraft);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
@@ -298,6 +296,7 @@ public final class ThreatHandlingController {
 
             applyPathingAvoidance();
             currentThreat = refreshThreat(minecraft, false);
+            if (currentThreat != null) stopAutoEatingForThreat(minecraft);
             if (retreatSuppressed && player.getHealth() + player.getAbsorptionAmount() > ClientConfig.threatRetreatHealth + RETREAT_HEALTH_BUFFER) {
                 retreatSuppressed = false;
             }
