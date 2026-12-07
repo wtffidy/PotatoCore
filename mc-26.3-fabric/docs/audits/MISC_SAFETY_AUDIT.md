@@ -36,3 +36,12 @@ Compilation and in-game behavior must be verified separately. The code-level cha
 ## Current full survival review
 
 See [SURVIVAL_AUDIT.md](SURVIVAL_AUDIT.md) for the 2026-12-05 review of critical-health return, auto-eating, Auto Totem, clutching, combat retreat, Baritone safety profiles, and the live-game test checklist.
+
+## Current cross-feature audit fixes (2026-12-07)
+
+- Creeper detection and retention now use the dedicated eight-block alert radius even when the configurable general threat radius is set lower. Previously, the initial scan could detect a creeper outside the general radius, then immediately clear that threat on the next refresh.
+- Custom inventory-dump allowlists now select destinations only. They cannot bypass the protected-item blacklist, so explicitly listing a Death Stone, bucket, totem, enchanted item, or other protected supply cannot send it to storage.
+- Automated left/right click queues are cleared while a screen is open or the game is paused, and the next click interval is reset. This prevents queued automation input from firing unexpectedly when returning to the world.
+- Gathering selector previews are cached until their selector text changes, avoiding repeated full block-registry scans on every GUI render.
+
+These are source-level fixes. CI must pass, and the corresponding combat, custom-dump, screen-transition, and selector-preview behavior still needs live-game verification.
