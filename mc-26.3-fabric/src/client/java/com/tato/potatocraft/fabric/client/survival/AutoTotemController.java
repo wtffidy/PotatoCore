@@ -74,8 +74,12 @@ public final class AutoTotemController {
 
         if (shouldEquip) {
             if (!player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && findTotemSlot(player) >= 0) {
-                SurvivalController.stopAutoEatingForSafety(minecraft);
-                BaritoneFeatureController.stopAutoEating(minecraft);
+                if (SurvivalController.isAutoEatingActive()) {
+                    SurvivalController.stopAutoEatingForSafety(minecraft);
+                }
+                if (BaritoneFeatureController.isAutoEatingActive()) {
+                    BaritoneFeatureController.stopAutoEating(minecraft);
+                }
             }
             safeTicks = 0;
             equipTotem(minecraft, player);
