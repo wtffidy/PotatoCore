@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.client.survival;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 
 import baritone.api.BaritoneAPI;
