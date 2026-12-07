@@ -4,12 +4,36 @@ on:
   push:
     branches: [ main ]
     paths:
-      - '**'
+      - 'src/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'build.bat'
+      - 'installer/**'
+      - 'scripts/**'
+      - 'packaging/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'LICENSE'
+      - 'LICENSE-BARITONE'
+      - 'THIRD_PARTY_NOTICES.md'
       - '.github/workflows/build-26.3-fabric.yml'
   pull_request:
     branches: [ main ]
     paths:
-      - '**'
+      - 'src/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'build.bat'
+      - 'installer/**'
+      - 'scripts/**'
+      - 'packaging/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'LICENSE'
+      - 'LICENSE-BARITONE'
+      - 'THIRD_PARTY_NOTICES.md'
       - '.github/workflows/build-26.3-fabric.yml'
   workflow_dispatch:
 
@@ -42,7 +66,7 @@ jobs:
 
       - name: Build PotatoCraft Fabric 26.3
         shell: pwsh
-        run: gradle -p mc-26.3-fabric build --build-cache --parallel --no-daemon
+        run: gradle clean build --build-cache --parallel --no-daemon
 
       - name: Verify bundled Baritone mixin targets
         shell: pwsh
