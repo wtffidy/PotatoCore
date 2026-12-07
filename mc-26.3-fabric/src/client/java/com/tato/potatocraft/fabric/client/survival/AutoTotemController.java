@@ -1,5 +1,6 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 
@@ -72,6 +73,10 @@ public final class AutoTotemController {
         boolean shouldEquip = critical || (threatened && health <= maximumHealth * THREAT_HEALTH_RATIO);
 
         if (shouldEquip) {
+            if (!player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && findTotemSlot(player) >= 0) {
+                SurvivalController.stopAutoEatingForSafety(minecraft);
+                BaritoneFeatureController.stopAutoEating(minecraft);
+            }
             safeTicks = 0;
             equipTotem(minecraft, player);
             return;
