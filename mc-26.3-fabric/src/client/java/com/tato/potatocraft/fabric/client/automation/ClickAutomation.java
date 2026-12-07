@@ -35,7 +35,15 @@ public final class ClickAutomation {
     }
 
     public static void tick(Minecraft minecraft, long now) {
-        if ((!leftEnabled && !rightEnabled) || minecraft.player == null || minecraft.gui.screen() != null || minecraft.isPaused()) {
+        if ((!leftEnabled && !rightEnabled) || minecraft.player == null) {
+            return;
+        }
+
+        if (minecraft.gui.screen() != null || minecraft.isPaused()) {
+            clearQueuedClicks(minecraft.options.keyAttack);
+            clearQueuedClicks(minecraft.options.keyUse);
+            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
+            nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
             return;
         }
 
