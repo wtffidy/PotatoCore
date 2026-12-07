@@ -42,6 +42,8 @@ See [SURVIVAL_AUDIT.md](SURVIVAL_AUDIT.md) for the 2026-12-05 review of critical
 - Creeper detection and retention now use the dedicated eight-block alert radius even when the configurable general threat radius is set lower. Previously, the initial scan could detect a creeper outside the general radius, then immediately clear that threat on the next refresh.
 - Custom inventory-dump allowlists now select destinations only. They cannot bypass the protected-item blacklist, so explicitly listing a Death Stone, bucket, totem, enchanted item, or other protected supply cannot send it to storage.
 - Automated left/right click queues are cleared while a screen is open or the game is paused, and the next click interval is reset. This prevents queued automation input from firing unexpectedly when returning to the world.
+- Combat movement overrides now track the revision of the guarded Baritone profile they were layered over. If a task profile changes or is restored during combat, the old combat snapshot is discarded or rebased rather than restoring stale mining permissions afterward.
+- Crop farming now stops when the inventory has no empty slot or partial stack that can accept any item allowed by the farm pickup filter. The automatic dump check runs first, so configured storage still gets the chance to unload the inventory.
 - Gathering selector previews are cached until their selector text changes, avoiding repeated full block-registry scans on every GUI render.
 
 These are source-level fixes. CI must pass, and the corresponding combat, custom-dump, screen-transition, and selector-preview behavior still needs live-game verification.
