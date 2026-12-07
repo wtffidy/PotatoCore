@@ -178,7 +178,10 @@ public final class ThreatHandlingController {
             boolean lavaTooClose = nearbyLava != null;
 
             if (player.isOnFire() || player.isInLava() || lavaTooClose) {
+                stopAutoEatingForThreat(minecraft);
                 currentThreat = refreshThreat(minecraft, false);
+                if (currentThreat != null) stopAutoEatingForThreat(minecraft);
+                if (currentThreat != null) stopAutoEatingForThreat(minecraft);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
@@ -1743,6 +1746,15 @@ public final class ThreatHandlingController {
             || state.is(Blocks.POINTED_DRIPSTONE)
             || state.is(Blocks.RESPAWN_ANCHOR)
             || state.is(Blocks.TNT);
+    }
+
+    private static void stopAutoEatingForThreat(Minecraft minecraft) {
+        if (SurvivalController.isAutoEatingActive()) {
+            SurvivalController.stopAutoEatingForSafety(minecraft);
+        }
+        if (BaritoneFeatureController.isAutoEatingActive()) {
+            BaritoneFeatureController.stopAutoEating(minecraft);
+        }
     }
 
     private static String message(Exception exception) {
