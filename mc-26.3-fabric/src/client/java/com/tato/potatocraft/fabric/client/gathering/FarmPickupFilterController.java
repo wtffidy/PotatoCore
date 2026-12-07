@@ -2,7 +2,9 @@ package com.tato.potatocraft.fabric.client.gathering;
 
 import com.tato.potatocraft.fabric.client.ClientConfig;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 
 import java.util.List;
@@ -11,6 +13,22 @@ import java.util.Locale;
 /** Applies the configured item allowlist to Baritone's crop-farm pickup goals. */
 public final class FarmPickupFilterController {
     private FarmPickupFilterController() {
+    }
+
+    /** Returns whether an eligible crop drop can fit in the player's non-equipment inventory. */
+    public static boolean hasInventorySpaceForFarmDrops(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null) {
+            return false;
+        }
+
+        for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
+            if (stack.isEmpty()
+                || (shouldPickupCropItem(stack.getItem()) && stack.getCount() < stack.getMaxStackSize())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Checks the built-in crop loot set without depending on Baritone's private list. */
