@@ -61,6 +61,7 @@ yet_another_config_lib_v3-3.9.7+26.3-fabric.jar
 
 ## Explicit pack choices
 
+- **Legacy JAR filename:** the provided profile uses `Potato Craft-Fabric-26.3.jar` (with a space). Both installers now remove this old name and prior versioned PotatoCraft JARs before copying the replacement, preventing duplicate mod IDs.
 - **Mouse Tweaks retained:** `Mouse Tweaks-fabric-mc26.3-2.31.jar`.
 - **More Mouse Tweaks excluded:** `moremousetweaks-fabric-2.104.0+26.3.jar` is not part of this profile.
 - **Sodium:** the recorded version is 0.9.3, not the older 0.9.2 previously pinned by the installer.

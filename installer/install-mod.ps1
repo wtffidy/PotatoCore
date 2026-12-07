@@ -72,8 +72,11 @@ try {
     Copy-Item -LiteralPath $sourceJar.FullName -Destination $temporaryJar -Force
     Move-Item -LiteralPath $temporaryJar -Destination $destinationJar -Force
 
-    Get-ChildItem -LiteralPath $destinationDirectory -Filter "PotatoCraft-Fabric-26.3-*.jar" -File |
-        Where-Object { $_.FullName -ne $destinationJar } |
+    Get-ChildItem -LiteralPath $destinationDirectory -File |
+        Where-Object {
+            $_.FullName -ne $destinationJar -and
+            $_.Name -match '^Potato ?Craft-Fabric-26\.3(?:-.*)?\.jar$'
+        } |
         Remove-Item -Force
 
     Write-Host ""

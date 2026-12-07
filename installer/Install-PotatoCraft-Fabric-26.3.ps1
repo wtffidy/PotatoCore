@@ -212,6 +212,12 @@ function Install-Api([string]$mods) {
     Move-Item -LiteralPath $temp -Destination (Join-Path $mods $file.filename) -Force
     Ok "Fabric API $($v.version_number) installed."
 }
+function Remove-PotatoCraftJars([string]$mods) {
+    Get-ChildItem -LiteralPath $mods -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^Potato ?Craft-Fabric-26\.3(?:-.*)?\.jar$' } |
+        Remove-Item -Force
+}
+
 function Install-Mod([string]$mods) {
     if (-not [string]::IsNullOrWhiteSpace($JarPath)) {
         if (-not (Test-Path -LiteralPath $JarPath -PathType Leaf)) { Die "The bundled PotatoCraft JAR is missing." }
@@ -219,7 +225,7 @@ function Install-Mod([string]$mods) {
         if ($jarName -notmatch '^PotatoCraft-Fabric-26\.3-.*\.jar$') { Die "The bundled PotatoCraft JAR has an unexpected filename." }
         $temp = Join-Path $env:TEMP $jarName
         Copy-Item -LiteralPath $JarPath -Destination $temp -Force
-        Get-ChildItem -LiteralPath $mods -Filter "PotatoCraft-Fabric-26.3-*.jar" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+        Remove-PotatoCraftJars $mods
         Move-Item -LiteralPath $temp -Destination (Join-Path $mods $jarName) -Force
         Ok "Bundled PotatoCraft JAR installed."
         return
@@ -238,7 +244,7 @@ function Install-Mod([string]$mods) {
         $actual = (Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $Matches.hash.ToLowerInvariant()) { Remove-Item $temp -Force; Die "PotatoCraft SHA-256 check failed." }
     }
-    Get-ChildItem -LiteralPath $mods -Filter "PotatoCraft-Fabric-26.3-*.jar" -File -ErrorAction SilentlyContinue | Remove-Item -Force
+    Remove-PotatoCraftJars $mods
     Move-Item -LiteralPath $temp -Destination (Join-Path $mods $asset.name) -Force
     Ok "PotatoCraft $($release.tag_name) installed."
 }
