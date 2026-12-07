@@ -34,8 +34,17 @@ public final class MovementController {
     }
 
     public static void tick(Minecraft minecraft) {
-        if (minecraft.player == null
-            || BaritoneFeatureController.isAutomationActive()
+        if (minecraft.player == null) {
+            return;
+        }
+
+        if (SurvivalController.isAutoEatingActive() || BaritoneFeatureController.isAutoEatingActive()) {
+            minecraft.player.setSprinting(minecraft.options.keySprint.isDown());
+            minecraft.player.setShiftKeyDown(minecraft.options.keyShift.isDown());
+            return;
+        }
+
+        if (BaritoneFeatureController.isAutomationActive()
             || AutonomousGatheringController.isRunning()
             || InventoryDumpController.isRunning()
             || DeathRecoveryController.isRunning()
