@@ -19,7 +19,7 @@ WizardStyle=modern
 SetupLogging=yes
 Compression=lzma2
 SolidCompression=yes
-OutputDir=..\..\release-assets
+OutputDir=..\release-assets
 OutputBaseFilename=PotatoCraft-Setup-{#AppVersion}
 
 [Languages]
