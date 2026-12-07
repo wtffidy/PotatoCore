@@ -106,7 +106,7 @@ public final class InventoryDumpController {
             return false;
         }
 
-        List<String> points = getWorldPoints(minecraft);
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
         String encoded = encode(position);
         boolean alreadyRegistered = points.stream()
             .map(InventoryDumpController::decode)
@@ -134,7 +134,7 @@ public final class InventoryDumpController {
             return false;
         }
         BlockPos position = hit.getBlockPos().immutable();
-        List<String> points = getWorldPoints(minecraft);
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
         int index = -1;
         for (int pointIndex = 0; pointIndex < points.size(); pointIndex++) {
             BlockPos saved = decode(points.get(pointIndex));
@@ -191,7 +191,7 @@ public final class InventoryDumpController {
             return false;
         }
         BlockPos selected = hit.getBlockPos().immutable();
-        List<String> points = getWorldPoints(minecraft);
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
         for (int index = 0; index < points.size(); index++) {
             BlockPos saved = decode(points.get(index));
             if (saved == null || !saved.equals(selected)) continue;
@@ -234,7 +234,7 @@ public final class InventoryDumpController {
         }
 
         BlockPos selected = hit.getBlockPos().immutable();
-        List<String> points = getWorldPoints(minecraft);
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
         boolean removed = points.removeIf(value -> {
             BlockPos saved = decode(value);
             return saved != null && saved.equals(selected);
