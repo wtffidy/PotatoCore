@@ -52,7 +52,8 @@ public final class MacroEngine {
             || minecraft.gui.screen() != null || minecraft.isPaused()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
-            || SurvivalController.isCriticalHealthMode()) {
+            || SurvivalController.isCriticalHealthMode()
+            || SurvivalController.isAutoEatingActive()) {
             stop();
             return;
         }
