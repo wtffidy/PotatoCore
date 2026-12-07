@@ -46,6 +46,8 @@ Baritone's farm process uses `mineGoalUpdateInterval` for its rescan cadence. Th
 
 The process collects nearby dropped entities for its hard-coded crop/drop list, including seeds, wheat, beetroot, potatoes, carrots, melon, pumpkin, Nether Wart, cocoa beans, sugar cane, bamboo, and cactus. It can also use bone meal on valid bonemealable blocks when enabled. Cocoa pods can still be harvested with cocoa planting disabled.
 
+The controller now stops crop farming when the non-equipment inventory has neither an empty slot nor a partial stack that can accept an item allowed by the farm pickup filter. This prevents FarmProcess from continuing to harvest while there is no capacity to collect its configured drops; automatic chest dumping gets its opportunity first.
+
 It does not preserve the original crop type at each farmland position. For example, it may replant any available valid farmland crop item rather than remembering that a specific position previously held carrots instead of potatoes.
 
 ## Inventory and interruption handling
