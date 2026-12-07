@@ -57,6 +57,7 @@ public final class InventoryDumpController {
     private static int targetIndex;
     private static int waitTicks;
     private static int sourceCountBeforeMove;
+    private static ItemStack sourceStackBeforeMove = ItemStack.EMPTY;
     private static int menuSlot;
     private static int chestSlotCount;
     private static int movedStacks;
@@ -409,14 +410,17 @@ public final class InventoryDumpController {
                     }
                     ItemStack current = chestMenu.getSlot(menuSlot).getItem();
                     int currentCount = current.getCount();
-                    if (currentCount < sourceCountBeforeMove) {
+                    boolean sameSourceStack = !current.isEmpty()
+                        && ItemStack.isSameItemSameComponents(current, sourceStackBeforeMove);
+                    if (sameSourceStack && currentCount < sourceCountBeforeMove) {
                         movedStacks++;
-                        if (!current.isEmpty() && isEligibleForTarget(current, targetRole, target) && matchesRole(current, targetRole, target)) {
+                        if (isEligibleForTarget(current, targetRole, target) && matchesRole(current, targetRole, target)) {
                             sourceCountBeforeMove = currentCount;
                             issueQuickMove(minecraft, chestMenu);
                             return;
                         }
                     }
+                    sourceStackBeforeMove = ItemStack.EMPTY;
                     menuSlot++;
                 }
 
@@ -515,6 +519,8 @@ public final class InventoryDumpController {
     }
 
     private static void issueQuickMove(Minecraft minecraft, ChestMenu menu) {
+        sourceStackBeforeMove = menu.getSlot(menuSlot).getItem().copy();
+        sourceCountBeforeMove = sourceStackBeforeMove.getCount();
         minecraft.gameMode.handleContainerInput(
             menu.containerId,
             menuSlot,
@@ -905,6 +911,8 @@ public final class InventoryDumpController {
         pathStallTicks = 0;
         lastPathPosition = null;
         lastTargetDistanceSquared = Double.MAX_VALUE;
+        sourceCountBeforeMove = 0;
+        sourceStackBeforeMove = ItemStack.EMPTY;
         status = message;
     }
 
