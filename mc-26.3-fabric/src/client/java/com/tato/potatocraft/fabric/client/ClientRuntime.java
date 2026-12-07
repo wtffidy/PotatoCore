@@ -220,6 +220,7 @@ public final class ClientRuntime {
             MacroEngine.stop();
             MovementController.reset();
             InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
+            SurvivalController.stopAutoEatingForSafety(minecraft);
             BaritoneFeatureController.stopAutoEating(minecraft);
             clutchInputResetApplied = true;
         }
