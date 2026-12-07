@@ -53,6 +53,7 @@ A prior safety change protecting spawners, trial spawners, and vaults, plus the 
 - Exact registry IDs and display names are supported.
 - Comma-separated selectors and `!` exclusions are supported.
 - Forestry further filters resolved blocks to the vanilla log tag.
+- The Gather tab caches the mining and forestry preview results while the selector text is unchanged. Registry/tag resolution therefore runs when the selector changes rather than on every GUI render frame; the actual task still resolves its selector at startup.
 
 A tag can still resolve differently on a server if the server's synced tags or modded block registry differ from the local client.
 
