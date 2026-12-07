@@ -745,7 +745,8 @@ public final class InventoryDumpController {
     }
 
     private static boolean isEligibleForTarget(ItemStack stack, String role, BlockPos chestPosition) {
-        return !isProtected(stack) || (role != null && role.equals("CUSTOM") && matchesCustomFilter(stack, chestPosition));
+        // Custom allowlists choose destinations, not exceptions to the global safety blacklist.
+        return !isProtected(stack) && matchesRole(stack, role, chestPosition);
     }
 
     private static boolean isEligibleForAnyDump(ItemStack stack, Minecraft minecraft) {
@@ -756,9 +757,7 @@ public final class InventoryDumpController {
             if (position == null) continue;
 
             String role = roleOf(encoded);
-            if (role.equals("CUSTOM")) {
-                if (matchesCustomFilter(stack, position)) return true;
-            } else if (!isProtected(stack) && matchesRole(stack, role, position)) {
+            if (!isProtected(stack) && matchesRole(stack, role, position)) {
                 return true;
             }
         }
