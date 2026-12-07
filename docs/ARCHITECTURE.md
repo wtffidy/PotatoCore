@@ -7,7 +7,7 @@ This document describes the source layout for the active Fabric edition. It is a
 - `src/main`: shared mod metadata and resources.
 - `src/client`: client initializer, client runtime, UI, client integrations, and mixins.
 
-The Fabric edition is intentionally independent from the Forge projects in `mc-26.3/` and the legacy Forge project at the repository root.
+Fabric is the only supported PotatoCraft mod platform in this repository. The repository root is the sole Gradle project; do not create a second platform-specific project directory or duplicate build configuration.
 
 ## Client packages
 
@@ -40,4 +40,4 @@ The Fabric edition is intentionally independent from the Forge projects in `mc-2
 2. Update every caller and mixin import in the same commit as a package move.
 3. Preserve behavior during structural commits. Do not combine folder moves with automation changes.
 4. Run the Fabric build, Baritone mixin verification, PowerShell validation, and installer compilation before treating a refactor as complete.
-5. Keep the Forge 26.3 and legacy Forge projects independent from Fabric source packages.
+5. Keep Fabric source, resources, dependencies, and build logic in this root project. Do not reintroduce another loader-specific project or a nested Fabric project.
