@@ -778,10 +778,11 @@ public final class ThreatHandlingController {
 
     private static Mob refreshThreat(Minecraft minecraft, boolean force) {
         LocalPlayer player = minecraft.player;
+        double currentThreatRangeSquared = currentThreat != null && isCreeperThreat(currentThreat)
+            ? CREEPER_ALERT_DISTANCE_SQUARED
+            : (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
         if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
-            || player.distanceToSqr(currentThreat) > (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius
-            || (isCreeperThreat(currentThreat)
-                && player.distanceToSqr(currentThreat) > CREEPER_ALERT_DISTANCE_SQUARED))) {
+            || player.distanceToSqr(currentThreat) > currentThreatRangeSquared)) {
             currentThreat = null;
             currentThreatLockTicks = 0;
         }
