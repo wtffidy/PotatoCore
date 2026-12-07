@@ -1,6 +1,6 @@
 {
   "name": "PotatoCraft Client Pack",
-  "version": "0.1.81",
+  "version": "0.1.82",
   "minecraft": "26.3",
   "loader": {
     "name": "Fabric",
