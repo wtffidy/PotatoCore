@@ -7,6 +7,7 @@ import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
+import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
@@ -395,6 +396,13 @@ public final class AutonomousGatheringController {
                 activeTaskName = "";
                 restoreFarmSettings();
                 BaritoneSettingsGuard.restore();
+            }
+
+            if (active && activeProcess == ActiveProcess.FARM && Minecraft.getInstance().gui.screen() == null
+                && !FarmPickupFilterController.hasInventorySpaceForFarmDrops(Minecraft.getInstance())) {
+                stop();
+                status = "Inventory full. Clear space and restart crop farming.";
+                return;
             }
 
             if (active && activeProcess == ActiveProcess.MINE && Minecraft.getInstance().gui.screen() == null
