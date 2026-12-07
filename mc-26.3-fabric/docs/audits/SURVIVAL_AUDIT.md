@@ -50,6 +50,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 ## Combat and threat response
 
 - Creepers receive a dedicated proximity scan out to **8 blocks**, even before they have selected the player as their target. Proximity alone triggers detection, including through obstructing terrain.
+- Creeper alerts retain their full eight-block reaction radius independently of the configurable general threat-detection radius. This prevents a smaller general radius setting from immediately clearing an already detected creeper.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
 - Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled. Group goals are periodically refreshed and revalidated if the destination becomes unsafe or is reached; failed safe-route searches are briefly cached to avoid expensive repeated scans. Goals remain stable until the exact destination block is reached to prevent short-range oscillation.
 - Melee defense selects a weapon using material, weapon type, and durability scoring. It searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
