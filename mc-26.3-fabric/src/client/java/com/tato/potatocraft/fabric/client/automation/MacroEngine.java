@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.automation;
 
 
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -53,7 +54,8 @@ public final class MacroEngine {
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()
-            || SurvivalController.isAutoEatingActive()) {
+            || SurvivalController.isAutoEatingActive()
+            || BaritoneFeatureController.isAutoEatingActive()) {
             stop();
             return;
         }
