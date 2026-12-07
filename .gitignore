@@ -8,3 +8,4 @@ run/
 .settings/
 *.iml
 /libs/
+/mc-26.3-fabric/libs
