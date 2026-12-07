@@ -8,10 +8,13 @@ PotatoCraft is a client-side Minecraft automation and quality-of-life mod.
 
 - Minecraft 26.3
 - Fabric Loader 0.20.1+
-- Fabric API 0.167.0+26.3+
+- Fabric API 0.169.0+26.3+
 - Java 25
 - Fabric Loom 1.19-SNAPSHOT
+- Optional JEI integration, compiled against JEI 31.25.0.136
 - Baritone bundled as a nested Fabric mod
+
+The current tested third-party mod profile is recorded in [docs/TESTED_MODLIST.md](docs/TESTED_MODLIST.md). It is a compatibility reference, not a list of mods the PotatoCraft installer will manage.
 
 ## Build
 
@@ -43,8 +46,8 @@ The mod JAR is written to `build/libs/`.
 | `build.bat` | Root build and install entrypoint |
 | `installer/` | Windows installer and local installation scripts |
 | `scripts/` | Java setup and CurseForge pack tooling |
-| `packaging/` | CurseForge pack manifest |
-| `docs/` | Architecture, installation and feature audits |
+| `packaging/` | Minimal CurseForge pack manifest |
+| `docs/` | Architecture, installation, tested modlist and feature audits |
 | `computercraft/` | Separate ComputerCraft automation programs |
 
 There are no Forge projects or Forge build workflows in this repository.
@@ -59,17 +62,19 @@ The mod includes autonomous mining, forestry and farming; Baritone-based navigat
 
 The supported release download is **PotatoCraft-Setup-<version>.exe** from the latest GitHub prerelease.
 
+The installer installs PotatoCraft and a compatible Fabric API only. It leaves your other mods, such as Sodium, JEI, Mouse Tweaks and the rest of the profile, untouched.
+
 See [the installation guide](docs/INSTALLATION.md) for launcher setup, Java 25, troubleshooting and manual installation.
 
 ## CurseForge pack import
 
-After building the mod, create a CurseForge import ZIP with:
+After building the mod, create a minimal CurseForge import ZIP with:
 
 ```powershell
 python scripts/build-curseforge-pack.py --manifest packaging/pack-manifest.json --jar build/libs/PotatoCraft-Fabric-26.3-<version>.jar --output build/PotatoCraft-Fabric-26.3-CurseForge.zip
 ```
 
-The script downloads pinned compatible mods and shader packs and verifies their SHA-512 hashes.
+The script bundles PotatoCraft and downloads the required Fabric API, verifying its SHA-512 hash.
 
 ## Releases
 

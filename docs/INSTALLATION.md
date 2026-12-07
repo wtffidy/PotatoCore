@@ -1,6 +1,6 @@
 # Install PotatoCraft Fabric 26.3
 
-The recommended installation is the standalone Windows setup wizard. You do not need to download a JAR, BAT file, PowerShell script, Fabric API, Sodium, Iris, or shader ZIP separately.
+The Windows setup wizard installs PotatoCraft and its required Fabric API into the Minecraft instance you select. It does not replace or curate your modpack: existing third-party mods and shader packs are left alone.
 
 ## 1. Download the installer
 
@@ -54,7 +54,6 @@ For CurseForge, select the profile folder containing `minecraftinstance.json`. F
 1. Select the correct instance in the wizard.
 2. Confirm the displayed instance folder.
 3. Complete the installation.
-4. Wait for the installer to finish downloading dependencies and shader packs.
 
 The installer checks for Java 25. If it cannot find a compatible runtime, it downloads a private Temurin Java 25 runtime under your local PotatoCraft application data. It does not replace your system-wide Java installation.
 
@@ -62,35 +61,32 @@ For CurseForge and the official launcher, make sure the launcher is configured t
 
 `%LOCALAPPDATA%\\PotatoCraft\\java\\<runtime-folder>\\bin\\javaw.exe`
 
-## 4. Launch and enable shaders
+## 4. Launch
 
 1. Open the same Minecraft 26.3 instance you installed into.
 2. Launch its Fabric profile.
 3. Confirm PotatoCraft appears in the loaded mods.
-4. To use a shader, open **Options → Video Settings → Shader Packs** (the exact menu can vary by Sodium/Iris version) and select one of the installed packs.
 
-The installer adds:
+The installer adds only:
 - PotatoCraft and its bundled Baritone
-- A compatible Fabric API version
-- Sodium **0.9.2**
-- Iris **1.11.7**
-- Complementary Reimagined
-- Complementary Unbound
-- BSL Shaders
-- MakeUp Ultra Fast
+- Fabric API **0.169.0+26.3 or newer**
 
-JEI is optional and is not installed by this setup wizard.
+JEI is optional. The current tested profile uses JEI **31.25.0.136** for the optional JEI integration.
 
 ## What the installer changes
 
 - Installs into only the instance you select.
-- Preserves unrelated mods already in that instance.
+- Preserves unrelated mods and shader packs already in that instance.
 - Replaces older PotatoCraft Fabric 26.3 JARs with the selected release.
-- Replaces the installer-managed Sodium and Iris JARs with the pinned compatible versions.
-- Adds or updates the listed shader packs in that instance's `shaderpacks` folder.
-- Downloads dependencies from their upstream sources and verifies SHA-512 hashes when supplied. The PotatoCraft installer itself is distributed as a GitHub release asset with a SHA-256 checksum.
+- Checks the installed Fabric API version and updates it only when it is below the required minimum.
+- Does not install, remove or update Sodium, Iris, shader packs, JEI, Mouse Tweaks, or other optional mods.
+- Downloads required dependencies from their upstream sources and verifies SHA-512 hashes when supplied. The PotatoCraft installer itself is distributed as a GitHub release asset with a SHA-256 checksum.
 
 It does not install the CurseForge or Prism launcher, create a CurseForge/Prism profile for you, or modify CurseForge/Prism-managed Fabric loader metadata. Create those launcher profiles with Fabric first.
+
+## Tested mod profile
+
+The current reference modlist is maintained in [TESTED_MODLIST.md](TESTED_MODLIST.md). It records the profile used for compatibility checks; it is not a request for the PotatoCraft installer to replace or automatically download every listed mod.
 
 ## Troubleshooting
 
@@ -106,7 +102,7 @@ For the official Minecraft Launcher, select the `.minecraft` directory. The inst
 
 ### The game says Java is outdated or incompatible
 
-Minecraft 26.3 requires Java 25 for this pack. Set the launcher's Java executable to the Java 25 runtime installed under `%LOCALAPPDATA%\\PotatoCraft\\java`. Prism/MultiMC is configured automatically when possible; other launchers may require selecting the executable in their Java settings.
+Minecraft 26.3 requires Java 25 for this project. Set the launcher's Java executable to the Java 25 runtime installed under `%LOCALAPPDATA%\\PotatoCraft\\java`. Prism/MultiMC is configured automatically when possible; other launchers may require selecting the executable in their Java settings.
 
 ### The game does not show PotatoCraft
 
@@ -118,4 +114,4 @@ Rerun the latest installer after checking your internet connection. Downloads ar
 
 ## Manual installation
 
-The standalone installer is the supported and recommended route because it installs the compatible graphics mods and shader packs as well as PotatoCraft. If you intentionally want a minimal manual setup, use a Minecraft 26.3 Fabric instance with Java 25, Fabric Loader 0.20.1+, and Fabric API 0.167.0+26.3+. Obtain the PotatoCraft JAR from the matching release/build output and place it in that instance's `mods` folder. Baritone is bundled. Sodium, Iris, and shaders are optional for the core mod.
+Use a Minecraft 26.3 Fabric instance with Java 25, Fabric Loader 0.20.1+, and Fabric API 0.169.0+26.3+. Obtain the PotatoCraft JAR from the matching release/build output and place it in that instance's `mods` folder. Baritone is bundled. JEI and the other mods in the tested profile are optional to PotatoCraft itself.

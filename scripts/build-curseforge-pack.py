@@ -62,43 +62,6 @@ def version_tuple(value: str) -> tuple[int, ...]:
     return tuple(int(part) for part in match.group(1).split("."))
 
 
-def fetch_pinned_mod(project_id: str, version_id: str, label: str) -> dict[str, Any]:
-    version = request_json(f"https://api.modrinth.com/v2/version/{version_id}")
-    if version.get("project_id") != project_id:
-        raise RuntimeError(f"{label}: Modrinth version belongs to unexpected project {version.get('project_id')!r}.")
-    if MC_VERSION not in version.get("game_versions", []) or "fabric" not in version.get("loaders", []):
-        raise RuntimeError(f"{label}: pinned version is not marked for Fabric {MC_VERSION}.")
-    return primary_file(version, label)
-
-
-def fetch_fabric_api(minimum: str) -> dict[str, Any]:
-    query = urllib.parse.urlencode({
-        "game_versions": json.dumps([MC_VERSION], separators=(",", ":")),
-        "loaders": json.dumps(["fabric"], separators=(",", ":")),
-    })
-    versions = request_json(f"https://api.modrinth.com/v2/project/fabric-api/version?{query}")
-    minimum_tuple = version_tuple(minimum)
-    for version in versions:
-        if version_tuple(str(version.get("version_number", ""))) < minimum_tuple:
-            continue
-        if MC_VERSION not in version.get("game_versions", []) or "fabric" not in version.get("loaders", []):
-            continue
-        return primary_file(version, "Fabric API")
-    raise RuntimeError(f"No Fabric API release meeting {minimum} was found for Minecraft {MC_VERSION}.")
-
-
-def fetch_shader(slug: str, label: str) -> dict[str, Any]:
-    query = urllib.parse.urlencode({
-        "game_versions": json.dumps([MC_VERSION], separators=(",", ":")),
-        "loaders": json.dumps(["iris"], separators=(",", ":")),
-    })
-    versions = request_json(f"https://api.modrinth.com/v2/project/{slug}/version?{query}")
-    for version in versions:
-        if MC_VERSION in version.get("game_versions", []) and "iris" in version.get("loaders", []):
-            return primary_file(version, label)
-    raise RuntimeError(f"No Iris-compatible {label} release was found for Minecraft {MC_VERSION}.")
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True, type=Path)
@@ -113,24 +76,14 @@ def main() -> int:
     version = str(manifest["version"])
     loader_version = str(manifest["loader"]["minimum"])
     mods_dir = args.output.parent / "curseforge-profile" / "overrides" / "mods"
-    shaders_dir = args.output.parent / "curseforge-profile" / "overrides" / "shaderpacks"
     profile_root = mods_dir.parent.parent
     mods_dir.mkdir(parents=True, exist_ok=True)
-    shaders_dir.mkdir(parents=True, exist_ok=True)
 
     # Bundle the exact tested PotatoCraft build and its runtime dependencies.
     (mods_dir / args.jar.name).write_bytes(args.jar.read_bytes())
 
     api = next(item for item in manifest["mods"] if item["name"] == "Fabric API")
     download_file(fetch_fabric_api(str(api["minimum"])), mods_dir, "Fabric API")
-
-    for name in ("Sodium", "Iris"):
-        mod = next(item for item in manifest["mods"] if item["name"] == name)
-        file_data = fetch_pinned_mod(str(mod["project_id"]), str(mod["version_id"]), name)
-        download_file(file_data, mods_dir, name)
-
-    for shader in manifest["shaderpacks"]:
-        download_file(fetch_shader(str(shader["project"]), str(shader["name"])), shaders_dir, str(shader["name"]))
 
     # CurseForge imports this standard profile manifest and copies overrides
     # into the new instance. Keeping files empty is intentional: every required
@@ -166,7 +119,7 @@ def main() -> int:
         if not required.issubset(names) or not any(name.startswith("overrides/mods/") for name in names):
             raise RuntimeError("Generated CurseForge ZIP is missing its manifest or bundled mods.")
 
-    print(f"[OK] CurseForge import ZIP created: {args.output} ({args.output.stat().st_size:,} bytes)")
+    print(f"[OK] Minimal PotatoCraft CurseForge import ZIP created: {args.output} ({args.output.stat().st_size:,} bytes)")
     return 0
 
 
