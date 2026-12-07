@@ -47,6 +47,14 @@ public final class ClickAutomation {
             return;
         }
 
+        if (SurvivalController.isAutoEatingActive()) {
+            clearQueuedClicks(minecraft.options.keyAttack);
+            clearQueuedClicks(minecraft.options.keyUse);
+            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
+            nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
+            return;
+        }
+
         if (ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) {
