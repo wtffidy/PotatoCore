@@ -43,6 +43,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
+    private String cachedMiningPreviewSelector;
+    private List<Block> cachedMiningPreviewMatches = List.of();
+    private String cachedForestryPreviewSelector;
+    private List<Block> cachedForestryPreviewMatches = List.of();
     private EditBox farmPickupFilterEdit;
     private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
@@ -1077,9 +1081,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
             return;
         }
 
-        List<Block> matches = forestry
-            ? AutonomousGatheringController.previewForestry(selector.getValue())
-            : AutonomousGatheringController.preview(selector.getValue());
+        String selectorValue = selector.getValue();
+        List<Block> matches;
+        if (forestry) {
+            if (!selectorValue.equals(this.cachedForestryPreviewSelector)) {
+                this.cachedForestryPreviewSelector = selectorValue;
+                this.cachedForestryPreviewMatches = AutonomousGatheringController.previewForestry(selectorValue);
+            }
+            matches = this.cachedForestryPreviewMatches;
+        } else {
+            if (!selectorValue.equals(this.cachedMiningPreviewSelector)) {
+                this.cachedMiningPreviewSelector = selectorValue;
+                this.cachedMiningPreviewMatches = AutonomousGatheringController.preview(selectorValue);
+            }
+            matches = this.cachedMiningPreviewMatches;
+        }
         if (matches.isEmpty()) {
             graphics.centeredText(this.font, Component.literal("No match"), x + width / 2, y + 18, 0xFFFF7777);
             return;
