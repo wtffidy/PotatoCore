@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.automation;
 
 
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -47,7 +48,7 @@ public final class ClickAutomation {
             return;
         }
 
-        if (SurvivalController.isAutoEatingActive()) {
+        if (SurvivalController.isAutoEatingActive() || BaritoneFeatureController.isAutoEatingActive()) {
             clearQueuedClicks(minecraft.options.keyAttack);
             clearQueuedClicks(minecraft.options.keyUse);
             nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
