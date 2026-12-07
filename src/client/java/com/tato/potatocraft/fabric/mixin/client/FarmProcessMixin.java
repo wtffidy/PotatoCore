@@ -173,7 +173,7 @@ public abstract class FarmProcessMixin {
         method = "onTick",
         at = @At(
             value = "INVOKE",
-            target = "Lbaritone/process/FarmProcess;onLostControl()V",
+            target = "Lbaritone/api/utils/Helper;logDirect(Ljava/lang/String;)V",
             ordinal = 1,
             remap = false
         ),
@@ -182,9 +182,9 @@ public abstract class FarmProcessMixin {
     )
     private void potatoCraft$waitWhenNoFarmGoals(boolean calcFailed, boolean isSafeToCancel,
         CallbackInfoReturnable<baritone.api.process.PathingCommand> callback) {
-        // This is the no-goals branch (ordinal 1), not a failed path calculation (ordinal 0).
-        // Keep the process active so Baritone's periodic world scan can discover crops later,
-        // even when the current scan contains no crops at all.
+        // Intercept the second "Farm failed" log, which is the empty-goal branch, before
+        // Baritone logs or notifies the user. The first log is reserved for path failures.
+        // Returning here also skips onLostControl, keeping the farm active for the next scan.
         if (!ClientConfig.farmWaitForGrowthEnabled) {
             return;
         }
