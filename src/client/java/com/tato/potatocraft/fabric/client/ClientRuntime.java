@@ -20,6 +20,7 @@ import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
 import com.tato.potatocraft.fabric.client.ui.ZoomController;
 
 import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
+import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
@@ -74,6 +75,7 @@ public final class ClientRuntime {
                 AutoClutchController.reset();
                 AutoTotemController.reset();
                 AutoTameController.reset();
+                HorseWaypointController.reset(minecraft);
                 AutomationBlockTracker.clear();
                 ClaimProtectionTracker.resetSession();
                 BaritoneFeatureController.stop();
@@ -87,6 +89,7 @@ public final class ClientRuntime {
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
             ThreatHandlingController.tick(minecraft);
+            HorseWaypointController.tick(minecraft);
             AutoClutchController.tick(minecraft);
             if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
             handleClutchInputLockout(minecraft);
@@ -96,6 +99,7 @@ public final class ClientRuntime {
         }
 
         ThreatHandlingController.tick(minecraft);
+        HorseWaypointController.tick(minecraft);
         AutoClutchController.tick(minecraft);
         if (!AutoClutchController.isClutchPending()) AutoTotemController.tick(minecraft);
         if (handleClutchInputLockout(minecraft)) {
