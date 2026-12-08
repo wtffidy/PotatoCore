@@ -7,6 +7,7 @@ import baritone.api.utils.Pair;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.RotationUtils;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -130,6 +131,9 @@ public abstract class BuilderProcessMixin {
         if (position == null || !minecraft.level.hasChunkAt(position)) return false;
 
         BlockState current = minecraft.level.getBlockState(position);
+        // Temporary climbing blocks are deliberate footholds, not excavation targets.
+        // Letting BuilderProcess clear them causes the place-break-replace loop.
+        if (AutomationBlockTracker.isTrackedScaffold(position, current)) return false;
         if (current.isAir()
             || !current.getFluidState().isEmpty()
             || current.hasBlockEntity()
