@@ -200,6 +200,11 @@ public final class BaritoneFeatureController {
         return position.getX() + ", " + position.getY() + ", " + position.getZ();
     }
 
+    /** Prevents manually entered extreme coordinates from overflowing preview dimensions. */
+    private static int safeDimension(long dimension) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0L, dimension));
+    }
+
     /** Cycles between the supported safe block filters. */
     public static void cycleExcavationFilter() {
         ClientConfig.excavationFilter = switch (ClientConfig.excavationFilter) {
@@ -260,12 +265,21 @@ public final class BaritoneFeatureController {
         int maxX = Math.max(excavationCornerA.getX(), excavationCornerB.getX());
         int maxY = Math.max(excavationCornerA.getY(), excavationCornerB.getY());
         int maxZ = Math.max(excavationCornerA.getZ(), excavationCornerB.getZ());
-        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-        if (volume > MAX_EXCAVATION_VOLUME) {
-            return new ExcavationPreview(false, "Region exceeds the 4,096-block safety limit.", 0, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+        long widthLong = (long) maxX - minX + 1L;
+        long heightLong = (long) maxY - minY + 1L;
+        long lengthLong = (long) maxZ - minZ + 1L;
+        int width = safeDimension(widthLong);
+        int height = safeDimension(heightLong);
+        int length = safeDimension(lengthLong);
+        boolean exceedsAxisLimit = widthLong > MAX_EXCAVATION_VOLUME
+            || heightLong > MAX_EXCAVATION_VOLUME
+            || lengthLong > MAX_EXCAVATION_VOLUME;
+        long volume = exceedsAxisLimit ? MAX_EXCAVATION_VOLUME + 1L : widthLong * heightLong * lengthLong;
+        if (exceedsAxisLimit || volume > MAX_EXCAVATION_VOLUME) {
+            return new ExcavationPreview(false, "Region exceeds the 4,096-block safety limit.", 0, width, height, length);
         }
         if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) {
-            return new ExcavationPreview(false, "Region crosses the world build-height boundary.", 0, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
+            return new ExcavationPreview(false, "Region crosses the world build-height boundary.", 0, width, height, length);
         }
 
         int blocks = 0;
@@ -404,8 +418,15 @@ public final class BaritoneFeatureController {
         int maxX = Math.max(first.getX(), second.getX());
         int maxY = Math.max(first.getY(), second.getY());
         int maxZ = Math.max(first.getZ(), second.getZ());
-        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-        if (volume > MAX_EXCAVATION_VOLUME) return "Region exceeds the 4,096-block safety limit.";
+        long width = (long) maxX - minX + 1L;
+        long height = (long) maxY - minY + 1L;
+        long length = (long) maxZ - minZ + 1L;
+        if (width > MAX_EXCAVATION_VOLUME
+            || height > MAX_EXCAVATION_VOLUME
+            || length > MAX_EXCAVATION_VOLUME
+            || width * height * length > MAX_EXCAVATION_VOLUME) {
+            return "Region exceeds the 4,096-block safety limit.";
+        }
         if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) return "Region crosses the world build-height boundary.";
 
         for (int x = minX; x <= maxX; x++) {
