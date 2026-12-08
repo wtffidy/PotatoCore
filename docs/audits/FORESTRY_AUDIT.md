@@ -46,6 +46,7 @@ This is a client-side heuristic, not a server-side tree classifier.
 - Forestry uses the guarded movement/mining safety profile.
 - It does not explore or walk away to search for another forest.
 - It checks for lava, fire, riding, and inventory exhaustion while running.
+- Forestry enables Baritone's controlled parkour ascent and temporary block placement so elevated logs remain reachable. Every placement made through the forestry-owned Baritone interaction is tracked, then verified and recovered after harvesting; ordinary navigation and mining profiles keep block placement disabled.
 - Stop deactivates the custom process, cancels Baritone pathing, and restores the user's previous guarded Baritone settings.
 - The controller retains one-tree-at-a-time targeting and does not issue a broad log-mining filter.
 
