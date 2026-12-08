@@ -300,12 +300,20 @@ local function orbSummary(altar)
     local estimatedLP = tonumber(altar.orbEstimatedLP) or 0
     local capacity = tonumber(altar.orbBaseCapacity) or 0
     local multiplier = tonumber(altar.orbCapacityMultiplier) or 1
-    local boundText = altar.orbBound and "BOUND" or "UNBOUND"
-    local summary = tostring(altar.orbName or "BLOOD ORB") .. " " .. boundText
-        .. "  ~" .. string.format("%.1f%%", percent)
+    local shortNames = {
+        Weak = "Weak",
+        Apprentice = "Appr",
+        Magician = "Magi",
+        Master = "Master",
+        Archmage = "Arch"
+    }
+    local orbName = tostring(altar.orbName or "Orb")
+    local boundText = altar.orbBound and "BND" or "UNBND"
+    local summary = (shortNames[orbName] or orbName) .. " " .. boundText
+        .. " ~" .. string.format("%.0f%%", percent)
 
     if capacity > 0 then
-        summary = summary .. "  ~" .. compact(estimatedLP) .. "/" .. compact(capacity) .. " LP"
+        summary = summary .. " " .. compact(estimatedLP) .. "/" .. compact(capacity)
     end
 
     if multiplier > 1 then
@@ -475,7 +483,7 @@ end
 
 print("========================================")
 print(" POTATOCORE // BLOOD MAGIC MONITOR")
-print(" BUILD: 5X5 ALTAR DASHBOARD")
+print(" BUILD: ALTAR + ORB GAUGE")
 print("========================================")
 print("Monitor: " .. monitorSide .. " (" .. width .. "x" .. height .. ")")
 print("Modem  : " .. modemSide)
