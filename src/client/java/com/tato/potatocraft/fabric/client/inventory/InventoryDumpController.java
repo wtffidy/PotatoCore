@@ -89,6 +89,7 @@ public final class InventoryDumpController {
     private static String cachedWorldPointsConfig;
     private static List<String> cachedWorldPoints = List.of();
     private static BlockPos selectedDumpPoint;
+    private static String selectedDumpWorldKey;
 
     private InventoryDumpController() {
     }
@@ -131,6 +132,7 @@ public final class InventoryDumpController {
 
         points.add(encodePoint(position, "MIXED", "", defaultDumpPointName(position), true));
         selectedDumpPoint = position.immutable();
+        selectedDumpWorldKey = worldKey(minecraft);
         saveWorldPoints(minecraft, points);
         status = "Added and highlighted dump chest at " + format(position) + ".";
         return true;
@@ -187,7 +189,8 @@ public final class InventoryDumpController {
 
     /** Returns the currently selected saved chest, if it still belongs to this world. */
     public static BlockPos getSelectedDumpPoint(Minecraft minecraft) {
-        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null) return null;
+        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null
+            || !worldKey(minecraft).equals(selectedDumpWorldKey)) return null;
         return getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
             .filter(position -> selectedDumpPoint.equals(position))
@@ -203,11 +206,13 @@ public final class InventoryDumpController {
             .anyMatch(saved -> position.equals(saved));
         if (!exists) return false;
         selectedDumpPoint = position.immutable();
+        selectedDumpWorldKey = worldKey(minecraft);
         return true;
     }
 
     public static String getSelectedDumpPointName(Minecraft minecraft) {
-        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null) return "";
+        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null
+            || !worldKey(minecraft).equals(selectedDumpWorldKey)) return "";
         return getWorldPoints(minecraft).stream()
             .filter(value -> selectedDumpPoint.equals(decode(value)))
             .findFirst()
@@ -217,7 +222,8 @@ public final class InventoryDumpController {
 
     /** Saves the selected chest's display name without changing its category or item filter. */
     public static boolean renameSelectedDumpPoint(Minecraft minecraft, String rawName) {
-        if (minecraft == null || minecraft.level == null || selectedDumpPoint == null) {
+        if (minecraft == null || minecraft.level == null || selectedDumpPoint == null
+            || !worldKey(minecraft).equals(selectedDumpWorldKey)) {
             status = "Select a saved dump chest before renaming it.";
             return false;
         }
@@ -279,7 +285,11 @@ public final class InventoryDumpController {
             status = "That dump chest is no longer registered.";
             return false;
         }
-        if (selectedDumpPoint != null && selectedDumpPoint.equals(position)) selectedDumpPoint = null;
+        if (selectedDumpPoint != null && worldKey(minecraft).equals(selectedDumpWorldKey)
+            && selectedDumpPoint.equals(position)) {
+            selectedDumpPoint = null;
+            selectedDumpWorldKey = null;
+        }
         saveWorldPoints(minecraft, points);
         status = "Removed dump chest at " + format(position) + ".";
         return true;
@@ -396,7 +406,11 @@ public final class InventoryDumpController {
             return false;
         }
 
-        if (selectedDumpPoint != null && selectedDumpPoint.equals(selected)) selectedDumpPoint = null;
+        if (selectedDumpPoint != null && worldKey(minecraft).equals(selectedDumpWorldKey)
+            && selectedDumpPoint.equals(selected)) {
+            selectedDumpPoint = null;
+            selectedDumpWorldKey = null;
+        }
         saveWorldPoints(minecraft, points);
         status = "Removed dump chest at " + format(hit.getBlockPos()) + ".";
         return true;
