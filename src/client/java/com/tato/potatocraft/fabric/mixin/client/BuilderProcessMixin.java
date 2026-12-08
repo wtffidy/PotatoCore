@@ -2,7 +2,6 @@ package com.tato.potatocraft.fabric.mixin.client;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
-import baritone.api.pathing.calc.IPath;
 import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.Pair;
 import baritone.api.utils.Rotation;
@@ -78,7 +77,7 @@ public abstract class BuilderProcessMixin {
         potatoCraft$lockedClearTarget = null;
 
         BetterBlockPos center = playerContext.playerFeet();
-        BlockPos pathStart = baritone.getPathingBehavior().getPath().map(IPath::getSrc).orElse(null);
+        BlockPos pathStart = playerContext.playerFeet();
         int minimumY = BaritoneAPI.getSettings().breakFromAbove.value ? -1 : 0;
         List<BlockPos> candidates = new ArrayList<>(32);
 
