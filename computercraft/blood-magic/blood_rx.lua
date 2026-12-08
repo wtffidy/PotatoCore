@@ -11,7 +11,8 @@ local CONFIG = {
     protocol = "potatocore_blood_altar_v1",
     transmitterTimeout = 6,
     receiveInterval = 0.25,
-    textScale = 1.5,
+    textScales = { 1.5, 1.0, 0.5 },
+    altarOrder = { "ORB / CHARGING", "CRAFTING" },
     maximumAltars = 2
 }
 
@@ -65,16 +66,39 @@ local monitor, monitorSide = findPeripheral(CONFIG.monitorSide, "monitor")
 if not monitor then error("Monitor not found. Connect a monitor and restart the program.") end
 rednet.open(modemSide)
 
-if type(monitor.setTextScale) == "function" then
-    pcall(monitor.setTextScale, CONFIG.textScale)
+local width, height
+local horizontal
+local selectedScale
+
+local function getLayout(w, h)
+    if w >= 56 and h >= 18 then return "horizontal" end
+    if w >= 32 and h >= 27 then return "stacked" end
+    return nil
 end
 
-local width, height = monitor.getSize()
-local horizontal = width >= 56
-if horizontal and height < 18 then
-    error("Monitor needs at least 56x18 characters. Lower CONFIG.textScale in blood_rx.lua.")
-elseif not horizontal and (width < 32 or height < 27) then
-    error("Dual display needs 56x18 characters side-by-side or 32x27 stacked. Lower CONFIG.textScale.")
+if type(monitor.setTextScale) == "function" then
+    for _, scale in ipairs(CONFIG.textScales) do
+        local ok = pcall(monitor.setTextScale, scale)
+        if ok then
+            width, height = monitor.getSize()
+            local layout = getLayout(width, height)
+            if layout then
+                selectedScale = scale
+                horizontal = layout == "horizontal"
+                break
+            end
+        end
+    end
+else
+    width, height = monitor.getSize()
+    local layout = getLayout(width, height)
+    if layout then horizontal = layout == "horizontal" end
+end
+
+if not horizontal and getLayout(width or 0, height or 0) == nil then
+    error("Monitor is too small for the dual dashboard. Detected "
+        .. tostring(width or 0) .. "x" .. tostring(height or 0)
+        .. " characters. The smallest supported layout is 32x27 stacked.")
 end
 
 local sources = {}
@@ -273,10 +297,32 @@ local function drawPanel(canvas, entry, slot, x, y, panelWidth, panelHeight, now
 end
 
 local function getSources()
-    local ids = {}
-    for id in pairs(sources) do ids[#ids + 1] = id end
-    table.sort(ids)
-    return sources[ids[1]], sources[ids[2]]
+    local entries = {}
+    for _, entry in pairs(sources) do
+        entries[#entries + 1] = entry
+    end
+
+    local function priority(entry)
+        local label = string.upper(tostring(entry.label or (entry.altar and entry.altar.label) or ""))
+        for index, expected in ipairs(CONFIG.altarOrder) do
+            if label == string.upper(expected) then return index end
+        end
+        return #CONFIG.altarOrder + 1
+    end
+
+    table.sort(entries, function(a, b)
+        local priorityA = priority(a)
+        local priorityB = priority(b)
+        if priorityA ~= priorityB then return priorityA < priorityB end
+
+        local labelA = string.upper(tostring(a.label or ""))
+        local labelB = string.upper(tostring(b.label or ""))
+        if labelA ~= labelB then return labelA < labelB end
+
+        return a.id < b.id
+    end)
+
+    return entries[1], entries[2]
 end
 
 local function render(canvas)
@@ -358,6 +404,8 @@ end
 
 print("POTATOCORE // DUAL BLOOD ALTAR MONITOR")
 print("Monitor: " .. monitorSide .. " (" .. width .. "x" .. height .. ")")
+print("Text scale: " .. tostring(selectedScale or "unchanged"))
+print("Layout: " .. (horizontal and "side-by-side" or "stacked"))
 print("Modem: " .. modemSide)
 print("Tracking up to " .. CONFIG.maximumAltars .. " altar transmitters")
 monitor.setBackgroundColor(C.black)
