@@ -199,6 +199,19 @@ public final class BaritoneSettingsGuard {
         profileRevision++;
     }
 
+    /** Allows bounded excavation to climb to elevated targets using tracked temporary scaffold blocks. */
+    public static void applyExcavationProfile(boolean allowSprint) {
+        Settings settings = capture();
+        applyMiningProfile(allowSprint);
+        settings.allowPlace.value = true;
+        settings.allowParkour.value = true;
+        settings.allowParkourAscend.value = true;
+        settings.allowParkourPlace.value = true;
+        settings.blockPlacementPenalty.value = Math.min(settings.blockPlacementPenalty.value, 1.0D);
+        settings.allowInventory.value = true;
+        profileRevision++;
+    }
+
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
     public static void applyFarmProfile(boolean allowSprint, boolean allowInventory) {
         Settings settings = capture();
