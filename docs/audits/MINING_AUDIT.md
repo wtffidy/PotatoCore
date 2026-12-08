@@ -74,7 +74,7 @@ A tag can still resolve differently on a server if the server's synced tags or m
 - Spawners, trial spawners, and vaults are protected through block-entity filtering and the Baritone avoid/disallow lists.
 - Excavation A/B corners can be set at the player's current position or entered as explicit X, Y, Z coordinates. Both input methods share the same preview and bounded-region safety validation.
 - Bounded Builder clearing replaces Baritone's coordinate-order first-reachable block choice with nearest-candidate ordering. It locks the current break target until the block is removed and allows the player to path closer before direct breaking, using a preferred maximum of 3.5 blocks from player position to block center.
-- Excavation and tunnel UI workflows validate loaded chunks, region size, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
+- Excavation and tunnel UI workflows validate loaded chunks, region size, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting. Manual excavation now permits up to 262,144 cells in the selected bounding box (increased from the overly restrictive 4,096-cell cap); this is a scan-work budget that includes air, not a limit on the number of solid blocks in the selection.
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck so they cannot bypass the guarded PotatoCraft workflows.
 - Mining stops when no inventory space remains for matching drops.
 - Mining stops on lava contact.
