@@ -53,14 +53,14 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Creeper alerts retain their full eight-block reaction radius independently of the configurable general threat-detection radius. This prevents a smaller general radius setting from immediately clearing an already detected creeper.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
 - With **Proactive melee defense** enabled, safe melee hostiles are acquired throughout the configured threat radius even before they target or damage the player. Mining also has its earlier close-range defense trigger, so combat does not wait for the first hit.
-- Ranged and explosive threats are acquired proactively as well. Skeleton-family and pillager threats can raise a shield before their first confirmed hit when a shield is available; creepers and other unsafe-to-melee threats use avoidance/retreat behavior instead of being rushed.
-- Melee defense selects a weapon while closing distance, not only after entering attack range. It scores material, weapon type, and durability, searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
+- Ranged and explosive threats are acquired proactively as well. Skeleton-family and pillager threats can raise a shield before their first confirmed hit when a shield is available; the shield stays up while closing or waiting for weapon cooldown, and is lowered for a real counterattack only at striking distance with a fully charged hit. If a usable shield cannot be raised, unsafe ranged threats fall back to retreat. Other non-melee hostile types, including bosses and heavy threats, are included in early retreat recognition; neutral Endermen are not treated as an automatic distant retreat target.
+- Melee defense selects and keeps the best weapon equipped while closing distance, not only after entering attack range. It scores material, weapon type, and durability, searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
 - Automatic attacks respect the full weapon cooldown even after the player has been damaged. The controller no longer bypasses the cooldown for a recent attacker, preventing weak, repeated swings.
 - Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled and the selected threat is unsafe to melee. Groups of ordinary safe melee hostiles are fought proactively instead of automatically causing a retreat. Group goals are periodically refreshed and revalidated if the destination becomes unsafe or is reached; failed safe-route searches are briefly cached to avoid expensive repeated scans.
 - Retreat goals are selected from checked standable positions, reject dangerous support blocks and block entities, and favor distance from the threat.
 - Retreat pathing has a progress watchdog. If the player makes no meaningful progress for 60 ticks while a retreat path is active, the route is replanned.
 - Dangerous ranged and boss-type threats that cannot be safely engaged in melee trigger retreat when no usable shield response is available.
-- Skeleton, stray, bogged, and pillager threats can trigger shield use when a shield is available. Shield swaps are restored after the threat clears.
+- Skeleton, stray, bogged, and pillager threats can trigger shield use when a shield is available. Shield swaps are restored after the threat clears, and the controller only lowers a shield for a charged close-range counterattack.
 - At critical health, any nearby hostile is treated as a reason to create distance before continuing Home.
 - The emergency retreat setting is exposed in the Threats tab. Disabling it does not make creepers safe to melee; it suppresses the automatic retreat behavior and reports the disabled state.
 
@@ -88,21 +88,21 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Deep mining holes tracked by PotatoCraft can be covered with a safe block from the hotbar or main inventory when the player is directly above a verified deep opening.
 - Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
 - Excavation corner A and B can be set at the player position or entered as explicit X, Y, Z coordinates. The same bounded-region preview and safety validation applies to either input method.
-- During bounded clearing, Builder target selection sorts reachable break candidates by distance, keeps one target locked until it is cleared, and lets Baritone approach until the block is within a preferred 3.5-block player-to-block distance before direct breaking. This avoids the old coordinate-order scan that could jump between distant blocks.
-- Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
+- During bounded clearing, Builder target selection sorts reachable break candidates by distance, keeps one target locked until it is cleared, and lets Baritone approach until the block is within a preferred 3.5-block player-to-block distance before direct breaking. This avoids the old coordinate-order scan that could jump between distant blocks. The mixin also excludes the player's current feet-support column from below-level break candidates.
+- Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting. Coordinate dimension arithmetic uses `long` values before subtraction and multiplication, preventing extreme signed coordinates from overflowing the 4,096-block region cap.
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck because they bypass PotatoCraft's task-specific limits and inventory/target safeguards. Use the guarded UI workflows instead.
 
 ## Remaining limitations
 
 - This is client-side automation. The server remains authoritative for movement, block breaking, placement, inventory swaps, and interactions.
 - Waypoint travel accepts either a saved name or X, Y, Z coordinates; coordinate targets are saved into the current world's waypoint collection so they can also be added to routes.
-- Waypoint travel can optionally auto-mount a nearby tamed, saddled horse. Mounted navigation uses conservative direct steering, permits only short one-block jumps, and pauses at hazards, unsupported drops, unloaded boundaries, or taller obstacles. It is not a full mounted A* pathfinder; dismounting falls back to ordinary Baritone travel.
+- Waypoint travel can optionally auto-mount a nearby tamed, saddled horse. Mounted navigation uses conservative direct steering, permits only short one-block jumps, and pauses at hazards, unsupported drops, unloaded boundaries, or taller obstacles. It snapshots and restores the prior vanilla and Baritone movement-input states without blindly clearing controls owned by another input source. It is not a full mounted A* pathfinder; dismounting falls back to ordinary Baritone travel.
 - There is no automatic cross-dimension Home travel.
 - There is no PvP player-combat controller; threat handling focuses on hostile mobs.
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- The previous recorded Java 25 CI run **47669324604** passed compilation and packaging on commit `f592b35`, but it predates the December 8 changes in this audit. No workflow run or status check was returned for the newer commits, so the latest source changes remain unverified by CI. This audit did not include live in-game or multiplayer verification.
+- GitHub Actions run **#1058** passed Java 25 compilation, bundled Baritone mixin-target verification, installer PowerShell validation, single-file Windows installer compilation, and prerelease publication on commit `f3d075a`. This verifies source/API compatibility and packaging for the reviewed changes, but not behavior in a live world. This audit did not include live in-game or multiplayer verification.
 
 ## In-game validation checklist
 
@@ -111,7 +111,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 3. Move or change the original offhand item while Auto Totem is active. Confirm the controller does not overwrite the manual change.
 4. Approach a creeper before it targets the player. Confirm it is detected and retreat begins without a melee chase.
 5. Enable Proactive melee defense and allow two safe melee hostiles to approach. Confirm the controller engages the nearest mob instead of retreating; then test multiple ranged/unsafe threats with Emergency retreat enabled and confirm it creates distance.
-6. Test a skeleton with and without a shield. Confirm shield use when available and retreat when unavailable.
+6. Test a skeleton with and without a shield. Confirm shield use when available, a charged close-range counterattack after the approach, and retreat when the shield is unavailable.
 7. Trigger critical health with a saved `Home` waypoint. Confirm other automation stops, the GUI closes, the player dismounts, and Home travel begins.
 8. Repeat without a `Home` waypoint. Confirm automation stops and the missing destination is reported.
 9. Fall with a water bucket in the main inventory and blocks in the main inventory. Confirm the clutch can swap and restore inventory safely.
@@ -130,11 +130,12 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 22. In Gather, enter `#minecraft:ores`, `#ores`, `c:ores`, and `ores` separately. Confirm the right-side preview cycles through matching ore blocks and Start mining receives the same resolved target set.
 23. Start Builder or gathering with multiple foods available, including a small serving and a large serving. Confirm the smallest useful serving is selected, unsafe foods are skipped, and a manual food-slot change stops auto-eating without overwriting the manual choice.
 24. Configure a dump chest and keep a Death Stone in the main inventory. Trigger inventory dumping and confirm the Death Stone remains with the player.
-25. With Proactive melee defense enabled and the player healthy, approach a zombie or skeleton without allowing it to hit first. Confirm the controller acquires the target, equips the best weapon while closing, and attacks only on a fully charged cooldown; verify skeletons can shield before the first arrow.
+25. With Proactive melee defense enabled and the player healthy, approach a zombie or skeleton without allowing it to hit first. Confirm the controller acquires the target, keeps the best weapon equipped while closing, and attacks only on a fully charged cooldown; verify skeletons can shield before the first arrow and only lower the shield for a charged close-range counterattack.
 26. Stand near lava without running automation. Confirm proximity retreat does not take movement control. Start a movement automation task near lava and confirm proximity retreat resumes; then test actual fire/lava contact for emergency extinguishing.
 27. Toggle Fall-damage clutch protection OFF and fall toward a damaging landing. Confirm it does not take control. Toggle it ON and repeat with a safe clutch item available.
 28. Enter both excavation corners manually as X, Y, Z, then preview and start a small region. Confirm it matches the equivalent two in-world corner selections.
 29. Mine a bounded region with several blocks at different distances. Confirm it works on the nearest block first, holds the current target until it breaks, and approaches closer rather than repeatedly swapping among far reachable blocks.
 30. Enter waypoint coordinates such as `120, 64, -35`. Confirm the coordinate target is saved and can be travelled to or added to a route.
-31. Enable horse auto-mount with a nearby tamed, saddled horse. Test travel across flat terrain, a one-block rise, and a cliff edge or hazardous block. Confirm the controller stops safely at unsupported drops and taller obstacles; dismount and confirm ordinary Baritone travel resumes.
+31. Enable horse auto-mount with a nearby tamed, saddled horse. Test travel across flat terrain, a one-block rise, and a cliff edge or hazardous block. Confirm the controller stops safely at unsupported drops and taller obstacles; dismount and confirm ordinary Baritone travel resumes without losing pre-existing movement-key states.
+32. Enter extreme signed X/Z coordinates for excavation corners and preview the region. Confirm the 4,096-block safety limit rejects the oversized region without attempting an enormous scan.
 
