@@ -58,6 +58,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int schematicPage;
     private EditBox waypointNameEdit;
     private EditBox waypointTargetEdit;
+    private EditBox excavationCornerAEdit;
+    private EditBox excavationCornerBEdit;
     private EditBox baritoneCommandEdit;
     private String baritoneCommandDraft = "";
     private int panelX;
@@ -97,6 +99,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
         this.waypointTargetEdit = null;
+        this.excavationCornerAEdit = null;
+        this.excavationCornerBEdit = null;
         this.baritoneCommandEdit = null;
         this.navigationSearch = null;
 
@@ -254,12 +258,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case HUD -> 160;
             case ZOOM -> 252;
             case GATHERING -> 700;
-            case EXCAVATION -> 230;
+            case EXCAVATION -> 360;
             case FARMING -> 550;
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 440 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
+            case WAYPOINTS -> 470 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
             case SURVIVAL -> 480;
         };
@@ -634,28 +638,48 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     BaritoneFeatureController.setExcavationCorner(this.minecraft, false);
                     this.rebuildWidgets();
                 }).bounds(left + 144, row + 62, 132, 22).build());
+
+                this.addLabel("OR ENTER CORNER COORDINATES (X, Y, Z)", left + 4, row + 92, COLOR_ACCENT);
+                this.excavationCornerAEdit = new EditBox(this.font, left, row + 110, this.contentWidth - 104, 22, Component.literal("A: X, Y, Z"));
+                this.excavationCornerAEdit.setMaxLength(48);
+                this.excavationCornerAEdit.setValue(BaritoneFeatureController.getExcavationCornerCoordinates(true));
+                this.addRenderableWidget(this.excavationCornerAEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Set A"), button -> {
+                    BaritoneFeatureController.setExcavationCornerCoordinates(this.minecraft, true, this.excavationCornerAEdit.getValue());
+                    this.rebuildWidgets();
+                }).bounds(left + this.contentWidth - 92, row + 110, 72, 22).build());
+
+                this.excavationCornerBEdit = new EditBox(this.font, left, row + 140, this.contentWidth - 104, 22, Component.literal("B: X, Y, Z"));
+                this.excavationCornerBEdit.setMaxLength(48);
+                this.excavationCornerBEdit.setValue(BaritoneFeatureController.getExcavationCornerCoordinates(false));
+                this.addRenderableWidget(this.excavationCornerBEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Set B"), button -> {
+                    BaritoneFeatureController.setExcavationCornerCoordinates(this.minecraft, false, this.excavationCornerBEdit.getValue());
+                    this.rebuildWidgets();
+                }).bounds(left + this.contentWidth - 92, row + 140, 72, 22).build());
+
                 this.addRenderableWidget(Button.builder(Component.literal("Filter: " + BaritoneFeatureController.getExcavationFilterLabel()), button -> {
                     BaritoneFeatureController.cycleExcavationFilter();
                     this.rebuildWidgets();
-                }).bounds(left, row + 92, 180, 22).build());
+                }).bounds(left, row + 170, 180, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Preview region"), button -> this.rebuildWidgets())
-                    .bounds(left + 192, row + 92, 132, 22).build());
+                    .bounds(left + 192, row + 170, 132, 22).build());
                 BaritoneFeatureController.ExcavationPreview preview = BaritoneFeatureController.getExcavationPreview(this.minecraft);
-                this.addLabel(preview.message(), left + 4, row + 124, preview.valid() ? COLOR_ACCENT : 0xFFFF7777);
+                this.addLabel(preview.message(), left + 4, row + 202, preview.valid() ? COLOR_ACCENT : 0xFFFF7777);
                 if (preview.valid()) {
                     this.addLabel("Size  " + preview.width() + " x " + preview.height() + " x " + preview.length()
-                        + "  |  " + preview.blockCount() + " blocks", left + 4, row + 142, COLOR_TEXT);
+                        + "  |  " + preview.blockCount() + " blocks", left + 4, row + 220, COLOR_TEXT);
                 }
                 this.addRenderableWidget(Button.builder(Component.literal("Start excavation"), button -> {
                     BaritoneFeatureController.startExcavation(this.minecraft);
                     this.rebuildWidgets();
-                }).bounds(left, row + 166, 132, 22).build());
+                }).bounds(left, row + 246, 132, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop mining"), button -> {
                     BaritoneFeatureController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 144, row + 166, 132, 22).build());
-                this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 198, COLOR_TEXT);
-                this.addLabel("Only loaded, safe terrain is accepted. Fluids, block entities, falling blocks, explosives, hazards, and your current support block are rejected.", left + 4, row + 216, COLOR_MUTED);
+                }).bounds(left + 144, row + 246, 132, 22).build());
+                this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 276, COLOR_TEXT);
+                this.addLabel("Only loaded, safe terrain is accepted. Fluids, block entities, falling blocks, explosives, hazards, and your current support block are rejected.", left + 4, row + 296, COLOR_MUTED);
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
@@ -766,8 +790,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.rebuildWidgets();
                 }).bounds(left + 144, row + 52, 144, 22).build());
                 this.addLabel("TRAVEL TO WAYPOINT", left + 4, row + 92, COLOR_ACCENT);
-                this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.contentWidth - 20, 22, Component.literal("Waypoint name"));
-                this.waypointTargetEdit.setMaxLength(64);
+                this.waypointTargetEdit = new EditBox(this.font, left, row + 114, this.contentWidth - 20, 22, Component.literal("Waypoint name or X, Y, Z"));
+                this.waypointTargetEdit.setMaxLength(128);
                 this.waypointTargetEdit.setValue(ClientConfig.waypointTarget);
                 this.waypointTargetEdit.setResponder(value -> ClientConfig.waypointTarget = value);
                 this.addRenderableWidget(this.waypointTargetEdit);
@@ -797,14 +821,23 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left + 248, row + 174, 104, 22).build());
                 this.addLabel("ROUTE: " + BaritoneFeatureController.getWaypointRouteLabel(), left + 4, row + 202, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(
+                    Component.literal("Auto-mount nearby tamed horse: " + (ClientConfig.waypointUseHorseEnabled ? "ON" : "OFF")),
+                    button -> {
+                        ClientConfig.waypointUseHorseEnabled = !ClientConfig.waypointUseHorseEnabled;
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left, row + 226, Math.min(300, this.contentWidth - 20), 20).build());
+                this.addLabel("Coordinate targets accept X, Y, Z and are saved as world waypoints.", left + 4, row + 252, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(
                     Component.literal("Delete Death waypoints (" + BaritoneFeatureController.getDeathWaypointCount() + ")"),
                     button -> {
                         BaritoneFeatureController.deleteDeathWaypoints();
                         this.rebuildWidgets();
                     }
-                ).bounds(left, row + 226, Math.min(210, this.contentWidth - 20), 20).build());
-                this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 4, row + 254, COLOR_ACCENT);
-                int waypointRow = row + 276;
+                ).bounds(left, row + 280, Math.min(210, this.contentWidth - 20), 20).build());
+                this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 306, row + 280, COLOR_ACCENT);
+                int waypointRow = row + 302;
                 List<IWaypoint> waypoints = BaritoneFeatureController.getWaypoints();
                 for (IWaypoint waypoint : waypoints) {
                     String waypointName = waypoint.getName();
@@ -827,7 +860,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 if (waypoints.isEmpty()) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
-                int statusRow = Math.max(row + 394, waypointRow + 12);
+                int statusRow = Math.max(row + 422, waypointRow + 12);
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, statusRow, COLOR_MUTED);
             }
             case FARMING -> {
@@ -915,7 +948,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Example: /home home or /home base. Used before critical returns and dump-chest trips.", left + 4, row + 150, COLOR_MUTED);
                 this.addLabel("Leave the command toggle OFF in single-player; waypoint/path routing remains available.", left + 4, row + 170, COLOR_MUTED);
                 this.addToggle(
-                    "Auto Clutch AI",
+                    "Fall-damage clutch protection",
                     ClientConfig.autoClutchEnabled,
                     () -> ClientConfig.autoClutchEnabled = !ClientConfig.autoClutchEnabled,
                     row + 198
@@ -935,7 +968,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("When injured, eating targets full hunger to restore natural regeneration.", left + 4, row + 302, COLOR_TEXT);
                 this.addLabel("Critical return sends the configured command first, then falls back to the saved Home waypoint if no teleport occurs.", left + 4, row + 322, COLOR_TEXT);
                 this.addLabel("Status: " + SurvivalController.getStatus(), left + 4, row + 350, COLOR_TEXT);
-                this.addLabel("Auto Clutch uses water buckets, safe blocks, wind charges or pearls.", left + 4, row + 386, COLOR_TEXT);
+                this.addLabel("When enabled, fall protection clutches only when a landing would cause damage.", left + 4, row + 386, COLOR_TEXT);
                 this.addLabel("AutoTame mounts nearby untamed horses, donkeys, mules, llamas and camels.", left + 4, row + 404, COLOR_TEXT);
                 this.addLabel("Totem: " + AutoTotemController.getStatus(), left + 4, row + 424, COLOR_MUTED);
                 this.addLabel("The previous offhand item is restored after danger clears.", left + 4, row + 442, COLOR_MUTED);
