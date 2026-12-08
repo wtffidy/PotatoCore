@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
+import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
