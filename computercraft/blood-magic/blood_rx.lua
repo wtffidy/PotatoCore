@@ -288,13 +288,15 @@ local function drawOffline()
 end
 local function orbSummary(altar)
     if altar.orbPresent ~= true then
-        return "NO BLOOD ORB IN ALTAR", 0, C.muted, "INSERT A BOUND BLOOD ORB"
+        return "NO BLOOD ORB IN ALTAR", 0, C.muted,
+            "INSERT A BOUND BLOOD ORB", "INSERT A BOUND BLOOD ORB"
     end
 
     local percent = tonumber(altar.orbPercent)
     if percent == nil then
         return tostring(altar.orbName or "BLOOD ORB") .. " // NO COMPARATOR DATA",
-            0, C.orange, "CHECK COMPARATOR + COMPUTER INPUT"
+            0, C.orange, "CHECK COMPARATOR + COMPUTER INPUT",
+            "CHECK COMPARATOR + COMPUTER INPUT"
     end
 
     local estimatedLP = tonumber(altar.orbEstimatedLP) or 0
@@ -312,14 +314,14 @@ local function orbSummary(altar)
     local summary = (shortNames[orbName] or orbName) .. " " .. boundText
         .. " ~" .. string.format("%.0f%%", percent)
 
-    if capacity > 0 then
-        summary = summary .. " " .. compact(estimatedLP) .. "/" .. compact(capacity)
-    end
-
     local signal = tonumber(altar.orbSignal)
     if signal ~= nil then
         summary = summary .. " S" .. tostring(signal) .. "/15"
     end
+
+    local detail = capacity > 0
+        and ("~" .. compact(estimatedLP) .. "/" .. compact(capacity) .. " LP EST")
+        or "ORB CAPACITY UNKNOWN"
 
     if multiplier > 1 then
         summary = summary .. "  BASE CAP"
@@ -328,7 +330,10 @@ local function orbSummary(altar)
     local note = multiplier > 1
         and "ORB RUNES: COMPARATOR USES BASE CAPACITY"
         or "15-LEVEL COMPARATOR ESTIMATE"
-    return summary, percent, percent >= 90 and C.green or C.cyan, note
+    if multiplier > 1 then
+        detail = "BASE CAP EST: " .. detail
+    end
+    return summary, percent, percent >= 90 and C.green or C.cyan, note, detail
 end
 
 local function drawDashboard()
@@ -368,7 +373,7 @@ local function drawDashboard()
     local canvas = makeCanvas()
 
     -- Compact layout designed for a 5x5-block monitor at text scale 1.5.
-    local orbText, orbPercent, orbColour, orbNote = orbSummary(altar)
+    local orbText, orbPercent, orbColour, orbNote, orbDetail = orbSummary(altar)
 
     if height < 34 then
         local tierText = "T" .. tostring(altar.tier or "?")
@@ -422,7 +427,7 @@ local function drawDashboard()
             or (altar.readingDelayed and "READER RETRY"
             or (lowLP and "LOW ALTAR LP"
             or (altar.orbBound == false and altar.orbPresent and "ORB IS NOT BOUND"
-            or orbNote)))
+            or orbDetail)))
         local footerColour = (altar.progressDecaying or altar.readingDelayed or lowLP
             or (altar.orbBound == false and altar.orbPresent)) and C.orange or C.muted
         centered(canvas, 15, footer, footerColour)
@@ -469,7 +474,7 @@ local function drawDashboard()
     writeAt(canvas, math.max(3, width - #bufferText - 2), 28, bufferText, C.blue)
 
     rule(canvas, 29, C.purple)
-    writeAt(canvas, 3, 30, "SOUL NETWORK", C.muted)
+    writeAt(canvas, 3, 30, "SOUL NETWORK  " .. orbDetail, C.muted)
     writeAt(canvas, 3, 31, "ORB " .. orbText, orbColour)
     bar(canvas, 32, orbPercent, orbColour)
 
