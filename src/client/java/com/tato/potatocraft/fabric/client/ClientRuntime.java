@@ -39,6 +39,7 @@ public final class ClientRuntime {
     }
 
     public static void onClientTick(Minecraft minecraft) {
+        InventoryDumpController.tickHighlights(minecraft);
         if (ClientKeyMappings.OPEN_SETTINGS.consumeClick() && minecraft.gui.screen() == null) {
             minecraft.gui.setScreen(new PotatoCraftSettingsScreen(null));
         }
