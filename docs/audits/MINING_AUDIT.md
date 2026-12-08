@@ -72,6 +72,8 @@ A tag can still resolve differently on a server if the server's synced tags or m
 - MineProcess targets are filtered for stale/air positions, block entities, fluids, falling blocks, unbreakable blocks, dangerous blocks, and blocks that no longer match the active selector.
 - Water-bucket falls and fluid placement are disabled for the mining profile.
 - Spawners, trial spawners, and vaults are protected through block-entity filtering and the Baritone avoid/disallow lists.
+- Excavation A/B corners can be set at the player's current position or entered as explicit X, Y, Z coordinates. Both input methods share the same preview and bounded-region safety validation.
+- Bounded Builder clearing replaces Baritone's coordinate-order first-reachable block choice with nearest-candidate ordering. It locks the current break target until the block is removed and allows the player to path closer before direct breaking, using a preferred maximum of 3.5 blocks from player position to block center.
 - Excavation and tunnel UI workflows validate loaded chunks, region size, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck so they cannot bypass the guarded PotatoCraft workflows.
 - Mining stops when no inventory space remains for matching drops.
@@ -92,6 +94,8 @@ CI can compile the mod and validate the installer syntax, but cannot prove that 
 6. Drops: mine one diamond ore without Silk Touch and confirm Baritone walks into the drop and collects it before selecting the next ore.
 7. Search: start with no matching ore visible and confirm the status shows searching/waiting rather than falsely claiming a completed quota.
 8. Builder: gather a material when some of that material is already in inventory and confirm the target is current count plus the missing amount.
+9. Bounded excavation: enter A/B coordinates manually, then repeat with the in-world corner buttons. Confirm both preview the same region.
+10. Bounded excavation: clear a small region containing blocks at different distances. Confirm the nearest block is selected first, the current block remains selected until it breaks, and the player approaches closer before swinging at more distant targets.
 
 No source-only audit can replace those runtime tests. Server-side protection plugins, custom loot tables, and nonstandard block behavior can change what the client can successfully mine or collect.
 
