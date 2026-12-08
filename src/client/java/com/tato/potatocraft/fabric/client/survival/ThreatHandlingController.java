@@ -266,7 +266,9 @@ public final class ThreatHandlingController {
                         currentThreatLockTicks = currentThreat == null ? 0 : 16;
                     }
                     boolean immediateThreat = (currentThreat != null
-                        && (player.distanceToSqr(currentThreat) <= 144.0D || currentThreat.getTarget() == player))
+                        && (player.distanceToSqr(currentThreat) <= 36.0D
+                            || currentThreat.getTarget() == player
+                            || isEmergencyRetreatThreat(currentThreat)))
                         || !nearbyPressures.isEmpty();
 
                     if (immediateThreat) {
