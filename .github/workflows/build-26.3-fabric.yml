@@ -89,7 +89,12 @@ jobs:
 
           $baritone = [System.IO.Compression.ZipFile]::OpenRead($nestedPath)
           try {
-            foreach ($target in @("baritone/process/MineProcess.class", "baritone/process/FarmProcess.class")) {
+            foreach ($target in @(
+              "baritone/process/MineProcess.class",
+              "baritone/process/FarmProcess.class",
+              "baritone/process/BuilderProcess.class",
+              'baritone/process/BuilderProcess$BuilderCalculationContext.class'
+            )) {
               if ($null -eq $baritone.GetEntry($target)) { throw "Bundled Baritone is missing required mixin target: $target" }
               Write-Host "Verified Baritone target: $target"
             }
