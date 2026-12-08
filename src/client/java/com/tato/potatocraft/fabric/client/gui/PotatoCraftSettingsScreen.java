@@ -542,8 +542,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         BlockPos chestPosition = dumpPoint.position();
                         boolean selected = chestPosition.equals(InventoryDumpController.getSelectedDumpPoint(this.minecraft));
                         String prefix = selected ? "» " : "  ";
-                        String chestLabel = prefix + dumpPoint.name() + "  |  " + dumpPoint.role()
-                            + "  |  " + chestPosition.getX() + ", " + chestPosition.getY() + ", " + chestPosition.getZ();
+                        String chestLabel = prefix + dumpPoint.name();
                         this.addRenderableWidget(Button.builder(Component.literal(chestLabel), button -> {
                             InventoryDumpController.selectDumpPoint(this.minecraft, chestPosition);
                             this.rebuildWidgets();
