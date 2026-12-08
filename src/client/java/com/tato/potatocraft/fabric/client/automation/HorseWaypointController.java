@@ -207,10 +207,10 @@ public final class HorseWaypointController {
         if (++stuckTicks >= STUCK_TIMEOUT_TICKS) {
             Minecraft minecraft = Minecraft.getInstance();
             releaseInputs(minecraft);
-            BaritoneFeatureController.releaseMountedHorseTravel();
             BaritoneFeatureController.reportMountedWaypointStatus(
                 "Horse route stalled. Dismount to let Baritone continue on foot, or move the horse around the obstruction."
             );
+            BaritoneFeatureController.releaseMountedHorseTravel();
             resetProgress();
         }
     }
@@ -218,8 +218,8 @@ public final class HorseWaypointController {
     private static void pauseAtObstacle(Minecraft minecraft, String message) {
         setMovementKeys(minecraft, false, false);
         jumpChargeTicks = 0;
-        BaritoneFeatureController.releaseMountedHorseTravel();
         setStatus(message + " Manual steering is released; dismount to continue with Baritone on foot.");
+        BaritoneFeatureController.releaseMountedHorseTravel();
     }
 
     private static void setMovementKeys(Minecraft minecraft, boolean forward, boolean jump) {
