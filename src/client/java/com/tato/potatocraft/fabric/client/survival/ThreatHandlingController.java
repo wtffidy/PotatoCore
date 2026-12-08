@@ -350,7 +350,7 @@ public final class ThreatHandlingController {
             }
 
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2
-                && !isCreeperThreat(currentThreat)) {
+                && currentThreat != null && !isSafeToMelee(currentThreat)) {
                 boolean currentGoalUnsafe = groupRetreatGoal != null
                     && !isSafeRetreatDestination(minecraft, groupRetreatGoal);
                 boolean currentGoalReached = groupRetreatGoal != null
@@ -492,7 +492,9 @@ public final class ThreatHandlingController {
             boolean shouldEngage = !recoveryActive
                 && currentThreat instanceof Enemy
                 && (wasRecentlyAttackedBy(player, currentThreat)
-                    || miningDefense || (!isMiningAutomationActive() && isAutomationDefenseActive())
+                    || miningDefense
+                    || (ClientConfig.threatAutoDefenseEnabled && isSafeToMelee(currentThreat))
+                    || (!isMiningAutomationActive() && isAutomationDefenseActive())
                     || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
                 && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
 
@@ -500,8 +502,13 @@ public final class ThreatHandlingController {
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
                 && player.hasLineOfSight(currentThreat);
 
-            if (shouldEngage) applyCombatMovementProfile();
-            else restoreCombatMovementProfile();
+            if (shouldEngage) {
+                applyCombatMovementProfile();
+                // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
+                selectWeapon(player);
+            } else {
+                restoreCombatMovementProfile();
+            }
 
             if (shouldEngage && !canAttack) applyCombatPathingAvoidance();
 
@@ -934,6 +941,7 @@ public final class ThreatHandlingController {
                             && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
                                 || mob.getTarget() == player || isCreeperThreat(mob))
                             && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
+                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy && isSafeToMelee(mob))
                         || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
@@ -1059,6 +1067,7 @@ public final class ThreatHandlingController {
                     && player.distanceToSqr(threat) <= 20.0D * 20.0D
                     && (threat.getTarget() == player
                         || wasRecentlyAttackedBy(player, threat)
+                        || ClientConfig.threatAutoDefenseEnabled
                         || (isAutomationDefenseActive() && !isMiningAutomationActive())
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
             default -> false;
@@ -1203,7 +1212,7 @@ public final class ThreatHandlingController {
         selectWeapon(player);
         if (player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
             || !player.hasLineOfSight(target)
-            || (player.getAttackStrengthScale(0.5F) < 1.0F && !wasRecentlyAttackedBy(player, target))) return;
+            || player.getAttackStrengthScale(0.5F) < 1.0F) return;
 
         player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
         minecraft.gameMode.attack(player, target);
