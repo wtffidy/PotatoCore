@@ -535,7 +535,7 @@ public final class ThreatHandlingController {
                 attackThreat(minecraft, currentThreat);
                 status = "Defending against " + currentThreat.getName().getString();
             } else if (shouldEngage) {
-                restoreSelectedSlot(player);
+                // Keep the chosen weapon equipped while pathing into attack range.
                 status = "Closing on " + currentThreat.getName().getString();
             } else {
                 restoreSelectedSlot(player);
@@ -1024,7 +1024,9 @@ public final class ThreatHandlingController {
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
         return switch (entityId) {
-            case "creeper", "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> true;
+            case "creeper", "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze",
+                "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither", "ender_dragon",
+                "ravager", "wither_skeleton", "vindicator", "piglin_brute", "hoglin", "zoglin" -> true;
             default -> false;
         };
     }
