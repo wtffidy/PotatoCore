@@ -174,9 +174,17 @@ public final class ThreatHandlingController {
                 status = "Paused while emergency fall protection completes";
                 return;
             }
-            Vec3 nearbyLava = findNearbyLavaPosition(minecraft, player);
+            // Proximity-based lava avoidance is useful while automation owns movement,
+            // but should not steer the player away from nearby lava during manual play.
+            boolean automationMovementActive = AutonomousGatheringController.isRunning()
+                || BaritoneFeatureController.isAutomationActive()
+                || InventoryDumpController.isRunning();
+            Vec3 nearbyLava = automationMovementActive
+                ? findNearbyLavaPosition(minecraft, player)
+                : null;
             boolean lavaTooClose = nearbyLava != null;
 
+            // Actual fire/lava contact still keeps the emergency extinguish behavior.
             if (player.isOnFire() || player.isInLava() || lavaTooClose) {
                 stopAutoEatingForThreat(minecraft);
                 currentThreat = refreshThreat(minecraft, false);
