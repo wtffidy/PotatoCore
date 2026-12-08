@@ -126,8 +126,6 @@ public final class ThreatHandlingController {
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static LocalPlayer shieldSwapOwner;
     private static boolean shieldBlocking;
-    private static int shieldBlockTicks;
-    private static int shieldAttackWindowTicks;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -413,36 +411,40 @@ public final class ThreatHandlingController {
 
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean rangedThreat = shouldUseShield(minecraft, player, currentThreat);
-            if (rangedThreat && shieldAttackWindowTicks > 0) {
-                shieldAttackWindowTicks--;
-                stopShieldUse(player);
-            } else if (rangedThreat && shieldBlockTicks < 6 && holdShield(minecraft, player)) {
-                shieldBlockTicks++;
-                boolean closingBehindShield = distanceSquared > ATTACK_DISTANCE_SQUARED;
-                if (closingBehindShield) {
-                    applyCombatMovementProfile();
-                    applyCombatPathingAvoidance();
-                    pauseProcess.setCombatGoal(currentThreat.blockPosition());
-                    pauseProcess.setActive(true);
-                } else {
-                    pauseProcess.setCombatGoal(null);
-                    pauseProcess.setActive(false);
-                    restoreCombatMovementProfile();
+            if (rangedThreat) {
+                if (distanceSquared <= ATTACK_DISTANCE_SQUARED
+                    && player.hasLineOfSight(currentThreat)
+                    && player.getAttackStrengthScale(0.5F) >= 1.0F) {
+                    stopShieldUse(player);
+                    attackThreat(minecraft, currentThreat);
+                    status = "Counterattacking " + currentThreat.getName().getString();
+                    return;
                 }
-                restoreSelectedSlot(player);
-                status = closingBehindShield
-                    ? "Shielding while closing on " + currentThreat.getName().getString()
-                    : "Blocking ranged attack: " + currentThreat.getName().getString();
-                return;
-            } else if (rangedThreat) {
-                stopShieldUse(player);
-                shieldBlockTicks = 0;
-                shieldAttackWindowTicks = 18;
-            } else {
-                restoreShield(minecraft, player);
-                shieldBlockTicks = 0;
-                shieldAttackWindowTicks = 0;
+
+                if (holdShield(minecraft, player)) {
+                    boolean closingBehindShield = distanceSquared > ATTACK_DISTANCE_SQUARED;
+                    if (closingBehindShield) {
+                        applyCombatMovementProfile();
+                        applyCombatPathingAvoidance();
+                        pauseProcess.setCombatGoal(currentThreat.blockPosition());
+                        pauseProcess.setActive(true);
+                    } else {
+                        pauseProcess.setCombatGoal(null);
+                        pauseProcess.setActive(false);
+                        restoreCombatMovementProfile();
+                    }
+                    restoreSelectedSlot(player);
+                    status = closingBehindShield
+                        ? "Shielding while closing on " + currentThreat.getName().getString()
+                        : "Shielding while weapon recharges against " + currentThreat.getName().getString();
+                    return;
+                }
+
+                // If the shield cannot be equipped or raised, use the ordinary danger retreat path.
+                rangedThreat = false;
             }
+
+            if (!rangedThreat) restoreShield(minecraft, player);
 
             if (isMiningAutomationActive()
                 && currentThreat.getTarget() != player
@@ -1181,8 +1183,6 @@ public final class ThreatHandlingController {
         displacedShieldOffhand = ItemStack.EMPTY;
         shieldSwapOwner = null;
         shieldBlocking = false;
-        shieldBlockTicks = 0;
-        shieldAttackWindowTicks = 0;
     }
 
     private static boolean isSafeToMelee(Mob threat) {
