@@ -250,6 +250,7 @@ public final class InventoryDumpController {
         }
 
         selectedDumpPoint = null;
+        selectedDumpWorldKey = null;
         status = "The selected dump chest is no longer registered.";
         return false;
     }
