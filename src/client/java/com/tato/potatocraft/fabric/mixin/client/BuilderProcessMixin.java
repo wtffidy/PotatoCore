@@ -33,6 +33,9 @@ import java.util.Optional;
 @Mixin(targets = "baritone.process.BuilderProcess", remap = false)
 public abstract class BuilderProcessMixin {
     @Unique
+    private static final double POTATOCRAFT_PREFERRED_BREAK_DISTANCE_SQUARED = 12.25D;
+
+    @Unique
     private BlockPos potatoCraft$lockedClearTarget;
 
     @Inject(method = "toBreakNearPlayer", at = @At("HEAD"), cancellable = true, remap = false)
@@ -56,7 +59,9 @@ public abstract class BuilderProcessMixin {
         double reachDistance = playerContext.playerController().getBlockReachDistance();
 
         if (potatoCraft$lockedClearTarget != null
-            && potatoCraft$needsClearing(context, minecraft, potatoCraft$lockedClearTarget)) {
+            && potatoCraft$needsClearing(context, minecraft, potatoCraft$lockedClearTarget)
+            && minecraft.player.position().distanceToSqr(Vec3.atCenterOf(potatoCraft$lockedClearTarget))
+                <= POTATOCRAFT_PREFERRED_BREAK_DISTANCE_SQUARED) {
             Optional<Rotation> lockedRotation = RotationUtils.reachable(playerContext, potatoCraft$lockedClearTarget, reachDistance);
             if (lockedRotation.isPresent()) {
                 callback.setReturnValue(Optional.of(new Pair<>(
@@ -101,6 +106,11 @@ public abstract class BuilderProcessMixin {
         ));
 
         for (BlockPos candidate : candidates) {
+            if (minecraft.player.position().distanceToSqr(Vec3.atCenterOf(candidate))
+                > POTATOCRAFT_PREFERRED_BREAK_DISTANCE_SQUARED) {
+                continue;
+            }
+
             Optional<Rotation> rotation = RotationUtils.reachable(playerContext, candidate, reachDistance);
             if (rotation.isEmpty()) continue;
 
