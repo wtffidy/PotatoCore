@@ -52,6 +52,7 @@ public final class ClientConfig {
     public static String waypointName = "Home";
     public static String waypointTarget = "Home";
     public static String waypointRoute = "";
+    public static boolean waypointUseHorseEnabled;
     public static int explorationRadius = 256;
     public static boolean threatHandlingEnabled = true;
     public static boolean threatAvoidanceEnabled = true;
@@ -151,6 +152,7 @@ public final class ClientConfig {
         waypointName = readString(properties, "waypointName", waypointName, 64);
         waypointTarget = readString(properties, "waypointTarget", waypointTarget, 256);
         waypointRoute = readString(properties, "waypointRoute", waypointRoute, 4096);
+        waypointUseHorseEnabled = parseBoolean(properties, "waypointUseHorseEnabled", waypointUseHorseEnabled);
         explorationRadius = clamp(parseInt(properties, "explorationRadius", explorationRadius), 32, 2048);
         threatHandlingEnabled = parseBoolean(properties, "threatHandlingEnabled", threatHandlingEnabled);
         threatAvoidanceEnabled = parseBoolean(properties, "threatAvoidanceEnabled", threatAvoidanceEnabled);
@@ -223,6 +225,7 @@ public final class ClientConfig {
         properties.setProperty("waypointName", waypointName);
         properties.setProperty("waypointTarget", waypointTarget);
         properties.setProperty("waypointRoute", waypointRoute);
+        properties.setProperty("waypointUseHorseEnabled", Boolean.toString(waypointUseHorseEnabled));
         properties.setProperty("explorationRadius", Integer.toString(clamp(explorationRadius, 32, 2048)));
         properties.setProperty("threatHandlingEnabled", Boolean.toString(threatHandlingEnabled));
         properties.setProperty("threatAvoidanceEnabled", Boolean.toString(threatAvoidanceEnabled));
