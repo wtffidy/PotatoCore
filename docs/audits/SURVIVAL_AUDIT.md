@@ -110,7 +110,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 2. Repeat with an empty offhand and with a totem consumed, ensuring another totem is equipped if available.
 3. Move or change the original offhand item while Auto Totem is active. Confirm the controller does not overwrite the manual change.
 4. Approach a creeper before it targets the player. Confirm it is detected and retreat begins without a melee chase.
-5. Allow two or more mobs to pressure the player. Confirm the controller retreats as a group rather than spinning between targets.
+5. Enable Proactive melee defense and allow two safe melee hostiles to approach. Confirm the controller engages the nearest mob instead of retreating; then test multiple ranged/unsafe threats with Emergency retreat enabled and confirm it creates distance.
 6. Test a skeleton with and without a shield. Confirm shield use when available and retreat when unavailable.
 7. Trigger critical health with a saved `Home` waypoint. Confirm other automation stops, the GUI closes, the player dismounts, and Home travel begins.
 8. Repeat without a `Home` waypoint. Confirm automation stops and the missing destination is reported.
