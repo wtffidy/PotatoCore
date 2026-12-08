@@ -514,7 +514,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 if (dumpPoints.isEmpty()) {
                     this.addLabel("No saved dump chests yet. Look at a chest and use Add looked-at chest above.", left + 4, row + 790, COLOR_MUTED);
                 } else {
-                    int nameButtonWidth = Math.max(60, this.contentWidth - 112);
+                    int nameButtonWidth = Math.max(56, this.contentWidth - 100);
                     this.dumpChestNameEdit = new EditBox(
                         this.font,
                         left,
@@ -535,9 +535,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
                     int listY = row + 816;
                     int rowWidth = this.contentWidth - 20;
-                    int deleteWidth = 54;
-                    int highlightWidth = 78;
-                    int selectWidth = Math.max(48, rowWidth - deleteWidth - highlightWidth - 12);
+                    int deleteWidth = Math.min(54, Math.max(40, rowWidth / 4));
+                    int highlightWidth = Math.min(78, Math.max(60, rowWidth / 3));
+                    int selectWidth = Math.max(40, rowWidth - deleteWidth - highlightWidth - 12);
                     for (InventoryDumpController.DumpPoint dumpPoint : dumpPoints) {
                         BlockPos chestPosition = dumpPoint.position();
                         boolean selected = chestPosition.equals(InventoryDumpController.getSelectedDumpPoint(this.minecraft));
