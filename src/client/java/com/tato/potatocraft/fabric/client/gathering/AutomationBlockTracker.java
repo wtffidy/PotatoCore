@@ -79,7 +79,8 @@ public final class AutomationBlockTracker {
         Minecraft minecraft = Minecraft.getInstance();
         ensureWorld(minecraft);
         if (minecraft.player == null || minecraft.level == null || !state.isAir()) return;
-        if (TreeHarvestController.isRunning() && isBaritoneInputForced(Input.CLICK_RIGHT)) {
+        if ((TreeHarvestController.isRunning() || BaritoneFeatureController.isBoundedClearingActive())
+            && isBaritoneInputForced(Input.CLICK_RIGHT)) {
             pendingPlacement = position.immutable();
             pendingPlacementState = state;
         }
