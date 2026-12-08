@@ -3,12 +3,13 @@
 -- Project Infinity 0.1 | Blood Magic 3.3.8-50
 --
 -- Hardware:
---   Computer directly below the Blood Altar.
---   Ender Modem attached to the computer's BOTTOM.
---   Block Reader faces the altar and is connected to the computer
---   through a wired modem network.
+--   Bloodstone Brick directly below the Blood Altar.
+--   Comparator beside the altar, rear/input facing the altar.
+--   Comparator output wired to CONFIG.orbComparatorSide on this computer.
+--   Block Reader faces the altar and is connected through a wired modem.
+--   Ender Modem can use any other computer side.
 --
--- The reader is auto-discovered. The modem defaults to BOTTOM.
+-- The reader and modem are auto-discovered.
 -- ============================================================
 
 local CONFIG = {
@@ -188,6 +189,7 @@ print("========================================")
 print("Computer    : " .. os.getComputerID())
 print("Modem       : " .. modemSide)
 print("Block Reader: " .. readerName)
+print("Orb Comparator Input: " .. CONFIG.orbComparatorSide)
 print("Protocol    : " .. CONFIG.protocol)
 print("Status      : ONLINE")
 print("----------------------------------------")
