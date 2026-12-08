@@ -100,6 +100,18 @@ public final class AutomationBlockTracker {
         pendingPlacementState = null;
     }
 
+    /** Returns true while a block is still the exact temporary scaffold placed by automation. */
+    public static boolean isTrackedScaffold(BlockPos position, BlockState current) {
+        if (position == null || current == null) return false;
+        BlockState tracked = forestryScaffolds.get(position);
+        if (tracked == null) return false;
+        if (!tracked.equals(current)) {
+            forestryScaffolds.remove(position);
+            return false;
+        }
+        return true;
+    }
+
     /** Attempts to recover tracked forestry blocks after a tree has been harvested. */
     public static boolean tickForestryCleanup(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null || minecraft.level == null
