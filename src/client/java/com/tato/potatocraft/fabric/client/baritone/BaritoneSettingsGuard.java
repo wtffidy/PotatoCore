@@ -180,6 +180,7 @@ public final class BaritoneSettingsGuard {
         // place temporary climbing blocks; AutomationBlockTracker records and
         // later recovers those verified placements.
         settings.allowPlace.value = true;
+        settings.allowParkour.value = true;
         settings.allowParkourAscend.value = true;
         settings.allowParkourPlace.value = true;
 
