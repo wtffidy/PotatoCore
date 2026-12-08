@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
+import baritone.api.utils.IInputOverrideHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,25 @@ public final class HorseWaypointController {
     private static int jumpCooldownTicks;
     private static int stuckTicks;
     private static boolean ownsInputs;
+    private static IInputOverrideHandler ownedInputHandler;
+    private static boolean previousForwardKeyDown;
+    private static boolean previousJumpKeyDown;
+    private static boolean previousSprintKeyDown;
+    private static boolean lastForwardKeyDown;
+    private static boolean lastJumpKeyDown;
+    private static boolean lastSprintKeyDown;
+    private static boolean previousForwardForced;
+    private static boolean previousJumpForced;
+    private static boolean previousBackForced;
+    private static boolean previousLeftForced;
+    private static boolean previousRightForced;
+    private static boolean previousSprintForced;
+    private static boolean lastForwardForced;
+    private static boolean lastJumpForced;
+    private static boolean lastBackForced;
+    private static boolean lastLeftForced;
+    private static boolean lastRightForced;
+    private static boolean lastSprintForced;
     private static Vec3 lastHorsePosition;
     private static String lastStatus = "";
 
@@ -223,20 +243,49 @@ public final class HorseWaypointController {
     }
 
     private static void setMovementKeys(Minecraft minecraft, boolean forward, boolean jump) {
-        ownsInputs = true;
+        if (!ownsInputs) {
+            previousForwardKeyDown = minecraft.options.keyUp.isDown();
+            previousJumpKeyDown = minecraft.options.keyJump.isDown();
+            previousSprintKeyDown = minecraft.options.keySprint.isDown();
+            ownsInputs = true;
+        }
+
         minecraft.options.keyUp.setDown(forward);
         minecraft.options.keyJump.setDown(jump);
         minecraft.options.keySprint.setDown(false);
+        lastForwardKeyDown = forward;
+        lastJumpKeyDown = jump;
+        lastSprintKeyDown = false;
+
+        if (ownedInputHandler == null) {
+            try {
+                ownedInputHandler = BaritoneAPI.getProvider().getPrimaryBaritone().getInputOverrideHandler();
+                previousForwardForced = ownedInputHandler.isInputForcedDown(Input.MOVE_FORWARD);
+                previousJumpForced = ownedInputHandler.isInputForcedDown(Input.JUMP);
+                previousBackForced = ownedInputHandler.isInputForcedDown(Input.MOVE_BACK);
+                previousLeftForced = ownedInputHandler.isInputForcedDown(Input.MOVE_LEFT);
+                previousRightForced = ownedInputHandler.isInputForcedDown(Input.MOVE_RIGHT);
+                previousSprintForced = ownedInputHandler.isInputForcedDown(Input.SPRINT);
+            } catch (RuntimeException ignored) {
+                ownedInputHandler = null;
+            }
+        }
+
+        if (ownedInputHandler == null) return;
 
         try {
-            baritone.api.utils.IInputOverrideHandler input = BaritoneAPI.getProvider()
-                .getPrimaryBaritone().getInputOverrideHandler();
-            input.setInputForceState(Input.MOVE_FORWARD, forward);
-            input.setInputForceState(Input.JUMP, jump);
-            input.setInputForceState(Input.MOVE_BACK, false);
-            input.setInputForceState(Input.MOVE_LEFT, false);
-            input.setInputForceState(Input.MOVE_RIGHT, false);
-            input.setInputForceState(Input.SPRINT, false);
+            ownedInputHandler.setInputForceState(Input.MOVE_FORWARD, forward);
+            ownedInputHandler.setInputForceState(Input.JUMP, jump);
+            ownedInputHandler.setInputForceState(Input.MOVE_BACK, false);
+            ownedInputHandler.setInputForceState(Input.MOVE_LEFT, false);
+            ownedInputHandler.setInputForceState(Input.MOVE_RIGHT, false);
+            ownedInputHandler.setInputForceState(Input.SPRINT, false);
+            lastForwardForced = forward;
+            lastJumpForced = jump;
+            lastBackForced = false;
+            lastLeftForced = false;
+            lastRightForced = false;
+            lastSprintForced = false;
         } catch (RuntimeException ignored) {
             // Vanilla keybinds remain available if Baritone is not initialized.
         }
@@ -261,23 +310,47 @@ public final class HorseWaypointController {
     }
 
     private static void releaseInputs(Minecraft minecraft) {
-        if (minecraft == null || !ownsInputs) return;
+        if (!ownsInputs) return;
         ownsInputs = false;
-        minecraft.options.keyUp.setDown(false);
-        minecraft.options.keyJump.setDown(false);
-        minecraft.options.keySprint.setDown(false);
-        try {
-            baritone.api.utils.IInputOverrideHandler input = BaritoneAPI.getProvider()
-                .getPrimaryBaritone().getInputOverrideHandler();
-            input.setInputForceState(Input.MOVE_FORWARD, false);
-            input.setInputForceState(Input.JUMP, false);
-            input.setInputForceState(Input.MOVE_BACK, false);
-            input.setInputForceState(Input.MOVE_LEFT, false);
-            input.setInputForceState(Input.MOVE_RIGHT, false);
-            input.setInputForceState(Input.SPRINT, false);
-        } catch (RuntimeException ignored) {
-            // The primary Baritone may already be shutting down.
+
+        if (minecraft != null) {
+            if (minecraft.options.keyUp.isDown() == lastForwardKeyDown) {
+                minecraft.options.keyUp.setDown(previousForwardKeyDown);
+            }
+            if (minecraft.options.keyJump.isDown() == lastJumpKeyDown) {
+                minecraft.options.keyJump.setDown(previousJumpKeyDown);
+            }
+            if (minecraft.options.keySprint.isDown() == lastSprintKeyDown) {
+                minecraft.options.keySprint.setDown(previousSprintKeyDown);
+            }
         }
+
+        if (ownedInputHandler != null) {
+            try {
+                if (ownedInputHandler.isInputForcedDown(Input.MOVE_FORWARD) == lastForwardForced) {
+                    ownedInputHandler.setInputForceState(Input.MOVE_FORWARD, previousForwardForced);
+                }
+                if (ownedInputHandler.isInputForcedDown(Input.JUMP) == lastJumpForced) {
+                    ownedInputHandler.setInputForceState(Input.JUMP, previousJumpForced);
+                }
+                if (ownedInputHandler.isInputForcedDown(Input.MOVE_BACK) == lastBackForced) {
+                    ownedInputHandler.setInputForceState(Input.MOVE_BACK, previousBackForced);
+                }
+                if (ownedInputHandler.isInputForcedDown(Input.MOVE_LEFT) == lastLeftForced) {
+                    ownedInputHandler.setInputForceState(Input.MOVE_LEFT, previousLeftForced);
+                }
+                if (ownedInputHandler.isInputForcedDown(Input.MOVE_RIGHT) == lastRightForced) {
+                    ownedInputHandler.setInputForceState(Input.MOVE_RIGHT, previousRightForced);
+                }
+                if (ownedInputHandler.isInputForcedDown(Input.SPRINT) == lastSprintForced) {
+                    ownedInputHandler.setInputForceState(Input.SPRINT, previousSprintForced);
+                }
+            } catch (RuntimeException ignored) {
+                // The primary Baritone may already be shutting down.
+            }
+        }
+
+        ownedInputHandler = null;
     }
 
     private static void resetProgress() {
