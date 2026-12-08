@@ -87,7 +87,6 @@ public final class HorseWaypointController {
         float yawStep = Math.max(-YAW_TURN_LIMIT, Math.min(YAW_TURN_LIMIT, yawDifference));
         player.setYRot(player.getYRot() + yawStep);
         player.setYHeadRot(player.getYRot());
-        player.setYBodyRot(player.getYRot());
 
         if (Math.abs(yawDifference) > 45.0F) {
             setMovementKeys(minecraft, false, false);
