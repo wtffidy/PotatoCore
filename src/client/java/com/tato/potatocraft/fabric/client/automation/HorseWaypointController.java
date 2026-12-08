@@ -125,7 +125,8 @@ public final class HorseWaypointController {
             }
 
             if (jumpCooldownTicks > 0) {
-                setMovementKeys(minecraft, false, false);
+                setMovementKeys(minecraft, true, false);
+                updateStallWatchdog(horse);
                 return;
             }
 
@@ -155,7 +156,7 @@ public final class HorseWaypointController {
 
     private static boolean canJumpObstacle(Minecraft minecraft, BlockPos position, BlockState obstacle,
         BlockState above, BlockState upper) {
-        if (obstacle.hasBlockEntity() || obstacle.getFluidState().isEmpty() == false
+        if (obstacle.hasBlockEntity() || !obstacle.getFluidState().isEmpty()
             || obstacle.getBlock() instanceof FallingBlock || !obstacle.isSolidRender()
             || obstacle.getCollisionShape(minecraft.level, position).isEmpty()
             || obstacle.getCollisionShape(minecraft.level, position).bounds().maxY > 1.0D) {
