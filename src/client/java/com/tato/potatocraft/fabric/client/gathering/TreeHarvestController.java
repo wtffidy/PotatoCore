@@ -212,6 +212,21 @@ public final class TreeHarvestController {
             }
 
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+
+            // Prefer a direct chop over waiting for Baritone to calculate a route.
+            // This prevents needless path calculations when the log is already in reach.
+            if (hasDirectChopAccess(minecraft)) {
+                baritone.getPathingBehavior().cancelEverything();
+                PROCESS.setTarget(null);
+                if (tryChopTarget(minecraft)) {
+                    resetPathProgress();
+                    status = "Chopping tree: log " + (currentIndex + 1) + "/" + currentTree.size()
+                        + " at " + format(currentTarget) + ".";
+                    return;
+                }
+                PROCESS.setTarget(currentTarget);
+            }
+
             if (PROCESS.consumePathFailure(currentTarget)) {
                 baritone.getPathingBehavior().cancelEverything();
                 if (pathReplanCount >= MAX_PATH_REPLANS) {
@@ -592,6 +607,30 @@ public final class TreeHarvestController {
         } catch (RuntimeException ignored) {
             return false;
         }
+    }
+
+    /**
+     * Checks whether the current log can be hit from the player's current position
+     * without changing the camera or waiting for Baritone pathing.
+     */
+    private static boolean hasDirectChopAccess(Minecraft minecraft) {
+        if (minecraft.gameMode == null || currentTarget == null || !isTargetLog(minecraft, currentTarget)) {
+            return false;
+        }
+
+        Vec3 targetCenter = Vec3.atCenterOf(currentTarget);
+        if (minecraft.player.position().distanceToSqr(targetCenter) > 25.0D) {
+            return false;
+        }
+
+        BlockHitResult hit = minecraft.level.clip(new ClipContext(
+            minecraft.player.getEyePosition(),
+            targetCenter,
+            ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE,
+            minecraft.player
+        ));
+        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(currentTarget);
     }
 
     private static boolean tryChopTarget(Minecraft minecraft) {
