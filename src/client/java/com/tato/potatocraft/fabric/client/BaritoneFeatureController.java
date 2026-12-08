@@ -231,6 +231,19 @@ public final class BaritoneFeatureController {
         return position == null ? "Not set" : position.getX() + ", " + position.getY() + ", " + position.getZ();
     }
 
+    /** Returns the saved corner coordinates for the manual excavation inputs. */
+    public static String getExcavationCornerCoordinates(boolean firstCorner) {
+        BlockPos position = firstCorner ? excavationCornerA : excavationCornerB;
+        return position == null ? "" : formatBlockPosition(position);
+    }
+
+    /** Identifies the bounded clear-area features for Baritone's nearest-break-target mixin. */
+    public static boolean isBoundedClearingActive() {
+        return "Excavation".equals(activeFeature)
+            || "Tunnel".equals(activeFeature)
+            || "Branch mining".equals(activeFeature);
+    }
+
     /** Validates the selected cuboid without loading chunks or touching the world. */
     public static ExcavationPreview getExcavationPreview(Minecraft minecraft) {
         if (!hasWorld(minecraft)) return new ExcavationPreview(false, status, 0, 0, 0, 0);
@@ -457,7 +470,7 @@ public final class BaritoneFeatureController {
         }
         IWaypoint waypoint = resolveWaypointInput(name.trim());
         if (waypoint == null) {
-            status = "Waypoint not found: " + name;
+            status = "Waypoint not found or coordinates could not be saved: " + name;
             return false;
         }
         List<String> route = getSavedWaypointRoute();
@@ -578,6 +591,74 @@ public final class BaritoneFeatureController {
     public static boolean isMountedHorseWaypointTravelActive() {
         return activeWaypointHorseTravel
             && ("Waypoint travel".equals(activeFeature) || "Waypoint route".equals(activeFeature));
+    }
+
+    /** Stops manual horse steering but leaves the selected waypoint available for on-foot Baritone travel. */
+    public static void releaseMountedHorseTravel() {
+        activeWaypointHorseTravel = false;
+    }
+
+    /** Returns the current destination while mounted waypoint travel owns movement. */
+    public static BlockPos getMountedWaypointTarget() {
+        if (!isMountedHorseWaypointTravelActive()) return null;
+        IWaypoint target = "Waypoint route".equals(activeFeature)
+            ? activeWaypointRouteTarget
+            : activeWaypointTarget;
+        return target == null ? null : target.getLocation();
+    }
+
+    /** Advances or completes the waypoint task when a mounted horse reaches its destination. */
+    public static boolean handleMountedWaypointArrival(Minecraft minecraft) {
+        if (!isMountedHorseWaypointTravelActive() || minecraft == null || minecraft.player == null) return false;
+
+        BlockPos target = getMountedWaypointTarget();
+        if (target == null) {
+            finishMountedWaypointTravel("Horse travel stopped: waypoint target is unavailable.");
+            return true;
+        }
+
+        double horizontalDistanceSquared = minecraft.player.distanceToSqr(
+            target.getX() + 0.5D,
+            minecraft.player.getY(),
+            target.getZ() + 0.5D
+        );
+        if (horizontalDistanceSquared > 6.25D
+            || Math.abs(minecraft.player.getY() - (target.getY() + 0.5D)) > 4.0D) {
+            return false;
+        }
+
+        if ("Waypoint route".equals(activeFeature)) {
+            activeWaypointRouteIndex++;
+            if (activeWaypointRouteIndex < activeWaypointRoute.size() && startNextWaypointInRoute()) {
+                status = "Horse reached waypoint. " + status;
+                return true;
+            }
+            finishMountedWaypointTravel("Horse completed the waypoint route.");
+            return true;
+        }
+
+        finishMountedWaypointTravel("Horse reached " + activeWaypointTarget.getName() + ".");
+        return true;
+    }
+
+    /** Releases the temporary mounted-navigation task without dismounting the player. */
+    private static void finishMountedWaypointTravel(String finalStatus) {
+        try {
+            IBaritone baritone = primary();
+            baritone.getCustomGoalProcess().onLostControl();
+            baritone.getPathingBehavior().cancelEverything();
+        } catch (RuntimeException ignored) {
+            // The horse can remain mounted even if Baritone is unavailable during shutdown.
+        }
+
+        activeFeature = "";
+        activeWaypointTarget = null;
+        activeWaypointRouteTarget = null;
+        activeWaypointRoute = List.of();
+        activeWaypointRouteIndex = 0;
+        activeWaypointHorseTravel = false;
+        BaritoneSettingsGuard.restore();
+        status = finalStatus;
     }
 
     /** Returns the persisted waypoint route as readable names. */
@@ -1509,6 +1590,8 @@ public final class BaritoneFeatureController {
     }
 
     public static void tick(Minecraft minecraft) {
+        if (isMountedHorseWaypointTravelActive()) return;
+
         if (ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) {
