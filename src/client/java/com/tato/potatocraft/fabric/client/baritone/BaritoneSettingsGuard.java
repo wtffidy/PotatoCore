@@ -41,6 +41,7 @@ public final class BaritoneSettingsGuard {
     private static int previousMaxFallHeightNoWater;
     private static int previousCostVerificationLookahead;
     private static double previousBacktrackCostFavoringCoefficient;
+    private static double previousBlockPlacementPenalty;
     private static boolean previousCancelOnGoalInvalidation;
     private static long previousMineDropLoiterDuration;
     private static List<Block> previousBlocksToAvoid = List.of();
@@ -184,6 +185,13 @@ public final class BaritoneSettingsGuard {
         settings.allowParkourAscend.value = true;
         settings.allowParkourPlace.value = true;
 
+        // Make scaffold routes competitive with long detours around the tree.
+        // Baritone's default placement penalty is intentionally high to conserve blocks.
+        settings.blockPlacementPenalty.value = Math.min(settings.blockPlacementPenalty.value, 1.0D);
+        // Allow Baritone to move an eligible throwaway stack from the main inventory
+        // when the hotbar does not already contain one.
+        settings.allowInventory.value = true;
+
         // Keep forestry local and prevent it from digging downward or exploring
         // for trees outside the bounded scan area.
         settings.allowDownward.value = false;
@@ -278,6 +286,7 @@ public final class BaritoneSettingsGuard {
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
             settings.backtrackCostFavoringCoefficient.value = previousBacktrackCostFavoringCoefficient;
+            settings.blockPlacementPenalty.value = previousBlockPlacementPenalty;
             settings.cancelOnGoalInvalidation.value = previousCancelOnGoalInvalidation;
             settings.mineDropLoiterDurationMSThanksLouca.value = previousMineDropLoiterDuration;
             settings.maxFallHeightNoWater.value = previousMaxFallHeightNoWater;
@@ -388,6 +397,7 @@ public final class BaritoneSettingsGuard {
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
         previousBacktrackCostFavoringCoefficient = settings.backtrackCostFavoringCoefficient.value;
+        previousBlockPlacementPenalty = settings.blockPlacementPenalty.value;
         previousCancelOnGoalInvalidation = settings.cancelOnGoalInvalidation.value;
         previousMineDropLoiterDuration = settings.mineDropLoiterDurationMSThanksLouca.value;
         previousMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
