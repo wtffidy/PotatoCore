@@ -174,6 +174,17 @@ public final class BaritoneSettingsGuard {
     public static void applyForestryProfile(boolean allowSprint) {
         Settings settings = capture();
         applyMiningProfile(allowSprint);
+
+        // Forestry must be able to reach logs above the player. Baritone's
+        // controlled parkour-ascend placement is the only profile allowed to
+        // place temporary climbing blocks; AutomationBlockTracker records and
+        // later recovers those verified placements.
+        settings.allowPlace.value = true;
+        settings.allowParkourAscend.value = true;
+        settings.allowParkourPlace.value = true;
+
+        // Keep forestry local and prevent it from digging downward or exploring
+        // for trees outside the bounded scan area.
         settings.allowDownward.value = false;
         settings.exploreForBlocks.value = false;
         profileRevision++;
