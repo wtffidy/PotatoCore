@@ -263,7 +263,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
-            case WAYPOINTS -> 470 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
+            case WAYPOINTS -> 494 + Math.max(0, BaritoneFeatureController.getWaypoints().size() - 5) * 22;
             case THREATS -> 600;
             case SURVIVAL -> 480;
         };
@@ -829,6 +829,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     }
                 ).bounds(left, row + 226, Math.min(300, this.contentWidth - 20), 20).build());
                 this.addLabel("Coordinate targets accept X, Y, Z and are saved as world waypoints.", left + 4, row + 252, COLOR_MUTED);
+                this.addLabel("Horse travel steers across open ground and pauses safely at gaps or tall obstacles.", left + 4, row + 266, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(
                     Component.literal("Delete Death waypoints (" + BaritoneFeatureController.getDeathWaypointCount() + ")"),
                     button -> {
@@ -836,8 +837,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         this.rebuildWidgets();
                     }
                 ).bounds(left, row + 280, Math.min(210, this.contentWidth - 20), 20).build());
-                this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 306, row + 280, COLOR_ACCENT);
-                int waypointRow = row + 302;
+                this.addLabel("SAVED WAYPOINTS  |  Select Go or Del", left + 4, row + 304, COLOR_ACCENT);
+                int waypointRow = row + 326;
                 List<IWaypoint> waypoints = BaritoneFeatureController.getWaypoints();
                 for (IWaypoint waypoint : waypoints) {
                     String waypointName = waypoint.getName();
@@ -860,7 +861,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 if (waypoints.isEmpty()) {
                     this.addLabel("No saved waypoints in this world yet.", left + 4, waypointRow, COLOR_MUTED);
                 }
-                int statusRow = Math.max(row + 422, waypointRow + 12);
+                int statusRow = Math.max(row + 446, waypointRow + 12);
                 this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, statusRow, COLOR_MUTED);
             }
             case FARMING -> {
@@ -988,7 +989,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 34
                 );
                 this.addToggle(
-                    "Combat defense during automation",
+                    "Proactive melee defense (including while idle)",
                     ClientConfig.threatAutoDefenseEnabled,
                     () -> ClientConfig.threatAutoDefenseEnabled = !ClientConfig.threatAutoDefenseEnabled,
                     row + 68
@@ -1017,7 +1018,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Combat takes movement control temporarily, then resumes the interrupted task.", left + 4, row + 276, COLOR_MUTED);
                 this.addLabel("Hostiles are handled consistently across every automation route.", left + 4, row + 294, COLOR_MUTED);
                 this.addLabel("Parkour and block breaking help escape mining holes.", left + 4, row + 312, COLOR_MUTED);
-                this.addLabel("AFK protection attacks nearby safe melee hostiles, even while idle.", left + 4, row + 332, COLOR_MUTED);
+                this.addLabel("Proactive defense engages safe melee hostiles before they reach striking range.", left + 4, row + 332, COLOR_MUTED);
                 this.addLabel("Creepers, ranged threats and bosses are excluded from AFK combat.", left + 4, row + 350, COLOR_MUTED);
                 this.addToggle(
                     "Automatic respawn",
