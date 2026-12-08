@@ -28,6 +28,7 @@ public final class HorseWaypointController {
     private static int jumpChargeTicks;
     private static int jumpCooldownTicks;
     private static int stuckTicks;
+    private static boolean ownsInputs;
     private static Vec3 lastHorsePosition;
     private static String lastStatus = "";
 
@@ -221,6 +222,7 @@ public final class HorseWaypointController {
     }
 
     private static void setMovementKeys(Minecraft minecraft, boolean forward, boolean jump) {
+        ownsInputs = true;
         minecraft.options.keyUp.setDown(forward);
         minecraft.options.keyJump.setDown(jump);
         minecraft.options.keySprint.setDown(false);
@@ -258,7 +260,8 @@ public final class HorseWaypointController {
     }
 
     private static void releaseInputs(Minecraft minecraft) {
-        if (minecraft == null) return;
+        if (minecraft == null || !ownsInputs) return;
+        ownsInputs = false;
         minecraft.options.keyUp.setDown(false);
         minecraft.options.keyJump.setDown(false);
         minecraft.options.keySprint.setDown(false);
