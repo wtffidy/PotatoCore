@@ -949,7 +949,8 @@ public final class ThreatHandlingController {
                             && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
                                 || mob.getTarget() == player || isCreeperThreat(mob))
                             && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
-                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy && isSafeToMelee(mob))
+                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy
+                            && (isSafeToMelee(mob) || isEmergencyRetreatThreat(mob)))
                         || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
                         || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
