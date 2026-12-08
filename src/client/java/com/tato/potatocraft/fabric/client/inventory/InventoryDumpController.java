@@ -16,6 +16,8 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.gizmos.GizmoStyle;
+import net.minecraft.gizmos.Gizmos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.Direction;
@@ -86,6 +88,7 @@ public final class InventoryDumpController {
     private static String cachedWorldPointsKey;
     private static String cachedWorldPointsConfig;
     private static List<String> cachedWorldPoints = List.of();
+    private static BlockPos selectedDumpPoint;
 
     private InventoryDumpController() {
     }
@@ -114,7 +117,6 @@ public final class InventoryDumpController {
         }
 
         List<String> points = new ArrayList<>(getWorldPoints(minecraft));
-        String encoded = encode(position);
         boolean alreadyRegistered = points.stream()
             .map(InventoryDumpController::decode)
             .anyMatch(existing -> existing != null && existing.equals(position));
@@ -127,9 +129,10 @@ public final class InventoryDumpController {
             return false;
         }
 
-        points.add(encoded);
+        points.add(encodePoint(position, "MIXED", "", defaultDumpPointName(position), true));
+        selectedDumpPoint = position.immutable();
         saveWorldPoints(minecraft, points);
-        status = "Added dump chest at " + format(position) + ".";
+        status = "Added and highlighted dump chest at " + format(position) + ".";
         return true;
     }
 
@@ -158,10 +161,136 @@ public final class InventoryDumpController {
         String current = roleOf(points.get(index));
         int roleIndex = java.util.Arrays.asList(roles).indexOf(current);
         String next = roles[(roleIndex + 1) % roles.length];
-        points.set(index, encode(decode(points.get(index))) + "~" + next);
+        points.set(index, encodePoint(
+            position,
+            next,
+            customFilterOf(points.get(index)),
+            nameOf(points.get(index)),
+            isHighlighted(points.get(index))
+        ));
         saveWorldPoints(minecraft, points);
         status = "Storage chest category set to " + formatRole(next) + ".";
         return true;
+    }
+
+    /** Returns each saved dump chest with its editable label, category, and highlight state. */
+    public static List<DumpPoint> getDumpPoints(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null) return List.of();
+        List<DumpPoint> result = new ArrayList<>();
+        for (String encoded : getWorldPoints(minecraft)) {
+            BlockPos position = decode(encoded);
+            if (position == null) continue;
+            result.add(new DumpPoint(position.immutable(), nameOf(encoded), formatRole(roleOf(encoded)), isHighlighted(encoded)));
+        }
+        return List.copyOf(result);
+    }
+
+    /** Selects a saved chest from the settings list for renaming. */
+    public static boolean selectDumpPoint(Minecraft minecraft, BlockPos position) {
+        if (minecraft == null || minecraft.level == null || position == null) return false;
+        boolean exists = getWorldPoints(minecraft).stream()
+            .map(InventoryDumpController::decode)
+            .anyMatch(saved -> position.equals(saved));
+        if (!exists) return false;
+        selectedDumpPoint = position.immutable();
+        return true;
+    }
+
+    public static String getSelectedDumpPointName(Minecraft minecraft) {
+        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null) return "";
+        return getWorldPoints(minecraft).stream()
+            .filter(value -> selectedDumpPoint.equals(decode(value)))
+            .findFirst()
+            .map(InventoryDumpController::nameOf)
+            .orElse("");
+    }
+
+    /** Saves the selected chest's display name without changing its category or item filter. */
+    public static boolean renameSelectedDumpPoint(Minecraft minecraft, String rawName) {
+        if (minecraft == null || minecraft.level == null || selectedDumpPoint == null) {
+            status = "Select a saved dump chest before renaming it.";
+            return false;
+        }
+        String name = sanitizeDumpPointName(rawName);
+        if (name.isBlank()) {
+            status = "Enter a name for the selected dump chest.";
+            return false;
+        }
+
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
+        for (int index = 0; index < points.size(); index++) {
+            String encoded = points.get(index);
+            if (!selectedDumpPoint.equals(decode(encoded))) continue;
+            points.set(index, encodePoint(
+                selectedDumpPoint,
+                roleOf(encoded),
+                customFilterOf(encoded),
+                name,
+                isHighlighted(encoded)
+            ));
+            saveWorldPoints(minecraft, points);
+            status = "Renamed dump chest to " + name + ".";
+            return true;
+        }
+
+        selectedDumpPoint = null;
+        status = "The selected dump chest is no longer registered.";
+        return false;
+    }
+
+    /** Changes the world marker state for one saved chest. */
+    public static boolean setDumpPointHighlighted(Minecraft minecraft, BlockPos position, boolean highlighted) {
+        if (minecraft == null || minecraft.level == null || position == null) return false;
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
+        for (int index = 0; index < points.size(); index++) {
+            String encoded = points.get(index);
+            if (!position.equals(decode(encoded))) continue;
+            points.set(index, encodePoint(
+                position,
+                roleOf(encoded),
+                customFilterOf(encoded),
+                nameOf(encoded),
+                highlighted
+            ));
+            saveWorldPoints(minecraft, points);
+            status = (highlighted ? "Highlight enabled for " : "Highlight disabled for ")
+                + nameOf(points.get(index)) + ".";
+            return true;
+        }
+        return false;
+    }
+
+    /** Removes an individual chest directly from the saved-chest list. */
+    public static boolean removeDumpPoint(Minecraft minecraft, BlockPos position) {
+        if (minecraft == null || minecraft.level == null || position == null) return false;
+        List<String> points = new ArrayList<>(getWorldPoints(minecraft));
+        boolean removed = points.removeIf(value -> position.equals(decode(value)));
+        if (!removed) {
+            status = "That dump chest is no longer registered.";
+            return false;
+        }
+        if (selectedDumpPoint != null && selectedDumpPoint.equals(position)) selectedDumpPoint = null;
+        saveWorldPoints(minecraft, points);
+        status = "Removed dump chest at " + format(position) + ".";
+        return true;
+    }
+
+    /** Emits short-lived block gizmos each tick for individually highlighted dump chests. */
+    public static void tickHighlights(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null) return;
+        for (String encoded : getWorldPoints(minecraft)) {
+            if (!isHighlighted(encoded)) continue;
+            BlockPos position = decode(encoded);
+            if (position == null || !minecraft.level.hasChunkAt(position)) continue;
+            Gizmos.cuboid(
+                position,
+                0.035F,
+                GizmoStyle.strokeAndFill(0xFF72D6AD, 2.0F, 0x2872D6AD)
+            ).persistForMillis(125);
+        }
+    }
+
+    public record DumpPoint(BlockPos position, String name, String role, boolean highlighted) {
     }
 
     /** Returns the storage category assigned to the chest under the crosshair. */
@@ -215,7 +344,13 @@ public final class InventoryDumpController {
                 return false;
             }
 
-            points.set(index, encode(selected) + "~CUSTOM~" + String.join("|", itemIds));
+            points.set(index, encodePoint(
+                selected,
+                "CUSTOM",
+                String.join("|", itemIds),
+                nameOf(points.get(index)),
+                isHighlighted(points.get(index))
+            ));
             saveWorldPoints(minecraft, points);
             status = "Custom chest filter saved for " + itemIds.size() + " item type(s).";
             return true;
@@ -251,6 +386,7 @@ public final class InventoryDumpController {
             return false;
         }
 
+        if (selectedDumpPoint != null && selectedDumpPoint.equals(selected)) selectedDumpPoint = null;
         saveWorldPoints(minecraft, points);
         status = "Removed dump chest at " + format(hit.getBlockPos()) + ".";
         return true;
@@ -772,22 +908,48 @@ public final class InventoryDumpController {
     }
 
     private static String roleOf(String encoded) {
-        if (encoded == null) return "MIXED";
-        int separator = encoded.indexOf('~');
-        if (separator < 0 || separator == encoded.length() - 1) return "MIXED";
-        int filterSeparator = encoded.indexOf('~', separator + 1);
-        String role = (filterSeparator < 0
-            ? encoded.substring(separator + 1)
-            : encoded.substring(separator + 1, filterSeparator)).toUpperCase(Locale.ROOT);
+        String[] fields = metadataFields(encoded);
+        if (fields.length < 2) return "MIXED";
+        String role = fields[1].toUpperCase(Locale.ROOT);
         return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM").contains(role) ? role : "MIXED";
     }
 
     private static String customFilterOf(String encoded) {
-        if (encoded == null) return "";
-        int firstSeparator = encoded.indexOf('~');
-        if (firstSeparator < 0) return "";
-        int secondSeparator = encoded.indexOf('~', firstSeparator + 1);
-        return secondSeparator < 0 ? "" : encoded.substring(secondSeparator + 1);
+        String[] fields = metadataFields(encoded);
+        return fields.length < 3 ? "" : fields[2];
+    }
+
+    private static String nameOf(String encoded) {
+        String[] fields = metadataFields(encoded);
+        if (fields.length >= 4 && !fields[3].isBlank()) return fields[3];
+        BlockPos position = decode(encoded);
+        return position == null ? "Dump chest" : defaultDumpPointName(position);
+    }
+
+    private static boolean isHighlighted(String encoded) {
+        String[] fields = metadataFields(encoded);
+        return fields.length >= 5 && "1".equals(fields[4]);
+    }
+
+    private static String[] metadataFields(String encoded) {
+        return encoded == null ? new String[0] : encoded.split("~", -1);
+    }
+
+    private static String encodePoint(BlockPos position, String role, String customFilter, String name, boolean highlighted) {
+        return encode(position) + "~" + role + "~" + (customFilter == null ? "" : customFilter)
+            + "~" + sanitizeDumpPointName(name) + "~" + (highlighted ? "1" : "0");
+    }
+
+    private static String defaultDumpPointName(BlockPos position) {
+        return "Dump chest " + position.getX() + " " + position.getY() + " " + position.getZ();
+    }
+
+    private static String sanitizeDumpPointName(String rawName) {
+        if (rawName == null) return "";
+        String name = rawName.trim()
+            .replaceAll("[,;=~|:\\r\\n]", " ")
+            .replaceAll("\\s+", " ");
+        return name.length() > 40 ? name.substring(0, 40).trim() : name;
     }
 
     private static String formatRole(String role) {
