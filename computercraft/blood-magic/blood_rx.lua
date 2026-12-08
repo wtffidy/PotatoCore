@@ -316,6 +316,11 @@ local function orbSummary(altar)
         summary = summary .. " " .. compact(estimatedLP) .. "/" .. compact(capacity)
     end
 
+    local signal = tonumber(altar.orbSignal)
+    if signal ~= nil then
+        summary = summary .. " S" .. tostring(signal) .. "/15"
+    end
+
     if multiplier > 1 then
         summary = summary .. "  BASE CAP"
     end
