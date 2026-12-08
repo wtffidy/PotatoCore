@@ -33,12 +33,26 @@ Automatic dumping is enabled by default. It starts when the main inventory has a
 
 Open PotatoCraft Settings -> Gathering:
 
-- **Add looked-at chest as dump point:** register the chest under the crosshair.
+- **Add looked-at chest as dump point:** register the chest under the crosshair. New points receive a generated display name, are selected in the list, and start with highlighting enabled.
+- **Saved dump chests:** the list shows every registered point in the current world and dimension. Select a row to edit its display name, toggle its individual world highlight, or delete that exact point without changing the other saved chests.
+- **Chest category:** change the role of the chest currently under the crosshair.
 - **Remove looked-at chest:** unregister the targeted point.
 - **Auto dump:** enable or disable automatic unloading.
 - **Free slots:** choose the empty-slot threshold from 1 to 12.
+- Existing saved point strings remain supported. Legacy entries keep their coordinates, category, and custom item filter; they receive a generated display name and start with highlighting disabled until enabled in the GUI.
+- Display names are stored per world and dimension, limited to 40 characters, and have delimiter characters removed so they cannot corrupt the saved-point list.
 
 The add-dump-point key mapping is also available in Minecraft Controls and is unbound by default.
+
+## Saved chest management validation
+
+1. Open Gathering settings and register a looked-at chest. Confirm a generated name appears, the chest row becomes selected, and its world outline is visible.
+2. Rename the selected entry. Close and reopen settings and confirm the name remains.
+3. Toggle its highlight OFF and ON. Confirm only that chest's marker changes.
+4. Register a second chest, rename it differently, then delete the first entry from the list. Confirm the second point remains saved and still works as a dump destination.
+5. Assign a category and custom item filter, rename the chest, and toggle its highlight. Confirm the role and custom filter remain unchanged.
+6. Load a world/server with legacy saved dump points. Confirm all points remain present, retain their category/filter, receive generated names, and can be highlighted or deleted individually.
+7. Select a chest, change to a different server or dimension, and confirm the old selection cannot rename a point in the new world.
 
 ## Deliberate limitations
 
@@ -52,4 +66,4 @@ The add-dump-point key mapping is also available in Minecraft Controls and is un
 
 ## Validation status
 
-The implementation is source-audited. The latest Java 25 / Minecraft 26.3 Fabric CI build, Baritone mixin-target validation, installer syntax validation, and Windows installer compilation passed. A successful build does not prove that a server accepts chest interactions or that every server-specific container plugin behaves identically. In-game validation is still required for pathing, menu synchronization, transfer permissions, and resumption on multiplayer servers.
+The implementation is source-audited. GitHub Actions run **#1068** passed Java 25 / Minecraft 26.3 Fabric compilation, bundled Baritone mixin-target validation, installer PowerShell syntax validation, single-file Windows installer compilation, and prerelease publication on code commit `a53434d`. A successful build does not prove that a server accepts chest interactions or that every server-specific container plugin behaves identically. In-game validation is still required for pathing, menu synchronization, transfer permissions, and resumption on multiplayer servers.
