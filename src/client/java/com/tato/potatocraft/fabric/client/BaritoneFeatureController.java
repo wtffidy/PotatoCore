@@ -587,6 +587,13 @@ public final class BaritoneFeatureController {
         return -1;
     }
 
+    /** Updates the activity status while the mounted waypoint controller owns movement. */
+    public static void reportMountedWaypointStatus(String message) {
+        if (isMountedHorseWaypointTravelActive() && message != null && !message.isBlank()) {
+            status = message;
+        }
+    }
+
     /** True while a waypoint task is intentionally navigating with a mounted horse. */
     public static boolean isMountedHorseWaypointTravelActive() {
         return activeWaypointHorseTravel
@@ -688,6 +695,9 @@ public final class BaritoneFeatureController {
 
     /** Starts travelling through each saved waypoint in order. */
     public static boolean startWaypointRoute() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!hasWorld(minecraft)) return false;
+
         List<String> route = getSavedWaypointRoute();
         if (route.isEmpty()) {
             status = "Add at least one waypoint to the route first.";
@@ -696,8 +706,8 @@ public final class BaritoneFeatureController {
         try {
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyNavigationProfile();
-            tryMountNearbyHorse(Minecraft.getInstance());
-            activeWaypointHorseTravel = Minecraft.getInstance().player.getVehicle() instanceof AbstractHorse;
+            if (ClientConfig.waypointUseHorseEnabled) tryMountNearbyHorse(minecraft);
+            activeWaypointHorseTravel = minecraft.player.getVehicle() instanceof AbstractHorse;
             activeWaypointRoute = route;
             activeWaypointRouteIndex = 0;
             if (!startNextWaypointInRoute()) {
@@ -1559,7 +1569,7 @@ public final class BaritoneFeatureController {
 
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyNavigationProfile();
-            tryMountNearbyHorse(minecraft);
+            if (ClientConfig.waypointUseHorseEnabled) tryMountNearbyHorse(minecraft);
             activeWaypointHorseTravel = minecraft.player.getVehicle() instanceof AbstractHorse;
             IBaritone baritone = primary();
             baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
