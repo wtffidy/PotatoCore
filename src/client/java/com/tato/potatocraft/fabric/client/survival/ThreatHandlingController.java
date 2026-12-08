@@ -176,9 +176,10 @@ public final class ThreatHandlingController {
             }
             // Proximity-based lava avoidance is useful while automation owns movement,
             // but should not steer the player away from nearby lava during manual play.
-            boolean automationMovementActive = AutonomousGatheringController.isRunning()
-                || BaritoneFeatureController.isAutomationActive()
-                || InventoryDumpController.isRunning();
+            boolean automationMovementActive = !player.isPassenger()
+                && (AutonomousGatheringController.isRunning()
+                    || BaritoneFeatureController.isAutomationActive()
+                    || InventoryDumpController.isRunning());
             Vec3 nearbyLava = automationMovementActive
                 ? findNearbyLavaPosition(minecraft, player)
                 : null;
