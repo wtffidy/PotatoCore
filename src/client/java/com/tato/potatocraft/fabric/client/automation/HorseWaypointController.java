@@ -218,7 +218,8 @@ public final class HorseWaypointController {
     private static void pauseAtObstacle(Minecraft minecraft, String message) {
         setMovementKeys(minecraft, false, false);
         jumpChargeTicks = 0;
-        setStatus(message);
+        BaritoneFeatureController.releaseMountedHorseTravel();
+        setStatus(message + " Manual steering is released; dismount to continue with Baritone on foot.");
     }
 
     private static void setMovementKeys(Minecraft minecraft, boolean forward, boolean jump) {
