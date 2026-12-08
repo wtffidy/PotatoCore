@@ -4,7 +4,9 @@
   "client": [
     "MineProcessMixin",
     "MineProcessInvoker",
-    "FarmProcessMixin"
+    "FarmProcessMixin",
+    "BuilderProcessMixin",
+    "BuilderCalculationContextInvoker"
   ],
   "injectors": {
     "defaultRequire": 0
