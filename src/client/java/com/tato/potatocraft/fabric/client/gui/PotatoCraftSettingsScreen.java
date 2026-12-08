@@ -260,7 +260,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 790 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
+            case GATHERING -> 842 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
             case EXCAVATION -> 360;
             case FARMING -> 550;
             case BUILDER -> 480;
