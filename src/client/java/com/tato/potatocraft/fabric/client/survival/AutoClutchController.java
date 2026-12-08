@@ -231,9 +231,16 @@ public final class AutoClutchController {
         return -1;
     }
 
-    /** Includes the offhand for fall clutches without changing the emergency-extinguish slot contract. */
+    /** Prioritizes an immediately usable hotbar bucket, then offhand, then the main inventory. */
     private static int findClutchWaterBucketSlot(LocalPlayer player) {
-        return player.getOffhandItem().is(Items.WATER_BUCKET) ? 40 : findWaterBucketSlot(player);
+        for (int slot = 0; slot < 9; slot++) {
+            if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
+        }
+        if (player.getOffhandItem().is(Items.WATER_BUCKET)) return 40;
+        for (int slot = 9; slot < 36; slot++) {
+            if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
+        }
+        return -1;
     }
 
     private static BlockPos findEmergencyWaterSupport(Minecraft minecraft, LocalPlayer player) {
@@ -564,8 +571,7 @@ public final class AutoClutchController {
         // A usable water bucket always takes priority. Do not mask a rejected bucket
         // interaction by silently placing an unrelated block instead.
         int waterBucketSlot = findClutchWaterBucketSlot(player);
-        boolean waterPlacementUnavailable = minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
-            || !minecraft.level.getFluidState(landingHit.getBlockPos()).isEmpty();
+        boolean waterPlacementUnavailable = minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER;
         if (waterBucketSlot >= 0 && !waterPlacementUnavailable) {
             if (tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
                 clutchAttemptPending = false;
@@ -581,7 +587,7 @@ public final class AutoClutchController {
 
         status = waterBucketSlot < 0
             ? "No water bucket available; checking alternate fall clutches"
-            : "Water cannot be placed in this dimension or at this landing surface; checking alternate fall clutches";
+            : "Water cannot be placed in the Nether; checking alternate fall clutches";
 
         if (tryBlockClutch(minecraft, player, landingHit)) {
             status = "Fall clutch: placed a safe block";
@@ -703,7 +709,6 @@ public final class AutoClutchController {
         if (slot < 0
             || !bucket.is(Items.WATER_BUCKET)
             || minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER
-            || !minecraft.level.getFluidState(hit.getBlockPos()).isEmpty()
             || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)
             || minecraft.gameMode == null) {
