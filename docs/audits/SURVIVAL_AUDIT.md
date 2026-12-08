@@ -1,6 +1,6 @@
 # Survival and combat safety audit
 
-**Review date:** 2026-12-06  
+**Review date:** 2026-12-08  
 **Scope:** PotatoCraft Fabric 26.3 client automation on the current `main` branch.
 
 This is a source-level audit. CI compilation can validate API compatibility, but it cannot prove that the target server accepts interactions or that every survival scenario succeeds in a live world.
@@ -52,8 +52,11 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Creepers receive a dedicated proximity scan out to **8 blocks**, even before they have selected the player as their target. Proximity alone triggers detection, including through obstructing terrain.
 - Creeper alerts retain their full eight-block reaction radius independently of the configurable general threat-detection radius. This prevents a smaller general radius setting from immediately clearing an already detected creeper.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
-- Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled. Group goals are periodically refreshed and revalidated if the destination becomes unsafe or is reached; failed safe-route searches are briefly cached to avoid expensive repeated scans. Goals remain stable until the exact destination block is reached to prevent short-range oscillation.
-- Melee defense selects a weapon using material, weapon type, and durability scoring. It searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
+- With **Proactive melee defense** enabled, safe melee hostiles are acquired throughout the configured threat radius even before they target or damage the player. Mining also has its earlier close-range defense trigger, so combat does not wait for the first hit.
+- Ranged and explosive threats are acquired proactively as well. Skeleton-family and pillager threats can raise a shield before their first confirmed hit when a shield is available; creepers and other unsafe-to-melee threats use avoidance/retreat behavior instead of being rushed.
+- Melee defense selects a weapon while closing distance, not only after entering attack range. It scores material, weapon type, and durability, searches both hotbar and main inventory, temporarily swaps a better weapon when needed, and restores the displaced item only when the source slot is unchanged.
+- Automatic attacks respect the full weapon cooldown even after the player has been damaged. The controller no longer bypasses the cooldown for a recent attacker, preventing weak, repeated swings.
+- Two or more pressuring hostiles trigger a group retreat when emergency retreat is enabled and the selected threat is unsafe to melee. Groups of ordinary safe melee hostiles are fought proactively instead of automatically causing a retreat. Group goals are periodically refreshed and revalidated if the destination becomes unsafe or is reached; failed safe-route searches are briefly cached to avoid expensive repeated scans.
 - Retreat goals are selected from checked standable positions, reject dangerous support blocks and block entities, and favor distance from the threat.
 - Retreat pathing has a progress watchdog. If the player makes no meaningful progress for 60 ticks while a retreat path is active, the route is replanned.
 - Dangerous ranged and boss-type threats that cannot be safely engaged in melee trigger retreat when no usable shield response is available.
@@ -63,7 +66,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 
 ## Fall clutch and fire response
 
-- Fall clutching can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
+- Fall-damage clutch protection has a dedicated on/off toggle in the Survival tab. When enabled, it can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
 - Water buckets can be used from the offhand, hotbar, or main inventory; safe full blocks can be found in the main inventory as well. When a water bucket is available and water placement is valid, the bucket takes priority over block fallbacks.
 - Main-inventory bucket swaps wait for the water bucket to appear in the chosen hotbar slot before placing. If the swap or water interaction is rejected, the clutch stops rather than silently placing an unrelated block.
 - The delayed water pickup restores the displaced hotbar stack only if its full item components and count still match. The original swap slot is tracked separately from the slot used to retrieve an empty bucket.
@@ -72,6 +75,7 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
 - Open screens are dismissed before automatic bucket pickup, and selected-slot restoration avoids overwriting a manual slot change.
 - Failed clutch attempts use a short retry cooldown rather than repeatedly sending rejected interactions every tick. Pending water recovery reasserts Baritone's temporary pause after reconnects and process handoffs.
+- Proximity-based lava retreat only scans and takes movement control while an automation task owns movement; it no longer pulls the player away from nearby lava during manual play or mounted horse control. Actual fire/lava contact still retains emergency extinguishing and escape behavior.
 - Emergency extinguishing uses a water bucket from the hotbar or main inventory and rejects unsafe support positions. Water is not a valid extinguishing method in the Nether; there is no automatic fire-resistance potion workflow yet.
 
 ## Baritone and excavation safety
@@ -83,18 +87,22 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 - Death Stones are protected from automatic inventory dumping by their item ID suffix, so a configured dump chest does not silently move the recovery item out of the player's inventory.
 - Deep mining holes tracked by PotatoCraft can be covered with a safe block from the hotbar or main inventory when the player is directly above a verified deep opening.
 - Navigation and mining profiles avoid and disallow breaking lava, magma, cactus, campfires, fire, wither roses, berry bushes, powder snow, pointed dripstone, respawn anchors, TNT, and portal blocks.
+- Excavation corner A and B can be set at the player position or entered as explicit X, Y, Z coordinates. The same bounded-region preview and safety validation applies to either input method.
+- During bounded clearing, Builder target selection sorts reachable break candidates by distance, keeps one target locked until it is cleared, and lets Baritone approach until the block is within a preferred 3.5-block player-to-block distance before direct breaking. This avoids the old coordinate-order scan that could jump between distant blocks.
 - Excavation and tunnel UI workflows validate loaded chunks, region dimensions/volume, block entities, fluids, falling blocks, explosives, portals, and environmental hazards before starting.
 - Raw `cleararea`, `tunnel`, `explore`, `mine`, and `farm` commands are rejected in the command deck because they bypass PotatoCraft's task-specific limits and inventory/target safeguards. Use the guarded UI workflows instead.
 
 ## Remaining limitations
 
 - This is client-side automation. The server remains authoritative for movement, block breaking, placement, inventory swaps, and interactions.
+- Waypoint travel accepts either a saved name or X, Y, Z coordinates; coordinate targets are saved into the current world's waypoint collection so they can also be added to routes.
+- Waypoint travel can optionally auto-mount a nearby tamed, saddled horse. Mounted navigation uses conservative direct steering, permits only short one-block jumps, and pauses at hazards, unsupported drops, unloaded boundaries, or taller obstacles. It is not a full mounted A* pathfinder; dismounting falls back to ordinary Baritone travel.
 - There is no automatic cross-dimension Home travel.
 - There is no PvP player-combat controller; threat handling focuses on hostile mobs.
 - There is no automatic fire-resistance potion use in the Nether.
 - Auto Totem and clutch actions require the relevant items to already be in inventory.
 - The food selector intentionally avoids rare golden apples and several risky foods; it does not use potions or special-effect foods.
-- Java 25 CI run **47669324604** on code commit `f592b35` passed compilation, bundled Baritone mixin-target verification, installer PowerShell validation, Windows installer compilation, and prerelease publication. This validates source/API compatibility and packaging only; it does not prove that a target server accepts interactions or that every gameplay scenario works. This source-level audit did not include live in-game or multiplayer verification.
+- The previous recorded Java 25 CI run **47669324604** passed compilation and packaging on commit `f592b35`, but it predates the December 8 changes in this audit. No workflow run or status check was returned for the newer commits, so the latest source changes remain unverified by CI. This audit did not include live in-game or multiplayer verification.
 
 ## In-game validation checklist
 
@@ -122,4 +130,11 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 22. In Gather, enter `#minecraft:ores`, `#ores`, `c:ores`, and `ores` separately. Confirm the right-side preview cycles through matching ore blocks and Start mining receives the same resolved target set.
 23. Start Builder or gathering with multiple foods available, including a small serving and a large serving. Confirm the smallest useful serving is selected, unsafe foods are skipped, and a manual food-slot change stops auto-eating without overwriting the manual choice.
 24. Configure a dump chest and keep a Death Stone in the main inventory. Trigger inventory dumping and confirm the Death Stone remains with the player.
+25. With Proactive melee defense enabled and the player healthy, approach a zombie or skeleton without allowing it to hit first. Confirm the controller acquires the target, equips the best weapon while closing, and attacks only on a fully charged cooldown; verify skeletons can shield before the first arrow.
+26. Stand near lava without running automation. Confirm proximity retreat does not take movement control. Start a movement automation task near lava and confirm proximity retreat resumes; then test actual fire/lava contact for emergency extinguishing.
+27. Toggle Fall-damage clutch protection OFF and fall toward a damaging landing. Confirm it does not take control. Toggle it ON and repeat with a safe clutch item available.
+28. Enter both excavation corners manually as X, Y, Z, then preview and start a small region. Confirm it matches the equivalent two in-world corner selections.
+29. Mine a bounded region with several blocks at different distances. Confirm it works on the nearest block first, holds the current target until it breaks, and approaches closer rather than repeatedly swapping among far reachable blocks.
+30. Enter waypoint coordinates such as `120, 64, -35`. Confirm the coordinate target is saved and can be travelled to or added to a route.
+31. Enable horse auto-mount with a nearby tamed, saddled horse. Test travel across flat terrain, a one-block rise, and a cliff edge or hazardous block. Confirm the controller stops safely at unsupported drops and taller obstacles; dismount and confirm ordinary Baritone travel resumes.
 
