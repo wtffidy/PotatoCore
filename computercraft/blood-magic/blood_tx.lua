@@ -33,11 +33,15 @@ local ORBS = {
 
 local function hasType(name, expected)
     local types = { peripheral.getType(name) }
+    local expectedType = tostring(expected):lower():gsub("[_%-]", "")
+
     for _, peripheralType in ipairs(types) do
-        if peripheralType == expected then
+        local actualType = tostring(peripheralType):lower():gsub("[_%-]", "")
+        if actualType == expectedType then
             return true
         end
     end
+
     return false
 end
 
