@@ -2,6 +2,8 @@ package com.tato.potatocraft.fabric.client.automation;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import baritone.api.BaritoneAPI;
+import baritone.api.utils.input.Input;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -222,6 +224,19 @@ public final class HorseWaypointController {
         minecraft.options.keyUp.setDown(forward);
         minecraft.options.keyJump.setDown(jump);
         minecraft.options.keySprint.setDown(false);
+
+        try {
+            baritone.api.utils.IInputOverrideHandler input = BaritoneAPI.getProvider()
+                .getPrimaryBaritone().getInputOverrideHandler();
+            input.setInputForceState(Input.MOVE_FORWARD, forward);
+            input.setInputForceState(Input.JUMP, jump);
+            input.setInputForceState(Input.MOVE_BACK, false);
+            input.setInputForceState(Input.MOVE_LEFT, false);
+            input.setInputForceState(Input.MOVE_RIGHT, false);
+            input.setInputForceState(Input.SPRINT, false);
+        } catch (RuntimeException ignored) {
+            // Vanilla keybinds remain available if Baritone is not initialized.
+        }
     }
 
     private static void setStatus(String value) {
@@ -247,6 +262,18 @@ public final class HorseWaypointController {
         minecraft.options.keyUp.setDown(false);
         minecraft.options.keyJump.setDown(false);
         minecraft.options.keySprint.setDown(false);
+        try {
+            baritone.api.utils.IInputOverrideHandler input = BaritoneAPI.getProvider()
+                .getPrimaryBaritone().getInputOverrideHandler();
+            input.setInputForceState(Input.MOVE_FORWARD, false);
+            input.setInputForceState(Input.JUMP, false);
+            input.setInputForceState(Input.MOVE_BACK, false);
+            input.setInputForceState(Input.MOVE_LEFT, false);
+            input.setInputForceState(Input.MOVE_RIGHT, false);
+            input.setInputForceState(Input.SPRINT, false);
+        } catch (RuntimeException ignored) {
+            // The primary Baritone may already be shutting down.
+        }
     }
 
     private static void resetProgress() {
