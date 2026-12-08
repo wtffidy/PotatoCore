@@ -69,7 +69,7 @@ import java.util.stream.Stream;
 public final class BaritoneFeatureController {
     private static final int MATERIAL_GATHER_SCAN_INTERVAL_TICKS = 40;
     private static final long MAX_SCHEMATIC_VOLUME = 1_000_000L;
-    private static final long MAX_EXCAVATION_VOLUME = 4096L;
+    private static final long MAX_EXCAVATION_SCAN_VOLUME = 262_144L;
     private static BlockPos excavationCornerA;
     private static BlockPos excavationCornerB;
     private static String excavationDimension;
@@ -271,12 +271,12 @@ public final class BaritoneFeatureController {
         int width = safeDimension(widthLong);
         int height = safeDimension(heightLong);
         int length = safeDimension(lengthLong);
-        boolean exceedsAxisLimit = widthLong > MAX_EXCAVATION_VOLUME
-            || heightLong > MAX_EXCAVATION_VOLUME
-            || lengthLong > MAX_EXCAVATION_VOLUME;
-        long volume = exceedsAxisLimit ? MAX_EXCAVATION_VOLUME + 1L : widthLong * heightLong * lengthLong;
-        if (exceedsAxisLimit || volume > MAX_EXCAVATION_VOLUME) {
-            return new ExcavationPreview(false, "Region exceeds the 4,096-block safety limit.", 0, width, height, length);
+        boolean exceedsAxisLimit = widthLong > MAX_EXCAVATION_SCAN_VOLUME
+            || heightLong > MAX_EXCAVATION_SCAN_VOLUME
+            || lengthLong > MAX_EXCAVATION_SCAN_VOLUME;
+        long volume = exceedsAxisLimit ? MAX_EXCAVATION_SCAN_VOLUME + 1L : widthLong * heightLong * lengthLong;
+        if (exceedsAxisLimit || volume > MAX_EXCAVATION_SCAN_VOLUME) {
+            return new ExcavationPreview(false, "Region exceeds the 262,144-cell scan safety limit.", 0, width, height, length);
         }
         if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) {
             return new ExcavationPreview(false, "Region crosses the world build-height boundary.", 0, width, height, length);
@@ -421,11 +421,11 @@ public final class BaritoneFeatureController {
         long width = (long) maxX - minX + 1L;
         long height = (long) maxY - minY + 1L;
         long length = (long) maxZ - minZ + 1L;
-        if (width > MAX_EXCAVATION_VOLUME
-            || height > MAX_EXCAVATION_VOLUME
-            || length > MAX_EXCAVATION_VOLUME
-            || width * height * length > MAX_EXCAVATION_VOLUME) {
-            return "Region exceeds the 4,096-block safety limit.";
+        if (width > MAX_EXCAVATION_SCAN_VOLUME
+            || height > MAX_EXCAVATION_SCAN_VOLUME
+            || length > MAX_EXCAVATION_SCAN_VOLUME
+            || width * height * length > MAX_EXCAVATION_SCAN_VOLUME) {
+            return "Region exceeds the 262,144-cell scan safety limit.";
         }
         if (minY < minecraft.level.getMinY() || maxY >= minecraft.level.getMaxY()) return "Region crosses the world build-height boundary.";
 
