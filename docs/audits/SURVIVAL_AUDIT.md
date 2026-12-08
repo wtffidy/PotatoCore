@@ -67,10 +67,10 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 ## Fall clutch and fire response
 
 - Fall-damage clutch protection has a dedicated on/off toggle in the Survival tab. When enabled, it can use water buckets, safe full-block items, boats/rafts, wind charges, and ender pearls when those items are available.
-- Water buckets can be used from the offhand, hotbar, or main inventory; safe full blocks can be found in the main inventory as well. When a water bucket is available and water placement is valid, the bucket takes priority over block fallbacks.
+- Water buckets are searched in priority order: hotbar, offhand, then main inventory. A carried water bucket takes priority over safe blocks and other fallbacks whenever the player is in a dimension where water can be placed.
 - Main-inventory bucket swaps wait for the water bucket to appear in the chosen hotbar slot before placing. If the swap or water interaction is rejected, the clutch stops rather than silently placing an unrelated block.
 - The delayed water pickup restores the displaced hotbar stack only if its full item components and count still match. The original swap slot is tracked separately from the slot used to retrieve an empty bucket.
-- Water is not attempted in the Nether or on a landing block that already contains fluid; alternate clutches are considered in those cases.
+- Water is not attempted in the Nether. On other dimensions, the controller attempts the carried water bucket even when the landing support has a fluid state; if the server rejects that interaction, it stops instead of silently switching to an unrelated block.
 - Boats/rafts, wind charges, and ender pearls are still hotbar-only clutch options.
 - Block clutches reject block entities, falling blocks, non-solid/partial blocks, explosives, and hazardous landing materials.
 - Open screens are dismissed before automatic bucket pickup, and selected-slot restoration avoids overwriting a manual slot change.
