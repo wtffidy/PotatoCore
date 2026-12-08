@@ -200,6 +200,9 @@ public final class ClientRuntime {
 
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
+        if (BaritoneFeatureController.getActiveFeature().isBlank()) {
+            AutomationBlockTracker.tickForestryCleanup(minecraft);
+        }
         if (AutonomousGatheringController.isMiningActive()
             || BaritoneFeatureController.isMiningFeatureActive()
             || AutomationBlockTracker.hasPendingMiningHoleRepairs()) {
