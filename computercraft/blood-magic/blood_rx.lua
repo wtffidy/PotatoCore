@@ -286,6 +286,38 @@ local function drawOffline()
     centered(canvas, height - 2, "CHECK ALTAR PC + ENDER MODEM", C.muted)
     render(canvas)
 end
+local function orbSummary(altar)
+    if altar.orbPresent ~= true then
+        return "NO BLOOD ORB IN ALTAR", 0, C.muted, "INSERT A BOUND BLOOD ORB"
+    end
+
+    local percent = tonumber(altar.orbPercent)
+    if percent == nil then
+        return tostring(altar.orbName or "BLOOD ORB") .. " // NO COMPARATOR DATA",
+            0, C.orange, "CHECK COMPARATOR + COMPUTER INPUT"
+    end
+
+    local estimatedLP = tonumber(altar.orbEstimatedLP) or 0
+    local capacity = tonumber(altar.orbBaseCapacity) or 0
+    local multiplier = tonumber(altar.orbCapacityMultiplier) or 1
+    local boundText = altar.orbBound and "BOUND" or "UNBOUND"
+    local summary = tostring(altar.orbName or "BLOOD ORB") .. " " .. boundText
+        .. "  ~" .. string.format("%.1f%%", percent)
+
+    if capacity > 0 then
+        summary = summary .. "  ~" .. compact(estimatedLP) .. "/" .. compact(capacity) .. " LP"
+    end
+
+    if multiplier > 1 then
+        summary = summary .. "  BASE CAP"
+    end
+
+    local note = multiplier > 1
+        and "ORB RUNES: COMPARATOR USES BASE CAPACITY"
+        or "15-LEVEL COMPARATOR ESTIMATE"
+    return summary, percent, percent >= 90 and C.green or C.cyan, note
+end
+
 local function drawDashboard()
     local altar = source and source.altar
     local online = altar ~= nil and os.epoch("utc") - source.seen <= CONFIG.transmitterTimeout * 1000
@@ -323,7 +355,9 @@ local function drawDashboard()
     local canvas = makeCanvas()
 
     -- Compact layout designed for a 5x5-block monitor at text scale 1.5.
-    if height < 30 then
+    local orbText, orbPercent, orbColour, orbNote = orbSummary(altar)
+
+    if height < 34 then
         local tierText = "T" .. tostring(altar.tier or "?")
         local item = displayItem(altar.inputItem)
         local count = tonumber(altar.inputCount) or 0
@@ -368,15 +402,16 @@ local function drawDashboard()
         writeAt(canvas, math.max(2, math.floor(width / 2) + 1), 11, "ETA " .. etaText, etaColour)
 
         rule(canvas, 12, C.purple)
-        local usage = "USE " .. tostring(altar.consumptionRate or 0) .. "/t"
-        local drain = "DRAIN " .. tostring(altar.drainRate or 0) .. "/t"
-        writeAt(canvas, 2, 13, usage, C.orange)
-        writeAt(canvas, math.max(2, math.floor(width / 2) + 1), 13, drain, C.orange)
+        writeAt(canvas, 2, 13, "ORB " .. orbText, orbColour)
+        bar(canvas, 14, orbPercent, orbColour)
 
         local footer = altar.progressDecaying and "WARNING: DECAYING"
             or (altar.readingDelayed and "READER RETRY"
-            or (lowLP and "LOW LP RESERVE" or "LIVE TELEMETRY"))
-        local footerColour = (altar.progressDecaying or altar.readingDelayed or lowLP) and C.orange or C.muted
+            or (lowLP and "LOW ALTAR LP"
+            or (altar.orbBound == false and altar.orbPresent and "ORB IS NOT BOUND"
+            or orbNote)))
+        local footerColour = (altar.progressDecaying or altar.readingDelayed or lowLP
+            or (altar.orbBound == false and altar.orbPresent)) and C.orange or C.muted
         centered(canvas, 15, footer, footerColour)
         render(canvas)
         return
@@ -420,12 +455,19 @@ local function drawDashboard()
     local bufferText = compact(altar.totalCharge) .. " / " .. compact(altar.maxCharge)
     writeAt(canvas, math.max(3, width - #bufferText - 2), 28, bufferText, C.blue)
 
+    rule(canvas, 29, C.purple)
+    writeAt(canvas, 3, 30, "SOUL NETWORK", C.muted)
+    writeAt(canvas, 3, 31, "ORB " .. orbText, orbColour)
+    bar(canvas, 32, orbPercent, orbColour)
+
     if altar.progressDecaying then
-        centered(canvas, math.min(height - 2, 30), "WARNING: PROGRESS IS DECAYING", C.orange)
+        centered(canvas, height - 1, "WARNING: PROGRESS IS DECAYING", C.orange)
     elseif altar.readingDelayed then
-        centered(canvas, math.min(height - 2, 30), "BLOCK READER RETRYING", C.orange)
+        centered(canvas, height - 1, "BLOCK READER RETRYING", C.orange)
+    elseif altar.orbBound == false and altar.orbPresent then
+        centered(canvas, height - 1, "WARNING: ORB IS NOT BOUND", C.orange)
     else
-        centered(canvas, math.min(height - 2, 30), "LIVE TELEMETRY  //  0.25s UPDATES", C.muted)
+        centered(canvas, height - 1, orbNote, C.muted)
     end
 
     render(canvas)
