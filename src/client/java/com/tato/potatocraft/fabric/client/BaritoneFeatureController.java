@@ -38,6 +38,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.Item;
@@ -78,6 +80,7 @@ public final class BaritoneFeatureController {
     private static int activeWaypointRouteIndex;
     private static IWaypoint activeWaypointRouteTarget;
     private static IWaypoint activeWaypointTarget;
+    private static boolean activeWaypointHorseTravel;
     private static boolean navigationDeathResumePending;
     private static ExcavationRegion tunnelRegion;
     private static final int MATERIAL_GATHER_MAX_TARGET_LOCATIONS = 64;
@@ -141,6 +144,60 @@ public final class BaritoneFeatureController {
         status = "Excavation corner " + (firstCorner ? "A" : "B") + " set to "
             + position.getX() + ", " + position.getY() + ", " + position.getZ();
         return true;
+    }
+
+    /** Sets one excavation corner from manually entered X, Y, Z coordinates. */
+    public static boolean setExcavationCornerCoordinates(Minecraft minecraft, boolean firstCorner, String coordinates) {
+        if (!hasWorld(minecraft)) return false;
+
+        BlockPos position = parseBlockCoordinates(coordinates);
+        if (position == null) {
+            status = "Enter three integer coordinates in X, Y, Z order.";
+            return false;
+        }
+        if (position.getY() < minecraft.level.getMinY() || position.getY() >= minecraft.level.getMaxY()) {
+            status = "Excavation corner Y is outside this world's build height.";
+            return false;
+        }
+
+        String currentDimension = minecraft.level.dimension().toString();
+        if (excavationDimension != null && !excavationDimension.equals(currentDimension)) {
+            excavationCornerA = null;
+            excavationCornerB = null;
+        }
+        excavationDimension = currentDimension;
+        if (firstCorner) excavationCornerA = position;
+        else excavationCornerB = position;
+
+        status = "Excavation corner " + (firstCorner ? "A" : "B") + " set to " + formatBlockPosition(position);
+        return true;
+    }
+
+    /** Parses exactly three signed integer coordinates in X, Y, Z order. */
+    private static BlockPos parseBlockCoordinates(String coordinates) {
+        if (coordinates == null || coordinates.isBlank()) return null;
+
+        String normalized = coordinates.trim()
+            .replace("(", "")
+            .replace(")", "")
+            .replace("[", "")
+            .replace("]", "");
+        String[] parts = normalized.split("[,\\s]+");
+        if (parts.length != 3) return null;
+
+        try {
+            return new BlockPos(
+                Integer.parseInt(parts[0]),
+                Integer.parseInt(parts[1]),
+                Integer.parseInt(parts[2])
+            );
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static String formatBlockPosition(BlockPos position) {
+        return position.getX() + ", " + position.getY() + ", " + position.getZ();
     }
 
     /** Cycles between the supported safe block filters. */
@@ -398,10 +455,7 @@ public final class BaritoneFeatureController {
             status = "Enter a waypoint name before adding it to the route.";
             return false;
         }
-        IWaypoint waypoint = getWaypoints().stream()
-            .filter(value -> value.getName().equalsIgnoreCase(name.trim()))
-            .findFirst()
-            .orElse(null);
+        IWaypoint waypoint = resolveWaypointInput(name.trim());
         if (waypoint == null) {
             status = "Waypoint not found: " + name;
             return false;
@@ -417,6 +471,113 @@ public final class BaritoneFeatureController {
         ClientConfig.save();
         status = "Added " + waypoint.getName() + " to the route.";
         return true;
+    }
+
+    /** Resolves a saved waypoint name or creates a persistent waypoint from X, Y, Z input. */
+    private static IWaypoint resolveWaypointInput(String input) {
+        BlockPos coordinates = parseBlockCoordinates(input);
+        if (coordinates == null) {
+            return getWaypoints().stream()
+                .filter(value -> value.getName().equalsIgnoreCase(input))
+                .max(Comparator.comparingLong(IWaypoint::getCreationTimestamp))
+                .orElse(null);
+        }
+
+        try {
+            IWorldData world = primary().getWorldProvider().getCurrentWorld();
+            if (world == null) {
+                status = "World waypoint storage is unavailable.";
+                return null;
+            }
+
+            IWaypoint existing = world.getWaypoints().getAllWaypoints().stream()
+                .filter(value -> value.getLocation().equals(coordinates))
+                .findFirst()
+                .orElse(null);
+            if (existing != null) return existing;
+
+            String baseName = "Coordinates " + formatBlockPosition(coordinates);
+            String waypointName = baseName;
+            Set<String> existingNames = world.getWaypoints().getAllWaypoints().stream()
+                .map(IWaypoint::getName)
+                .collect(java.util.stream.Collectors.toSet());
+            int suffix = 2;
+            while (existingNames.contains(waypointName)) {
+                waypointName = baseName + " (" + suffix++ + ")";
+            }
+
+            IWaypoint waypoint = new Waypoint(
+                waypointName,
+                IWaypoint.Tag.USER,
+                new BetterBlockPos(coordinates.getX(), coordinates.getY(), coordinates.getZ())
+            );
+            world.getWaypoints().addWaypoint(waypoint);
+            status = "Saved coordinate waypoint: " + waypointName;
+            return waypoint;
+        } catch (RuntimeException exception) {
+            status = "Could not save coordinate waypoint: " + message(exception);
+            return null;
+        }
+    }
+
+    /** Attempts to mount the nearest nearby tamed, saddled horse before waypoint travel. */
+    private static boolean tryMountNearbyHorse(Minecraft minecraft) {
+        if (!ClientConfig.waypointUseHorseEnabled || minecraft == null || minecraft.player == null
+            || minecraft.level == null || minecraft.gameMode == null || minecraft.player.isPassenger()
+            || minecraft.gui.screen() != null) {
+            return false;
+        }
+
+        LocalPlayer player = minecraft.player;
+        AbstractHorse horse = minecraft.level.getEntitiesOfClass(
+                AbstractHorse.class,
+                player.getBoundingBox().inflate(8.0D),
+                candidate -> candidate.isAlive()
+                    && candidate.isTamed()
+                    && candidate.isSaddled()
+                    && candidate.getPassengers().isEmpty()
+                    && player.hasLineOfSight(candidate)
+                    && player.distanceToSqr(candidate) <= 64.0D
+            )
+            .stream()
+            .min(Comparator.comparingDouble(player::distanceToSqr))
+            .orElse(null);
+        if (horse == null) return false;
+
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        int emptySlot = player.getInventory().getItem(selectedSlot).isEmpty()
+            ? selectedSlot
+            : findEmptyHotbarSlot(player);
+        if (emptySlot < 0) {
+            status = "Nearby horse found, but mounting needs an empty hotbar slot.";
+            return false;
+        }
+
+        try {
+            player.getInventory().setSelectedSlot(emptySlot);
+            minecraft.gameMode.interact(
+                player,
+                horse,
+                new EntityHitResult(horse, horse.getBoundingBox().getCenter()),
+                InteractionHand.MAIN_HAND
+            );
+            return player.getVehicle() == horse;
+        } finally {
+            player.getInventory().setSelectedSlot(selectedSlot);
+        }
+    }
+
+    private static int findEmptyHotbarSlot(LocalPlayer player) {
+        for (int slot = 0; slot < 9; slot++) {
+            if (player.getInventory().getItem(slot).isEmpty()) return slot;
+        }
+        return -1;
+    }
+
+    /** True while a waypoint task is intentionally navigating with a mounted horse. */
+    public static boolean isMountedHorseWaypointTravelActive() {
+        return activeWaypointHorseTravel
+            && ("Waypoint travel".equals(activeFeature) || "Waypoint route".equals(activeFeature));
     }
 
     /** Returns the persisted waypoint route as readable names. */
@@ -454,6 +615,8 @@ public final class BaritoneFeatureController {
         try {
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyNavigationProfile();
+            tryMountNearbyHorse(Minecraft.getInstance());
+            activeWaypointHorseTravel = Minecraft.getInstance().player.getVehicle() instanceof AbstractHorse;
             activeWaypointRoute = route;
             activeWaypointRouteIndex = 0;
             if (!startNextWaypointInRoute()) {
@@ -1295,15 +1458,18 @@ public final class BaritoneFeatureController {
     /** Starts pathing to a named saved waypoint. */
     public static boolean travelToWaypoint(String name) {
         if (name == null || name.isBlank()) {
-            status = "Enter a waypoint name";
+            status = "Enter a waypoint name or X, Y, Z coordinates";
+            return false;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!hasWorld(minecraft)) {
+            status = "Join a world before starting waypoint travel.";
             return false;
         }
 
         try {
-            IWaypoint waypoint = getWaypoints().stream()
-                .filter(value -> value.getName().equalsIgnoreCase(name.trim()))
-                .max(Comparator.comparingLong(IWaypoint::getCreationTimestamp))
-                .orElse(null);
+            IWaypoint waypoint = resolveWaypointInput(name.trim());
 
             if (waypoint == null) {
                 status = "Waypoint not found: " + name;
@@ -1312,6 +1478,8 @@ public final class BaritoneFeatureController {
 
             prepareForFeatureStart();
             BaritoneSettingsGuard.applyNavigationProfile();
+            tryMountNearbyHorse(minecraft);
+            activeWaypointHorseTravel = minecraft.player.getVehicle() instanceof AbstractHorse;
             IBaritone baritone = primary();
             baritone.getCustomGoalProcess().setGoalAndPath(new GoalBlock(waypoint.getLocation()));
             activeWaypointTarget = waypoint;
@@ -1872,6 +2040,7 @@ public final class BaritoneFeatureController {
         activeWaypointRouteIndex = 0;
         activeWaypointRouteTarget = null;
         activeWaypointTarget = null;
+        activeWaypointHorseTravel = false;
         materialGatherTasks = List.of();
         materialGatherIndex = 0;
         materialGatherTargetCount = 0;
