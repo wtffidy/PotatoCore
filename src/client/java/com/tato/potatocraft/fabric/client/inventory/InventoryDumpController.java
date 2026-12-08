@@ -185,6 +185,16 @@ public final class InventoryDumpController {
         return List.copyOf(result);
     }
 
+    /** Returns the currently selected saved chest, if it still belongs to this world. */
+    public static BlockPos getSelectedDumpPoint(Minecraft minecraft) {
+        if (selectedDumpPoint == null || minecraft == null || minecraft.level == null) return null;
+        return getWorldPoints(minecraft).stream()
+            .map(InventoryDumpController::decode)
+            .filter(position -> selectedDumpPoint.equals(position))
+            .findFirst()
+            .orElse(null);
+    }
+
     /** Selects a saved chest from the settings list for renaming. */
     public static boolean selectDumpPoint(Minecraft minecraft, BlockPos position) {
         if (minecraft == null || minecraft.level == null || position == null) return false;
