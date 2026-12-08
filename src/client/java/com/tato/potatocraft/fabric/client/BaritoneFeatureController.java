@@ -338,7 +338,7 @@ public final class BaritoneFeatureController {
 
         try {
             prepareForFeatureStart();
-            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            BaritoneSettingsGuard.applyExcavationProfile(!ClientConfig.miningPrecisionMode);
             IBaritone baritone = primary();
             baritone.getBuilderProcess().clearArea(excavationCornerA, excavationCornerB);
             if (!baritone.getBuilderProcess().isActive()) {
@@ -780,7 +780,7 @@ public final class BaritoneFeatureController {
 
         try {
             prepareForFeatureStart();
-            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            BaritoneSettingsGuard.applyExcavationProfile(!ClientConfig.miningPrecisionMode);
             BlockPos origin = minecraft.player.blockPosition();
             boundedMiningDimension = minecraft.level.dimension().toString();
             boundedSafetyCheckTicks = 0;
@@ -1642,7 +1642,7 @@ public final class BaritoneFeatureController {
                     case "Waypoint travel", "Waypoint route", "Exploration", "Follow players", "Item pickup" ->
                         BaritoneSettingsGuard.applyNavigationProfile();
                     case "Excavation", "Tunnel", "Branch mining" ->
-                        BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+                        BaritoneSettingsGuard.applyExcavationProfile(!ClientConfig.miningPrecisionMode);
                     case "Builder" -> BaritoneSettingsGuard.applyBuilderProfile();
                     case "Auto crafting" -> {
                         BaritoneSettingsGuard.restore();
