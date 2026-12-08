@@ -66,6 +66,8 @@ A successful compile validates API compatibility only. The following still requi
 8. Fill the inventory and confirm it stops without leaving a live process.
 9. Test with matching saplings in the main inventory but not the hotbar. Confirm the sapling is temporarily swapped, planted, and the displaced hotbar item is restored.
 10. Test on the target multiplayer server to verify that server protections and interaction acknowledgements behave as expected.
+11. Test a tall tree with an eligible throwaway block (dirt, cobblestone, netherrack, or stone) only in the main inventory. Confirm reachable logs are chopped without route calculation, then forestry pillars when needed and later recovers its placed blocks.
+12. Repeat without any eligible throwaway blocks. Confirm forestry does not attempt unsafe placement and can still use a reachable natural route.
 
 ## Known follow-up work
 
