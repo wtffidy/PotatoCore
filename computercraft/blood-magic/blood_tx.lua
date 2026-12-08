@@ -16,7 +16,17 @@ local CONFIG = {
     protocol = "potatocore_blood_altar_v1",
     updateInterval = 0.5,
     readerGracePeriod = 15,
-    altarBlock = "bloodmagic:altar"
+    altarBlock = "bloodmagic:altar",
+    orbComparatorSide = "back"
+}
+
+-- Blood Magic 3.3.8 orb capacities from BloodMagicItems.java.
+local ORBS = {
+    ["bloodmagic:weakbloodorb"] = { name = "Weak", capacity = 5000 },
+    ["bloodmagic:apprenticebloodorb"] = { name = "Apprentice", capacity = 25000 },
+    ["bloodmagic:magicianbloodorb"] = { name = "Magician", capacity = 150000 },
+    ["bloodmagic:masterbloodorb"] = { name = "Master", capacity = 1000000 },
+    ["bloodmagic:archmagebloodorb"] = { name = "Archmage", capacity = 10000000 }
 }
 
 local function hasType(name, expected)
@@ -78,11 +88,11 @@ local function readInputItem(blockData)
     for _, stack in pairs(items) do
         if type(stack) == "table" and tonumber(stack.Slot or stack.slot) == 0 then
             local itemId = tostring(stack.id or stack.Id or stack.name or stack.Name or "Unknown")
-            return itemId, tonumber(stack.Count or stack.count) or 1
+            return itemId, tonumber(stack.Count or stack.count) or 1, stack
         end
     end
 
-    return "Empty", 0
+    return "Empty", 0, nil
 end
 
 local function readAltar()
@@ -102,11 +112,34 @@ local function readAltar()
         return nil, "bloodAltar data missing. Run blood_probe.lua to inspect the reader."
     end
 
-    local item, itemCount = readInputItem(blockData)
+    local item, itemCount, inputStack = readInputItem(blockData)
     local storedLP = tonumber(altar.Amount or altar.amount) or 0
     local capacity = tonumber(altar.capacity) or 0
     local progress = tonumber(altar.progress) or 0
     local required = tonumber(altar.liquidRequired) or 0
+
+    local orb = ORBS[item]
+    local orbSignal
+    local orbPercent
+    local orbEstimatedLP
+    local orbMultiplier = tonumber(altar.orbCapacityMultiplier) or 1
+    local orbBaseCapacity = orb and orb.capacity or 0
+
+    if orb and type(redstone) == "table" and type(redstone.getAnalogInput) == "function" then
+        local signalOk, signal = pcall(redstone.getAnalogInput, CONFIG.orbComparatorSide)
+        if signalOk then
+            orbSignal = math.max(0, math.min(15, tonumber(signal) or 0))
+            -- Blood Magic's comparator maps 0..14 to 15 discrete output levels.
+            -- Use the midpoint of each non-empty band as a clearly-labelled estimate.
+            orbPercent = orbSignal <= 0 and 0 or math.min(100, ((orbSignal - 0.5) / 14) * 100)
+            orbEstimatedLP = math.floor(orbBaseCapacity * orbPercent / 100)
+        end
+    end
+
+    local inputTag = type(inputStack) == "table"
+        and (inputStack.tag or inputStack.Tag or inputStack.nbt or inputStack.Nbt) or nil
+    local binding = type(inputTag) == "table" and (inputTag.binding or inputTag.Binding) or nil
+    local orbBound = type(binding) == "table"
 
     return {
         block = blockName,
@@ -127,6 +160,15 @@ local function readAltar()
         maxCharge = tonumber(altar.maxCharge) or 0,
         inputItem = item,
         inputCount = itemCount,
+        orbPresent = orb ~= nil,
+        orbName = orb and orb.name or nil,
+        orbBaseCapacity = orbBaseCapacity,
+        orbCapacityMultiplier = orbMultiplier,
+        orbSignal = orbSignal,
+        orbPercent = orbPercent,
+        orbEstimatedLP = orbEstimatedLP,
+        orbBound = orbBound,
+        orbComparatorSide = CONFIG.orbComparatorSide,
         timestamp = os.epoch("utc")
     }
 end
