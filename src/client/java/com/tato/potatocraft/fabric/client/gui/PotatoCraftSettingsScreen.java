@@ -20,6 +20,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import baritone.api.cache.IWaypoint;
 import net.minecraft.world.level.block.Block;
@@ -51,6 +52,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
     private EditBox inventoryDumpChestFilterEdit;
+    private EditBox dumpChestNameEdit;
     private String inventoryDumpChestFilterDraft;
     private EditBox serverHomeCommandEdit;
     private EditBox schematicPathEdit;
@@ -95,6 +97,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
         this.inventoryDumpChestFilterEdit = null;
+        this.dumpChestNameEdit = null;
         this.serverHomeCommandEdit = null;
         this.schematicPathEdit = null;
         this.waypointNameEdit = null;
@@ -257,7 +260,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 700;
+            case GATHERING -> 790 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
             case EXCAVATION -> 360;
             case FARMING -> 550;
             case BUILDER -> 480;
@@ -504,6 +507,65 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         + " | " + InventoryDumpController.getStatus(),
                     left + 4, row + 712, COLOR_MUTED
                 );
+
+                this.addLabel("SAVED DUMP CHESTS", left + 4, row + 742, COLOR_ACCENT);
+                this.addLabel("Select a chest to rename it. Highlighted chests receive an outline in the world.", left + 4, row + 760, COLOR_MUTED);
+                List<InventoryDumpController.DumpPoint> dumpPoints = InventoryDumpController.getDumpPoints(this.minecraft);
+                if (dumpPoints.isEmpty()) {
+                    this.addLabel("No saved dump chests yet. Look at a chest and use Add looked-at chest above.", left + 4, row + 790, COLOR_MUTED);
+                } else {
+                    int nameButtonWidth = Math.max(60, this.contentWidth - 112);
+                    this.dumpChestNameEdit = new EditBox(
+                        this.font,
+                        left,
+                        row + 786,
+                        nameButtonWidth,
+                        22,
+                        Component.literal("Selected dump chest name")
+                    );
+                    this.dumpChestNameEdit.setMaxLength(40);
+                    this.dumpChestNameEdit.setValue(InventoryDumpController.getSelectedDumpPointName(this.minecraft));
+                    this.addRenderableWidget(this.dumpChestNameEdit);
+                    this.addRenderableWidget(Button.builder(Component.literal("Save name"), button -> {
+                        if (this.dumpChestNameEdit != null) {
+                            InventoryDumpController.renameSelectedDumpPoint(this.minecraft, this.dumpChestNameEdit.getValue());
+                        }
+                        this.rebuildWidgets();
+                    }).bounds(left + nameButtonWidth + 6, row + 786, 88, 22).build());
+
+                    int listY = row + 816;
+                    int rowWidth = this.contentWidth - 20;
+                    int deleteWidth = 54;
+                    int highlightWidth = 78;
+                    int selectWidth = Math.max(48, rowWidth - deleteWidth - highlightWidth - 12);
+                    for (InventoryDumpController.DumpPoint dumpPoint : dumpPoints) {
+                        BlockPos chestPosition = dumpPoint.position();
+                        boolean selected = chestPosition.equals(InventoryDumpController.getSelectedDumpPoint(this.minecraft));
+                        String prefix = selected ? "» " : "  ";
+                        String chestLabel = prefix + dumpPoint.name() + "  |  " + dumpPoint.role()
+                            + "  |  " + chestPosition.getX() + ", " + chestPosition.getY() + ", " + chestPosition.getZ();
+                        this.addRenderableWidget(Button.builder(Component.literal(chestLabel), button -> {
+                            InventoryDumpController.selectDumpPoint(this.minecraft, chestPosition);
+                            this.rebuildWidgets();
+                        }).bounds(left, listY, selectWidth, 22).build());
+                        this.addRenderableWidget(Button.builder(
+                            Component.literal(dumpPoint.highlighted() ? "Highlight ON" : "Highlight OFF"),
+                            button -> {
+                                InventoryDumpController.setDumpPointHighlighted(
+                                    this.minecraft,
+                                    chestPosition,
+                                    !dumpPoint.highlighted()
+                                );
+                                this.rebuildWidgets();
+                            }
+                        ).bounds(left + selectWidth + 4, listY, highlightWidth, 22).build());
+                        this.addRenderableWidget(Button.builder(Component.literal("Delete"), button -> {
+                            InventoryDumpController.removeDumpPoint(this.minecraft, chestPosition);
+                            this.rebuildWidgets();
+                        }).bounds(left + selectWidth + highlightWidth + 8, listY, deleteWidth, 22).build());
+                        listY += 28;
+                    }
+                }
             }
             case BUILDER -> {
                 this.addLabel("SCHEMATIC LIBRARY", left + 4, row, COLOR_ACCENT);
