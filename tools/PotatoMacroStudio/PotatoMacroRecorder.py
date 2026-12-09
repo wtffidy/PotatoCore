@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 import json
 import math
 import os
@@ -22,7 +23,7 @@ FORMAT_NAME = "potato-macro"
 FORMAT_VERSION = 1
 FILE_EXTENSION = ".pmacro"
 MAX_EVENTS = 250_000
-VISIBLE_EVENTS = 2_500
+VISIBLE_EVENTS = 800
 
 COLORS = {
     "bg": "#0B1020",
@@ -190,6 +191,8 @@ class MacroRecorderApp:
         self.record_paused_total = 0.0
         self.last_mouse_position: tuple[int, int] | None = None
         self.last_mouse_event_at = 0.0
+        self.main_window_handle = 0
+        self.user32 = None
         self.held_record_keys: dict[str, dict[str, Any]] = {}
         self.held_record_buttons: dict[str, tuple[int, int]] = {}
         self.event_limit_notified = False
@@ -222,12 +225,13 @@ class MacroRecorderApp:
         self._configure_styles()
         self._build_menu()
         self._build_interface()
+        self._initialize_native_window_hooks()
         self._start_input_listeners()
         self._update_controls()
 
         self.root.protocol("WM_DELETE_WINDOW", self.close)
-        self.root.after(60, self._poll_commands)
-        self.root.after(150, self._update_stats)
+        self.root.after(120, self._poll_commands)
+        self.root.after(250, self._update_stats)
         self.root.after(300, self._update_record_clock)
 
         self._offer_recovery()
@@ -755,10 +759,8 @@ class MacroRecorderApp:
         now = time.perf_counter()
         position = (int(x), int(y))
         previous = self.last_mouse_position
-        if previous is not None:
-            distance = abs(position[0] - previous[0]) + abs(position[1] - previous[1])
-            if now - self.last_mouse_event_at < 0.018 and distance < 4:
-                return
+        if now - self.last_mouse_event_at < 0.020:
+            return
 
         self.last_mouse_position = position
         self.last_mouse_event_at = now
@@ -806,25 +808,53 @@ class MacroRecorderApp:
         if platform.system() != "Windows":
             return False
         try:
-            user32 = ctypes.windll.user32
-            foreground = user32.GetForegroundWindow()
-            process_id = ctypes.c_ulong()
-            user32.GetWindowThreadProcessId(foreground, ctypes.byref(process_id))
+            if self.user32 is None:
+                return False
+            foreground = self.user32.GetForegroundWindow()
+            process_id = wintypes.DWORD()
+            self.user32.GetWindowThreadProcessId(foreground, ctypes.byref(process_id))
             return process_id.value == os.getpid()
         except Exception:
             return False
 
-    def _point_inside_app(self, x: int, y: int) -> bool:
+    def _initialize_native_window_hooks(self) -> None:
+        """Cache native handles so input callbacks never call Tk from worker threads."""
+        if platform.system() != "Windows":
+            return
+
         try:
-            if not self.root.winfo_exists() or not self.root.winfo_viewable():
+            self.user32 = ctypes.WinDLL("user32", use_last_error=True)
+            self.user32.WindowFromPoint.argtypes = [wintypes.POINT]
+            self.user32.WindowFromPoint.restype = wintypes.HWND
+            self.user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+            self.user32.GetAncestor.restype = wintypes.HWND
+            self.user32.GetForegroundWindow.restype = wintypes.HWND
+            self.user32.GetWindowThreadProcessId.argtypes = [
+                wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+            ]
+            self.user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+            client_handle = wintypes.HWND(self.root.winfo_id())
+            root_handle = self.user32.GetAncestor(client_handle, 2)
+            self.main_window_handle = int(root_handle or client_handle)
+        except Exception:
+            self.user32 = None
+            self.main_window_handle = 0
+
+    def _point_inside_app(self, x: int, y: int) -> bool:
+        """Use Win32 hit testing without touching Tkinter from pynput threads."""
+        if self.user32 is None or not self.main_window_handle:
+            return False
+
+        try:
+            point = wintypes.POINT(int(x), int(y))
+            child_handle = self.user32.WindowFromPoint(point)
+            if not child_handle:
                 return False
-            left = self.root.winfo_rootx()
-            top = self.root.winfo_rooty()
-            return (
-                left <= x <= left + self.root.winfo_width()
-                and top <= y <= top + self.root.winfo_height()
-            )
-        except tk.TclError:
+
+            root_handle = self.user32.GetAncestor(child_handle, 2)
+            return int(root_handle or child_handle) == self.main_window_handle
+        except Exception:
             return False
 
     # ------------------------------------------------------------------
@@ -857,7 +887,6 @@ class MacroRecorderApp:
             return
 
         self.events.append({"t": round(max(0.0, elapsed), 2), **payload})
-        self.command_queue.put(("events_changed", None))
 
     def _append_event(self, payload: dict[str, Any]) -> None:
         with self.events_lock:
@@ -1281,42 +1310,73 @@ class MacroRecorderApp:
     # ------------------------------------------------------------------
 
     def _refresh_timeline(self, force: bool = False) -> None:
+        filter_value = self.filter_text.get().strip().casefold()
+
         with self.events_lock:
             total_events = len(self.events)
+            if filter_value and not force and total_events == self.rendered_count:
+                return
+
             start = max(0, total_events - VISIBLE_EVENTS)
-            snapshot = self.events[start:total_events]
 
-        filter_value = self.filter_text.get().strip().casefold()
-        matches: list[tuple[int, dict[str, Any]]] = []
-        for offset, event in enumerate(snapshot):
-            index = start + offset
-            action, details, _tag = event_description(event)
-            if filter_value and filter_value not in (action + " " + details).casefold():
-                continue
-            matches.append((index, event))
+            if force or filter_value:
+                snapshot = list(enumerate(self.events[start:total_events], start))
+            elif total_events > self.rendered_count:
+                snapshot = list(enumerate(
+                    self.events[self.rendered_count:total_events],
+                    self.rendered_count,
+                ))
+            else:
+                snapshot = []
 
-        if not force and len(snapshot) == self.rendered_count:
+        if force or filter_value:
+            for row in self.timeline.get_children():
+                self.timeline.delete(row)
+
+            for index, event in snapshot:
+                action, details, tag = event_description(event)
+                if filter_value and filter_value not in (action + " " + details).casefold():
+                    continue
+                self._insert_timeline_row(index, event, action, details, tag)
+
+            self.rendered_count = total_events
+        elif total_events > self.rendered_count:
+            for index, event in snapshot:
+                self._insert_timeline_row(index, event)
+
+            rows = self.timeline.get_children()
+            excess = len(rows) - VISIBLE_EVENTS
+            if excess > 0:
+                self.timeline.delete(*rows[:excess])
+
+            self.rendered_count = total_events
+        elif total_events < self.rendered_count:
+            self._refresh_timeline(force=True)
+            return
+        else:
             return
 
-        for row in self.timeline.get_children():
-            self.timeline.delete(row)
-
-        for index, event in matches:
-            action, details, tag = event_description(event)
-            self.timeline.insert(
-                "", "end", iid=f"event_{index}",
-                values=(
-                    f"{index + 1:,}", format_time(float(event["t"])),
-                    action, details,
-                ),
-                tags=(tag,),
-            )
-
-        self.rendered_count = total_events
         self.entry_badge.configure(text=f"{total_events:,} ENTRIES")
         rows = self.timeline.get_children()
         if rows:
             self.timeline.see(rows[-1])
+
+    def _insert_timeline_row(
+        self, index: int, event: dict[str, Any],
+        action: str | None = None, details: str | None = None,
+        tag: str | None = None,
+    ) -> None:
+        if action is None or details is None or tag is None:
+            action, details, tag = event_description(event)
+
+        self.timeline.insert(
+            "", "end", iid=f"event_{index}",
+            values=(
+                f"{index + 1:,}", format_time(float(event["t"])),
+                action, details,
+            ),
+            tags=(tag,),
+        )
 
     def _clear_timeline(self) -> None:
         for row in self.timeline.get_children():
@@ -1391,7 +1451,7 @@ class MacroRecorderApp:
             pass
 
         self._refresh_timeline()
-        self.root.after(60, self._poll_commands)
+        self.root.after(120, self._poll_commands)
 
     def _update_stats(self) -> None:
         with self.events_lock:
