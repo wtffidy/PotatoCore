@@ -691,7 +691,8 @@ public final class TreeHarvestController {
             Direction.UP
         );
         if (saplingHit == null) {
-            status = "Tree harvested. Waiting for a visible, reachable soil face to replant.";
+            PROCESS.setTarget(saplingPosition);
+            status = "Tree harvested. Moving to a side with a visible, reachable soil face to replant.";
             return false;
         }
 
