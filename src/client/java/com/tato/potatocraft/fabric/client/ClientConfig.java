@@ -83,7 +83,6 @@ public final class ClientConfig {
     public static double cobbleSellUnitPrice;
     public static double cobbleSellTriggerValue;
     public static String cobbleSellCommand = "/sellgui";
-    public static String cobbleSellGuiButtonText = "Sell All";
     public static String cobbleSellAfterAction = "CONTINUE";
 
     private ClientConfig() {
@@ -187,7 +186,6 @@ public final class ClientConfig {
         cobbleSellUnitPrice = clamp(parseDouble(properties, "cobbleSellUnitPrice", cobbleSellUnitPrice), 0.0D, 100000000.0D);
         cobbleSellTriggerValue = clamp(parseDouble(properties, "cobbleSellTriggerValue", cobbleSellTriggerValue), 0.0D, 100000000.0D);
         cobbleSellCommand = readString(properties, "cobbleSellCommand", cobbleSellCommand, 128);
-        cobbleSellGuiButtonText = readString(properties, "cobbleSellGuiButtonText", cobbleSellGuiButtonText, 64);
         cobbleSellAfterAction = readString(properties, "cobbleSellAfterAction", cobbleSellAfterAction, 16).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
         survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
@@ -270,7 +268,6 @@ public final class ClientConfig {
         properties.setProperty("cobbleSellUnitPrice", Double.toString(clamp(cobbleSellUnitPrice, 0.0D, 100000000.0D)));
         properties.setProperty("cobbleSellTriggerValue", Double.toString(clamp(cobbleSellTriggerValue, 0.0D, 100000000.0D)));
         properties.setProperty("cobbleSellCommand", cobbleSellCommand);
-        properties.setProperty("cobbleSellGuiButtonText", cobbleSellGuiButtonText);
         properties.setProperty("cobbleSellAfterAction", cobbleSellAfterAction);
         properties.setProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled));
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
@@ -337,7 +334,6 @@ public final class ClientConfig {
         if (cobbleSellCommand.isEmpty() || cobbleSellCommand.contains("\\n") || cobbleSellCommand.contains("\\r")) {
             cobbleSellCommand = "/sellgui";
         }
-        cobbleSellGuiButtonText = sanitizeString(cobbleSellGuiButtonText, "Sell All", 64);
         cobbleSellAfterAction = sanitizeString(cobbleSellAfterAction, "CONTINUE", 16).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
     }

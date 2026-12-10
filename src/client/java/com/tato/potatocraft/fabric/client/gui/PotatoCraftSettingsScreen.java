@@ -56,7 +56,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox cobbleSellPriceEdit;
     private EditBox cobbleSellValueEdit;
     private EditBox cobbleSellCommandEdit;
-    private EditBox cobbleSellGuiButtonTextEdit;
     private EditBox inventoryDumpChestFilterEdit;
     private EditBox dumpChestNameEdit;
     private String inventoryDumpChestFilterDraft;
@@ -105,7 +104,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.cobbleSellPriceEdit = null;
         this.cobbleSellValueEdit = null;
         this.cobbleSellCommandEdit = null;
-        this.cobbleSellGuiButtonTextEdit = null;
         this.inventoryDumpChestFilterEdit = null;
         this.dumpChestNameEdit = null;
         this.serverHomeCommandEdit = null;
@@ -382,12 +380,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.cobbleSellCommandEdit.setValue(ClientConfig.cobbleSellCommand);
                 this.cobbleSellCommandEdit.setResponder(value -> ClientConfig.cobbleSellCommand = value);
                 this.addRenderableWidget(this.cobbleSellCommandEdit);
-                this.addLabel("Sell button display name (exact text contained in the GUI button)", left + 4, row + 460, COLOR_TEXT);
-                this.cobbleSellGuiButtonTextEdit = new EditBox(this.font, left, row + 480, this.contentWidth - 20, 22, Component.literal("Sell All"));
-                this.cobbleSellGuiButtonTextEdit.setMaxLength(64);
-                this.cobbleSellGuiButtonTextEdit.setValue(ClientConfig.cobbleSellGuiButtonText);
-                this.cobbleSellGuiButtonTextEdit.setResponder(value -> ClientConfig.cobbleSellGuiButtonText = value);
-                this.addRenderableWidget(this.cobbleSellGuiButtonTextEdit);
+                this.addLabel("All cobblestone stacks are moved into the sell GUI, then the GUI is closed to sell.", left + 4, row + 460, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(
                     Component.literal("After sale: " + ClientConfig.cobbleSellAfterAction),
                     button -> {
@@ -1375,7 +1368,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.cobbleSellUnitPrice = 0.0D;
                 ClientConfig.cobbleSellTriggerValue = 0.0D;
                 ClientConfig.cobbleSellCommand = "/sellgui";
-                ClientConfig.cobbleSellGuiButtonText = "Sell All";
                 ClientConfig.cobbleSellAfterAction = "CONTINUE";
             }
             case MACROS -> {

@@ -27,6 +27,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.ChestBlock;
@@ -45,7 +46,6 @@ import java.util.Locale;
 public final class CobbleSellController {
     private static final int INVENTORY_SYNC_TICKS = 4;
     private static final int GUI_OPEN_TIMEOUT_TICKS = 80;
-    private static final int SELL_ACTION_TIMEOUT_TICKS = 300;
     private static final int HOME_TIMEOUT_TICKS = 100;
     private static final int PATH_STALL_LIMIT_TICKS = 240;
     private static final int INTERACTION_DISTANCE_SQUARED = 16;
@@ -66,7 +66,12 @@ public final class CobbleSellController {
     private static int inventoryCountBeforeTransfer;
     private static int transferRetries;
     private static int inventoryCountBeforeSell;
-    private static int sellButtonSlot = -1;
+    private static int sellGuiTopSlotCount;
+    private static int sellSourceSlot = -1;
+    private static int sellTargetSlot = -1;
+    private static int sellTransferStage;
+    private static int sellSourceCountBeforeTransfer;
+    private static int sellTargetCountBeforeTransfer;
     private static int pathStallTicks;
     private static Vec3 lastPathPosition;
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
@@ -378,7 +383,7 @@ public final class CobbleSellController {
             minecraft.player.connection.sendCommand(command);
             state = SellState.SELL_GUI_WAIT;
             waitTicks = 0;
-            sellButtonSlot = -1;
+            resetSellGuiTransfer();
             status = "Opening " + command + " for " + inventoryCountBeforeSell + " cobblestone (~"
                 + formatMoney(inventoryCountBeforeSell * ClientConfig.cobbleSellUnitPrice) + ").";
         } catch (RuntimeException exception) {
@@ -388,9 +393,15 @@ public final class CobbleSellController {
 
     private static void tickSellGuiWait(Minecraft minecraft) {
         if (minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
+            sellGuiTopSlotCount = Math.max(0, minecraft.player.containerMenu.slots.size() - 36);
+            resetSellGuiTransfer();
+            if (sellGuiTopSlotCount <= 0) {
+                failAndStop("The sell GUI has no item input slots. Cobblestone was not moved.");
+                return;
+            }
             state = SellState.SELL_GUI;
             waitTicks = 0;
-            status = "Sell GUI opened. Looking for the configured sell button.";
+            status = "Sell GUI opened. Moving all cobblestone into its input slots.";
             return;
         }
 
@@ -399,64 +410,163 @@ public final class CobbleSellController {
         }
     }
 
+    /**
+     * Places each cobblestone stack into an accepting sell-GUI slot.
+     * Closing the menu triggers the server-side sale; no GUI button is clicked.
+     */
     private static void tickSellGui(Minecraft minecraft) {
-        if (countInventoryCobble(minecraft) < inventoryCountBeforeSell) {
-            confirmSale(minecraft);
-            return;
-        }
-
         AbstractContainerMenu menu = minecraft.player.containerMenu;
         if (menu == minecraft.player.inventoryMenu) {
-            if (++waitTicks >= SELL_ACTION_TIMEOUT_TICKS) {
-                failAndStop("The sell GUI closed without a confirmed cobblestone sale.");
+            state = SellState.SELL_CONFIRM;
+            waitTicks = 0;
+            status = "Sell GUI closed. Waiting for the server to process the submitted cobblestone.";
+            return;
+        }
+
+        if (sellTransferStage == 1) {
+            ItemStack carried = menu.getCarried();
+            if (carried.is(Items.COBBLESTONE)) {
+                int destination = findSellInputSlot(menu, carried, -1);
+                if (destination < 0) {
+                    returnCarriedCobble(menu, minecraft);
+                    failAndStop("The sell GUI has no accepting slot for the remaining cobblestone.");
+                    return;
+                }
+
+                sellTargetSlot = destination;
+                sellTargetCountBeforeTransfer = menu.getSlot(destination).getItem().getCount();
+                clickMenuSlot(minecraft, menu, destination);
+                sellTransferStage = 2;
+                waitTicks = 0;
+                status = "Placing cobblestone into the sell GUI.";
+                return;
+            }
+
+            if (++waitTicks >= GUI_OPEN_TIMEOUT_TICKS) {
+                failAndStop("Could not pick up a cobblestone stack for the sell GUI.");
             }
             return;
         }
 
-        String buttonName = ClientConfig.cobbleSellGuiButtonText == null
-            ? ""
-            : ClientConfig.cobbleSellGuiButtonText.trim().toLowerCase(Locale.ROOT);
-        if (!buttonName.isEmpty()) {
-            int containerSlotCount = Math.max(0, menu.slots.size() - 36);
-            for (int slotIndex = 0; slotIndex < containerSlotCount; slotIndex++) {
-                ItemStack icon = menu.getSlot(slotIndex).getItem();
-                if (icon.isEmpty()) continue;
+        if (sellTransferStage == 2) {
+            ItemStack source = menu.getSlot(sellSourceSlot).getItem();
+            ItemStack destination = menu.getSlot(sellTargetSlot).getItem();
+            ItemStack carried = menu.getCarried();
+            boolean sourceReduced = source.getCount() < sellSourceCountBeforeTransfer;
+            boolean destinationReceived = destination.is(Items.COBBLESTONE)
+                && destination.getCount() > sellTargetCountBeforeTransfer;
 
-                String label = icon.getHoverName().getString().toLowerCase(Locale.ROOT);
-                if (!label.contains(buttonName)) continue;
+            if (sourceReduced && (destinationReceived || carried.isEmpty())) {
+                if (carried.isEmpty()) {
+                    resetSellGuiTransfer();
+                    waitTicks = 0;
+                    return;
+                }
 
-                sellButtonSlot = slotIndex;
-                minecraft.gameMode.handleContainerInput(
-                    menu.containerId,
-                    sellButtonSlot,
-                    0,
-                    ContainerInput.PICKUP,
-                    minecraft.player
-                );
-                state = SellState.SELL_CONFIRM;
+                int nextDestination = findSellInputSlot(menu, carried, sellTargetSlot);
+                if (nextDestination < 0) {
+                    returnCarriedCobble(menu, minecraft);
+                    failAndStop("The sell GUI input slots filled before all cobblestone could be placed.");
+                    return;
+                }
+
+                sellTargetSlot = nextDestination;
+                sellTargetCountBeforeTransfer = menu.getSlot(nextDestination).getItem().getCount();
+                clickMenuSlot(minecraft, menu, nextDestination);
                 waitTicks = 0;
-                status = "Clicked sell action. Waiting for the server to confirm the sale.";
                 return;
             }
+
+            if (++waitTicks >= GUI_OPEN_TIMEOUT_TICKS) {
+                if (!carried.isEmpty()) returnCarriedCobble(menu, minecraft);
+                failAndStop("The server did not accept the cobblestone stack in the sell GUI.");
+            }
+            return;
         }
 
-        if (++waitTicks >= SELL_ACTION_TIMEOUT_TICKS) {
-            failAndStop("Sell GUI opened, but no button named '" + ClientConfig.cobbleSellGuiButtonText
-                + "' was found. Set the exact button name in PotatoCraft settings.");
-        } else {
-            status = "Sell GUI open. Waiting for button '" + ClientConfig.cobbleSellGuiButtonText + "'.";
+        int sourceSlot = findInventoryCobbleSlot(menu);
+        if (sourceSlot < 0) {
+            if (!menu.getCarried().isEmpty()) {
+                failAndStop("A cobblestone stack is still on the cursor. It was not submitted.");
+                return;
+            }
+
+            minecraft.player.closeContainer();
+            state = SellState.SELL_CONFIRM;
+            waitTicks = 0;
+            status = "All cobblestone submitted. Closing the sell GUI to trigger the sale.";
+            return;
         }
+
+        ItemStack source = menu.getSlot(sourceSlot).getItem();
+        int destination = findSellInputSlot(menu, source, -1);
+        if (destination < 0) {
+            failAndStop("The sell GUI has no empty or accepting slots for all cobblestone stacks.");
+            return;
+        }
+
+        sellSourceSlot = sourceSlot;
+        sellSourceCountBeforeTransfer = source.getCount();
+        sellTargetSlot = destination;
+        sellTargetCountBeforeTransfer = menu.getSlot(destination).getItem().getCount();
+        clickMenuSlot(minecraft, menu, sourceSlot);
+        sellTransferStage = 1;
+        waitTicks = 0;
     }
 
     private static void tickSellConfirm(Minecraft minecraft) {
-        if (countInventoryCobble(minecraft) < inventoryCountBeforeSell) {
-            confirmSale(minecraft);
+        if (minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
+            if (++waitTicks >= GUI_OPEN_TIMEOUT_TICKS) {
+                failAndStop("The sell GUI did not close after submitting the cobblestone.");
+            }
             return;
         }
 
-        if (++waitTicks >= GUI_OPEN_TIMEOUT_TICKS) {
-            failAndStop("The sell button did not remove any cobblestone. Sale was not confirmed.");
+        int remaining = countInventoryCobble(minecraft);
+        if (remaining >= inventoryCountBeforeSell) {
+            failAndStop("The server returned the cobblestone instead of accepting the sale. Check the sell GUI behavior.");
+            return;
         }
+
+        confirmSale(minecraft);
+    }
+
+    private static int findInventoryCobbleSlot(AbstractContainerMenu menu) {
+        for (int slot = sellGuiTopSlotCount; slot < menu.slots.size(); slot++) {
+            if (menu.getSlot(slot).getItem().is(Items.COBBLESTONE)) return slot;
+        }
+        return -1;
+    }
+
+    private static int findSellInputSlot(AbstractContainerMenu menu, ItemStack stack, int excludedSlot) {
+        int emptySlot = -1;
+        for (int slot = 0; slot < sellGuiTopSlotCount; slot++) {
+            if (slot == excludedSlot) continue;
+            Slot menuSlot = menu.getSlot(slot);
+            if (!menuSlot.mayPlace(stack)) continue;
+
+            ItemStack existing = menuSlot.getItem();
+            if (existing.is(Items.COBBLESTONE) && existing.getCount() < existing.getMaxStackSize()) {
+                return slot;
+            }
+            if (existing.isEmpty() && emptySlot < 0) emptySlot = slot;
+        }
+        return emptySlot;
+    }
+
+    private static void clickMenuSlot(Minecraft minecraft, AbstractContainerMenu menu, int slot) {
+        minecraft.gameMode.handleContainerInput(
+            menu.containerId,
+            slot,
+            0,
+            ContainerInput.PICKUP,
+            minecraft.player
+        );
+    }
+
+    private static void returnCarriedCobble(AbstractContainerMenu menu, Minecraft minecraft) {
+        if (menu.getCarried().isEmpty() || sellSourceSlot < 0 || sellSourceSlot >= menu.slots.size()) return;
+        clickMenuSlot(minecraft, menu, sellSourceSlot);
     }
 
     private static void confirmSale(Minecraft minecraft) {
@@ -471,6 +581,7 @@ public final class CobbleSellController {
         if (minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
             minecraft.player.closeContainer();
         }
+        resetSellGuiTransfer();
 
         if (remaining > 0) {
             startSellGui(minecraft);
@@ -565,6 +676,8 @@ public final class CobbleSellController {
         sourceIndex = 0;
         target = null;
         resetChestTransfer();
+        resetSellGuiTransfer();
+        sellGuiTopSlotCount = 0;
         resetPathProgress();
         waitTicks = 0;
         homeStartPosition = null;
@@ -574,12 +687,21 @@ public final class CobbleSellController {
 
     private static void failAndStop(String message) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft != null && minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
+        if (minecraft != null && minecraft.player != null
+            && minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
             minecraft.player.closeContainer();
         }
         finish(message);
         AutonomousGatheringController.stop();
         BaritoneFeatureController.stop();
+    }
+
+    private static void resetSellGuiTransfer() {
+        sellSourceSlot = -1;
+        sellTargetSlot = -1;
+        sellTransferStage = 0;
+        sellSourceCountBeforeTransfer = 0;
+        sellTargetCountBeforeTransfer = 0;
     }
 
     private static void resetChestTransfer() {

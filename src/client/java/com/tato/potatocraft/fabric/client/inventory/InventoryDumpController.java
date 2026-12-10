@@ -454,6 +454,7 @@ public final class InventoryDumpController {
         List<BlockPos> points = getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
             .filter(position -> position != null)
+            .filter(position -> !roleForPosition(minecraft, position).equals("COBBLE_SALE"))
             .sorted(Comparator
                 .comparingInt((BlockPos position) -> rolePriority(roleForPosition(minecraft, position)))
                 .thenComparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
@@ -1006,8 +1007,8 @@ public final class InventoryDumpController {
     }
 
     private static boolean isEligibleForTarget(ItemStack stack, String role, BlockPos chestPosition) {
-        // Custom allowlists choose destinations, not exceptions to the global safety blacklist.
-        return !isProtected(stack) && matchesRole(stack, role, chestPosition);
+        // Cobble sale stockpiles are hopper-fed withdrawal sources, never dump destinations.
+        return !role.equals("COBBLE_SALE") && !isProtected(stack) && matchesRole(stack, role, chestPosition);
     }
 
     private static boolean isEligibleForAnyDump(ItemStack stack, Minecraft minecraft) {
@@ -1018,7 +1019,7 @@ public final class InventoryDumpController {
             if (position == null) continue;
 
             String role = roleOf(encoded);
-            if (!isProtected(stack) && matchesRole(stack, role, position)) {
+            if (!role.equals("COBBLE_SALE") && !isProtected(stack) && matchesRole(stack, role, position)) {
                 return true;
             }
         }
