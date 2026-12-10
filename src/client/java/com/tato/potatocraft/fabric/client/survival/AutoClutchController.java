@@ -14,7 +14,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.item.ItemTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -1380,11 +1380,9 @@ public final class AutoClutchController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (registeredClutchBaritone != baritone || clutchPauseProcess == null) {
-                // Unregister the old process before changing Baritone owners.
-                if (registeredClutchBaritone != null && clutchPauseProcess != null) {
-                    registeredClutchBaritone.getPathingControlManager().unregisterProcess(clutchPauseProcess);
-                    clutchPauseProcess.setActive(false);
-                }
+                // This Baritone API exposes registration but no unregister operation.
+                // Deactivate the old owner's process before registering a replacement.
+                if (clutchPauseProcess != null) clutchPauseProcess.setActive(false);
                 registeredClutchBaritone = baritone;
                 clutchPauseProcess = new ClutchPauseProcess();
                 baritone.getPathingControlManager().registerProcess(clutchPauseProcess);
