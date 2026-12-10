@@ -380,15 +380,26 @@ public final class AutoClutchController {
             return;
         }
 
+        BlockInteractionGuard.TargetHit waterTargetHit = BlockInteractionGuard.findVisibleFluidHit(minecraft, emergencyWaterPosition);
+        if (waterTargetHit == null) {
+            emergencyWaterPickupAttempts++;
+            status = "Emergency water source is not currently visible or reachable; retrying pickup";
+            if (emergencyWaterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+                finishEmergencyWaterPickup(minecraft, player, "Emergency water source could not be reached for bucket recovery");
+            } else {
+                emergencyWaterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+            }
+            return;
+        }
+
         emergencyWaterPickupSlot = bucketSlot;
         player.getInventory().setSelectedSlot(bucketSlot);
-        BlockHitResult waterHit = new BlockHitResult(
-            Vec3.atCenterOf(emergencyWaterPosition),
-            Direction.UP,
-            emergencyWaterPosition,
-            false
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, waterTargetHit.aimPoint());
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+            player,
+            InteractionHand.MAIN_HAND,
+            waterTargetHit.hit()
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
         emergencyWaterPickupAttempts++;
         if (result.consumesAction()) {
             emergencyWaterPickupRequested = true;
@@ -1072,13 +1083,24 @@ public final class AutoClutchController {
             placedWaterSlot = bucketSlot;
             player.getInventory().setSelectedSlot(bucketSlot);
         }
-        BlockHitResult waterHit = new BlockHitResult(
-            Vec3.atCenterOf(waterPosition),
-            Direction.UP,
-            waterPosition,
-            false
+        BlockInteractionGuard.TargetHit waterTargetHit = BlockInteractionGuard.findVisibleFluidHit(minecraft, waterPosition);
+        if (waterTargetHit == null) {
+            waterPickupAttempts++;
+            status = "Water source is not currently visible or reachable; retrying pickup";
+            if (waterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS) {
+                finishWaterPickup(minecraft, player, "Water source could not be reached for bucket recovery");
+            } else {
+                waterPickupRetryTicks = WATER_PICKUP_RETRY_INTERVAL_TICKS;
+            }
+            return;
+        }
+
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, waterTargetHit.aimPoint());
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+            player,
+            placedWaterHand,
+            waterTargetHit.hit()
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, placedWaterHand, waterHit);
         waterPickupAttempts++;
         if (result.consumesAction()) {
             waterPickupRequested = true;
