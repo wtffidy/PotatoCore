@@ -352,7 +352,7 @@ public final class ClientConfig {
         cobbleSellAfterAction = sanitizeString(cobbleSellAfterAction, "CONTINUE", 16).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
         shopPurchaseCommand = sanitizeString(shopPurchaseCommand, "/shop", 128);
-        if (shopPurchaseCommand.isEmpty() || shopPurchaseCommand.contains("\\n") || shopPurchaseCommand.contains("\\r")) shopPurchaseCommand = "/shop";
+        if (shopPurchaseCommand.isEmpty() || shopPurchaseCommand.contains("\n") || shopPurchaseCommand.contains("\r")) shopPurchaseCommand = "/shop";
         shopPurchaseSlots = sanitizeString(shopPurchaseSlots, "23,11,13", 128);
         shopPurchaseExpectedNames = sanitizeString(shopPurchaseExpectedNames, "Tools & Combat|Tools|Copper Pick", 512);
     }
