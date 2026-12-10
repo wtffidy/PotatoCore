@@ -256,11 +256,17 @@ public final class DeathRecoveryController {
     }
 
     private static void captureDeath(Minecraft minecraft) {
-        if (state == RecoveryState.WAITING_FOR_RESPAWN || minecraft.player == null || minecraft.level == null) {
-            return;
-        }
+        if (state == RecoveryState.WAITING_FOR_RESPAWN || minecraft.player == null || minecraft.level == null) return;
+
+        boolean preserveOriginalTarget = deathPosition != null
+            && deathDimension != null
+            && (state == RecoveryState.FINDING_DEATH_STONE
+                || state == RecoveryState.WAITING_FOR_TELEPORT
+                || state == RecoveryState.PICKING_UP_DEATH_ITEMS);
 
         stopPickupProcess();
+        // The death screen blocks inventory swaps; preserve the snapshot until the next live inventory tick.
+        restoreSelectedSlot(minecraft.player);
         ClickAutomation.stopAll();
         MacroEngine.stop();
         MovementController.reset();
@@ -268,18 +274,31 @@ public final class DeathRecoveryController {
         BaritoneFeatureController.suspendForDeath();
         AutoClutchController.reset();
         ThreatHandlingController.reset();
+        BaritoneSettingsGuard.restore();
 
         noWorldTicks = 0;
-        deathPosition = minecraft.player.blockPosition();
-        deathDimension = minecraft.level.dimension().toString();
+        if (!preserveOriginalTarget) {
+            deathPosition = minecraft.player.blockPosition();
+            deathDimension = minecraft.level.dimension().toString();
+        } else {
+            LOGGER.warn("A second death occurred during recovery; preserving the original death target at {} in {}.",
+                deathPosition, deathDimension);
+        }
+
         state = RecoveryState.WAITING_FOR_RESPAWN;
         tickCounter = 0;
         respawnRequested = false;
         respawnRetryTicks = 0;
         deathStonePickupStarted = false;
+        deathStoneUseRetryTicks = 0;
+        deathStoneSwapRetryTicks = 0;
         stableGroundTicks = 0;
         lastStablePosition = null;
-        status = ClientConfig.autoRespawnEnabled ? "Respawning shortly..." : "Waiting for manual respawn";
+        status = preserveOriginalTarget
+            ? (ClientConfig.autoRespawnEnabled
+                ? "Died again during recovery; keeping the original death target and respawning shortly..."
+                : "Died again during recovery; keeping the original death target")
+            : (ClientConfig.autoRespawnEnabled ? "Respawning shortly..." : "Waiting for manual respawn");
     }
 
     private static void findAndUseDeathStone(Minecraft minecraft, LocalPlayer player) {
@@ -300,13 +319,21 @@ public final class DeathRecoveryController {
             return;
         }
 
+        // Dismiss chat/options screens too; closeContainer cannot close every non-container GUI.
+        if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
+        if (!(player.containerMenu instanceof InventoryMenu)) {
+            player.closeContainer();
+            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+                finish("Death Stone recovery timed out while waiting for the inventory screen");
+            }
+            return;
+        }
+
         int stoneSlot = findDeathStoneSlot(player);
         if (stoneSlot < 0) {
-            if (tickCounter < DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS) {
-                return;
-            }
+            if (tickCounter < DEATH_STONE_INVENTORY_SYNC_DELAY_TICKS) return;
 
-            if (pickupProcess != null && pickupProcess.getStatus().startsWith("Inventory full")) {
+            if (pickupProcess != null && pickupProcess.isInventoryFull()) {
                 finish(pickupProcess.getStatus());
                 return;
             }
@@ -326,29 +353,23 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            // Give the server one short inventory-sync window and one ground pickup scan.
-            // Repeated scans used to hold mining recovery hostage for the full timeout.
-            startPickupProcess(stack -> isDeathStone(stack), 10, player.blockPosition(), minecraft.level.dimension().toString());
+            if (!startPickupProcess(stack -> isDeathStone(stack), DEATH_STONE_SEARCH_RADIUS,
+                player.blockPosition(), minecraft.level.dimension().toString())) return;
+
             deathStonePickupStarted = true;
             status = "Searching for the Death Stone at spawn";
             return;
         }
 
-        if (pickupProcess != null && pickupProcess.isActive()) {
-            stopPickupProcess();
-        }
-
-        if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) {
-            player.closeContainer();
-            return;
-        }
+        if (pickupProcess != null && pickupProcess.isActive()) stopPickupProcess();
 
         int hotbarSlot = stoneSlot < 9 ? stoneSlot : player.getInventory().getSelectedSlot();
+        deathStoneHotbarSlot = hotbarSlot;
+        originalSelectedSlot = player.getInventory().getSelectedSlot();
+
         if (stoneSlot >= 9) {
             deathStoneInventorySlot = stoneSlot;
-            deathStoneHotbarSlot = hotbarSlot;
             deathStoneSwapOwner = player;
-            originalSelectedSlot = player.getInventory().getSelectedSlot();
             displacedDeathStoneHotbarItem = player.getInventory().getItem(hotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
                 player.containerMenu.containerId,
@@ -357,28 +378,22 @@ public final class DeathRecoveryController {
                 ContainerInput.SWAP,
                 player
             );
-        } else {
-            deathStoneHotbarSlot = hotbarSlot;
         }
 
         ItemStack stone = player.getInventory().getItem(hotbarSlot);
         if (!isDeathStone(stone)) {
             restoreSelectedSlot(player);
-            if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
+            if (stoneSlot >= 9 && ++deathStoneSwapRetryTicks >= DEATH_STONE_SWAP_RETRY_TIMEOUT_TICKS) {
+                finish("Could not move the Death Stone to the hotbar after repeated inventory swap attempts");
+            } else if (tickCounter > DEATH_STONE_SEARCH_TIMEOUT_TICKS) {
                 finish("Could not move the Death Stone to the hotbar");
             }
             return;
         }
 
-        if (originalSelectedSlot < 0) {
-            originalSelectedSlot = player.getInventory().getSelectedSlot();
-        }
-        deathStoneHotbarSlot = hotbarSlot;
+        deathStoneSwapRetryTicks = 0;
         player.getInventory().setSelectedSlot(hotbarSlot);
-        net.minecraft.world.InteractionResult useResult = minecraft.gameMode.useItem(
-            player,
-            net.minecraft.world.InteractionHand.MAIN_HAND
-        );
+        InteractionResult useResult = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
         if (!useResult.consumesAction()) {
             restoreSelectedSlot(player);
             deathStoneUseRetryTicks = DEATH_STONE_USE_RETRY_INTERVAL_TICKS;
@@ -399,12 +414,12 @@ public final class DeathRecoveryController {
         boolean reachedDeathLocation = deathDimension != null
             && minecraft.level.dimension().toString().equals(deathDimension)
             && deathPosition != null
-            && player.blockPosition().distSqr(deathPosition) <= 16.0D;
+            && player.blockPosition().distSqr(deathPosition) <= DEATH_STONE_TELEPORT_ARRIVAL_DISTANCE_SQUARED;
 
         if (reachedDeathLocation) {
             restoreSelectedSlot(player);
             if (ClientConfig.deathItemPickupEnabled && deathPosition != null) {
-                startPickupProcess(stack -> true, DEATH_ITEM_PICKUP_RADIUS, deathPosition, deathDimension);
+                if (!startPickupProcess(stack -> true, DEATH_ITEM_PICKUP_RADIUS, deathPosition, deathDimension)) return;
                 state = RecoveryState.PICKING_UP_DEATH_ITEMS;
                 tickCounter = 0;
                 status = "Collecting dropped items near your death point";
@@ -420,15 +435,21 @@ public final class DeathRecoveryController {
         }
     }
 
-    private static void startPickupProcess(java.util.function.Predicate<ItemStack> filter, int radius, BlockPos searchCenter, String searchDimension) {
+    private static boolean startPickupProcess(Predicate<ItemStack> filter, int radius, BlockPos searchCenter, String searchDimension) {
         if (searchCenter == null || searchDimension == null || searchDimension.isBlank()) {
             finish("Pickup skipped because the recovery location is unavailable");
-            return;
+            return false;
         }
 
         BaritoneSettingsGuard.applyNavigationProfile();
         IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (baritone == null) {
+            finish("Pickup skipped because Baritone is unavailable");
+            return false;
+        }
+
         if (pickupProcess == null || pickupBaritone != baritone) {
+            // This Baritone API exposes process registration but no unregister operation; deactivate the previous owner process before replacing it.
             stopPickupProcess();
             pickupProcess = new ItemPickupProcess(filter, radius, searchCenter, searchDimension);
             pickupBaritone = baritone;
@@ -438,6 +459,7 @@ public final class DeathRecoveryController {
         }
 
         pickupProcess.setActive(true);
+        return true;
     }
 
     private static void updateDeathItemPickup() {
@@ -464,73 +486,69 @@ public final class DeathRecoveryController {
     }
 
     private static boolean isDeathStone(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return false;
-        }
+        if (stack.isEmpty()) return false;
 
-        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
-        String displayName = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-        return itemId.endsWith(":death_stone")
-            || itemId.endsWith(":deathstone")
-            || displayName.equals("death stone")
-            || displayName.equals("deathstone");
+        return DEATH_STONE_NAMESPACE.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace())
+            && DEATH_STONE_PATH.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {
         if (player == null) return;
 
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) {
-            return;
-        }
+        if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) return;
 
         if (deathStoneInventorySlot >= 9 && deathStoneSwapOwner != player) {
-            boolean slotsValid = deathStoneInventorySlot < 36
-                && deathStoneHotbarSlot >= 0
-                && deathStoneHotbarSlot < 9
-                && matchesStackSnapshot(
-                    player.getInventory().getItem(deathStoneInventorySlot),
-                    displacedDeathStoneHotbarItem
-                );
-            ItemStack currentHotbar = slotsValid
-                ? player.getInventory().getItem(deathStoneHotbarSlot)
-                : ItemStack.EMPTY;
-            if (slotsValid && (currentHotbar.isEmpty() || isDeathStone(currentHotbar))) {
-                deathStoneSwapOwner = player;
-            } else {
+            if (!canRestoreDeathStoneSwap(player)) {
+                LOGGER.warn("Death Stone inventory swap no longer matches its snapshot after respawn; leaving current items untouched.");
+                restoreSelectedSlotIfStillOnSwapSlot(player);
                 clearDeathStoneSwapState();
                 return;
             }
+
+            deathStoneSwapOwner = player;
         }
 
         if (deathStoneInventorySlot >= 9) {
-            if (deathStoneHotbarSlot < 0
-                || minecraft.gameMode == null
-                || !(player.containerMenu instanceof InventoryMenu)) {
+            if (minecraft.gameMode == null) return;
+            if (!canRestoreDeathStoneSwap(player)) {
+                LOGGER.warn("Death Stone inventory swap no longer matches its snapshot; leaving current items untouched.");
+                restoreSelectedSlotIfStillOnSwapSlot(player);
+                clearDeathStoneSwapState();
                 return;
             }
 
-            ItemStack currentSource = player.getInventory().getItem(deathStoneInventorySlot);
-            ItemStack currentHotbar = player.getInventory().getItem(deathStoneHotbarSlot);
-            if (matchesStackSnapshot(currentSource, displacedDeathStoneHotbarItem)
-                && (currentHotbar.isEmpty() || isDeathStone(currentHotbar))) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    deathStoneInventorySlot,
-                    deathStoneHotbarSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
-            }
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                deathStoneInventorySlot,
+                deathStoneHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
         }
 
+        restoreSelectedSlotIfStillOnSwapSlot(player);
+        clearDeathStoneSwapState();
+    }
+
+    private static boolean canRestoreDeathStoneSwap(LocalPlayer player) {
+        if (deathStoneInventorySlot < 9
+            || deathStoneInventorySlot >= 36
+            || deathStoneHotbarSlot < 0
+            || deathStoneHotbarSlot >= 9) return false;
+
+        ItemStack currentSource = player.getInventory().getItem(deathStoneInventorySlot);
+        ItemStack currentHotbar = player.getInventory().getItem(deathStoneHotbarSlot);
+        return ItemStackSnapshotMatcher.matches(currentSource, displacedDeathStoneHotbarItem)
+            && (currentHotbar.isEmpty() || isDeathStone(currentHotbar));
+    }
+
+    private static void restoreSelectedSlotIfStillOnSwapSlot(LocalPlayer player) {
         if (originalSelectedSlot >= 0
             && deathStoneHotbarSlot >= 0
             && player.getInventory().getSelectedSlot() == deathStoneHotbarSlot) {
             player.getInventory().setSelectedSlot(originalSelectedSlot);
         }
-
-        clearDeathStoneSwapState();
     }
 
     private static void clearDeathStoneSwapState() {
@@ -552,33 +570,26 @@ public final class DeathRecoveryController {
 
     private static void finish(String finalStatus) {
         stopPickupProcess();
-        deathStoneUseRetryTicks = 0;
         Minecraft minecraft = Minecraft.getInstance();
         restoreSelectedSlot(minecraft.player);
         BaritoneSettingsGuard.restore();
+
         if (minecraft.player == null || minecraft.level == null) {
-            state = RecoveryState.IDLE;
-            tickCounter = 0;
-            stableGroundTicks = 0;
-            lastStablePosition = null;
+            resetRecoveryState();
             status = finalStatus + "; pending inventory restoration was preserved";
             return;
         }
 
+        resetRecoveryState();
         state = RecoveryState.SETTLING_AFTER_RECOVERY;
-        tickCounter = 0;
-        stableGroundTicks = 0;
-        lastStablePosition = null;
         pendingFinishStatus = finalStatus;
         status = "Waiting for a stable spawn position";
     }
 
     /** Waits until the respawn or teleport has settled before allowing mining to restart. */
     private static void settleAfterRecovery(LocalPlayer player) {
-        tickCounter++;
         BlockPos currentPosition = player.blockPosition();
-        boolean stable = player.onGround()
-            && Math.abs(player.getDeltaMovement().y) <= 0.08D
+        boolean stable = isStableGround(player)
             && (lastStablePosition == null || lastStablePosition.equals(currentPosition));
 
         if (stable) {
@@ -605,6 +616,11 @@ public final class DeathRecoveryController {
             lastStablePosition = null;
             status = "Recovery finished, but the player never reached stable ground. Mining was not restarted.";
         }
+    }
+
+    private static boolean isStableGround(LocalPlayer player) {
+        return player.onGround()
+            && Math.abs(player.getDeltaMovement().y) <= STABLE_GROUND_VERTICAL_VELOCITY;
     }
 
     private static final class ItemPickupProcess implements IBaritoneProcess {
