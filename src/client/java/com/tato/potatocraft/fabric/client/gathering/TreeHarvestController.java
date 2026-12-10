@@ -765,14 +765,7 @@ public final class TreeHarvestController {
             return false;
         }
 
-        BlockHitResult hit = minecraft.level.clip(new ClipContext(
-            minecraft.player.getEyePosition(),
-            targetCenter,
-            ClipContext.Block.OUTLINE,
-            ClipContext.Fluid.NONE,
-            minecraft.player
-        ));
-        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(currentTarget);
+        return findVisibleTargetAim(minecraft) != null;
     }
 
     /** Starts or resumes chunk exploration while keeping the overall search bounded. */
@@ -852,33 +845,27 @@ public final class TreeHarvestController {
             return false;
         }
 
-        if (AutoToolSwitcher.switchForForestry(minecraft.player, minecraft.level, currentTarget)) {
-            stopDestroying(minecraft);
-            return false;
-        }
-        minecraft.player.lookAt(
-            EntityAnchorArgument.Anchor.EYES,
-            Vec3.atCenterOf(currentTarget)
-        );
-
         if (minecraft.player.position().distanceToSqr(Vec3.atCenterOf(currentTarget)) > 25.0D) {
             stopDestroying(minecraft);
             return false;
         }
 
-        BlockHitResult hit = minecraft.level.clip(new ClipContext(
-            minecraft.player.getEyePosition(),
-            Vec3.atCenterOf(currentTarget),
-            ClipContext.Block.OUTLINE,
-            ClipContext.Fluid.NONE,
-            minecraft.player
-        ));
-        if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(currentTarget)) {
+        if (AutoToolSwitcher.switchForForestry(minecraft.player, minecraft.level, currentTarget)) {
             stopDestroying(minecraft);
             return false;
         }
 
-        Direction face = hit.getDirection();
+        TargetAim aim = findVisibleTargetAim(minecraft);
+        if (aim == null) {
+            stopDestroying(minecraft);
+            return false;
+        }
+
+        // Aim at an exposed point on the target log, not its center. When chopping
+        // the lower log in a trunk, the upper log can occlude a center-point ray.
+        minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, aim.point());
+
+        Direction face = aim.hit().getDirection();
         if (!currentTarget.equals(destroyingTarget) || destroyingFace != face) {
             stopDestroying(minecraft);
             if (!minecraft.gameMode.startDestroyBlock(currentTarget, face)) {
@@ -894,6 +881,79 @@ public final class TreeHarvestController {
         return true;
     }
 
+    /**
+     * Finds an unobstructed point on the target log's outline. Multiple heights on
+     * each side let forestry reach a lower trunk log even when the log above blocks
+     * the direct ray to its center.
+     */
+    private static TargetAim findVisibleTargetAim(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || currentTarget == null) {
+            return null;
+        }
+
+        Vec3 eyePosition = minecraft.player.getEyePosition();
+        double[] verticalOffsets = { 0.12D, 0.30D, 0.50D, 0.70D, 0.88D };
+        TargetAim bestAim = null;
+        double bestDistanceSquared = Double.MAX_VALUE;
+
+        for (Direction side : new Direction[] { Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST }) {
+            for (double yOffset : verticalOffsets) {
+                double xOffset = side == Direction.WEST ? 0.02D
+                    : side == Direction.EAST ? 0.98D : 0.50D;
+                double zOffset = side == Direction.NORTH ? 0.02D
+                    : side == Direction.SOUTH ? 0.98D : 0.50D;
+                Vec3 point = new Vec3(
+                    currentTarget.getX() + xOffset,
+                    currentTarget.getY() + yOffset,
+                    currentTarget.getZ() + zOffset
+                );
+
+                BlockHitResult hit = minecraft.level.clip(new ClipContext(
+                    eyePosition,
+                    point,
+                    ClipContext.Block.OUTLINE,
+                    ClipContext.Fluid.NONE,
+                    minecraft.player
+                ));
+                if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(currentTarget)) {
+                    continue;
+                }
+
+                double distanceSquared = eyePosition.distanceToSqr(point);
+                if (distanceSquared < bestDistanceSquared) {
+                    bestDistanceSquared = distanceSquared;
+                    bestAim = new TargetAim(hit, point);
+                }
+            }
+        }
+
+        for (double yOffset : new double[] { 0.02D, 0.98D }) {
+            Vec3 point = new Vec3(
+                currentTarget.getX() + 0.50D,
+                currentTarget.getY() + yOffset,
+                currentTarget.getZ() + 0.50D
+            );
+            BlockHitResult hit = minecraft.level.clip(new ClipContext(
+                eyePosition,
+                point,
+                ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE,
+                minecraft.player
+            ));
+            if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(currentTarget)) {
+                continue;
+            }
+
+            double distanceSquared = eyePosition.distanceToSqr(point);
+            if (distanceSquared < bestDistanceSquared) {
+                bestDistanceSquared = distanceSquared;
+                bestAim = new TargetAim(hit, point);
+            }
+        }
+
+        return bestAim;
+    }
+
     private static void stopDestroying(Minecraft minecraft) {
         if (destroyingTarget == null) return;
 
@@ -903,6 +963,9 @@ public final class TreeHarvestController {
 
         destroyingTarget = null;
         destroyingFace = null;
+    }
+
+    private record TargetAim(BlockHitResult hit, Vec3 point) {
     }
 
     private static double horizontalDistanceSquared(Vec3 first, Vec3 second) {
