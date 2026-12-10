@@ -269,7 +269,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
             case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
-            case AUTOMATION -> 640;\n            case SHOP -> 360;
+            case AUTOMATION -> 640;
+            case SHOP -> 360;
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
@@ -1715,7 +1716,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         GENERAL("General", "General"),
         HUD("HUD", "General"),
         WAYPOINTS("Waypoints", "General"),
-        AUTOMATION("Automation", "Gameplay"),\n        SHOP("Shop", "Gameplay"),
+        AUTOMATION("Automation", "Gameplay"),
+        SHOP("Shop", "Gameplay"),
         MACROS("Macros", "Gameplay"),
         MOVEMENT("Movement", "Gameplay"),
         GATHERING("Gather", "Gameplay"),
