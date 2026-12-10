@@ -78,6 +78,52 @@ public final class BlockInteractionGuard {
     }
 
     /**
+     * Finds a visible source-fluid hit inside block reach. Used to retrieve placed water safely.
+     */
+    public static TargetHit findVisibleFluidHit(Minecraft minecraft, BlockPos target) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || minecraft.gameMode == null || target == null || !minecraft.level.hasChunkAt(target)) {
+            return null;
+        }
+
+        net.minecraft.world.level.material.FluidState fluidState = minecraft.level.getFluidState(target);
+        if (fluidState.isEmpty() || !fluidState.isSource()) return null;
+
+        Vec3 eyePosition = minecraft.player.getEyePosition();
+        double reachDistanceSquared = getBlockReachDistance() * getBlockReachDistance();
+        TargetHit bestHit = null;
+        double bestDistanceSquared = Double.MAX_VALUE;
+
+        for (Direction face : Direction.values()) {
+            for (double firstOffset : FACE_GRID) {
+                for (double secondOffset : FACE_GRID) {
+                    Vec3 aimPoint = getFacePoint(target, face, firstOffset, secondOffset);
+                    double distanceSquared = eyePosition.distanceToSqr(aimPoint);
+                    if (distanceSquared > reachDistanceSquared || distanceSquared >= bestDistanceSquared) {
+                        continue;
+                    }
+
+                    BlockHitResult hit = minecraft.level.clip(new ClipContext(
+                        eyePosition,
+                        aimPoint,
+                        ClipContext.Block.OUTLINE,
+                        ClipContext.Fluid.SOURCE_ONLY,
+                        minecraft.player
+                    ));
+                    if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(target)) {
+                        continue;
+                    }
+
+                    bestDistanceSquared = distanceSquared;
+                    bestHit = new TargetHit(hit, aimPoint);
+                }
+            }
+        }
+
+        return bestHit;
+    }
+
+    /**
      * Checks the nearest point on the target block's outline against the active reach distance.
      * Use alongside a raycast-selected target when a caller already owns the camera rotation.
      */
