@@ -1346,7 +1346,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         } else {
             String currentDimension = this.minecraft == null || this.minecraft.level == null
                 ? ""
-                : this.minecraft.level.dimension().location().toString();
+                : this.minecraft.level.dimension().toString();
             if (!selectorValue.equals(this.cachedMiningPreviewSelector)
                 || !currentDimension.equals(this.cachedMiningPreviewDimension)) {
                 this.cachedMiningPreviewSelector = selectorValue;
