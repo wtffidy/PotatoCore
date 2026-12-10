@@ -8,6 +8,7 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
 import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
+import com.tato.potatocraft.fabric.client.gathering.ClientHarvestCompatibility;
 
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
@@ -126,7 +127,10 @@ public final class AutonomousGatheringController {
             inventoryDumpResumePending = false;
             activeTaskName = "Crop farming";
             activeTarget = "Mature crops";
-            status = "Crop farming running";
+            status = "Crop farming running" + ClientHarvestCompatibility.getFarmStatusSuffix()
+                + (ClientHarvestCompatibility.isLoaded()
+                    ? " | PotatoCraft keeps Baritone's native crop replanting enabled."
+                    : "");
             running = true;
             return true;
         } catch (RuntimeException exception) {
@@ -347,11 +351,12 @@ public final class AutonomousGatheringController {
             if (activeProcess == ActiveProcess.FARM) {
                 boolean farmPathing = baritone.getPathingBehavior().hasPath()
                     || baritone.getPathingBehavior().getInProgress().isPresent();
+                String clientHarvestStatus = ClientHarvestCompatibility.getFarmStatusSuffix();
                 status = farmPathing
-                    ? "Crop farming: travelling to harvest or planting work."
+                    ? "Crop farming: travelling to harvest or planting work." + clientHarvestStatus
                     : ClientConfig.farmWaitForGrowthEnabled
-                        ? "Crop farming active: scanning nearby crops; waiting for work or growth."
-                        : "Crop farming active: scanning for nearby crop work.";
+                        ? "Crop farming active: scanning nearby crops; waiting for work or growth." + clientHarvestStatus
+                        : "Crop farming active: scanning for nearby crop work." + clientHarvestStatus;
             }
 
             if (activeProcess == ActiveProcess.MINE) {
