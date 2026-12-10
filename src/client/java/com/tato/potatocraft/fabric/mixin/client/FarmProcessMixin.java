@@ -3,6 +3,9 @@ package com.tato.potatocraft.fabric.mixin.client;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
+import baritone.api.BaritoneAPI;
+import baritone.api.utils.input.Input;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.goals.GoalNear;
@@ -61,6 +64,36 @@ public abstract class FarmProcessMixin {
 
     @Unique
     private List<Goal> potatoCraft$cachedPickupGoals = List.of();
+
+    /**
+     * Releases stale farm interaction input unless Baritone still has a real, reachable block target.
+     */
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$validateFarmInteractionTarget(boolean calcFailed, boolean isSafeToCancel,
+        CallbackInfoReturnable<PathingCommand> callback) {
+        if (!AutonomousGatheringController.isCropFarmingActive()) return;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) return;
+
+        try {
+            baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            boolean breaking = baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT);
+            boolean using = baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_RIGHT);
+            if (!breaking && !using) return;
+
+            BlockPos selectedPosition = baritone.getPlayerContext().getSelectedBlock().orElse(null);
+            if (selectedPosition != null && BlockInteractionGuard.isWithinReach(minecraft, selectedPosition)) {
+                return;
+            }
+
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_RIGHT, false);
+            if (breaking) minecraft.gameMode.stopDestroyBlock();
+        } catch (RuntimeException ignored) {
+            // Release is best-effort during world transitions; Baritone may already be shutting down.
+        }
+    }
 
     /**
      * Keeps the farm alive when a path fails while crop drops or immature crops are still present.
