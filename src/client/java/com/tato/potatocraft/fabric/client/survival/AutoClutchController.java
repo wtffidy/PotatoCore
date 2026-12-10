@@ -36,6 +36,7 @@ public final class AutoClutchController {
     private static final float FALL_DAMAGE_THRESHOLD = 3.0F;
     private static final double FALLING_VELOCITY_THRESHOLD = -0.15D;
     private static final int WATER_STATE_TIMEOUT_TICKS = 200;
+    private static final int OFFHAND_INVENTORY_SLOT = 40;
     private static final Logger LOGGER = Logger.getLogger(AutoClutchController.class.getName());
     private static final double MAXIMUM_CLUTCH_HEIGHT = 12.0D;
     private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 20.25D;
@@ -239,6 +240,7 @@ public final class AutoClutchController {
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
     }
 
+    // Emergency recovery deliberately excludes offhand because it reserves a hotbar slot for pickup.
     private static int findWaterBucketSlot(LocalPlayer player) {
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
@@ -251,7 +253,7 @@ public final class AutoClutchController {
         for (int slot = 0; slot < 9; slot++) {
             if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
         }
-        if (player.getOffhandItem().is(Items.WATER_BUCKET)) return 40;
+        if (player.getOffhandItem().is(Items.WATER_BUCKET)) return OFFHAND_INVENTORY_SLOT;
         for (int slot = 9; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.WATER_BUCKET)) return slot;
         }
@@ -759,7 +761,7 @@ public final class AutoClutchController {
     }
 
     private static boolean tryWaterClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit, int slot) {
-        boolean offhandBucket = slot == 40;
+        boolean offhandBucket = slot == OFFHAND_INVENTORY_SLOT;
         ItemStack bucket = offhandBucket ? player.getOffhandItem() : slot >= 0 && slot < 36
             ? player.getInventory().getItem(slot)
             : ItemStack.EMPTY;
@@ -1496,6 +1498,7 @@ public final class AutoClutchController {
                 emergencyWaterPickupSlot = -1;
                 emergencyDisplacedHotbarItem = ItemStack.EMPTY;
             }
+        }
         boolean waterSwapRestored = restoreWaterInventorySwap(minecraft, player);
         if (waterSwapRestored) restoreSelectedSlot(player);
 
@@ -1518,6 +1521,7 @@ public final class AutoClutchController {
             waterPickupAttempts = 0;
             waterPickupRetryTicks = 0;
             waterPickupConfirmationTicks = 0;
+            waterPickupOverallTicks = 0;
         }
         if (emergencyWaterRestored) {
             emergencyWaterPosition = null;
