@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -1043,15 +1045,6 @@ public final class ThreatHandlingController {
                 || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
     }
 
-    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
-        if (current.isEmpty() || snapshot.isEmpty()) {
-            return current.isEmpty() && snapshot.isEmpty();
-        }
-
-        return ItemStack.isSameItemSameComponents(current, snapshot)
-            && current.getCount() == snapshot.getCount();
-    }
-
     private static int findShieldSlot(LocalPlayer player) {
         for (int slot = 0; slot < 36; slot++) {
             if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
@@ -1114,7 +1107,7 @@ public final class ThreatHandlingController {
 
             ItemStack currentSource = player.getInventory().getItem(shieldInventorySlot);
             ItemStack currentOffhand = player.getOffhandItem();
-            if (matchesStackSnapshot(currentSource, displacedShieldOffhand)
+            if (ItemStackSnapshotMatcher.matches(currentSource, displacedShieldOffhand)
                 && (currentOffhand.is(Items.SHIELD) || currentOffhand.isEmpty())) {
                 int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
                 if (shieldMenuSlot >= 0) {
@@ -1299,7 +1292,7 @@ public final class ThreatHandlingController {
 
             ItemStack currentSource = inventory.getItem(weaponInventorySlot);
             ItemStack currentHotbar = inventory.getItem(weaponHotbarSlot);
-            boolean snapshotMatches = matchesStackSnapshot(currentSource, displacedWeaponHotbarItem)
+            boolean snapshotMatches = ItemStackSnapshotMatcher.matches(currentSource, displacedWeaponHotbarItem)
                 && isWeapon(currentHotbar)
                 && currentHotbar.getItem() == equippedWeaponItem;
             if (!snapshotMatches) {
@@ -1349,7 +1342,7 @@ public final class ThreatHandlingController {
 
         if (shieldInventorySlot >= 0 && shieldSwapOwner != player) {
             boolean slotValid = shieldInventorySlot < player.getInventory().getContainerSize()
-                && matchesStackSnapshot(
+                && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(shieldInventorySlot),
                     displacedShieldOffhand
                 );
@@ -1363,7 +1356,7 @@ public final class ThreatHandlingController {
             boolean slotsValid = weaponInventorySlot < player.getInventory().getContainerSize()
                 && weaponHotbarSlot >= 0
                 && weaponHotbarSlot < 9
-                && matchesStackSnapshot(
+                && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(weaponInventorySlot),
                     displacedWeaponHotbarItem
                 );

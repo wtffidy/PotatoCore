@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
@@ -401,7 +403,7 @@ public final class AutoClutchController {
 
         if (emergencyWaterInventorySlot >= 9) {
             return emergencyWaterInventorySlot < player.getInventory().getContainerSize()
-                && matchesStackSnapshot(
+                && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(emergencyWaterInventorySlot),
                     emergencyDisplacedHotbarItem
                 );
@@ -426,7 +428,7 @@ public final class AutoClutchController {
 
         if (placedWaterInventorySlot >= 9) {
             return placedWaterInventorySlot < player.getInventory().getContainerSize()
-                && matchesStackSnapshot(
+                && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(placedWaterInventorySlot),
                     displacedWaterHotbarItem
                 );
@@ -475,7 +477,7 @@ public final class AutoClutchController {
             boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
                 || currentHotbar.is(Items.BUCKET)
                 || currentHotbar.isEmpty();
-            if (matchesStackSnapshot(currentSource, emergencyDisplacedHotbarItem) && expectedBucket) {
+            if (ItemStackSnapshotMatcher.matches(currentSource, emergencyDisplacedHotbarItem) && expectedBucket) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,
                     emergencyWaterInventorySlot,
@@ -1262,7 +1264,7 @@ public final class AutoClutchController {
         boolean expectedBucket = currentHotbar.is(Items.WATER_BUCKET)
             || currentHotbar.is(Items.BUCKET)
             || currentHotbar.isEmpty();
-        if (matchesStackSnapshot(currentSource, displacedWaterHotbarItem) && expectedBucket) {
+        if (ItemStackSnapshotMatcher.matches(currentSource, displacedWaterHotbarItem) && expectedBucket) {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 placedWaterInventorySlot,
@@ -1306,15 +1308,6 @@ public final class AutoClutchController {
             if (player.getInventory().getItem(slot).is(item)) return slot;
         }
         return -1;
-    }
-
-    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
-        if (current.isEmpty() || snapshot.isEmpty()) {
-            return current.isEmpty() && snapshot.isEmpty();
-        }
-
-        return ItemStack.isSameItemSameComponents(current, snapshot)
-            && current.getCount() == snapshot.getCount();
     }
 
     private static void restoreSelectedSlot(LocalPlayer player) {

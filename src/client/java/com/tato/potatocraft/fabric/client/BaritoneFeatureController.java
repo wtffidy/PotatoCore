@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 
 import com.tato.potatocraft.fabric.client.integration.jei.AutoCraftController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
@@ -2460,16 +2462,11 @@ public final class BaritoneFeatureController {
         return current.getCount() == expectedCount || current.getCount() == expectedCount - 1;
     }
 
-    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
-        if (current.isEmpty() || snapshot.isEmpty()) return current.isEmpty() && snapshot.isEmpty();
-        return ItemStack.isSameItemSameComponents(current, snapshot) && current.getCount() == snapshot.getCount();
-    }
-
     private static void rebindEatingSwap(LocalPlayer player) {
         if (player == null || swappedFoodInventorySlot < 9 || eatingSwapOwner == player) return;
         boolean slotsValid = swappedFoodInventorySlot < player.getInventory().getContainerSize()
             && swappedFoodHotbarSlot >= 0 && swappedFoodHotbarSlot < 9
-            && matchesStackSnapshot(player.getInventory().getItem(swappedFoodInventorySlot), displacedEatingHotbarItem);
+            && ItemStackSnapshotMatcher.matches(player.getInventory().getItem(swappedFoodInventorySlot), displacedEatingHotbarItem);
         ItemStack hotbarFood = slotsValid ? player.getInventory().getItem(swappedFoodHotbarSlot) : ItemStack.EMPTY;
         if (slotsValid && matchesEatingFoodSnapshot(hotbarFood)) {
             eatingSwapOwner = player;
@@ -2494,7 +2491,7 @@ public final class BaritoneFeatureController {
             if (minecraft.gameMode == null || player.containerMenu != player.inventoryMenu) return;
             ItemStack currentSource = player.getInventory().getItem(swappedFoodInventorySlot);
             ItemStack currentHotbar = player.getInventory().getItem(swappedFoodHotbarSlot);
-            if (matchesStackSnapshot(currentSource, displacedEatingHotbarItem)
+            if (ItemStackSnapshotMatcher.matches(currentSource, displacedEatingHotbarItem)
                 && matchesEatingFoodSnapshot(currentHotbar)) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,

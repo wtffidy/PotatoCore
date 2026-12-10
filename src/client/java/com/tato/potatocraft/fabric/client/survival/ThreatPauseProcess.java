@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
 import baritone.api.IBaritone;
+import com.tato.potatocraft.fabric.client.baritone.BaritonePathingState;
 import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IBaritoneProcess;
@@ -91,12 +92,6 @@ final class ThreatPauseProcess implements IBaritoneProcess {
         this.combatStuckTicks = 0;
     }
 
-    private boolean isRetreatPathActive() {
-        return baritone != null
-            && (baritone.getPathingBehavior().hasPath()
-                || baritone.getPathingBehavior().getInProgress().isPresent());
-    }
-
     boolean consumeRetreatRouteFailure() {
         if (!retreatRouteFailed) return false;
         retreatRouteFailed = false;
@@ -126,7 +121,7 @@ final class ThreatPauseProcess implements IBaritoneProcess {
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
-            boolean retreatPathActive = isRetreatPathActive();
+            boolean retreatPathActive = BaritonePathingState.isPathActive(baritone);
             if (lastRetreatPosition == null
                 || player.position().distanceToSqr(lastRetreatPosition) >= 0.04D) {
                 lastRetreatPosition = player.position();

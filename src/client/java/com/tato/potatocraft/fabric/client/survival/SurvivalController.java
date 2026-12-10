@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -548,7 +550,7 @@ public final class SurvivalController {
             if (minecraft.gameMode == null || !(player.containerMenu instanceof InventoryMenu)) return;
             ItemStack currentSource = player.getInventory().getItem(foodInventorySlot);
             ItemStack currentHotbar = player.getInventory().getItem(foodHotbarSlot);
-            if (matchesStackSnapshot(currentSource, displacedHotbarItem)
+            if (ItemStackSnapshotMatcher.matches(currentSource, displacedHotbarItem)
                 && matchesSelectedFoodSnapshot(currentHotbar)) {
                 minecraft.gameMode.handleContainerInput(
                     player.inventoryMenu.containerId,
@@ -576,7 +578,7 @@ public final class SurvivalController {
         boolean slotsValid = foodInventorySlot < player.getInventory().getContainerSize()
             && foodHotbarSlot >= 0
             && foodHotbarSlot < 9
-            && matchesStackSnapshot(
+            && ItemStackSnapshotMatcher.matches(
                 player.getInventory().getItem(foodInventorySlot),
                 displacedHotbarItem
             );
@@ -685,15 +687,6 @@ public final class SurvivalController {
 
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         return !UNSAFE_FOOD_IDS.contains(itemId);
-    }
-
-    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
-        if (current.isEmpty() || snapshot.isEmpty()) {
-            return current.isEmpty() && snapshot.isEmpty();
-        }
-
-        return ItemStack.isSameItemSameComponents(current, snapshot)
-            && current.getCount() == snapshot.getCount();
     }
 
     private static void setEatingPaused(boolean active) {
