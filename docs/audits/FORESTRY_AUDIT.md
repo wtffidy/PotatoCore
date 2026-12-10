@@ -39,7 +39,9 @@ This is a client-side heuristic, not a server-side tree classifier.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
 - Replanting can use a matching sapling/fungus from the hotbar or main inventory. If the source inventory slot changes before restoration, the controller avoids overwriting the changed slot.
-- Forestry pauses direct replant and cleanup interactions while a GUI is open or while threat handling/critical-health recovery is active. Unexpected controller exceptions stop forestry safely instead of escaping the client tick.
+- Forestry pauses direct replant and cleanup interactions while a GUI is open or while threat handling/critical-health recovery is active.
+- The public forestry tick wraps the full task update in a runtime-exception boundary. An unexpected failure deactivates the custom Baritone process, cancels its path, restores guarded settings, and records a visible failure status instead of crashing the client tick.
+- The block-placement mixin observes the Player parameter used by MultiPlayerGameMode.useItemOn, avoiding a LocalPlayer descriptor mismatch during scaffold placement and sapling replanting.
 - Inventory dumping temporarily pauses forestry and uses non-destructive Baritone routing; the active tree target is retained for resumption.
 - The server remains authoritative. Region protections, claim rules, spawn protection, and server-side anti-cheat can reject block breaking or placement.
 

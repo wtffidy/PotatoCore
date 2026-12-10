@@ -173,34 +173,21 @@ public final class ThreatHandlingController {
                 status = "Paused while emergency fall protection completes";
                 return;
             }
-            // Proximity-based lava avoidance is useful while automation owns movement,
-            // but should not steer the player away from nearby lava during manual play.
-            boolean automationMovementActive = !player.isPassenger()
-                && (AutonomousGatheringController.isRunning()
-                    || BaritoneFeatureController.isAutomationActive()
-                    || InventoryDumpController.isRunning());
-            Vec3 nearbyLava = automationMovementActive
-                ? findNearbyLavaPosition(minecraft, player)
-                : null;
-            boolean lavaTooClose = nearbyLava != null;
-
-            // Actual fire/lava contact still keeps the emergency extinguish behavior.
-            if (player.isOnFire() || player.isInLava() || lavaTooClose) {
+            // Nearby lava is a navigation hazard, not a reason to abandon the active target.
+            // Baritone's liquid costs and blocksToAvoid profile route around it. The emergency
+            // process takes control only when the player is actually burning or in lava.
+            if (player.isOnFire() || player.isInLava()) {
                 stopAutoEatingForThreat(minecraft);
                 currentThreat = refreshThreat(minecraft, false);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
                 restoreCombatMovementProfile();
-                Vec3 hazardSource = nearbyLava != null
-                    ? nearbyLava
-                    : findNearestHazardPosition(minecraft, player);
+                Vec3 hazardSource = findNearestHazardPosition(minecraft, player);
                 if (hazardSource == null && currentThreat != null) {
                     hazardSource = currentThreat.position();
                 }
-                BlockPos escapeGoal = lavaTooClose && !player.isOnFire() && !player.isInLava()
-                    ? createLavaClearanceGoal(minecraft, player, nearbyLava)
-                    : createSafeRetreatGoal(minecraft, player, hazardSource);
+                BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, hazardSource);
                 hazardRetreating = true;
                 retreating = true;
                 pauseProcess.setVehiclePaused(false);
@@ -219,7 +206,7 @@ public final class ThreatHandlingController {
                         ? "Emergency escape: getting out of lava"
                         : player.isOnFire()
                             ? "Emergency escape: extinguishing fire and moving clear"
-                            : "Lava safety: keeping extra distance";
+                            : "Emergency escape: moving clear of the hazard";
                 return;
             }
 
@@ -330,10 +317,14 @@ public final class ThreatHandlingController {
                     restoreCombatMovementProfile();
                     restoreSelectedSlot(player);
                     restoreShield(minecraft, player);
-                    status = escapeGoal == null
-                        ? "Critical health: hostile nearby, but no safe escape was found"
-                        : "Critical health: retreating from " + currentThreat.getName().getString()
-                            + " before continuing home";
+                    boolean knockedBack = escapeGoal == null
+                        && tryEmergencyKnockback(minecraft, player, currentThreat);
+                    status = knockedBack
+                        ? "Critical health: no safe route; knocked back " + currentThreat.getName().getString()
+                        : escapeGoal == null
+                            ? "Critical health: hostile nearby, but no safe escape was found"
+                            : "Critical health: retreating from " + currentThreat.getName().getString()
+                                + " before continuing home";
                     return;
                 }
 
@@ -382,6 +373,10 @@ public final class ThreatHandlingController {
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 restoreShield(minecraft, player);
+                if (groupRetreatGoal == null && tryEmergencyKnockback(minecraft, player, currentThreat)) {
+                    status = "No safe group escape route: knocked back " + currentThreat.getName().getString();
+                    return;
+                }
                 status = groupRetreatGoal == null
                     ? "Outnumbered by " + pressuringHostiles.size() + " hostiles: waiting before another safe-route search"
                     : "Outnumbered by " + pressuringHostiles.size() + " hostiles: retreating instead of fighting";
@@ -478,8 +473,12 @@ public final class ThreatHandlingController {
                 groupRetreatGoal = null;
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
+                if (escapeGoal == null && tryEmergencyKnockback(minecraft, player, currentThreat)) {
+                    status = "Creeper: no safe escape route, struck it to create distance";
+                    return;
+                }
                 status = escapeGoal == null
-                    ? "Creeper nearby: escape route unavailable"
+                    ? "Creeper: no safe escape route; waiting for a knockback opening"
                     : "Avoiding creeper: creating distance";
                 return;
             }
@@ -495,8 +494,12 @@ public final class ThreatHandlingController {
                 restoreCombatMovementProfile();
                 restoreSelectedSlot(player);
                 restoreShield(minecraft, player);
+                if (escapeGoal == null && tryEmergencyKnockback(minecraft, player, currentThreat)) {
+                    status = "No safe route: knocked back " + currentThreat.getName().getString() + " to create space";
+                    return;
+                }
                 status = escapeGoal == null
-                    ? "Dangerous ranged or boss threat nearby, but no safe escape was found"
+                    ? "Dangerous threat nearby, but no safe escape route or melee opening is available"
                     : "Retreating from " + currentThreat.getName().getString();
                 return;
             }
@@ -1218,6 +1221,27 @@ public final class ThreatHandlingController {
         }
 
         return false;
+    }
+
+    /**
+     * Strikes an already-reachable dangerous mob when no safe retreat destination exists.
+     * This is a last-resort knockback action, not permission to chase the target.
+     */
+    private static boolean tryEmergencyKnockback(Minecraft minecraft, LocalPlayer player, Mob target) {
+        if (minecraft == null || player == null || target == null || minecraft.gameMode == null
+            || !target.isAlive() || target.isRemoved() || target.hurtTime > 0
+            || player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
+            || !player.hasLineOfSight(target)) {
+            return false;
+        }
+
+        selectWeapon(player);
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
+        player.setSprinting(true);
+        minecraft.gameMode.attack(player, target);
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        player.setSprinting(false);
+        return true;
     }
 
     private static void attackThreat(Minecraft minecraft, Mob target) {

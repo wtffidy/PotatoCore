@@ -140,6 +140,24 @@ public final class TreeHarvestController {
             return;
         }
 
+        try {
+            tickActiveTask();
+        } catch (RuntimeException exception) {
+            String failure = message(exception);
+            try {
+                stopInternal(true);
+                status = "Forestry stopped safely after an unexpected error: " + failure;
+            } catch (RuntimeException cleanupException) {
+                running = false;
+                PROCESS.deactivate();
+                status = "Forestry stopped after an error: " + failure
+                    + ". Cleanup also failed: " + message(cleanupException);
+            }
+        }
+    }
+
+    /** Runs one forestry update; the public tick boundary owns failure cleanup. */
+    private static void tickActiveTask() {
         // Baritone requires a process to deactivate itself when it loses control.
         // Re-arm the retained target on the next client tick so higher-priority
         // safety processes can take over without leaving this process half-active.
