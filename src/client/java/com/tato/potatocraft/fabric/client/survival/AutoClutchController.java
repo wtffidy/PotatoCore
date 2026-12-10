@@ -545,8 +545,12 @@ public final class AutoClutchController {
             return;
         }
 
-        if (!ClientConfig.autoClutchEnabled
-            || player.isSpectator()
+        if (!ClientConfig.autoClutchEnabled) {
+            status = "Fall clutch disabled. Enable it in Settings > Survival.";
+            return;
+        }
+
+        if (player.isSpectator()
             || player.isFallFlying()
             || player.isPassenger()
             || player.hasEffect(MobEffects.SLOW_FALLING)
@@ -562,10 +566,26 @@ public final class AutoClutchController {
         if (actionCooldownTicks > 0) return;
 
         BlockHitResult landingHit = findLandingSurface(minecraft, player);
-        if (landingHit == null
-            || player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
-            || player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED
-            || !wouldLandingCauseFallDamage(player, landingHit)) {
+        if (landingHit == null) {
+            status = "Fall clutch: no safe landing surface detected below.";
+            clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
+            return;
+        }
+        if (player.getY() - landingHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT) {
+            status = "Fall clutch: waiting until the landing surface is closer.";
+            clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
+            return;
+        }
+        if (player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
+            status = "Fall clutch: landing surface is outside interaction reach.";
+            clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
+            return;
+        }
+        if (!wouldLandingCauseFallDamage(player, landingHit)) {
+            status = "Fall clutch: predicted landing does not require a clutch.";
             clutchAttemptPending = false;
             setClutchPauseActive(minecraft, false);
             return;
@@ -605,7 +625,9 @@ public final class AutoClutchController {
             clutchAttemptPending = false;
             setClutchPauseActive(minecraft, false);
             actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
-            status = "Water bucket placement was not accepted; skipped block fallback";
+            if (!status.startsWith("Water bucket") && !status.startsWith("Fall clutch:")) {
+                status = "Water bucket placement was not accepted; skipped block fallback.";
+            }
             return;
         }
 
@@ -832,10 +854,25 @@ public final class AutoClutchController {
         if (placedWaterHand == InteractionHand.MAIN_HAND) {
             player.getInventory().setSelectedSlot(placedWaterSlot);
         }
+
+        BlockHitResult validatedHit = validateLandingHit(minecraft, player, hit);
+        if (validatedHit == null) {
+            cancelPendingWaterPlacement(
+                minecraft,
+                player,
+                "Water bucket not placed: landing block is not visible within block reach."
+            );
+            return false;
+        }
+
+        player.lookAt(
+            net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+            validatedHit.getLocation()
+        );
         net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
             player,
             placedWaterHand,
-            hit
+            validatedHit
         );
         if (!result.consumesAction()) {
             restoreWaterInventorySwap(minecraft, player);
@@ -848,7 +885,7 @@ public final class AutoClutchController {
         }
 
         originalSelectedSlot = previousSlot;
-        placedWaterPosition = hit.getBlockPos().above();
+        placedWaterPosition = validatedHit.getBlockPos().above();
         placedWaterOwner = player;
         placedWaterDimension = minecraft.level.dimension().toString();
         waterPlacementWaitTicks = 0;
@@ -864,6 +901,44 @@ public final class AutoClutchController {
         actionCooldownTicks = 2;
         waterPickupDelayTicks = 4;
         return true;
+    }
+
+    /**
+     * Revalidates the vertical landing hit from the player's eye position and actual block reach.
+     * This prevents sending a stale or out-of-range hit when the falling player has moved.
+     */
+    private static BlockHitResult validateLandingHit(Minecraft minecraft, LocalPlayer player, BlockHitResult candidate) {
+        if (minecraft == null || player == null || minecraft.level == null || minecraft.gameMode == null
+            || candidate == null || candidate.getType() != HitResult.Type.BLOCK
+            || candidate.getDirection() != Direction.UP
+            || !minecraft.level.hasChunkAt(candidate.getBlockPos())
+            || minecraft.level.getBlockState(candidate.getBlockPos()).isAir()) {
+            return null;
+        }
+
+        Vec3 eyePosition = player.getEyePosition();
+        Vec3 hitLocation = candidate.getLocation();
+        double reachDistance = BlockInteractionGuard.getBlockReachDistance();
+        if (eyePosition.distanceToSqr(hitLocation) > reachDistance * reachDistance) {
+            return null;
+        }
+
+        Vec3 rayEnd = hitLocation.add(0.0D, -0.01D, 0.0D);
+        HitResult visibleResult = minecraft.level.clip(new ClipContext(
+            eyePosition,
+            rayEnd,
+            ClipContext.Block.COLLIDER,
+            ClipContext.Fluid.NONE,
+            player
+        ));
+        if (!(visibleResult instanceof BlockHitResult visibleHit)
+            || visibleHit.getType() != HitResult.Type.BLOCK
+            || !visibleHit.getBlockPos().equals(candidate.getBlockPos())
+            || visibleHit.getDirection() != Direction.UP) {
+            return null;
+        }
+
+        return visibleHit;
     }
 
     private static void cancelPendingWaterPlacement(Minecraft minecraft, LocalPlayer player, String finalStatus) {
@@ -1295,6 +1370,13 @@ public final class AutoClutchController {
 
     /** Returns the latest water/emergency clutch lifecycle state for the Survival settings tab. */
     public static String getStatus() {
+        if (!ClientConfig.autoClutchEnabled
+            && placedWaterPosition == null
+            && pendingWaterHit == null
+            && emergencyWaterPosition == null
+            && emergencyWaterPlayer == null) {
+            return "Disabled. Enable Fall-damage clutch protection in Settings > Survival.";
+        }
         return status;
     }
 
