@@ -184,7 +184,8 @@ public abstract class MineProcessMixin {
             return;
         }
 
-        if (++potatoCraft$breakStallTicks < POTATOCRAFT_BREAK_STALL_TICKS) return;
+        int breakStallLimit = potatoCraft$getBreakStallLimit(minecraft, selectedState, selectedPosition);
+        if (++potatoCraft$breakStallTicks < breakStallLimit) return;
 
         potatoCraft$breakStallTicks = 0;
         potatoCraft$releaseBreakInput(minecraft, baritone);
@@ -232,6 +233,27 @@ public abstract class MineProcessMixin {
         potatoCraft$breakRetryPosition = null;
         potatoCraft$breakRetryCount = 0;
         potatoCraft$breakInputWasForced = false;
+    }
+
+    @Unique
+    private int potatoCraft$getBreakStallLimit(Minecraft minecraft, BlockState state, BlockPos position) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || state == null) {
+            return POTATOCRAFT_BREAK_STALL_TICKS;
+        }
+
+        float hardness = state.getDestroySpeed(minecraft.level, position);
+        if (!Float.isFinite(hardness) || hardness <= 0.0F) {
+            return 100;
+        }
+
+        float toolSpeed = minecraft.player.getMainHandItem().getDestroySpeed(state);
+        if (!Float.isFinite(toolSpeed) || toolSpeed < 0.1F) {
+            toolSpeed = 0.1F;
+        }
+
+        int estimatedBreakTicks = (int) Math.ceil(hardness * 30.0D / toolSpeed);
+        int timeoutTicks = estimatedBreakTicks * 3 + 60;
+        return Math.max(100, Math.min(POTATOCRAFT_BREAK_STALL_TICKS, timeoutTicks));
     }
 
     @Unique
