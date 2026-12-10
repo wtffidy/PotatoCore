@@ -60,7 +60,7 @@ public final class ClientConfig {
     public static boolean threatAvoidanceEnabled = true;
     public static boolean threatAutoDefenseEnabled = true;
     public static boolean threatAfkProtectionEnabled = false;
-    public static boolean autoClutchEnabled = false;
+    public static boolean autoClutchEnabled = true;
     public static boolean autoTameEnabled = false;
     public static boolean threatEmergencyRetreatEnabled = true;
     public static int threatDetectionRadius = 12;
