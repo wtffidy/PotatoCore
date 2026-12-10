@@ -56,6 +56,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox cobbleSellPriceEdit;
     private EditBox cobbleSellValueEdit;
     private EditBox cobbleSellCommandEdit;
+    private EditBox shopPurchaseCommandEdit;
+    private EditBox shopPurchaseSlotsEdit;
+    private EditBox shopPurchaseExpectedNamesEdit;
     private EditBox inventoryDumpChestFilterEdit;
     private EditBox dumpChestNameEdit;
     private String inventoryDumpChestFilterDraft;
@@ -104,6 +107,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.cobbleSellPriceEdit = null;
         this.cobbleSellValueEdit = null;
         this.cobbleSellCommandEdit = null;
+        this.shopPurchaseCommandEdit = null;
+        this.shopPurchaseSlotsEdit = null;
+        this.shopPurchaseExpectedNamesEdit = null;
         this.inventoryDumpChestFilterEdit = null;
         this.dumpChestNameEdit = null;
         this.serverHomeCommandEdit = null;
@@ -263,7 +269,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
             case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
-            case AUTOMATION -> 190;
+            case AUTOMATION -> 640;\n            case SHOP -> 330;
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
@@ -313,6 +319,47 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("HUD  " + (ClientConfig.showHud ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 48, COLOR_TEXT);
                 this.addLabel("ZOOM  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 68, COLOR_TEXT);
                 this.addLabel("AUTO TOOL  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 88, COLOR_TEXT);
+            }
+            case SHOP -> {
+                this.addLabel("SHOP RESTOCKING", left + 4, row, COLOR_ACCENT);
+                this.addToggle(
+                    "Automatically buy a replacement copper pickaxe",
+                    ClientConfig.shopPurchaseEnabled,
+                    () -> ClientConfig.shopPurchaseEnabled = !ClientConfig.shopPurchaseEnabled,
+                    row + 24
+                );
+                this.addLabel("Restocks when no copper pickaxe is found, or all carried copper picks are at or below the durability threshold.", left + 4, row + 58, COLOR_MUTED);
+                this.addLabel("Shop command", left + 4, row + 88, COLOR_TEXT);
+                this.shopPurchaseCommandEdit = new EditBox(this.font, left, row + 108, this.contentWidth - 20, 22, Component.literal("/shop"));
+                this.shopPurchaseCommandEdit.setMaxLength(128);
+                this.shopPurchaseCommandEdit.setValue(ClientConfig.shopPurchaseCommand);
+                this.shopPurchaseCommandEdit.setResponder(value -> ClientConfig.shopPurchaseCommand = value);
+                this.addRenderableWidget(this.shopPurchaseCommandEdit);
+                this.addLabel("Menu slot sequence (comma-separated)", left + 4, row + 140, COLOR_TEXT);
+                this.shopPurchaseSlotsEdit = new EditBox(this.font, left, row + 160, this.contentWidth - 20, 22, Component.literal("23,11,13"));
+                this.shopPurchaseSlotsEdit.setMaxLength(128);
+                this.shopPurchaseSlotsEdit.setValue(ClientConfig.shopPurchaseSlots);
+                this.shopPurchaseSlotsEdit.setResponder(value -> ClientConfig.shopPurchaseSlots = value);
+                this.addRenderableWidget(this.shopPurchaseSlotsEdit);
+                this.addLabel("Expected item names (separated with |)", left + 4, row + 192, COLOR_TEXT);
+                this.shopPurchaseExpectedNamesEdit = new EditBox(this.font, left, row + 212, this.contentWidth - 20, 22, Component.literal("Tools & Combat|Tools|Copper Pick"));
+                this.shopPurchaseExpectedNamesEdit.setMaxLength(512);
+                this.shopPurchaseExpectedNamesEdit.setValue(ClientConfig.shopPurchaseExpectedNames);
+                this.shopPurchaseExpectedNamesEdit.setResponder(value -> ClientConfig.shopPurchaseExpectedNames = value);
+                this.addRenderableWidget(this.shopPurchaseExpectedNamesEdit);
+                this.addAdjuster(
+                    "Replace pick when remaining durability is at or below",
+                    ClientConfig.shopPurchaseDurabilityPercent + "%",
+                    () -> ClientConfig.shopPurchaseDurabilityPercent = clamp(ClientConfig.shopPurchaseDurabilityPercent - 5, 1, 100),
+                    () -> ClientConfig.shopPurchaseDurabilityPercent = clamp(ClientConfig.shopPurchaseDurabilityPercent + 5, 1, 100),
+                    row + 248
+                );
+                this.addLabel("Status: " + com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController.getStatus(), left + 4, row + 286, COLOR_TEXT);
+                this.addLabel("Each slot is checked against its expected display name before it is clicked.", left + 4, row + 306, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(Component.literal("Save shop settings"), button -> {
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 326, 152, 22).build());
             }
             case AUTOMATION -> {
                 this.addAdjuster(
@@ -1661,7 +1708,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         GENERAL("General", "General"),
         HUD("HUD", "General"),
         WAYPOINTS("Waypoints", "General"),
-        AUTOMATION("Automation", "Gameplay"),
+        AUTOMATION("Automation", "Gameplay"),\n        SHOP("Shop", "Gameplay"),
         MACROS("Macros", "Gameplay"),
         MOVEMENT("Movement", "Gameplay"),
         GATHERING("Gather", "Gameplay"),
