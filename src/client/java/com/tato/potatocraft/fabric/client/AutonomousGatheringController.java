@@ -147,7 +147,10 @@ public final class AutonomousGatheringController {
     }
 
     private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, boolean forestry) {
-        return start(minecraft, selector, quantity, taskName, ResourceTargetSelector.resolve(selector), forestry);
+        List<Block> targets = forestry
+            ? ResourceTargetSelector.resolve(selector)
+            : ResourceTargetSelector.resolveMining(selector, minecraft == null ? null : minecraft.level);
+        return start(minecraft, selector, quantity, taskName, targets, forestry);
     }
 
     private static boolean start(Minecraft minecraft, String selector, int quantity, String taskName, List<Block> targets, boolean forestry) {
@@ -643,6 +646,7 @@ public final class AutonomousGatheringController {
             return ResourceTargetSelector.resolveTag("minecraft:logs");
         }
 
-        return ResourceTargetSelector.resolve(selector);
+        Minecraft minecraft = Minecraft.getInstance();
+        return ResourceTargetSelector.resolveMining(selector, minecraft == null ? null : minecraft.level);
     }
 }
