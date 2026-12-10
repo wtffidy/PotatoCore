@@ -10,6 +10,7 @@ import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.IBaritone;
+import baritone.api.process.IExploreProcess;
 import baritone.api.pathing.goals.GoalGetToBlock;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
@@ -38,6 +39,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -46,10 +48,15 @@ import java.util.Set;
  * specific log position so another tree or a wooden player build is not treated as the target.
  */
 public final class TreeHarvestController {
-    private static final int SEARCH_HORIZONTAL_RADIUS = 12;
-    private static final int SEARCH_BELOW = 8;
-    private static final int SEARCH_ABOVE = 24;
-    private static final int MAX_TREE_LOGS = 256;
+    private static final int SEARCH_HORIZONTAL_RADIUS = 16;
+    private static final int SEARCH_BELOW = 24;
+    private static final int SEARCH_ABOVE = 64;
+    private static final int MAX_TREE_LOGS = 1024;
+    private static final BlockPos[] LOG_NEIGHBORS = new BlockPos[] {
+        new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
+        new BlockPos(0, 1, 0), new BlockPos(0, -1, 0),
+        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1)
+    };
     private static final int MAX_REPLANT_WAIT_TICKS = 240;
     private static final int RESCAN_DELAY_TICKS = 40;
     private static final int MAX_COMPLETED_TREES = 512;
@@ -80,6 +87,8 @@ public final class TreeHarvestController {
     private static int replantWaitTicks;
     private static boolean replantAttempted;
     private static boolean finishingAfterCleanup;
+    private static boolean exploring;
+    private static BlockPos explorationOrigin;
     private static int rescanTicks;
     private static long lastClaimDenialCount;
     private static final Set<BlockPos> completedBases = new LinkedHashSet<>();
@@ -108,6 +117,8 @@ public final class TreeHarvestController {
 
             BaritoneSettingsGuard.applyForestryProfile(!ClientConfig.miningPrecisionMode);
             PROCESS.activate();
+            explorationOrigin = minecraft.player.blockPosition().immutable();
+            exploring = false;
             startingDropCount = countAllowedLogs(minecraft, allowedLogs);
             lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
             requestedDrops = Math.max(0, quantity);
@@ -120,12 +131,12 @@ public final class TreeHarvestController {
             finishingAfterCleanup = false;
 
             if (!selectNextTree(minecraft, allowedLogs)) {
-                stopInternal(true);
-                status = "No nearby natural tree found within " + SEARCH_HORIZONTAL_RADIUS + " blocks.";
-                return false;
+                beginExploration(minecraft);
             }
 
-            status = "Forestry: selected tree with " + currentTree.size() + " logs.";
+            if (currentTarget != null) {
+                status = "Forestry: selected tree with " + currentTree.size() + " logs.";
+            }
             return true;
         } catch (RuntimeException exception) {
             stopInternal(true);
@@ -187,6 +198,16 @@ public final class TreeHarvestController {
             return;
         }
 
+        if (exploring && hasReachedExplorationLimit(minecraft)) {
+            int gathered = Math.max(0, countAllowedLogs(minecraft, allowedLogTypes) - startingDropCount);
+            int radius = ClientConfig.forestryExploreRadius;
+            stopInternal(true);
+            status = "Forestry finished: explored " + radius + " blocks ("
+                + String.format(Locale.ROOT, "%.1f miles", radius / 1609.344D)
+                + ") and collected " + gathered + " additional logs.";
+            return;
+        }
+
         if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogTypes) - startingDropCount >= requestedDrops) {
             requestedDrops = 0;
             finishingAfterCleanup = true;
@@ -202,6 +223,10 @@ public final class TreeHarvestController {
             stopInternal(true);
             status = "Forestry stopped: inventory full.";
             return;
+        }
+
+        if (exploring && currentTarget == null) {
+            status = getExplorationStatus(minecraft);
         }
 
         if (ClaimProtectionTracker.getDenialCount() > lastClaimDenialCount) {
@@ -365,9 +390,7 @@ public final class TreeHarvestController {
         }
         rescanTicks = 0;
         if (!selectNextTree(minecraft, allowedLogTypes)) {
-            finishingAfterCleanup = true;
-            PROCESS.setTarget(null);
-            status = "No more nearby trees. Recovering temporary climbing blocks.";
+            beginExploration(minecraft);
         }
     }
 
@@ -446,6 +469,10 @@ public final class TreeHarvestController {
             Block logType = minecraft.level.getBlockState(base).getBlock();
             cluster.sort(Comparator.comparingInt((BlockPos position) -> position.getY())
                 .thenComparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
+            if (exploring) {
+                stopExploration(minecraft);
+            }
+            BaritoneSettingsGuard.applyForestryHarvestingMode();
             currentTree = List.copyOf(cluster);
             currentIndex = 0;
             currentBase = base;
@@ -457,6 +484,7 @@ public final class TreeHarvestController {
             replantWaitTicks = 0;
             replantAttempted = false;
             PROCESS.setTarget(currentTarget);
+            PROCESS.activate();
             return true;
         }
         return false;
@@ -471,22 +499,15 @@ public final class TreeHarvestController {
         while (!pending.isEmpty() && cluster.size() <= MAX_TREE_LOGS) {
             BlockPos current = pending.removeFirst();
             cluster.add(current);
-            for (int x = -1; x <= 1; x++) {
-                for (int y = -1; y <= 1; y++) {
-                    for (int z = -1; z <= 1; z++) {
-                        if (x == 0 && y == 0 && z == 0) {
-                            continue;
-                        }
-                        BlockPos neighbor = current.offset(x, y, z);
-                        if (visited.contains(neighbor) || !minecraft.level.hasChunkAt(neighbor)) {
-                            continue;
-                        }
-                        BlockState state = minecraft.level.getBlockState(neighbor);
-                        if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
-                            visited.add(neighbor);
-                            pending.addLast(neighbor);
-                        }
-                    }
+            for (BlockPos offset : LOG_NEIGHBORS) {
+                BlockPos neighbor = current.offset(offset);
+                if (visited.contains(neighbor) || !minecraft.level.hasChunkAt(neighbor)) {
+                    continue;
+                }
+                BlockState state = minecraft.level.getBlockState(neighbor);
+                if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
+                    visited.add(neighbor);
+                    pending.addLast(neighbor);
                 }
             }
         }
@@ -651,13 +672,85 @@ public final class TreeHarvestController {
         return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(currentTarget);
     }
 
+    /** Starts or resumes chunk exploration while keeping the overall search bounded. */
+    private static void beginExploration(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
+
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            IExploreProcess exploreProcess = baritone.getExploreProcess();
+            if (!exploreProcess.isActive()) {
+                BlockPos center = minecraft.player.blockPosition();
+                exploreProcess.explore(center.getX(), center.getZ());
+            }
+
+            exploring = exploreProcess.isActive();
+            PROCESS.deactivate();
+            BaritoneSettingsGuard.applyForestryExplorationMode();
+            status = getExplorationStatus(minecraft);
+        } catch (RuntimeException exception) {
+            stopInternal(true);
+            status = "Forestry could not start forest exploration: " + message(exception);
+        }
+    }
+
+    /** Releases Baritone's exploration process before the dedicated tree process takes control. */
+    private static void stopExploration(Minecraft minecraft) {
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            IExploreProcess exploreProcess = baritone.getExploreProcess();
+            if (exploreProcess.isActive()) {
+                exploreProcess.onLostControl();
+            }
+            if (exploring && (baritone.getPathingBehavior().hasPath()
+                || baritone.getPathingBehavior().getInProgress().isPresent())) {
+                baritone.getPathingBehavior().cancelEverything();
+            }
+        } catch (RuntimeException ignored) {
+            // Baritone can be unavailable during a disconnect or client shutdown.
+        } finally {
+            exploring = false;
+        }
+    }
+
+    private static boolean hasReachedExplorationLimit(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || explorationOrigin == null) return true;
+
+        double radius = Math.max(1024, ClientConfig.forestryExploreRadius);
+        double deltaX = minecraft.player.getX() - explorationOrigin.getX();
+        double deltaZ = minecraft.player.getZ() - explorationOrigin.getZ();
+        return deltaX * deltaX + deltaZ * deltaZ >= radius * radius;
+    }
+
+    private static String getExplorationStatus(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || explorationOrigin == null) {
+            return "Forestry: exploring for a forest.";
+        }
+
+        double deltaX = minecraft.player.getX() - explorationOrigin.getX();
+        double deltaZ = minecraft.player.getZ() - explorationOrigin.getZ();
+        double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        int radius = Math.max(1024, ClientConfig.forestryExploreRadius);
+        return String.format(
+            Locale.ROOT,
+            "Forestry: exploring for trees | %,d / %,d blocks (%.1f / %.1f miles)",
+            Math.round(distance),
+            radius,
+            distance / 1609.344D,
+            radius / 1609.344D
+        );
+    }
+
     private static boolean tryChopTarget(Minecraft minecraft) {
         if (minecraft.gameMode == null || currentTarget == null || !isTargetLog(minecraft, currentTarget)) {
             stopDestroying(minecraft);
             return false;
         }
 
-        AutoToolSwitcher.switchForBlock(minecraft.player, minecraft.level, currentTarget);
+        if (AutoToolSwitcher.switchForForestry(minecraft.player, minecraft.level, currentTarget)) {
+            stopDestroying(minecraft);
+            return false;
+        }
         minecraft.player.lookAt(
             EntityAnchorArgument.Anchor.EYES,
             Vec3.atCenterOf(currentTarget)
@@ -814,6 +907,7 @@ public final class TreeHarvestController {
     }
 
         private static void stopInternal(boolean cancelPathing) {
+        stopExploration(Minecraft.getInstance());
         running = false;
         PROCESS.deactivate();
         if (cancelPathing) {
@@ -842,6 +936,8 @@ public final class TreeHarvestController {
         replantAttempted = false;
         finishingAfterCleanup = false;
         rescanTicks = 0;
+        exploring = false;
+        explorationOrigin = null;
         completedBases.clear();
     }
 

@@ -170,7 +170,7 @@ public final class BaritoneSettingsGuard {
 
     /**
      * Applies a local-only forestry profile.
-     * Unlike ore mining, tree harvesting should not run away from the starting area when no logs are found.
+     * Tree discovery is local, but the forestry controller can travel between unexplored chunks.
      */
     public static void applyForestryProfile(boolean allowSprint) {
         Settings settings = capture();
@@ -192,10 +192,35 @@ public final class BaritoneSettingsGuard {
         // when the hotbar does not already contain one.
         settings.allowInventory.value = true;
 
-        // Keep forestry local and prevent it from digging downward or exploring
-        // for trees outside the bounded scan area.
+        // Tree exploration is driven explicitly by the forestry controller; Baritone's
+        // generic ore-exploration fallback remains disabled.
         settings.allowDownward.value = false;
         settings.exploreForBlocks.value = false;
+        profileRevision++;
+    }
+
+    /** Keeps long-distance forest discovery in travel-only mode. */
+    public static void applyForestryExplorationMode() {
+        Settings settings = BaritoneAPI.getSettings();
+        settings.allowBreak.value = false;
+        settings.allowPlace.value = false;
+        settings.allowParkour.value = false;
+        settings.allowParkourAscend.value = false;
+        settings.allowParkourPlace.value = false;
+        settings.allowInventory.value = false;
+        profileRevision++;
+    }
+
+    /** Re-enables controlled climbing and tracked scaffolding only after a tree is selected. */
+    public static void applyForestryHarvestingMode() {
+        Settings settings = BaritoneAPI.getSettings();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
+        settings.allowParkour.value = true;
+        settings.allowParkourAscend.value = true;
+        settings.allowParkourPlace.value = true;
+        settings.blockPlacementPenalty.value = Math.min(settings.blockPlacementPenalty.value, 1.0D);
+        settings.allowInventory.value = true;
         profileRevision++;
     }
 

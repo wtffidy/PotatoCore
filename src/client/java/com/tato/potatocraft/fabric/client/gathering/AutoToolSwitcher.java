@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.ArrayList;
@@ -73,15 +74,24 @@ public final class AutoToolSwitcher {
 
     /** Selects the best usable tool for the targeted block, including tools in the main inventory. */
     public static void switchForBlock(LocalPlayer player, Level level, BlockPos position) {
+        switchForBlock(player, level, position, false);
+    }
+
+    /** Selects a suitable forestry tool even when the general auto-tool option is disabled. */
+    public static boolean switchForForestry(LocalPlayer player, Level level, BlockPos position) {
+        return switchForBlock(player, level, position, true);
+    }
+
+    private static boolean switchForBlock(LocalPlayer player, Level level, BlockPos position, boolean forceSelection) {
         boolean automatedMining = isAutomatedMiningActive();
-        if (!ClientConfig.autoToolSwitchEnabled
+        if ((!forceSelection && !ClientConfig.autoToolSwitchEnabled)
             || player.isSpectator()
             || SurvivalController.isAutoEatingActive()
             || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()) {
-            return;
+            return false;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
@@ -89,12 +99,12 @@ public final class AutoToolSwitcher {
             || (minecraft.gui.screen() != null
                 && (!automatedMining || !(minecraft.gui.screen() instanceof ChatScreen)))
             || !(player.containerMenu instanceof InventoryMenu)) {
-            return;
+            return false;
         }
 
         BlockState state = level.getBlockState(position);
         if (state.isAir()) {
-            return;
+            return false;
         }
 
         Inventory inventory = player.getInventory();
@@ -119,14 +129,15 @@ public final class AutoToolSwitcher {
         }
 
         if (bestSlot < 0 || bestSlot == selectedSlot) {
-            return;
+            return false;
         }
 
         if (bestSlot < HOTBAR_SIZE) {
             inventory.setSelectedSlot(bestSlot);
-            return;
+            return true;
         }
 
+        ItemStack previousSelected = selectedStack.copy();
         // Swap the inventory tool into the currently selected hotbar slot. This keeps the
         // block-breaking input uninterrupted and moves the old tool into the vacated slot.
         minecraft.gameMode.handleContainerInput(
@@ -136,6 +147,15 @@ public final class AutoToolSwitcher {
             ContainerInput.SWAP,
             player
         );
+
+        ItemStack currentSelected = inventory.getItem(selectedSlot);
+        return !ItemStack.isSameItemSameComponents(previousSelected, currentSelected)
+            || previousSelected.getCount() != currentSelected.getCount();
+    }
+
+    /** Gives axes a strong preference when Forestry is cutting logs. */
+    private static float forestryToolPreference(ItemStack stack, BlockState state) {
+        return state.is(BlockTags.LOGS) && stack.getItem() instanceof AxeItem ? 2500.0f : 0.0f;
     }
 
     /** Gives the configured preferred pickaxe tier a resource-saving advantage. */
@@ -214,6 +234,7 @@ public final class AutoToolSwitcher {
             score += CORRECT_TOOL_BONUS;
         }
 
+        score += forestryToolPreference(stack, state);
         score += pickaxePreference(stack, state);
 
         if (stack.getMaxDamage() > 0) {

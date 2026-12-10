@@ -30,6 +30,7 @@ public final class ClientConfig {
     public static String excavationFilter = "all_safe";
     public static String forestrySelector = "*";
     public static int forestryQuantity = 64;
+    public static int forestryExploreRadius = 8192;
     public static int farmRange = 32;
     public static boolean farmReplantCrops = true;
     public static boolean farmReplantNetherWart = false;
@@ -127,6 +128,7 @@ public final class ClientConfig {
         }
         forestrySelector = readString(properties, "forestrySelector", forestrySelector, 512);
         forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
+        forestryExploreRadius = clamp(parseInt(properties, "forestryExploreRadius", forestryExploreRadius), 1024, 65536);
         farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
         farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
         farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
@@ -203,6 +205,7 @@ public final class ClientConfig {
         properties.setProperty("excavationFilter", excavationFilter);
         properties.setProperty("forestrySelector", forestrySelector);
         properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
+        properties.setProperty("forestryExploreRadius", Integer.toString(clamp(forestryExploreRadius, 1024, 65536)));
         properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
         properties.setProperty("farmReplantCrops", Boolean.toString(farmReplantCrops));
         properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));

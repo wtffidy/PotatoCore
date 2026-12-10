@@ -434,21 +434,29 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
                 }).bounds(left + 136, row + 240, 124, 22).build());
-                this.addLabel("Quota counts new matching drops, not blocks already in inventory.", left + 4, row + 310, COLOR_MUTED);
-                this.addLabel("Forestry selects one connected, leaf-backed tree at a time; no long-distance wandering.", left + 4, row + 328, COLOR_MUTED);
-                this.addLabel("Replants its matching sapling from the hotbar when the original base is safe.", left + 4, row + 346, COLOR_MUTED);
+                this.addAdjuster(
+                    "Forest search radius",
+                    String.format(Locale.ROOT, "%,d blocks (%.1f miles)", ClientConfig.forestryExploreRadius,
+                        ClientConfig.forestryExploreRadius / 1609.344D),
+                    () -> ClientConfig.forestryExploreRadius = Math.max(1024, ClientConfig.forestryExploreRadius - 1024),
+                    () -> ClientConfig.forestryExploreRadius = Math.min(65536, ClientConfig.forestryExploreRadius + 1024),
+                    row + 274
+                );
+                this.addLabel("Searches nearby loaded chunks, then explores new terrain until this radius is reached.", left + 4, row + 310, COLOR_MUTED);
+                this.addLabel("Harvests one connected tree at a time and uses an axe when one is available.", left + 4, row + 328, COLOR_MUTED);
+                this.addLabel("Replants a matching sapling when the original base is safe and inventory permits.", left + 4, row + 346, COLOR_MUTED);
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
                     () -> ClientConfig.miningPrecisionMode = !ClientConfig.miningPrecisionMode,
-                    row + 324
+                    row + 374
                 );
-                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 354, COLOR_MUTED);
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 376, COLOR_TEXT);
+                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 402, COLOR_MUTED);
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 424, COLOR_TEXT);
                 this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
                     InventoryDumpController.addLookedAtChest(this.minecraft);
                     this.rebuildWidgets();
-                }).bounds(left, row + 402, 206, 22).build());
+                }).bounds(left, row + 450, 206, 22).build());
                 this.addRenderableWidget(Button.builder(
                     Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
                     button -> {
@@ -1303,6 +1311,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.miningQuantity = 64;
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 64;
+                ClientConfig.forestryExploreRadius = 8192;
             }
             case EXCAVATION -> {
                 ClientConfig.excavationFilter = "stone";

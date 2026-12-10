@@ -34,8 +34,8 @@ This is a client-side heuristic, not a server-side tree classifier.
 - A candidate cluster must have nearby blocks in the Minecraft leaves tag.
 - Search is limited to a 12-block horizontal radius, 8 blocks below the player, and 24 blocks above.
 - The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases. Crop-drop fallback scans are throttled to once every five ticks and are limited to the configured farm radius.
-- Clusters above 256 logs are rejected.
-- Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
+- Clusters above 1,024 logs are rejected.
+- Tree grouping uses face-adjacent logs to reduce accidental merging of neighboring trees. Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
 - Replanting can use a matching sapling/fungus from the hotbar or main inventory. If the source inventory slot changes before restoration, the controller avoids overwriting the changed slot.
@@ -47,8 +47,8 @@ This is a client-side heuristic, not a server-side tree classifier.
 
 ## Safety and cleanup
 
-- Forestry uses the guarded movement/mining safety profile.
-- It does not explore or walk away to search for another forest.
+- Forestry uses the guarded movement/mining safety profile. During long-distance discovery it disables block breaking and scaffold placement; controlled climbing/scaffolding is enabled only after a tree is selected.
+- When the local tree scan is empty, it travels through unexplored chunks to discover additional forests. The default forest search radius is 8,192 blocks (about 5.1 miles), configurable from 1,024 to 65,536 blocks.
 - It checks for lava, fire, riding, and inventory exhaustion while running.
 - Forestry enables Baritone's controlled parkour ascent and temporary block placement so elevated logs remain reachable. Every placement made through the forestry-owned Baritone interaction is tracked, then verified and recovered after harvesting; ordinary navigation and mining profiles keep block placement disabled.
 - Stop deactivates the custom process, cancels Baritone pathing, and restores the user's previous guarded Baritone settings.
@@ -75,4 +75,4 @@ A successful compile validates API compatibility only. The following still requi
 
 - Consider per-tree distance/height limits for unusually large connected structures.
 - Add runtime telemetry for tree discovery, current target, pathing, harvested logs, and replant confirmation.
-- Validate the custom Baritone process under path calculation failures, pauses, combat interruption, world changes, and reconnects.
+- Validate the custom Baritone process under path calculation failures, pauses, combat interruption, world changes, reconnects, and multi-mile ExploreProcess travel.
