@@ -429,7 +429,11 @@ public final class CobbleSellController {
                 int destination = findSellInputSlot(menu, carried, -1);
                 if (destination < 0) {
                     returnCarriedCobble(menu, minecraft);
-                    failAndStop("The sell GUI has no accepting slot for the remaining cobblestone.");
+                    if (countInventoryCobble(minecraft) < inventoryCountBeforeSell) {
+                        closeSellGuiForBatch(minecraft, "Sell GUI input slots filled; selling this batch before continuing.");
+                    } else {
+                        failAndStop("The sell GUI has no accepting slot for cobblestone.");
+                    }
                     return;
                 }
 
@@ -466,7 +470,7 @@ public final class CobbleSellController {
                 int nextDestination = findSellInputSlot(menu, carried, sellTargetSlot);
                 if (nextDestination < 0) {
                     returnCarriedCobble(menu, minecraft);
-                    failAndStop("The sell GUI input slots filled before all cobblestone could be placed.");
+                    closeSellGuiForBatch(minecraft, "Sell GUI input slots filled; closing to sell the current batch.");
                     return;
                 }
 
@@ -501,7 +505,11 @@ public final class CobbleSellController {
         ItemStack source = menu.getSlot(sourceSlot).getItem();
         int destination = findSellInputSlot(menu, source, -1);
         if (destination < 0) {
-            failAndStop("The sell GUI has no empty or accepting slots for all cobblestone stacks.");
+            if (countInventoryCobble(minecraft) < inventoryCountBeforeSell) {
+                closeSellGuiForBatch(minecraft, "Sell GUI input slots filled; selling the current batch.");
+            } else {
+                failAndStop("The sell GUI has no empty or accepting slots for cobblestone.");
+            }
             return;
         }
 
@@ -529,6 +537,16 @@ public final class CobbleSellController {
         }
 
         confirmSale(minecraft);
+    }
+
+    private static void closeSellGuiForBatch(Minecraft minecraft, String message) {
+        if (minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
+            minecraft.player.closeContainer();
+        }
+        resetSellGuiTransfer();
+        state = SellState.SELL_CONFIRM;
+        waitTicks = 0;
+        status = message;
     }
 
     private static int findInventoryCobbleSlot(AbstractContainerMenu menu) {
