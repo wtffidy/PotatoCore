@@ -63,7 +63,8 @@ public final class BlockInteractionGuard {
                         ClipContext.Fluid.NONE,
                         minecraft.player
                     ));
-                    if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(target)) {
+                    if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(target)
+                        || (requiredFace != null && hit.getDirection() != requiredFace)) {
                         continue;
                     }
 
