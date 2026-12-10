@@ -78,7 +78,7 @@ public final class ShopPurchaseController {
                 case IDLE -> finish("Shop purchase lost its active state.");
             }
         } catch (RuntimeException exception) {
-            finish("Shop purchase failed safely: " + exception.getMessage());
+            failAndStop("Shop purchase failed safely: " + exception.getMessage());
         }
     }
 
@@ -146,14 +146,14 @@ public final class ShopPurchaseController {
         }
 
         if (++waitTicks >= MENU_OPEN_TIMEOUT_TICKS) {
-            finish("The server did not open the configured shop menu.");
+            failAndStop("The server did not open the configured shop menu.");
         }
     }
 
     private static void tickClicking(Minecraft minecraft) {
         if (minecraft.player.containerMenu == minecraft.player.inventoryMenu) {
             if (++waitTicks >= MENU_OPEN_TIMEOUT_TICKS) {
-                finish("The shop menu closed before the purchase sequence completed.");
+                failAndStop("The shop menu closed before the purchase sequence completed.");
             }
             return;
         }
@@ -166,7 +166,7 @@ public final class ShopPurchaseController {
         AbstractContainerMenu menu = minecraft.player.containerMenu;
         int slotIndex = slotSequence.get(stepIndex);
         if (slotIndex < 0 || slotIndex >= menu.slots.size()) {
-            finish("Shop slot " + slotIndex + " does not exist in the current menu.");
+            failAndStop("Shop slot " + slotIndex + " does not exist in the current menu.");
             return;
         }
 
@@ -174,7 +174,7 @@ public final class ShopPurchaseController {
         String expectedName = expectedNames.get(stepIndex);
         String actualName = menuItem.isEmpty() ? "" : menuItem.getHoverName().getString().toLowerCase(Locale.ROOT);
         if (menuItem.isEmpty() || !actualName.contains(expectedName.toLowerCase(Locale.ROOT))) {
-            finish("Shop safety check failed at slot " + slotIndex + ". Expected '" + expectedName
+            failAndStop("Shop safety check failed at slot " + slotIndex + ". Expected '" + expectedName
                 + "', found '" + (actualName.isBlank() ? "empty slot" : actualName) + "'. No further clicks were made.");
             return;
         }
@@ -208,27 +208,20 @@ public final class ShopPurchaseController {
             return;
         }
 
-        if (minecraft.player.containerMenu == minecraft.player.inventoryMenu) {
-            finish("Shop sequence finished, but no new copper pickaxe appeared. Check whether the shop needs a confirmation step.");
-            return;
-        }
-
         if (--waitTicks <= 0) {
-            finish("Copper pickaxe purchase could not be verified. Check the shop sequence and available balance.");
+            failAndStop("Copper pickaxe purchase could not be verified. Check the shop sequence and available balance.");
         }
     }
 
     private static boolean needsCopperPickaxe(Minecraft minecraft) {
         int threshold = Math.max(1, Math.min(100, ClientConfig.shopPurchaseDurabilityPercent));
-        boolean foundPickaxe = false;
         for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
             if (!isCopperPickaxe(stack)) continue;
-            foundPickaxe = true;
             if (stack.getMaxDamage() <= 0) return false;
             int remainingPercent = (stack.getMaxDamage() - stack.getDamageValue()) * 100 / stack.getMaxDamage();
             if (remainingPercent > threshold) return false;
         }
-        return !foundPickaxe || true;
+        return true;
     }
 
     private static int countCopperPickaxes(Minecraft minecraft) {
@@ -276,6 +269,13 @@ public final class ShopPurchaseController {
         if (command.startsWith("/")) command = command.substring(1).trim();
         if (command.isBlank() || command.length() > 128 || command.contains("\n") || command.contains("\r")) return "";
         return command;
+    }
+
+    private static void failAndStop(String message) {
+        finish(message);
+        ClickAutomation.stopAll();
+        AutonomousGatheringController.stop();
+        BaritoneFeatureController.stop();
     }
 
     private static void finish(String message) {
