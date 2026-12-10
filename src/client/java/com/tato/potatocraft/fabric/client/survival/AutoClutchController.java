@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client.survival;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -195,13 +196,24 @@ public final class AutoClutchController {
             return;
         }
 
-        BlockHitResult waterHit = new BlockHitResult(
-            Vec3.atCenterOf(support).add(0.0D, 0.5D, 0.0D),
-            Direction.UP,
+        BlockInteractionGuard.TargetHit waterTargetHit = BlockInteractionGuard.findVisibleHit(
+            minecraft,
             support,
-            false
+            Direction.UP
         );
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, waterHit);
+        if (waterTargetHit == null) {
+            restoreEmergencyWaterSlot(minecraft, player);
+            emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
+            status = "Emergency water placement skipped: support face is no longer visible or reachable";
+            return;
+        }
+
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, waterTargetHit.aimPoint());
+        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
+            player,
+            InteractionHand.MAIN_HAND,
+            waterTargetHit.hit()
+        );
         if (!result.consumesAction()) {
             restoreEmergencyWaterSlot(minecraft, player);
             emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
@@ -277,7 +289,8 @@ public final class AutoClutchController {
                     }
 
                     double distance = player.distanceToSqr(Vec3.atCenterOf(waterPosition));
-                    if (distance < nearestDistance) {
+                    if (distance < nearestDistance
+                        && BlockInteractionGuard.findVisibleHit(minecraft, support, Direction.UP) != null) {
                         nearestDistance = distance;
                         nearest = support;
                     }
