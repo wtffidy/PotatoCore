@@ -76,6 +76,35 @@ public final class BlockInteractionGuard {
         return bestHit;
     }
 
+    /**
+     * Checks the nearest point on the target block's outline against the active reach distance.
+     * Use alongside a raycast-selected target when a caller already owns the camera rotation.
+     */
+    public static boolean isWithinReach(Minecraft minecraft, BlockPos target) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || target == null || !minecraft.level.hasChunkAt(target)) {
+            return false;
+        }
+
+        net.minecraft.world.phys.AABB bounds = minecraft.level.getBlockState(target)
+            .getShape(minecraft.level, target)
+            .bounds();
+        if (bounds == null) return false;
+
+        double minX = target.getX() + bounds.minX;
+        double minY = target.getY() + bounds.minY;
+        double minZ = target.getZ() + bounds.minZ;
+        double maxX = target.getX() + bounds.maxX;
+        double maxY = target.getY() + bounds.maxY;
+        double maxZ = target.getZ() + bounds.maxZ;
+        Vec3 eye = minecraft.player.getEyePosition();
+        double closestX = Math.max(minX, Math.min(maxX, eye.x));
+        double closestY = Math.max(minY, Math.min(maxY, eye.y));
+        double closestZ = Math.max(minZ, Math.min(maxZ, eye.z));
+        double reachDistance = getBlockReachDistance();
+        return eye.distanceToSqr(closestX, closestY, closestZ) <= reachDistance * reachDistance;
+    }
+
     /** Returns the reach distance used by Baritone's player controller, with a safe vanilla fallback. */
     public static double getBlockReachDistance() {
         try {
