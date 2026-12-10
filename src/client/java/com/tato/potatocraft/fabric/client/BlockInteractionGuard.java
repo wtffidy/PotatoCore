@@ -93,11 +93,19 @@ public final class BlockInteractionGuard {
         double reachDistanceSquared = getBlockReachDistance() * getBlockReachDistance();
         TargetHit bestHit = null;
         double bestDistanceSquared = Double.MAX_VALUE;
+        double[] horizontalOffsets = { 0.20D, 0.50D, 0.80D };
+        double[] verticalOffsets = { 0.20D, 0.45D, 0.70D, 0.85D };
 
-        for (Direction face : Direction.values()) {
-            for (double firstOffset : FACE_GRID) {
-                for (double secondOffset : FACE_GRID) {
-                    Vec3 aimPoint = getFacePoint(target, face, firstOffset, secondOffset);
+        // Test points inside the fluid volume. Sampling only the block's outer top face can
+        // miss water because a source fluid's surface is below the top of its block cell.
+        for (double xOffset : horizontalOffsets) {
+            for (double yOffset : verticalOffsets) {
+                for (double zOffset : horizontalOffsets) {
+                    Vec3 aimPoint = new Vec3(
+                        target.getX() + xOffset,
+                        target.getY() + yOffset,
+                        target.getZ() + zOffset
+                    );
                     double distanceSquared = eyePosition.distanceToSqr(aimPoint);
                     if (distanceSquared > reachDistanceSquared || distanceSquared >= bestDistanceSquared) {
                         continue;
