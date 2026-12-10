@@ -25,10 +25,15 @@ import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -624,7 +629,7 @@ public final class DeathRecoveryController {
     }
 
     private static final class ItemPickupProcess implements IBaritoneProcess {
-        private java.util.function.Predicate<ItemStack> filter;
+        private Predicate<ItemStack> filter;
         private int searchRadius;
         private BlockPos searchCenter;
         private String searchDimension;
@@ -637,40 +642,44 @@ public final class DeathRecoveryController {
         private int stableGroundTicks;
         private int pathRetryCooldownTicks;
         private int pathStallTicks;
-        private net.minecraft.world.phys.Vec3 lastPathPosition;
+        private Vec3 lastPathPosition;
         private double lastTargetDistanceSquared = Double.MAX_VALUE;
         private boolean pathNeedsRefresh = true;
         private final Set<Integer> ignoredEntityIds = new HashSet<>();
         private final Map<Integer, Integer> failedPickupAttempts = new HashMap<>();
         private final Map<Integer, Integer> pickupRetryUntilTicks = new HashMap<>();
         private int pickupProcessTicks;
+        private int pickupElapsedTicks;
+        private boolean inventoryFull;
         private String status = "Searching for dropped items";
 
-        private ItemPickupProcess(java.util.function.Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
+        private ItemPickupProcess(Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
             configure(filter, searchRadius, searchCenter, searchDimension);
         }
 
-        private void configure(java.util.function.Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
+        private void configure(Predicate<ItemStack> filter, int searchRadius, BlockPos searchCenter, String searchDimension) {
             this.filter = filter;
             this.searchRadius = searchRadius;
             this.searchCenter = searchCenter;
             this.searchDimension = searchDimension;
-            this.currentGoal = null;
-            this.currentTarget = null;
-            this.targetRefreshTicks = 0;
-            this.emptyTicks = 0;
-            this.targetWaitTicks = 0;
-            this.stableGroundTicks = 0;
-            this.pathRetryCooldownTicks = 0;
-            this.pathStallTicks = 0;
-            this.lastPathPosition = null;
-            this.lastTargetDistanceSquared = Double.MAX_VALUE;
-            this.pathNeedsRefresh = true;
-            this.ignoredEntityIds.clear();
-            this.failedPickupAttempts.clear();
-            this.pickupRetryUntilTicks.clear();
-            this.pickupProcessTicks = 0;
-            this.status = "Searching for dropped items";
+            currentGoal = null;
+            currentTarget = null;
+            targetRefreshTicks = 0;
+            emptyTicks = 0;
+            targetWaitTicks = 0;
+            stableGroundTicks = 0;
+            pathRetryCooldownTicks = 0;
+            pathStallTicks = 0;
+            lastPathPosition = null;
+            lastTargetDistanceSquared = Double.MAX_VALUE;
+            pathNeedsRefresh = true;
+            ignoredEntityIds.clear();
+            failedPickupAttempts.clear();
+            pickupRetryUntilTicks.clear();
+            pickupProcessTicks = 0;
+            pickupElapsedTicks = 0;
+            inventoryFull = false;
+            status = "Searching for dropped items";
         }
 
         private void setActive(boolean active) {
@@ -697,6 +706,10 @@ public final class DeathRecoveryController {
             return status;
         }
 
+        private boolean isInventoryFull() {
+            return inventoryFull;
+        }
+
         private boolean hasInventorySpace(LocalPlayer player, ItemStack targetStack) {
             for (int slot = 0; slot < 36; slot++) {
                 ItemStack inventoryStack = player.getInventory().getItem(slot);
@@ -721,12 +734,47 @@ public final class DeathRecoveryController {
             LocalPlayer player = minecraft.player;
             if (!active || player == null || minecraft.level == null) {
                 active = false;
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
-            if (minecraft.gui.screen() != null) {
+
+            // Count every process tick, including pauses for screens, hazards, hostiles, and unstable ground.
+            if (++pickupElapsedTicks >= PICKUP_OVERALL_TIMEOUT_TICKS) {
+                active = false;
+                status = "Death-item pickup timed out; continuing recovery with collected items";
+                return pause();
+            }
+
+            PathingCommand safetyCommand = checkSafety(minecraft, player);
+            if (safetyCommand != null) return safetyCommand;
+            if (!checkStability(player)) return pause();
+
+            pickupProcessTicks++;
+            refreshTarget(minecraft, player);
+
+            ItemEntity target = currentTarget;
+            if (target == null) return handleNoTarget();
+
+            emptyTicks = 0;
+            if (!hasInventorySpace(player, target.getItem())) {
+                inventoryFull = true;
+                active = false;
+                status = "Inventory full. Free a slot to continue death recovery.";
+                return pause();
+            }
+
+            PathingCommand inRangeCommand = handleInRangeTarget(player, target);
+            if (inRangeCommand != null) return inRangeCommand;
+            return driveTowardTarget(player, target, calcFailed);
+        }
+
+        private PathingCommand checkSafety(Minecraft minecraft, LocalPlayer player) {
+            // Dismiss chat/options screens; an actual container still needs its server menu closed.
+            if (minecraft.gui.screen() != null) minecraft.gui.setScreen(null);
+            if (!(player.containerMenu instanceof InventoryMenu)) {
+                player.closeContainer();
                 pathNeedsRefresh = true;
-                status = "Paused while a screen is open";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                status = "Waiting for the open container to close before collecting death drops";
+                return pause();
             }
 
             if (player.isOnFire() || player.isInLava()
@@ -735,21 +783,21 @@ public final class DeathRecoveryController {
                 status = player.isInLava() || player.isOnFire()
                     ? "Waiting for survival hazards to clear before collecting death drops"
                     : "Waiting until the player is out of a vehicle or flight before collecting death drops";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
 
-            boolean nearbyHostile = !minecraft.level.getEntitiesOfClass(
-                    net.minecraft.world.entity.Mob.class,
-                    player.getBoundingBox().inflate(16.0D),
-                    mob -> mob.isAlive()
-                        && !mob.isRemoved()
-                        && mob instanceof net.minecraft.world.entity.monster.Enemy
-                        && player.distanceToSqr(mob) <= 256.0D
-                ).isEmpty();
-            if (nearbyHostile) {
+            List<Mob> nearbyHostiles = minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(PICKUP_HOSTILE_DETECTION_RADIUS),
+                mob -> mob.isAlive()
+                    && !mob.isRemoved()
+                    && mob instanceof Enemy
+                    && player.distanceToSqr(mob) <= PICKUP_HOSTILE_DETECTION_RADIUS_SQUARED
+            );
+            if (!nearbyHostiles.isEmpty()) {
                 pathNeedsRefresh = true;
                 status = "Waiting for nearby hostiles to move away before collecting items";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
 
             if (searchCenter == null
@@ -757,111 +805,118 @@ public final class DeathRecoveryController {
                 || !minecraft.level.dimension().toString().equals(searchDimension)) {
                 active = false;
                 status = "Pickup stopped because the recovery dimension changed";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
 
-            double searchRadiusSquared = (double) searchRadius * searchRadius;
-            double allowedPlayerDistance = (double) (searchRadius + 4) * (searchRadius + 4);
-            if (player.blockPosition().distSqr(searchCenter) > allowedPlayerDistance) {
+            double allowedRadius = searchRadius + PICKUP_ALLOWED_SEARCH_RADIUS_MARGIN;
+            if (player.blockPosition().distSqr(searchCenter) > allowedRadius * allowedRadius) {
                 active = false;
                 status = "Pickup stopped because you moved away from the recovery location";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
-            if (!player.onGround() || Math.abs(player.getDeltaMovement().y) > 0.08D) {
+
+            return null;
+        }
+
+        private boolean checkStability(LocalPlayer player) {
+            if (!isStableGround(player)) {
                 pathNeedsRefresh = true;
                 stableGroundTicks = 0;
                 status = "Waiting for stable ground before item recovery";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-            if (++stableGroundTicks < PICKUP_GROUND_STABLE_TICKS) {
-                status = "Waiting for stable ground before item recovery";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return false;
             }
 
-            pickupProcessTicks++;
+            if (++stableGroundTicks < PICKUP_GROUND_STABLE_TICKS) {
+                status = "Waiting for stable ground before item recovery";
+                return false;
+            }
+
+            return true;
+        }
+
+        private void refreshTarget(Minecraft minecraft, LocalPlayer player) {
             if (currentTarget != null
                 && (!currentTarget.isAlive()
                     || currentTarget.getItem().isEmpty()
                     || ignoredEntityIds.contains(currentTarget.getId())
                     || pickupRetryUntilTicks.getOrDefault(currentTarget.getId(), 0) > pickupProcessTicks
-                    || player.distanceToSqr(currentTarget) > searchRadiusSquared
+                    || player.distanceToSqr(currentTarget) > (double) searchRadius * searchRadius
                     || !filter.test(currentTarget.getItem()))) {
                 currentTarget = null;
                 currentGoal = null;
                 targetRefreshTicks = 0;
             }
 
-            if (targetRefreshTicks > 0) {
-                targetRefreshTicks--;
-            }
-            if (targetRefreshTicks == 0) {
-                currentTarget = minecraft.level.getEntitiesOfClass(
-                        ItemEntity.class,
-                        player.getBoundingBox().inflate(searchRadius),
-                        entity -> entity.isAlive()
-                            && !entity.getItem().isEmpty()
-                            && filter.test(entity.getItem())
-                            && !ignoredEntityIds.contains(entity.getId())
-                            && pickupRetryUntilTicks.getOrDefault(entity.getId(), 0) <= pickupProcessTicks
-                            && entity.blockPosition().distSqr(searchCenter) <= searchRadiusSquared
-                            && player.distanceToSqr(entity) <= searchRadiusSquared
-                    )
-                    .stream()
-                    .min(Comparator.comparingDouble(player::distanceToSqr))
-                    .orElse(null);
-                targetRefreshTicks = PICKUP_REFRESH_INTERVAL_TICKS;
-            }
+            if (targetRefreshTicks > 0) targetRefreshTicks--;
+            if (targetRefreshTicks != 0) return;
 
-            ItemEntity target = currentTarget;
-            if (target == null) {
-                currentGoal = null;
-                pathNeedsRefresh = true;
-                pathRetryCooldownTicks = 0;
-                targetWaitTicks = 0;
-                if (++emptyTicks >= PICKUP_EMPTY_TIMEOUT_TICKS) {
-                    active = false;
-                    status = "Nearby drops collected";
-                }
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
+            double searchRadiusSquared = (double) searchRadius * searchRadius;
+            currentTarget = minecraft.level.getEntitiesOfClass(
+                    ItemEntity.class,
+                    player.getBoundingBox().inflate(searchRadius),
+                    entity -> entity.isAlive()
+                        && !entity.getItem().isEmpty()
+                        && filter.test(entity.getItem())
+                        && !ignoredEntityIds.contains(entity.getId())
+                        && pickupRetryUntilTicks.getOrDefault(entity.getId(), 0) <= pickupProcessTicks
+                        && entity.blockPosition().distSqr(searchCenter) <= searchRadiusSquared
+                        && player.distanceToSqr(entity) <= searchRadiusSquared
+                )
+                .stream()
+                .min(Comparator.comparingDouble(player::distanceToSqr))
+                .orElse(null);
+            targetRefreshTicks = PICKUP_REFRESH_INTERVAL_TICKS;
+        }
 
-            emptyTicks = 0;
-            if (!hasInventorySpace(player, target.getItem())) {
-                active = false;
-                status = "Inventory full. Free a slot to continue death recovery.";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-            if (player.getBoundingBox().inflate(0.15D).intersects(target.getBoundingBox())) {
-                currentGoal = null;
-                pathNeedsRefresh = true;
-                pathRetryCooldownTicks = 0;
-                status = "In pickup range; waiting for the server to collect the item";
-
-                if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
-                    int targetId = target.getId();
-                    int failedAttempts = failedPickupAttempts.merge(targetId, 1, Integer::sum);
-                    if (failedAttempts >= PICKUP_MAX_FAILED_ATTEMPTS) {
-                        ignoredEntityIds.add(targetId);
-                        failedPickupAttempts.remove(targetId);
-                        pickupRetryUntilTicks.remove(targetId);
-                        status = "Item could not be collected after several close-range attempts; moving on";
-                    } else {
-                        pickupRetryUntilTicks.put(targetId, pickupProcessTicks + PICKUP_RETRY_COOLDOWN_TICKS);
-                        status = "Item still present after pickup wait; retrying approach";
-                    }
-
-                    currentTarget = null;
-                    currentGoal = null;
-                    targetRefreshTicks = 0;
-                    targetWaitTicks = 0;
-                    pathNeedsRefresh = true;
-                    pathRetryCooldownTicks = 0;
-                }
-
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
+        private PathingCommand handleNoTarget() {
+            currentGoal = null;
+            pathNeedsRefresh = true;
+            pathRetryCooldownTicks = 0;
             targetWaitTicks = 0;
+            if (++emptyTicks >= PICKUP_EMPTY_TIMEOUT_TICKS) {
+                active = false;
+                status = "Nearby drops collected";
+            }
+
+            return pause();
+        }
+
+        private PathingCommand handleInRangeTarget(LocalPlayer player, ItemEntity target) {
+            if (!player.getBoundingBox().inflate(PICKUP_TARGET_INTERACTION_MARGIN).intersects(target.getBoundingBox())) {
+                targetWaitTicks = 0;
+                return null;
+            }
+
+            currentGoal = null;
+            pathNeedsRefresh = true;
+            pathRetryCooldownTicks = 0;
+            status = "In pickup range; waiting for the server to collect the item";
+
+            if (++targetWaitTicks >= PICKUP_TARGET_TIMEOUT_TICKS) {
+                int targetId = target.getId();
+                int failedAttempts = failedPickupAttempts.merge(targetId, 1, Integer::sum);
+                if (failedAttempts >= PICKUP_MAX_FAILED_ATTEMPTS) {
+                    ignoredEntityIds.add(targetId);
+                    failedPickupAttempts.remove(targetId);
+                    pickupRetryUntilTicks.remove(targetId);
+                    status = "Item could not be collected after several close-range attempts; moving on";
+                } else {
+                    pickupRetryUntilTicks.put(targetId, pickupProcessTicks + PICKUP_RETRY_COOLDOWN_TICKS);
+                    status = "Item still present after pickup wait; retrying approach";
+                }
+
+                currentTarget = null;
+                currentGoal = null;
+                targetRefreshTicks = 0;
+                targetWaitTicks = 0;
+                pathNeedsRefresh = true;
+                pathRetryCooldownTicks = 0;
+            }
+
+            return pause();
+        }
+
+        private PathingCommand driveTowardTarget(LocalPlayer player, ItemEntity target, boolean calcFailed) {
             BlockPos goal = target.blockPosition();
             boolean goalChanged = currentGoal == null || !currentGoal.equals(goal);
             if (goalChanged) {
@@ -872,33 +927,27 @@ public final class DeathRecoveryController {
                 lastPathPosition = null;
                 lastTargetDistanceSquared = Double.MAX_VALUE;
             }
-            if (calcFailed) {
-                pathNeedsRefresh = true;
-            }
+            if (calcFailed) pathNeedsRefresh = true;
 
-            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-            boolean pathActive = baritone.getPathingBehavior().hasPath()
-                || baritone.getPathingBehavior().getInProgress().isPresent();
             double targetDistanceSquared = player.distanceToSqr(target);
-            net.minecraft.world.phys.Vec3 playerPosition = player.position();
+            Vec3 playerPosition = player.position();
             boolean madeProgress = lastPathPosition == null
-                || playerPosition.distanceToSqr(lastPathPosition) >= 0.04D
-                || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
+                || playerPosition.distanceToSqr(lastPathPosition) >= PICKUP_PROGRESS_MOVEMENT_SQUARED
+                || targetDistanceSquared + PICKUP_PROGRESS_MOVEMENT_SQUARED < lastTargetDistanceSquared;
             if (madeProgress) {
                 lastPathPosition = playerPosition;
                 lastTargetDistanceSquared = targetDistanceSquared;
                 pathStallTicks = 0;
-            } else if (pathActive && ++pathStallTicks >= 100) {
+            } else if (BaritonePathingState.isPathActive(pickupBaritone)
+                && ++pathStallTicks >= PICKUP_PATH_STALL_TIMEOUT_TICKS) {
                 pathNeedsRefresh = true;
                 pathRetryCooldownTicks = 0;
                 pathStallTicks = 0;
                 status = "Path to dropped items stalled; recalculating route";
             }
 
-            if (pathRetryCooldownTicks > 0) {
-                pathRetryCooldownTicks--;
-            }
-
+            if (pathRetryCooldownTicks > 0) pathRetryCooldownTicks--;
+            boolean pathActive = BaritonePathingState.isPathActive(pickupBaritone);
             if ((pathNeedsRefresh || !pathActive) && pathRetryCooldownTicks == 0) {
                 pathRetryCooldownTicks = PICKUP_PATH_RETRY_COOLDOWN_TICKS;
                 pathNeedsRefresh = false;
@@ -910,10 +959,14 @@ public final class DeathRecoveryController {
 
             if (pathNeedsRefresh || !pathActive) {
                 status = "Waiting before retrying the path to a dropped item";
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                return pause();
             }
 
             return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
+        }
+
+        private PathingCommand pause() {
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
         }
 
         @Override
@@ -936,4 +989,5 @@ public final class DeathRecoveryController {
             return "PotatoCraft Death Recovery";
         }
     }
+
 }
