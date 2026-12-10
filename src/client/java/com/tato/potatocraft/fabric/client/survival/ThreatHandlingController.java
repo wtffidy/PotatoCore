@@ -7,6 +7,8 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
+import com.mojang.logging.LogUtils;
+
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
@@ -42,9 +44,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 
+import org.slf4j.Logger;
+
 /** Protects active automation from nearby hostiles without destroying its current Baritone process. */
 public final class ThreatHandlingController {
-    private static final double COMBAT_PAUSE_DISTANCE_SQUARED = 6.0D * 6.0D;
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 12;
     private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
@@ -53,9 +57,6 @@ public final class ThreatHandlingController {
     private static final double LAVA_CLEARANCE_DISTANCE = 2.5D;
     private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
     private static final double LAVA_GOAL_MINIMUM_CLEARANCE = 3.25D;
-    private static final double RETREAT_DISTANCE = 10.0D;
-    private static final double MINING_RETREAT_CLEAR_DISTANCE = 9.0D;
-    private static final double RETREAT_HEALTH_BUFFER = 4.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
@@ -100,7 +101,6 @@ public final class ThreatHandlingController {
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
     private static boolean retreating;
     private static boolean hazardRetreating;
-    private static boolean retreatSuppressed;
     private static Level cachedLavaGoalLevel;
     private static BlockPos cachedLavaClearanceGoal;
     private static Vec3 cachedLavaClearanceSource;
@@ -126,6 +126,8 @@ public final class ThreatHandlingController {
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static LocalPlayer shieldSwapOwner;
     private static boolean shieldBlocking;
+    private static boolean weaponSwapMismatchLogged;
+    private static boolean tickExceptionLogged;
     private static boolean settingsCaptured;
     private static boolean originalAvoidance;
     private static double originalMobAvoidanceCoefficient;
@@ -156,6 +158,13 @@ public final class ThreatHandlingController {
         try {
             ensurePauseProcess();
             LocalPlayer player = minecraft.player;
+            // Consume Baritone route failures in the tick flow, not inside a goal getter.
+            if (pauseProcess.consumeRetreatRouteFailure()) {
+                cachedRetreatGoalLevel = minecraft.level;
+                cachedSafeRetreatGoal = null;
+                cachedRetreatFailureCenter = player.blockPosition().immutable();
+                cachedRetreatFailureTicks = RETREAT_FAILURE_RETRY_INTERVAL_TICKS;
+            }
             rebindCombatInventorySwaps(player);
             AutoClutchController.tickEmergencyExtinguish(minecraft);
             if (AutoClutchController.isClutchPending()) {
@@ -178,7 +187,7 @@ public final class ThreatHandlingController {
             // process takes control only when the player is actually burning or in lava.
             if (player.isOnFire() || player.isInLava()) {
                 stopAutoEatingForThreat(minecraft);
-                currentThreat = refreshThreat(minecraft, false);
+                currentThreat = refreshThreat(minecraft);
                 if (ClientConfig.threatAvoidanceEnabled) {
                     applyPathingAvoidance();
                 }
@@ -244,7 +253,7 @@ public final class ThreatHandlingController {
             if (minecraft.gui.screen() != null && !(minecraft.gui.screen() instanceof ChatScreen)) {
                 if (ClientConfig.threatHandlingEnabled) {
                     applyPathingAvoidance();
-                    currentThreat = refreshThreat(minecraft, false);
+                    currentThreat = refreshThreat(minecraft);
                     List<Mob> nearbyPressures = pressuringHostiles;
                     if (currentThreat == null && !nearbyPressures.isEmpty()) {
                         currentThreat = nearbyPressures.stream()
@@ -292,12 +301,8 @@ public final class ThreatHandlingController {
             }
 
             applyPathingAvoidance();
-            currentThreat = refreshThreat(minecraft, false);
+            currentThreat = refreshThreat(minecraft);
             if (currentThreat != null) stopAutoEatingForThreat(minecraft);
-            if (retreatSuppressed && player.getHealth() + player.getAbsorptionAmount() > ClientConfig.threatRetreatHealth + RETREAT_HEALTH_BUFFER) {
-                retreatSuppressed = false;
-            }
-
             // At critical health, create distance from any immediate hostile instead
             // of trying to win a fight on the way home. The saved Home route resumes
             // automatically once the hostile leaves the immediate safety radius.
@@ -366,7 +371,6 @@ public final class ThreatHandlingController {
                 }
 
                 groupRetreating = true;
-                retreating = groupRetreatGoal != null;
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(groupRetreatGoal);
                 pauseProcess.setActive(true);
@@ -546,6 +550,10 @@ public final class ThreatHandlingController {
                 status = "Threat nearby: " + currentThreat.getName().getString();
             }
         } catch (RuntimeException exception) {
+            if (!tickExceptionLogged) {
+                LOGGER.error("Threat handling tick failed; releasing temporary combat control.", exception);
+                tickExceptionLogged = true;
+            }
             if (pauseProcess != null) {
                 pauseProcess.setActive(false);
                 pauseProcess.setRetreatGoal(null);
@@ -634,8 +642,10 @@ public final class ThreatHandlingController {
 
     /** Restores Baritone settings and releases any temporary combat state. */
     public static void reset() {
-        restoreSelectedSlot(Minecraft.getInstance().player);
-        restoreShield(Minecraft.getInstance(), Minecraft.getInstance().player);
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        restoreSelectedSlot(player);
+        restoreShield(minecraft, player);
         restoreCombatMovementProfile();
         if (pauseProcess != null) {
             pauseProcess.setActive(false);
@@ -655,37 +665,13 @@ public final class ThreatHandlingController {
         groupRetreating = false;
         groupRetreatGoal = null;
         hazardRetreating = false;
-        retreatSuppressed = false;
         clearRetreatGoalCaches();
         status = "Idle";
     }
 
     private static void disable(Minecraft minecraft) {
-        if (pauseProcess != null) {
-            pauseProcess.setActive(false);
-            pauseProcess.setVehiclePaused(false);
-            pauseProcess.setRetreatGoal(null);
-            pauseProcess.setCombatGoal(null);
-        }
-
-        restoreCombatMovementProfile();
-        restorePathingAvoidance();
-        retreating = false;
-        groupRetreating = false;
-        groupRetreatGoal = null;
-        hazardRetreating = false;
-        retreatSuppressed = false;
-        currentThreat = null;
-        pressuringHostiles = List.of();
-        lastDamagingMob = null;
-        currentThreatLockTicks = 0;
-        recentAttackerTicks = 0;
-        threatScanCooldownTicks = 0;
-        clearRetreatGoalCaches();
-        if (minecraft.player != null) {
-            restoreSelectedSlot(minecraft.player);
-            restoreShield(minecraft, minecraft.player);
-        }
+        // Reuse the full cleanup path so disable and reset cannot drift apart.
+        reset();
         status = "Disabled";
     }
 
@@ -757,7 +743,7 @@ public final class ThreatHandlingController {
     private static void applyCombatMovementProfile() {
         Settings settings = BaritoneAPI.getSettings();
         long currentProfileRevision = BaritoneSettingsGuard.getProfileRevision();
-        if (!combatSettingsCaptured || combatSettingsProfileRevision != currentProfileRevision) {
+        if (!combatSettingsCaptured) {
             originalAllowBreak = settings.allowBreak.value;
             originalAllowParkour = settings.allowParkour.value;
             originalAllowParkourAscend = settings.allowParkourAscend.value;
@@ -817,7 +803,7 @@ public final class ThreatHandlingController {
         originalBlocksToAvoid = List.of();
     }
 
-    private static Mob refreshThreat(Minecraft minecraft, boolean force) {
+    private static Mob refreshThreat(Minecraft minecraft) {
         LocalPlayer player = minecraft.player;
         double currentThreatRangeSquared = currentThreat != null && isCreeperThreat(currentThreat)
             ? CREEPER_ALERT_DISTANCE_SQUARED
@@ -877,7 +863,7 @@ public final class ThreatHandlingController {
         lastDamagingMob = null;
         recentAttackerTicks = 0;
 
-        if (force || threatScanCooldownTicks <= 0) {
+        if (threatScanCooldownTicks <= 0) {
             Mob selectedThreat = findThreat(minecraft);
             if (selectedThreat == null) {
                 if (currentThreatLockTicks <= 0) currentThreat = null;
@@ -1016,10 +1002,6 @@ public final class ThreatHandlingController {
     }
 
     /** Allows nearby hostile mobs to be selected for defense while crop farming is active. */
-    private static boolean isCropFarmingActive() {
-        return AutonomousGatheringController.isCropFarmingActive();
-    }
-
     /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
     private static boolean isEmergencyRetreatThreat(Mob mob) {
         if (!(mob instanceof Enemy)) {
@@ -1200,30 +1182,6 @@ public final class ThreatHandlingController {
         return !NON_MELEE_THREAT_IDS.contains(entityId);
     }
 
-    private static boolean hasMeleeWeaponAvailable(Minecraft minecraft, LocalPlayer player) {
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
-                return true;
-            }
-        }
-
-        if (minecraft.gui.screen() != null
-            || minecraft.gameMode == null
-            || !(player.containerMenu instanceof InventoryMenu)) {
-            return false;
-        }
-
-        for (int slot = 9; slot < 36; slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (!stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     /**
      * Strikes an already-reachable dangerous mob when no safe retreat destination exists.
      * This is a last-resort knockback action, not permission to chase the target.
@@ -1232,16 +1190,22 @@ public final class ThreatHandlingController {
         if (minecraft == null || player == null || target == null || minecraft.gameMode == null
             || !target.isAlive() || target.isRemoved() || target.hurtTime > 0
             || player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
-            || !player.hasLineOfSight(target)) {
+            || !player.hasLineOfSight(target)
+            || player.getAttackStrengthScale(0.5F) < 1.0F) {
             return false;
         }
 
         selectWeapon(player);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
-        player.setSprinting(true);
-        minecraft.gameMode.attack(player, target);
-        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
-        player.setSprinting(false);
+        boolean wasSprinting = player.isSprinting();
+        try {
+            player.setSprinting(true);
+            minecraft.gameMode.attack(player, target);
+            player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        } finally {
+            // Restore the player's prior movement state instead of always disabling sprint.
+            player.setSprinting(wasSprinting);
+        }
         return true;
     }
 
@@ -1262,6 +1226,9 @@ public final class ThreatHandlingController {
     private static void selectWeapon(LocalPlayer player) {
         Minecraft minecraft = Minecraft.getInstance();
         Inventory inventory = player.getInventory();
+        // Keep the existing source/displaced-item snapshot intact until that swap is restored.
+        if (weaponInventorySlot >= 9) return;
+
         if (originalSelectedSlot < 0) {
             originalSelectedSlot = inventory.getSelectedSlot();
         }
@@ -1280,6 +1247,7 @@ public final class ThreatHandlingController {
             int hotbarSlot = inventory.getSelectedSlot();
             weaponInventorySlot = bestInventorySlot;
             weaponHotbarSlot = hotbarSlot;
+            weaponSwapMismatchLogged = false;
             displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
             weaponSwapOwner = player;
             minecraft.gameMode.handleContainerInput(
@@ -1364,17 +1332,29 @@ public final class ThreatHandlingController {
 
             ItemStack currentSource = inventory.getItem(weaponInventorySlot);
             ItemStack currentHotbar = inventory.getItem(weaponHotbarSlot);
-            if (matchesStackSnapshot(currentSource, displacedWeaponHotbarItem)
+            boolean snapshotMatches = matchesStackSnapshot(currentSource, displacedWeaponHotbarItem)
                 && isWeapon(currentHotbar)
-                && currentHotbar.getItem() == equippedWeaponItem) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    weaponInventorySlot,
-                    weaponHotbarSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
+                && currentHotbar.getItem() == equippedWeaponItem;
+            if (!snapshotMatches) {
+                if (!weaponSwapMismatchLogged) {
+                    LOGGER.warn("Keeping PotatoCraft weapon-swap state because the inventory no longer matches its snapshot; restoration will be retried.");
+                    weaponSwapMismatchLogged = true;
+                }
+                if (originalSelectedSlot >= 0
+                    && weaponSelectedSlot >= 0
+                    && inventory.getSelectedSlot() == weaponSelectedSlot) {
+                    inventory.setSelectedSlot(originalSelectedSlot);
+                }
+                return;
             }
+
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                weaponInventorySlot,
+                weaponHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
         }
 
         if (originalSelectedSlot >= 0
@@ -1394,6 +1374,7 @@ public final class ThreatHandlingController {
         displacedWeaponHotbarItem = ItemStack.EMPTY;
         equippedWeaponItem = null;
         weaponSwapOwner = null;
+        weaponSwapMismatchLogged = false;
     }
 
     private static void rebindCombatInventorySwaps(LocalPlayer player) {
@@ -1437,37 +1418,6 @@ public final class ThreatHandlingController {
 
         return registeredBaritone.getPathingBehavior().hasPath()
             || registeredBaritone.getPathingBehavior().getInProgress().isPresent();
-    }
-
-    private static BlockPos createRetreatGoal(LocalPlayer player, Mob threat) {
-        return createSafeRetreatGoal(Minecraft.getInstance(), player, threat.position());
-    }
-
-    /** Returns nearby lava before the player's hitbox can clip its edge. */
-    private static Vec3 findNearbyLavaPosition(Minecraft minecraft, LocalPlayer player) {
-        BlockPos center = player.blockPosition();
-        Vec3 nearest = null;
-        double nearestDistance = LAVA_CLEARANCE_DISTANCE_SQUARED;
-        for (int x = -3; x <= 3; x++) {
-            for (int y = -1; y <= 2; y++) {
-                for (int z = -3; z <= 3; z++) {
-                    BlockPos position = center.offset(x, y, z);
-                    if (!minecraft.level.hasChunkAt(position)
-                        || !minecraft.level.getFluidState(position).is(FluidTags.LAVA)) {
-                        continue;
-                    }
-
-                    Vec3 hazardPosition = Vec3.atCenterOf(position);
-                    double distance = player.distanceToSqr(hazardPosition);
-                    if (distance <= nearestDistance) {
-                        nearestDistance = distance;
-                        nearest = hazardPosition;
-                    }
-                }
-            }
-        }
-
-        return nearest;
     }
 
     private static Vec3 findNearestHazardPosition(Minecraft minecraft, LocalPlayer player) {
@@ -1518,99 +1468,7 @@ public final class ThreatHandlingController {
         return nearest == null ? null : Vec3.atCenterOf(nearest);
     }
 
-    /** Finds a safe standing destination that preserves extra clearance from nearby lava. */
-    private static BlockPos createLavaClearanceGoal(Minecraft minecraft, LocalPlayer player, Vec3 lavaSource) {
-        if (isCachedRetreatGoalValid(
-            minecraft,
-            player,
-            cachedLavaGoalLevel,
-            cachedLavaClearanceGoal,
-            cachedLavaClearanceSource,
-            lavaSource,
-            true
-        )) {
-            return cachedLavaClearanceGoal;
-        }
-        if (cachedLavaClearanceGoal == null
-            && cachedLavaFailureTicks > 0
-            && cachedLavaGoalLevel == minecraft.level
-            && cachedLavaFailureCenter != null
-            && player.blockPosition().distSqr(cachedLavaFailureCenter) <= 1.0D
-            && cachedLavaClearanceSource != null
-            && cachedLavaClearanceSource.distanceToSqr(lavaSource) <= 16.0D) {
-            cachedLavaFailureTicks--;
-            return null;
-        }
-
-        Vec3 away = player.position().subtract(lavaSource);
-        double horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
-        if (horizontalLength < 0.001D) {
-            Vec3 motion = player.getDeltaMovement();
-            away = new Vec3(motion.x, 0.0D, motion.z);
-            horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
-        }
-        if (horizontalLength < 0.001D) {
-            Vec3 look = player.getLookAngle();
-            away = new Vec3(-look.x, 0.0D, -look.z);
-            horizontalLength = Math.sqrt(away.x * away.x + away.z * away.z);
-        }
-        if (horizontalLength < 0.001D) {
-            double radians = Math.toRadians(player.getYRot());
-            away = new Vec3(-Math.sin(radians), 0.0D, Math.cos(radians));
-            horizontalLength = 1.0D;
-        }
-
-        double directionX = away.x / horizontalLength;
-        double directionZ = away.z / horizontalLength;
-        BlockPos nearest = null;
-        double nearestDistance = Double.MAX_VALUE;
-        for (int distance = 1; distance <= 6; distance++) {
-            for (int lateral = -3; lateral <= 3; lateral++) {
-                int x = (int) Math.round(player.getX() + directionX * distance - directionZ * lateral);
-                int z = (int) Math.round(player.getZ() + directionZ * distance + directionX * lateral);
-                for (int vertical = 1; vertical >= -2; vertical--) {
-                    BlockPos feet = BlockPos.containing(x, player.getY() + vertical, z);
-                    BlockPos head = feet.above();
-                    BlockPos floor = feet.below();
-                    if (!minecraft.level.hasChunkAt(feet)
-                        || !minecraft.level.hasChunkAt(head)
-                        || !minecraft.level.hasChunkAt(floor)) continue;
-
-                    Vec3 candidate = Vec3.atCenterOf(feet);
-                    double minimumClearanceSquared = Math.max(
-                        LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE,
-                        player.position().distanceToSqr(lavaSource) + 4.0D
-                    );
-                    if (candidate.distanceToSqr(lavaSource) < minimumClearanceSquared) continue;
-                    if (!isSafeRetreatDestination(minecraft, feet)) continue;
-
-                    double playerDistance = player.distanceToSqr(candidate);
-                    if (playerDistance < nearestDistance) {
-                        nearestDistance = playerDistance;
-                        nearest = feet;
-                    }
-                }
-            }
-        }
-
-        cachedLavaGoalLevel = minecraft.level;
-        cachedLavaClearanceGoal = nearest;
-        cachedLavaClearanceSource = lavaSource;
-        cachedLavaFailureTicks = nearest == null ? RETREAT_FAILURE_RETRY_INTERVAL_TICKS : 0;
-        cachedLavaFailureCenter = nearest == null ? player.blockPosition().immutable() : null;
-        return nearest;
-    }
-
     private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
-        // A destination is not useful when Baritone cannot calculate a path to it.
-        // Cache that failed route briefly so the caller can use its emergency melee fallback.
-        if (pauseProcess != null && pauseProcess.consumeRetreatRouteFailure()) {
-            cachedRetreatGoalLevel = minecraft.level;
-            cachedSafeRetreatGoal = null;
-            cachedRetreatFailureCenter = player.blockPosition().immutable();
-            cachedRetreatFailureTicks = RETREAT_FAILURE_RETRY_INTERVAL_TICKS;
-        }
-
         if (isCachedRetreatGoalValid(
             minecraft,
             player,
