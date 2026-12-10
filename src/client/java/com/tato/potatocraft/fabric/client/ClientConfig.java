@@ -193,10 +193,6 @@ public final class ClientConfig {
         cobbleSellCommand = readString(properties, "cobbleSellCommand", cobbleSellCommand, 128);
         cobbleSellAfterAction = readString(properties, "cobbleSellAfterAction", cobbleSellAfterAction, 16).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
-        shopPurchaseCommand = sanitizeString(shopPurchaseCommand, "/shop", 128);
-        if (shopPurchaseCommand.isEmpty() || shopPurchaseCommand.contains("\\n") || shopPurchaseCommand.contains("\\r")) shopPurchaseCommand = "/shop";
-        shopPurchaseSlots = sanitizeString(shopPurchaseSlots, "23,11,13", 128);
-        shopPurchaseExpectedNames = sanitizeString(shopPurchaseExpectedNames, "Tools & Combat|Tools|Copper Pick", 512);
         shopPurchaseEnabled = parseBoolean(properties, "shopPurchaseEnabled", shopPurchaseEnabled);
         shopPurchaseCommand = readString(properties, "shopPurchaseCommand", shopPurchaseCommand, 128);
         shopPurchaseSlots = readString(properties, "shopPurchaseSlots", shopPurchaseSlots, 128);
@@ -355,6 +351,10 @@ public final class ClientConfig {
         }
         cobbleSellAfterAction = sanitizeString(cobbleSellAfterAction, "CONTINUE", 16).toUpperCase(java.util.Locale.ROOT);
         if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
+        shopPurchaseCommand = sanitizeString(shopPurchaseCommand, "/shop", 128);
+        if (shopPurchaseCommand.isEmpty() || shopPurchaseCommand.contains("\\n") || shopPurchaseCommand.contains("\\r")) shopPurchaseCommand = "/shop";
+        shopPurchaseSlots = sanitizeString(shopPurchaseSlots, "23,11,13", 128);
+        shopPurchaseExpectedNames = sanitizeString(shopPurchaseExpectedNames, "Tools & Combat|Tools|Copper Pick", 512);
     }
 
     private static String readString(Properties properties, String key, String fallback, int maximumLength) {
