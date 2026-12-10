@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client.gathering;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
@@ -9,6 +10,7 @@ import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -162,6 +164,13 @@ public final class AutomationBlockTracker {
             return true;
         }
 
+        BlockInteractionGuard.TargetHit cleanupHit = BlockInteractionGuard.findVisibleHit(minecraft, position);
+        if (cleanupHit == null) {
+            TreeHarvestController.setCleanupTarget(position);
+            return true;
+        }
+
+        minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, cleanupHit.aimPoint());
         pendingScaffoldCleanup = position;
         pendingScaffoldCleanupDenialCount = ClaimProtectionTracker.getDenialCount();
         pendingScaffoldCleanupWaitTicks = 40;
@@ -282,6 +291,9 @@ public final class AutomationBlockTracker {
             }
             if (support == null || face == null) continue;
 
+            BlockInteractionGuard.TargetHit supportHit = BlockInteractionGuard.findVisibleHit(minecraft, support, face);
+            if (supportHit == null) continue;
+
             ItemStack displaced = ItemStack.EMPTY;
             if (slot >= 9) {
                 displaced = inventory.getItem(selected).copy();
@@ -309,8 +321,8 @@ public final class AutomationBlockTracker {
                 inventory.setSelectedSlot(slot);
             }
 
-            BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(support), face, support, false);
-            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, hit);
+            minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, supportHit.aimPoint());
+            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, supportHit.hit());
 
             if (slot >= 9) {
                 ItemStack currentSource = inventory.getItem(slot);
