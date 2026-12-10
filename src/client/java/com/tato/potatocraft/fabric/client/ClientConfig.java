@@ -78,6 +78,13 @@ public final class ClientConfig {
     public static boolean survivalAutoReturnHomeEnabled = true;
     public static boolean autoTotemEnabled = true;
     public static String inventoryRestockRules = "minecraft:torch=64,minecraft:cooked_beef=32";
+    public static boolean cobbleSellEnabled;
+    public static int cobbleSellTriggerCount = 4096;
+    public static double cobbleSellUnitPrice;
+    public static double cobbleSellTriggerValue;
+    public static String cobbleSellCommand = "/sellgui";
+    public static String cobbleSellGuiButtonText = "Sell All";
+    public static String cobbleSellAfterAction = "CONTINUE";
 
     private ClientConfig() {
     }
@@ -175,6 +182,14 @@ public final class ClientConfig {
         inventoryDumpPoints = readString(properties, "inventoryDumpPoints", inventoryDumpPoints, 8192);
         inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
         inventoryRestockRules = readString(properties, "inventoryRestockRules", inventoryRestockRules, 4096);
+        cobbleSellEnabled = parseBoolean(properties, "cobbleSellEnabled", cobbleSellEnabled);
+        cobbleSellTriggerCount = clamp(parseInt(properties, "cobbleSellTriggerCount", cobbleSellTriggerCount), 0, 1000000);
+        cobbleSellUnitPrice = clamp(parseDouble(properties, "cobbleSellUnitPrice", cobbleSellUnitPrice), 0.0D, 100000000.0D);
+        cobbleSellTriggerValue = clamp(parseDouble(properties, "cobbleSellTriggerValue", cobbleSellTriggerValue), 0.0D, 100000000.0D);
+        cobbleSellCommand = readString(properties, "cobbleSellCommand", cobbleSellCommand, 128);
+        cobbleSellGuiButtonText = readString(properties, "cobbleSellGuiButtonText", cobbleSellGuiButtonText, 64);
+        cobbleSellAfterAction = readString(properties, "cobbleSellAfterAction", cobbleSellAfterAction, 16).toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
         survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
         survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
         serverHomeCommandEnabled = parseBoolean(properties, "serverHomeCommandEnabled", serverHomeCommandEnabled);
@@ -250,6 +265,13 @@ public final class ClientConfig {
         properties.setProperty("inventoryDumpPoints", inventoryDumpPoints);
         properties.setProperty("inventoryRestockEnabled", Boolean.toString(inventoryRestockEnabled));
         properties.setProperty("inventoryRestockRules", inventoryRestockRules);
+        properties.setProperty("cobbleSellEnabled", Boolean.toString(cobbleSellEnabled));
+        properties.setProperty("cobbleSellTriggerCount", Integer.toString(clamp(cobbleSellTriggerCount, 0, 1000000)));
+        properties.setProperty("cobbleSellUnitPrice", Double.toString(clamp(cobbleSellUnitPrice, 0.0D, 100000000.0D)));
+        properties.setProperty("cobbleSellTriggerValue", Double.toString(clamp(cobbleSellTriggerValue, 0.0D, 100000000.0D)));
+        properties.setProperty("cobbleSellCommand", cobbleSellCommand);
+        properties.setProperty("cobbleSellGuiButtonText", cobbleSellGuiButtonText);
+        properties.setProperty("cobbleSellAfterAction", cobbleSellAfterAction);
         properties.setProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled));
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
         properties.setProperty("serverHomeCommandEnabled", Boolean.toString(serverHomeCommandEnabled));
@@ -311,6 +333,13 @@ public final class ClientConfig {
         serverHomeCommand = sanitizeString(serverHomeCommand, "/home home", 128);
         if (serverHomeCommand.contains("\n") || serverHomeCommand.contains("\r")) serverHomeCommand = "/home home";
         inventoryRestockRules = sanitizeString(inventoryRestockRules, "minecraft:torch=64,minecraft:cooked_beef=32", 4096);
+        cobbleSellCommand = sanitizeString(cobbleSellCommand, "/sellgui", 128);
+        if (cobbleSellCommand.isEmpty() || cobbleSellCommand.contains("\\n") || cobbleSellCommand.contains("\\r")) {
+            cobbleSellCommand = "/sellgui";
+        }
+        cobbleSellGuiButtonText = sanitizeString(cobbleSellGuiButtonText, "Sell All", 64);
+        cobbleSellAfterAction = sanitizeString(cobbleSellAfterAction, "CONTINUE", 16).toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
     }
 
     private static String readString(Properties properties, String key, String fallback, int maximumLength) {
@@ -351,6 +380,15 @@ public final class ClientConfig {
         }
     }
 
+    private static double parseDouble(Properties properties, String key, double fallback) {
+        try {
+            double value = Double.parseDouble(properties.getProperty(key, Double.toString(fallback)).trim());
+            return Double.isFinite(value) ? value : fallback;
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
+    }
+
     private static float parseFloat(Properties properties, String key, float fallback) {
         try {
             float value = Float.parseFloat(properties.getProperty(key, Float.toString(fallback)).trim());
@@ -358,6 +396,10 @@ public final class ClientConfig {
         } catch (NumberFormatException exception) {
             return fallback;
         }
+    }
+
+    private static double clamp(double value, double minimum, double maximum) {
+        return Double.isFinite(value) ? Math.max(minimum, Math.min(maximum, value)) : minimum;
     }
 
     private static int clamp(int value, int minimum, int maximum) {
