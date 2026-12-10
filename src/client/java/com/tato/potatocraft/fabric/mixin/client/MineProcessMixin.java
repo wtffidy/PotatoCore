@@ -293,14 +293,6 @@ public abstract class MineProcessMixin {
         }
     }
 
-    @Inject(method = "cancel", at = @At("HEAD"), remap = false)
-    private void potatoCraft$releaseBreakOnCancel(CallbackInfo callback) {
-        Minecraft minecraft = Minecraft.getInstance();
-        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
-        potatoCraft$releaseBreakInput(minecraft, baritone);
-        potatoCraft$resetBreakWatchdog();
-    }
-
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$filterDeniedTargetsBeforeTick(CallbackInfo callback) {
         long denialCount = ClaimProtectionTracker.getDenialCount();
