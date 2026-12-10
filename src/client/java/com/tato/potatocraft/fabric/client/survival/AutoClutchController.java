@@ -578,12 +578,8 @@ public final class AutoClutchController {
             setClutchPauseActive(minecraft, false);
             return;
         }
-        if (player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED) {
-            status = "Fall clutch: landing surface is outside interaction reach.";
-            clutchAttemptPending = false;
-            setClutchPauseActive(minecraft, false);
-            return;
-        }
+        boolean landingOutsideInteractionReach =
+            player.getEyePosition().distanceToSqr(landingHit.getLocation()) > MAXIMUM_INTERACTION_DISTANCE_SQUARED;
         if (!wouldLandingCauseFallDamage(player, landingHit)) {
             status = "Fall clutch: predicted landing does not require a clutch.";
             clutchAttemptPending = false;
@@ -617,6 +613,15 @@ public final class AutoClutchController {
         int waterBucketSlot = findClutchWaterBucketSlot(player);
         boolean waterPlacementUnavailable = minecraft.level.dimension() == net.minecraft.world.level.Level.NETHER;
         if (waterBucketSlot >= 0 && !waterPlacementUnavailable) {
+            // A bucket in the main inventory needs a container swap. Start that swap as soon
+            // as the landing is identified, then wait for reach instead of losing a tick late.
+            if (landingOutsideInteractionReach && waterBucketSlot < 9) {
+                status = "Fall clutch: waiting for the landing surface to enter bucket reach.";
+                clutchAttemptPending = false;
+                setClutchPauseActive(minecraft, false);
+                return;
+            }
+
             if (tryWaterClutch(minecraft, player, landingHit, waterBucketSlot)) {
                 clutchAttemptPending = false;
                 return;
@@ -628,6 +633,15 @@ public final class AutoClutchController {
             if (!status.startsWith("Water bucket") && !status.startsWith("Fall clutch:")) {
                 status = "Water bucket placement was not accepted; skipped block fallback.";
             }
+            return;
+        }
+
+        if (landingOutsideInteractionReach) {
+            status = waterBucketSlot < 0
+                ? "Fall clutch: waiting until alternate clutch items are within reach."
+                : "Water cannot be placed in the Nether; waiting until alternate clutch items are within reach.";
+            clutchAttemptPending = false;
+            setClutchPauseActive(minecraft, false);
             return;
         }
 
@@ -821,9 +835,35 @@ public final class AutoClutchController {
             return;
         }
 
-        if ((placedWaterHand == InteractionHand.OFF_HAND && player.getOffhandItem().is(Items.WATER_BUCKET))
+        boolean bucketEquipped = (placedWaterHand == InteractionHand.OFF_HAND && player.getOffhandItem().is(Items.WATER_BUCKET))
             || (placedWaterHand == InteractionHand.MAIN_HAND && placedWaterSlot >= 0
-                && player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET))) {
+                && player.getInventory().getItem(placedWaterSlot).is(Items.WATER_BUCKET));
+        if (bucketEquipped) {
+            if (player.onGround() || player.isInWater()) {
+                cancelPendingWaterPlacement(minecraft, player, "Water bucket equipped too late; landing already occurred.");
+                return;
+            }
+
+            BlockHitResult currentLanding = findLandingSurface(minecraft, player);
+            if (currentLanding == null
+                || player.getY() - currentLanding.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
+                || !wouldLandingCauseFallDamage(player, currentLanding)) {
+                if (++pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+                    cancelPendingWaterPlacement(minecraft, player, "No safe fall-clutch target remained after equipping the water bucket.");
+                }
+                return;
+            }
+
+            pendingWaterHit = currentLanding;
+            if (player.getEyePosition().distanceToSqr(currentLanding.getLocation())
+                > BlockInteractionGuard.getBlockReachDistance() * BlockInteractionGuard.getBlockReachDistance()) {
+                status = "Water bucket equipped; waiting for the landing surface to enter reach.";
+                if (++pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+                    cancelPendingWaterPlacement(minecraft, player, "Landing surface never entered reach after equipping the water bucket.");
+                }
+                return;
+            }
+
             BlockHitResult hit = pendingWaterHit;
             pendingWaterHit = null;
             pendingWaterWaitTicks = 0;
@@ -1102,6 +1142,13 @@ public final class AutoClutchController {
         boolean sourceStillWater = minecraft.level.hasChunkAt(waterPosition)
             && minecraft.level.getFluidState(waterPosition).isSource()
             && minecraft.level.getFluidState(waterPosition).is(net.minecraft.tags.FluidTags.WATER);
+        ItemStack currentWaterStack = placedWaterHand == InteractionHand.OFF_HAND
+            ? player.getOffhandItem()
+            : placedWaterSlot >= 0 ? player.getInventory().getItem(placedWaterSlot) : ItemStack.EMPTY;
+        if (!sourceStillWater && currentWaterStack.is(Items.WATER_BUCKET) && !waterPickupRequested) {
+            finishWaterPickup(minecraft, player, "Water placement was not confirmed; the water bucket remains available.");
+            return;
+        }
 
         if (waterPickupRequested) {
             ItemStack pickupStack = placedWaterHand == InteractionHand.OFF_HAND
