@@ -18,7 +18,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.ArrayList;
@@ -156,7 +155,10 @@ public final class AutoToolSwitcher {
 
     /** Gives axes a strong preference when Forestry is cutting logs. */
     private static float forestryToolPreference(ItemStack stack, BlockState state) {
-        return state.is(BlockTags.LOGS) && stack.getItem() instanceof AxeItem ? 2500.0f : 0.0f;
+        if (!state.is(BlockTags.LOGS)) return 0.0f;
+
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return itemPath.endsWith("_axe") ? 2500.0f : 0.0f;
     }
 
     /** Gives the configured preferred pickaxe tier a resource-saving advantage. */
