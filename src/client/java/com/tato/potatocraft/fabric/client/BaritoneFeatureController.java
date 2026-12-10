@@ -17,6 +17,7 @@ import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
+import baritone.api.utils.input.Input;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -2185,6 +2186,24 @@ public final class BaritoneFeatureController {
         return false;
     }
 
+    /**
+     * Releases a Baritone-held block break before an automated food-use action.
+     * Vanilla's destroy controller must receive an abort or its crack animation and sound can linger.
+     */
+    public static void releaseMiningBreakInput(Minecraft minecraft) {
+        if (minecraft == null || minecraft.gameMode == null) return;
+
+        try {
+            IBaritone baritone = primary();
+            if (!baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) return;
+
+            baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
+            minecraft.gameMode.stopDestroyBlock();
+        } catch (RuntimeException ignored) {
+            // A world transition can invalidate Baritone or the game mode during cleanup.
+        }
+    }
+
     /** Keeps food and manual item use from being interrupted during any Baritone gathering task. */
     public static void tickAutoEatingForGathering(Minecraft minecraft) {
         try {
@@ -2258,6 +2277,13 @@ public final class BaritoneFeatureController {
         if (player.isUsingItem()) {
             ensureGatherSafetyProcess(baritone);
             autoEatPauseRequested = true;
+            return;
+        }
+
+        // Finish the current block break before changing the held item to food.
+        if (minecraft.options.keyAttack.isDown()) {
+            autoEatWantsFood = false;
+            autoEatPauseRequested = false;
             return;
         }
 
@@ -2362,6 +2388,7 @@ public final class BaritoneFeatureController {
         ItemStack food = getCurrentEatingFood(player);
         if (minecraft.gameMode == null || !isFood(food) || player.isUsingItem()) return false;
 
+        releaseMiningBreakInput(minecraft);
         InteractionResult result = minecraft.gameMode.useItem(player, eatingHand);
         if (!result.consumesAction()) return false;
 

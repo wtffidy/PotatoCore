@@ -3,6 +3,7 @@ package com.tato.potatocraft.fabric.mixin.client;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.BaritoneAPI;
+import baritone.api.IBaritone;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import net.minecraft.core.BlockPos;
@@ -82,6 +83,9 @@ public abstract class MineProcessMixin {
     @Unique
     private int potatoCraft$breakRetryCount;
 
+    @Unique
+    private boolean potatoCraft$breakInputWasForced;
+
 
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
@@ -137,30 +141,39 @@ public abstract class MineProcessMixin {
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$watchMiningProgress(CallbackInfo callback) {
         Minecraft minecraft = Minecraft.getInstance();
-        baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (minecraft.player == null || minecraft.level == null || !baritone.getMineProcess().isActive()) {
+            potatoCraft$releaseBreakInput(minecraft, baritone);
             potatoCraft$resetBreakWatchdog();
             return;
         }
         if (!baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT)) {
+            potatoCraft$releaseBreakInput(minecraft, baritone);
             potatoCraft$pauseBreakWatchdog();
             return;
         }
+        potatoCraft$breakInputWasForced = true;
 
         BlockPos selectedPosition = baritone.getPlayerContext().getSelectedBlock().orElse(null);
         if (selectedPosition == null || !minecraft.level.hasChunkAt(selectedPosition)) {
+            potatoCraft$releaseBreakInput(minecraft, baritone);
             potatoCraft$pauseBreakWatchdog();
             return;
         }
 
         BlockState selectedState = minecraft.level.getBlockState(selectedPosition);
         if (selectedState.isAir()) {
+            potatoCraft$releaseBreakInput(minecraft, baritone);
             potatoCraft$resetBreakWatchdog();
             return;
         }
 
         if (!selectedPosition.equals(potatoCraft$lastBreakPosition)
             || !selectedState.equals(potatoCraft$lastBreakState)) {
+            if (potatoCraft$lastBreakPosition != null
+                && !selectedPosition.equals(potatoCraft$lastBreakPosition)) {
+                potatoCraft$releaseBreakInput(minecraft, baritone);
+            }
             potatoCraft$lastBreakPosition = selectedPosition.immutable();
             potatoCraft$lastBreakState = selectedState;
             potatoCraft$breakStallTicks = 0;
@@ -174,6 +187,7 @@ public abstract class MineProcessMixin {
         if (++potatoCraft$breakStallTicks < POTATOCRAFT_BREAK_STALL_TICKS) return;
 
         potatoCraft$breakStallTicks = 0;
+        potatoCraft$releaseBreakInput(minecraft, baritone);
         baritone.getPathingBehavior().cancelEverything();
         potatoCraft$cachedGoalCommand = null;
         potatoCraft$goalRefreshTicks = POTATOCRAFT_GOAL_REFRESH_INTERVAL;
@@ -217,6 +231,30 @@ public abstract class MineProcessMixin {
         potatoCraft$breakStallTicks = 0;
         potatoCraft$breakRetryPosition = null;
         potatoCraft$breakRetryCount = 0;
+        potatoCraft$breakInputWasForced = false;
+    }
+
+    @Unique
+    private void potatoCraft$releaseBreakInput(Minecraft minecraft, IBaritone baritone) {
+        if (baritone == null) return;
+
+        boolean forcedBreak = potatoCraft$breakInputWasForced
+            || baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT);
+        if (!forcedBreak) return;
+
+        baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
+        potatoCraft$breakInputWasForced = false;
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.stopDestroyBlock();
+        }
+    }
+
+    @Inject(method = "cancel", at = @At("HEAD"), remap = false)
+    private void potatoCraft$releaseBreakOnCancel(CallbackInfo callback) {
+        Minecraft minecraft = Minecraft.getInstance();
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        potatoCraft$releaseBreakInput(minecraft, baritone);
+        potatoCraft$resetBreakWatchdog();
     }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)

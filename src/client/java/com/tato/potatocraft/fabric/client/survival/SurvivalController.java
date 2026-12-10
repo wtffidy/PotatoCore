@@ -407,6 +407,7 @@ public final class SurvivalController {
             && minecraft.gui.screen() == null
             && minecraft.gameMode != null
             && player.canEat(false)
+            && !minecraft.options.keyAttack.isDown()
             && !ThreatHandlingController.hasCurrentThreat()
             && !ThreatHandlingController.isRetreating()
             && !hasNearbyHostile(minecraft, player)
@@ -488,11 +489,14 @@ public final class SurvivalController {
             return false;
         }
 
+        // Release any Baritone block-break input before the food-use packet is sent.
+        // The pause process then owns Baritone until the eating session finishes.
+        BaritoneFeatureController.releaseMiningBreakInput(minecraft);
+        setEatingPaused(true);
         foodSessionActive = true;
         eatingFood = false;
         foodUseStartCount = -1;
         minecraft.options.keyUse.setDown(true);
-        setEatingPaused(true);
         status = "Eating to restore health and maintain regeneration";
         if (startCurrentFoodUse(minecraft, player)) return true;
 
