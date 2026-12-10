@@ -48,6 +48,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
     private String cachedMiningPreviewSelector;
+    private String cachedMiningPreviewDimension;
     private List<Block> cachedMiningPreviewMatches = List.of();
     private String cachedForestryPreviewSelector;
     private List<Block> cachedForestryPreviewMatches = List.of();
@@ -1343,8 +1344,13 @@ public final class PotatoCraftSettingsScreen extends Screen {
             }
             matches = this.cachedForestryPreviewMatches;
         } else {
-            if (!selectorValue.equals(this.cachedMiningPreviewSelector)) {
+            String currentDimension = this.minecraft == null || this.minecraft.level == null
+                ? ""
+                : this.minecraft.level.dimension().location().toString();
+            if (!selectorValue.equals(this.cachedMiningPreviewSelector)
+                || !currentDimension.equals(this.cachedMiningPreviewDimension)) {
                 this.cachedMiningPreviewSelector = selectorValue;
+                this.cachedMiningPreviewDimension = currentDimension;
                 this.cachedMiningPreviewMatches = AutonomousGatheringController.preview(selectorValue);
             }
             matches = this.cachedMiningPreviewMatches;
