@@ -48,6 +48,12 @@ Builder material gathering now computes the current matching-loot count and asks
 - Mining disables `cancelOnGoalInvalidation` while active. Baritone documents that cancelling as soon as a broken ore ceases to be a goal can skip the dropped item; the mining profile now continues into the mined block's position.
 - The post-break drop loiter window is raised to at least 1,000 ms so the drop can spawn and be collected before the next target is selected. The user's prior value is restored afterward.
 
+### Block interaction reach checks
+
+The MineProcess watchdog uses Baritone's current selected-block raycast and independently checks the nearest point on that block's outline against the active reach distance before allowing the forced attack input to remain held. A missing, unloaded, or out-of-reach target releases the attack input.
+
+Bounded Builder clearing and Excavation use Baritone's `RotationUtils.reachable` when selecting a break target. Crop Farming continues to use Baritone's native FarmProcess target rotations. PotatoCraft's custom direct interactions use the shared `BlockInteractionGuard` to find an exposed target face inside block reach before sending the interaction.
+
 ### Trial-spawner and vault protection had been reverted
 
 A prior safety change protecting spawners, trial spawners, and vaults, plus the three-block no-water fall limit, had been removed during a later baseline rollback. The mining profile now restores those protections and restores the user's previous settings when the task ends.
