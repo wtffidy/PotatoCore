@@ -174,6 +174,12 @@ public final class ClientConfig {
         threatAutoDefenseEnabled = parseBoolean(properties, "threatAutoDefenseEnabled", threatAutoDefenseEnabled);
         threatAfkProtectionEnabled = parseBoolean(properties, "threatAfkProtectionEnabled", threatAfkProtectionEnabled);
         autoClutchEnabled = parseBoolean(properties, "autoClutchEnabled", autoClutchEnabled);
+        boolean autoClutchSettingsMigrated = parseBoolean(properties, "autoClutchSettingsMigrated", false);
+        if (!autoClutchSettingsMigrated) {
+            // The clutch previously defaulted OFF, so existing installations would
+            // otherwise silently keep the feature disabled after upgrading.
+            autoClutchEnabled = true;
+        }
         autoTameEnabled = parseBoolean(properties, "autoTameEnabled", autoTameEnabled);
         threatEmergencyRetreatEnabled = parseBoolean(properties, "threatEmergencyRetreatEnabled", threatEmergencyRetreatEnabled);
         threatDetectionRadius = clamp(parseInt(properties, "threatDetectionRadius", threatDetectionRadius), 4, 32);
@@ -261,6 +267,7 @@ public final class ClientConfig {
         properties.setProperty("threatAutoDefenseEnabled", Boolean.toString(threatAutoDefenseEnabled));
         properties.setProperty("threatAfkProtectionEnabled", Boolean.toString(threatAfkProtectionEnabled));
         properties.setProperty("autoClutchEnabled", Boolean.toString(autoClutchEnabled));
+        properties.setProperty("autoClutchSettingsMigrated", "true");
         properties.setProperty("autoTameEnabled", Boolean.toString(autoTameEnabled));
         properties.setProperty("threatEmergencyRetreatEnabled", Boolean.toString(threatEmergencyRetreatEnabled));
         properties.setProperty("threatDetectionRadius", Integer.toString(clamp(threatDetectionRadius, 4, 32)));
