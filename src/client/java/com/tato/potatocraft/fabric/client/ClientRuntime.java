@@ -53,6 +53,7 @@ public final class ClientRuntime {
         BaritoneCommandController.tick(minecraft);
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
+            CobbleSellController.stopForSafety();
             if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
                 if (!DeathRecoveryController.isWaitingForRespawn()) {
                     ThreatHandlingController.tick(minecraft);
@@ -67,6 +68,7 @@ public final class ClientRuntime {
         if (minecraft.player == null || minecraft.level == null) {
             if (!worldUnavailableResetApplied) {
                 ClickAutomation.stopAll();
+                CobbleSellController.stopForSafety();
                 MacroEngine.stop();
                 MovementController.reset();
                 ZoomController.reset();
@@ -147,6 +149,7 @@ public final class ClientRuntime {
         }
 
         if (ClientKeyMappings.STOP_GATHERING.consumeClick()) {
+            CobbleSellController.stop();
             AutonomousGatheringController.stop();
             showGatheringFeedback(minecraft);
         }
@@ -232,6 +235,7 @@ public final class ClientRuntime {
             MacroEngine.stop();
             MovementController.reset();
             InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
+            CobbleSellController.stopForSafety();
             SurvivalController.stopAutoEatingForSafety(minecraft);
             BaritoneFeatureController.stopAutoEating(minecraft);
             clutchInputResetApplied = true;
