@@ -159,7 +159,7 @@ public final class InventoryDumpController {
             status = "Register this chest before assigning a storage category.";
             return false;
         }
-        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM"};
+        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM", "COBBLE_SALE"};
         String current = roleOf(points.get(index));
         int roleIndex = java.util.Arrays.asList(roles).indexOf(current);
         String next = roles[(roleIndex + 1) % roles.length];
@@ -183,6 +183,19 @@ public final class InventoryDumpController {
             BlockPos position = decode(encoded);
             if (position == null) continue;
             result.add(new DumpPoint(position.immutable(), nameOf(encoded), formatRole(roleOf(encoded)), isHighlighted(encoded)));
+        }
+        return List.copyOf(result);
+    }
+
+    /** Returns registered cobblestone stockpile chests used by the cobble-selling automation. */
+    public static List<BlockPos> getCobbleSalePoints(Minecraft minecraft) {
+        if (minecraft == null || minecraft.level == null) return List.of();
+
+        List<BlockPos> result = new ArrayList<>();
+        for (String encoded : getWorldPoints(minecraft)) {
+            if (!roleOf(encoded).equals("COBBLE_SALE")) continue;
+            BlockPos position = decode(encoded);
+            if (position != null) result.add(position.immutable());
         }
         return List.copyOf(result);
     }
@@ -874,6 +887,7 @@ public final class InventoryDumpController {
         if (role.equals("CUSTOM")) return matchesCustomFilter(stack, chestPosition);
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
         return switch (role) {
+            case "COBBLE_SALE" -> path.equals("cobblestone") || path.endsWith("_cobblestone");
             case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
                 "netherrack", "end_stone", "bone_block", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
             case "ORES" -> path.endsWith("_ore") || path.startsWith("raw_")
@@ -936,7 +950,9 @@ public final class InventoryDumpController {
         String[] fields = metadataFields(encoded);
         if (fields.length < 2) return "MIXED";
         String role = fields[1].toUpperCase(Locale.ROOT);
-        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM").contains(role) ? role : "MIXED";
+        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM", "COBBLE_SALE").contains(role)
+            ? role
+            : "MIXED";
     }
 
     private static String customFilterOf(String encoded) {
@@ -984,6 +1000,7 @@ public final class InventoryDumpController {
             case "FARMING" -> "Farm goods";
             case "MOB_DROPS" -> "Mob drops";
             case "CUSTOM" -> "Custom item filter";
+            case "COBBLE_SALE" -> "Cobble sale stockpile";
             default -> "Mixed storage";
         };
     }
