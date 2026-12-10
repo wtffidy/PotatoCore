@@ -2,7 +2,7 @@ package com.tato.potatocraft.fabric.client.inventory;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
-import com.tato.potatocraft.fabric.client.BaritoneSettingsGuard;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
