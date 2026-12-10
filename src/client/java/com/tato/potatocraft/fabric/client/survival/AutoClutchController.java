@@ -120,7 +120,7 @@ public final class AutoClutchController {
         }
         if (emergencyWaterPosition != null) {
             setClutchPauseActive(minecraft, true);
-            if (!closeBlockingScreen(minecraft, player)) return;
+            // The pickup routine closes screens after incrementing its global timeout.
             tickEmergencyWaterPickup(minecraft, player);
             return;
         }
@@ -136,10 +136,6 @@ public final class AutoClutchController {
         }
 
         if (!closeBlockingScreen(minecraft, player)) return;
-        if (!(player.containerMenu instanceof InventoryMenu)) {
-            player.closeContainer();
-            return;
-        }
         if (player.isUsingItem()) player.stopUsingItem();
 
         int bucketSlot = findWaterBucketSlot(player);
@@ -349,7 +345,7 @@ public final class AutoClutchController {
             && player.getInventory().getItem(emergencyWaterHotbarSlot).is(Items.BUCKET)
             ? emergencyWaterHotbarSlot
             : findHotbarItem(player, Items.BUCKET);
-        if (bucketSlot < 0 || !(player.containerMenu instanceof InventoryMenu)) {
+        if (bucketSlot < 0) {
             finishEmergencyWaterPickup(minecraft, player, "Emergency water placed, but no empty bucket is available to retrieve it");
             return;
         }
@@ -588,11 +584,6 @@ public final class AutoClutchController {
         clutchAttemptPending = true;
         setClutchPauseActive(minecraft, true);
         if (!closeBlockingScreen(minecraft, player)) {
-            actionCooldownTicks = 1;
-            return;
-        }
-        if (!(player.containerMenu instanceof InventoryMenu)) {
-            player.closeContainer();
             actionCooldownTicks = 1;
             return;
         }
@@ -1465,21 +1456,8 @@ public final class AutoClutchController {
                 emergencyWaterPlayer = player;
                 emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
             } else {
-                emergencyWaterPosition = null;
-                emergencyWaterDimension = null;
-                emergencyWaterOverallTicks = 0;
-                emergencyWaterOriginalSlot = -1;
-                emergencyWaterHotbarSlot = -1;
-                emergencyWaterInventorySlot = -1;
-                emergencyWaterPickupDelayTicks = 0;
-                emergencyWaterWaitTicks = 0;
-                emergencyWaterPickupRequested = false;
-                emergencyWaterPickupAttempts = 0;
-                emergencyWaterPickupRetryTicks = 0;
-                emergencyWaterPickupConfirmationTicks = 0;
-                emergencyWaterPlayer = null;
-                emergencyWaterPickupSlot = -1;
-                emergencyDisplacedHotbarItem = ItemStack.EMPTY;
+                // Centralized reset keeps every emergency counter and snapshot synchronized.
+                clearEmergencyWaterState();
             }
         }
         boolean waterSwapRestored = restoreWaterInventorySwap(minecraft, player);
