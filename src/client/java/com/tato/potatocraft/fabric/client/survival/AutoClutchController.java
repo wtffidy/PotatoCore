@@ -4,7 +4,6 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import baritone.api.BaritoneAPI;
@@ -1377,7 +1376,7 @@ public final class AutoClutchController {
             baritonePauseFailureLogged = false;
         } catch (RuntimeException exception) {
             if (!baritonePauseFailureLogged) {
-                LOGGER.log(Level.WARNING, "Unable to register the temporary Baritone clutch pause; continuing without pathing protection.", exception);
+                LOGGER.log(java.util.logging.Level.WARNING, "Unable to register the temporary Baritone clutch pause; continuing without pathing protection.", exception);
                 baritonePauseFailureLogged = true;
             }
         }
