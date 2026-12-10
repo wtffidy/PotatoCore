@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
@@ -16,6 +17,7 @@ import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.core.BlockPos;
@@ -566,13 +568,26 @@ public final class InventoryDumpController {
                 }
 
                 if (minecraft.player.blockPosition().distSqr(target) <= INTERACTION_DISTANCE_SQUARED) {
+                    BlockInteractionGuard.TargetHit chestHit = BlockInteractionGuard.findVisibleHit(minecraft, target);
+                    if (chestHit == null) {
+                        if (++pathStallTicks > PATH_STALL_LIMIT_TICKS) {
+                            status = "Dump chest at " + format(target) + " has no visible reachable face. Trying another chest.";
+                            if (!selectNextPoint(minecraft)) finish("No reachable registered dump chest remains.");
+                        } else {
+                            status = "At dump chest range; checking for a clear, reachable face ("
+                                + pathStallTicks + "/" + PATH_STALL_LIMIT_TICKS + ").";
+                        }
+                        return;
+                    }
+
                     pathStallTicks = 0;
                     state = DumpState.OPENING;
                     waitTicks = 0;
+                    minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, chestHit.aimPoint());
                     minecraft.gameMode.useItemOn(
                         minecraft.player,
                         InteractionHand.MAIN_HAND,
-                        new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false)
+                        chestHit.hit()
                     );
                     status = "Opening dump chest at " + format(target) + ".";
                     return;
