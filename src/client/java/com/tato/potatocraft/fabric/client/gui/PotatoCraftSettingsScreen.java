@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.survival.AutoTotemController;
 import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
+import com.tato.potatocraft.fabric.client.gathering.ClientHarvestCompatibility;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -277,7 +278,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case ZOOM -> 252;
             case GATHERING -> 842 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
             case EXCAVATION -> 380;
-            case FARMING -> 550;
+            case FARMING -> 570;
             case BUILDER -> 480;
             case EXPLORATION -> 260;
             case BARITONE -> 370;
@@ -1072,38 +1073,39 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Harvests mature supported vanilla crops and collects their drops.", left + 4, row + 256, COLOR_MUTED);
                 this.addLabel("Replanting needs the matching seed or planting item.", left + 4, row + 274, COLOR_MUTED);
                 this.addLabel("Auto-refill moves planting items from inventory to hotbar.", left + 4, row + 292, COLOR_MUTED);
-                this.addLabel("DROPPED ITEM PICKUP FILTER", left + 4, row + 310, COLOR_ACCENT);
-                this.farmPickupFilterEdit = new EditBox(this.font, left, row + 328, this.contentWidth - 20, 22, Component.literal("DEFAULT or item IDs"));
+                this.addLabel("ClientHarvest: " + ClientHarvestCompatibility.getStatus() + ". Manual right-click harvest is separate; Baritone handles PotatoCraft Farm mode.", left + 4, row + 310, COLOR_MUTED);
+                this.addLabel("DROPPED ITEM PICKUP FILTER", left + 4, row + 330, COLOR_ACCENT);
+                this.farmPickupFilterEdit = new EditBox(this.font, left, row + 348, this.contentWidth - 20, 22, Component.literal("DEFAULT or item IDs"));
                 this.farmPickupFilterEdit.setMaxLength(512);
                 this.farmPickupFilterEdit.setValue(ClientConfig.farmPickupFilter);
                 this.farmPickupFilterEdit.setResponder(value -> ClientConfig.farmPickupFilter = value.trim());
                 this.addRenderableWidget(this.farmPickupFilterEdit);
-                this.addLabel("DEFAULT = vanilla crop drops | * = all items | comma-separated item IDs", left + 4, row + 352, COLOR_MUTED);
+                this.addLabel("DEFAULT = vanilla crop drops | * = all items | comma-separated item IDs", left + 4, row + 372, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal("Start crop farming"), button -> {
                     this.saveFarmPickupFilter();
                     AutonomousGatheringController.startCropFarming(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 374, 140, 22).build());
+                }).bounds(left, row + 394, 140, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
                     AutonomousGatheringController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 152, row + 374, 124, 22).build());
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 408, COLOR_TEXT);
-                this.addLabel("GENERAL ITEM PICKUP FILTER", left + 4, row + 438, COLOR_ACCENT);
-                this.itemPickupFilterEdit = new EditBox(this.font, left, row + 456, this.contentWidth - 20, 22, Component.literal("* or item IDs"));
+                }).bounds(left + 152, row + 394, 124, 22).build());
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 428, COLOR_TEXT);
+                this.addLabel("GENERAL ITEM PICKUP FILTER", left + 4, row + 458, COLOR_ACCENT);
+                this.itemPickupFilterEdit = new EditBox(this.font, left, row + 476, this.contentWidth - 20, 22, Component.literal("* or item IDs"));
                 this.itemPickupFilterEdit.setMaxLength(512);
                 this.itemPickupFilterEdit.setValue(ClientConfig.itemPickupFilter);
                 this.itemPickupFilterEdit.setResponder(value -> ClientConfig.itemPickupFilter = value.trim());
                 this.addRenderableWidget(this.itemPickupFilterEdit);
-                this.addLabel("* = all items | minecraft:torch,minecraft:iron_ingot | minecraft:*", left + 4, row + 480, COLOR_MUTED);
+                this.addLabel("* = all items | minecraft:torch,minecraft:iron_ingot | minecraft:*", left + 4, row + 500, COLOR_MUTED);
                 this.addRenderableWidget(Button.builder(Component.literal("Start filtered item pickup"), button -> {
                     this.saveItemPickupFilter();
                     BaritoneFeatureController.startCollectingItems(this.minecraft);
                     ClientConfig.save();
                     this.rebuildWidgets();
-                }).bounds(left, row + 504, 180, 22).build());
-                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 532, COLOR_TEXT);
+                }).bounds(left, row + 524, 180, 22).build());
+                this.addLabel("Status: " + BaritoneFeatureController.getStatus(), left + 4, row + 552, COLOR_TEXT);
             }
             case SURVIVAL -> {
                 this.addToggle(
