@@ -135,6 +135,7 @@ public final class BaritoneSettingsGuard {
     }
     /** Applies throttled, non-shaft mining on top of the conservative navigation profile. */
     public static void applyMiningProfile(boolean allowSprint) {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
@@ -176,6 +177,7 @@ public final class BaritoneSettingsGuard {
      * Tree discovery is local, but the forestry controller can travel between unexplored chunks.
      */
     public static void applyForestryProfile(boolean allowSprint) {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyMiningProfile(allowSprint);
 
@@ -233,6 +235,7 @@ public final class BaritoneSettingsGuard {
 
     /** Allows bounded excavation to climb to elevated targets using tracked temporary scaffold blocks. */
     public static void applyExcavationProfile(boolean allowSprint) {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyMiningProfile(allowSprint);
         settings.allowPlace.value = true;
@@ -246,6 +249,7 @@ public final class BaritoneSettingsGuard {
 
     /** Applies conservative crop-farming navigation and its configured inventory refill option. */
     public static void applyFarmProfile(boolean allowSprint, boolean allowInventory) {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowSprint.value = allowSprint;
@@ -258,6 +262,7 @@ public final class BaritoneSettingsGuard {
 
     /** Enables Builder inventory pulls while keeping fluid placement disabled. */
     public static void applyBuilderProfile() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyNavigationProfile();
         settings.allowBreak.value = true;

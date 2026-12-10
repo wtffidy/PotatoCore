@@ -91,10 +91,6 @@ final class ThreatPauseProcess implements IBaritoneProcess {
         this.combatStuckTicks = 0;
     }
 
-    private BlockPos getRetreatGoal() {
-        return retreatGoal;
-    }
-
     private boolean isRetreatPathActive() {
         return baritone != null
             && (baritone.getPathingBehavior().hasPath()

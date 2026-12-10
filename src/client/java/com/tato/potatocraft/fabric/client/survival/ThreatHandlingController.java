@@ -61,7 +61,8 @@ public final class ThreatHandlingController {
     private enum ThreatKind {
         CREEPER,
         RANGED_SHIELD,
-        RANGED,
+        RANGED_PRIORITY,
+        DANGEROUS_NON_MELEE,
         MELEE_UNSAFE,
         MELEE_SAFE
     }
@@ -125,7 +126,7 @@ public final class ThreatHandlingController {
     private static int originalMaxFallHeightNoWater;
     private static List<Block> originalBlocksToAvoid = List.of();
     private static List<Block> combatBlocksToAvoid = List.of();
-    private static String status = "Idle";
+    private static volatile String status = "Idle";
 
     private ThreatHandlingController() {
     }
@@ -975,7 +976,8 @@ public final class ThreatHandlingController {
     private static boolean isEmergencyRetreatThreat(Mob mob) {
         if (!(mob instanceof Enemy)) return false;
         ThreatKind kind = getThreatKind(mob);
-        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED;
+        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD
+            || kind == ThreatKind.RANGED_PRIORITY || kind == ThreatKind.DANGEROUS_NON_MELEE;
     }
 
     /** Creepers must be escaped rather than pursued by the melee combat controller. */
@@ -989,9 +991,10 @@ public final class ThreatHandlingController {
             return switch (entityId) {
                 case "creeper" -> ThreatKind.CREEPER;
                 case "skeleton", "stray", "bogged", "pillager" -> ThreatKind.RANGED_SHIELD;
-                case "witch", "evoker", "ghast", "blaze", "breeze", "shulker", "guardian",
-                    "elder_guardian", "warden", "wither", "ender_dragon", "ravager",
-                    "wither_skeleton", "vindicator", "piglin_brute", "hoglin", "zoglin" -> ThreatKind.RANGED;
+                case "witch", "evoker", "ghast", "blaze" -> ThreatKind.RANGED_PRIORITY;
+                case "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither",
+                    "ender_dragon", "ravager", "wither_skeleton", "vindicator", "piglin_brute",
+                    "hoglin", "zoglin" -> ThreatKind.DANGEROUS_NON_MELEE;
                 case "enderman" -> ThreatKind.MELEE_UNSAFE;
                 default -> ThreatKind.MELEE_SAFE;
             };
@@ -1013,7 +1016,7 @@ public final class ThreatHandlingController {
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
         // Keep the original caution radius for ranged and emergency threats.
         ThreatKind kind = getThreatKind(threat);
-        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED
+        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED_PRIORITY
             ? CREEPER_ALERT_DISTANCE_SQUARED
             : CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED;
     }
@@ -1023,7 +1026,7 @@ public final class ThreatHandlingController {
         ThreatKind kind = getThreatKind(threat);
         if (kind == ThreatKind.CREEPER) return 0;
         if (threat.getTarget() == player) return 1;
-        return kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED ? 2 : 3;
+        return kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED_PRIORITY ? 2 : 3;
     }
 
     /** Uses a shield against a visible ranged attacker while preserving the mining task. */
