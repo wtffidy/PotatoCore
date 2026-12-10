@@ -844,16 +844,19 @@ public final class AutoClutchController {
                 return;
             }
 
-            pendingWaterHit = currentLanding;
-            if (player.getEyePosition().distanceToSqr(currentLanding.getLocation())
-                > BlockInteractionGuard.getBlockReachDistance() * BlockInteractionGuard.getBlockReachDistance()) {
-                status = "Water bucket equipped; waiting for the landing surface to enter reach.";
+            BlockHitResult visibleLanding = validateLandingHit(minecraft, player, currentLanding);
+            if (visibleLanding == null) {
+                // Keep the bucket equipped and keep aiming at the real collision hit.
+                // Placement begins only after the top face is visible within actual reach.
+                player.lookAt(EntityAnchorArgument.Anchor.EYES, currentLanding.getLocation());
+                status = "Water bucket equipped; aiming down and waiting for the landing block to become visible.";
                 if (++pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
-                    cancelPendingWaterPlacement(minecraft, player, "Landing surface never entered reach after equipping the water bucket.");
+                    cancelPendingWaterPlacement(minecraft, player, "Landing surface never became visible after equipping the water bucket.");
                 }
                 return;
             }
 
+            pendingWaterHit = visibleLanding;
             BlockHitResult hit = pendingWaterHit;
             pendingWaterHit = null;
             pendingWaterWaitTicks = 0;
