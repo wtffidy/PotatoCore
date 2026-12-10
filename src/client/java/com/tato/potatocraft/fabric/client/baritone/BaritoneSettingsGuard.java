@@ -8,6 +8,7 @@ import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Rotation;
 
 import java.util.ArrayList;
@@ -47,6 +48,7 @@ public final class BaritoneSettingsGuard {
     private static boolean previousCancelOnGoalInvalidation;
     private static long previousMineDropLoiterDuration;
     private static List<Block> previousBlocksToAvoid = List.of();
+    private static List<Item> previousAcceptableThrowawayItems = List.of();
     private static List<Block> previousBlocksToDisallowBreaking = List.of();
     private static TemporaryNavigationSnapshot temporaryNavigationSnapshot;
 
@@ -196,6 +198,7 @@ public final class BaritoneSettingsGuard {
         // Allow Baritone to move an eligible throwaway stack from the main inventory
         // when the hotbar does not already contain one.
         settings.allowInventory.value = true;
+        addForestryThrowawayItems(settings);
 
         // Tree exploration is driven explicitly by the forestry controller; Baritone's
         // generic ore-exploration fallback remains disabled.
@@ -230,6 +233,7 @@ public final class BaritoneSettingsGuard {
         settings.allowParkourPlace.value = true;
         settings.blockPlacementPenalty.value = Math.min(settings.blockPlacementPenalty.value, 1.0D);
         settings.allowInventory.value = true;
+        addForestryThrowawayItems(settings);
         profileRevision++;
     }
 
@@ -346,6 +350,7 @@ public final class BaritoneSettingsGuard {
             settings.costVerificationLookahead.value = previousCostVerificationLookahead;
             settings.blocksToAvoid.value = new ArrayList<>(previousBlocksToAvoid);
             settings.blocksToDisallowBreaking.value = new ArrayList<>(previousBlocksToDisallowBreaking);
+            settings.acceptableThrowawayItems.value = new ArrayList<>(previousAcceptableThrowawayItems);
         } catch (RuntimeException ignored) {
             // Baritone settings may be unavailable during world shutdown.
         }
@@ -457,8 +462,35 @@ public final class BaritoneSettingsGuard {
         previousCostVerificationLookahead = settings.costVerificationLookahead.value;
         previousBlocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
         previousBlocksToDisallowBreaking = new ArrayList<>(settings.blocksToDisallowBreaking.value);
+        previousAcceptableThrowawayItems = new ArrayList<>(settings.acceptableThrowawayItems.value);
         captured = true;
         return settings;
+    }
+
+    /**
+     * Allows common non-falling, non-hazardous building blocks as temporary tree
+     * scaffolding. Baritone only places items listed in acceptableThrowawayItems.
+     */
+    private static void addForestryThrowawayItems(Settings settings) {
+        List<Item> items = new ArrayList<>(settings.acceptableThrowawayItems.value);
+        for (Item item : new Item[] {
+            Blocks.DIRT.asItem(),
+            Blocks.COARSE_DIRT.asItem(),
+            Blocks.ROOTED_DIRT.asItem(),
+            Blocks.COBBLESTONE.asItem(),
+            Blocks.STONE.asItem(),
+            Blocks.DEEPSLATE.asItem(),
+            Blocks.COBBLED_DEEPSLATE.asItem(),
+            Blocks.TUFF.asItem(),
+            Blocks.ANDESITE.asItem(),
+            Blocks.DIORITE.asItem(),
+            Blocks.GRANITE.asItem(),
+            Blocks.BLACKSTONE.asItem(),
+            Blocks.NETHERRACK.asItem()
+        }) {
+            if (!items.contains(item)) items.add(item);
+        }
+        settings.acceptableThrowawayItems.value = items;
     }
 
     private static void addIfMissing(List<Block> blocks, Block block) {
