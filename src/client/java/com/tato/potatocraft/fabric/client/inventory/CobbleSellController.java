@@ -100,7 +100,7 @@ public final class CobbleSellController {
     /** Checks the marked stockpiles and begins selling when either configured threshold is met. */
     public static void requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.cobbleSellEnabled || running || InventoryDumpController.isRunning()
-            || minecraft == null || minecraft.player == null || minecraft.level == null
+            || ShopPurchaseController.isRunning() || minecraft == null || minecraft.player == null || minecraft.level == null
             || minecraft.gui.screen() != null || minecraft.player.isPassenger()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
