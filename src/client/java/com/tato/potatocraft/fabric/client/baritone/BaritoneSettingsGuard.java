@@ -468,28 +468,45 @@ public final class BaritoneSettingsGuard {
     }
 
     /**
-     * Allows common non-falling, non-hazardous building blocks as temporary tree
-     * scaffolding. Baritone only places items listed in acceptableThrowawayItems.
+     * Prioritizes easy-to-recover blocks for temporary tree scaffolding.
+     * Baritone only places items listed in acceptableThrowawayItems; the original
+     * list is retained after these preferred forestry materials.
      */
     private static void addForestryThrowawayItems(Settings settings) {
-        List<Item> items = new ArrayList<>(settings.acceptableThrowawayItems.value);
+        List<Item> items = new ArrayList<>();
         for (Item item : new Item[] {
             Blocks.DIRT.asItem(),
+            Blocks.SCAFFOLDING.asItem(),
             Blocks.COARSE_DIRT.asItem(),
             Blocks.ROOTED_DIRT.asItem(),
+            Blocks.OAK_LEAVES.asItem(),
+            Blocks.SPRUCE_LEAVES.asItem(),
+            Blocks.BIRCH_LEAVES.asItem(),
+            Blocks.JUNGLE_LEAVES.asItem(),
+            Blocks.ACACIA_LEAVES.asItem(),
+            Blocks.DARK_OAK_LEAVES.asItem(),
+            Blocks.MANGROVE_LEAVES.asItem(),
+            Blocks.CHERRY_LEAVES.asItem(),
+            Blocks.AZALEA_LEAVES.asItem(),
+            Blocks.FLOWERING_AZALEA_LEAVES.asItem(),
             Blocks.COBBLESTONE.asItem(),
+            Blocks.COBBLED_DEEPSLATE.asItem(),
+            Blocks.NETHERRACK.asItem(),
             Blocks.STONE.asItem(),
             Blocks.DEEPSLATE.asItem(),
-            Blocks.COBBLED_DEEPSLATE.asItem(),
             Blocks.TUFF.asItem(),
             Blocks.ANDESITE.asItem(),
             Blocks.DIORITE.asItem(),
             Blocks.GRANITE.asItem(),
-            Blocks.BLACKSTONE.asItem(),
-            Blocks.NETHERRACK.asItem()
+            Blocks.BLACKSTONE.asItem()
         }) {
             if (!items.contains(item)) items.add(item);
         }
+
+        for (Item item : settings.acceptableThrowawayItems.value) {
+            if (!items.contains(item)) items.add(item);
+        }
+
         settings.acceptableThrowawayItems.value = items;
     }
 
