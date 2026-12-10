@@ -23,7 +23,7 @@ import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
-import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
+import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;\nimport com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController;
 
 
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
@@ -68,7 +68,7 @@ public final class ClientRuntime {
         if (minecraft.player == null || minecraft.level == null) {
             if (!worldUnavailableResetApplied) {
                 ClickAutomation.stopAll();
-                CobbleSellController.stopForSafety();
+                CobbleSellController.stopForSafety();\n                ShopPurchaseController.stop();
                 MacroEngine.stop();
                 MovementController.reset();
                 ZoomController.reset();
