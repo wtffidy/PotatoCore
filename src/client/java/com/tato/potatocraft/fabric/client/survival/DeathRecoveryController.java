@@ -10,6 +10,9 @@ import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
+import com.tato.potatocraft.fabric.client.baritone.BaritonePathingState;
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+import com.mojang.logging.LogUtils;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -26,17 +29,19 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+
+import org.slf4j.Logger;
 
 /** Handles server-compatible death recovery, including Opolis Utilities Death Stones. */
 public final class DeathRecoveryController {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final int RESPAWN_DELAY_TICKS = 20;
     private static final int RESPAWN_RETRY_INTERVAL_TICKS = 40;
     private static final int RECOVERY_SETTLE_TICKS = 10;
@@ -53,6 +58,20 @@ public final class DeathRecoveryController {
     private static final int PICKUP_REFRESH_INTERVAL_TICKS = 5;
     private static final int PICKUP_GROUND_STABLE_TICKS = 3;
     private static final int PICKUP_PATH_RETRY_COOLDOWN_TICKS = 20;
+    private static final int PICKUP_PATH_STALL_TIMEOUT_TICKS = 100;
+    private static final int PICKUP_OVERALL_TIMEOUT_TICKS = 1200;
+    private static final int DEATH_STONE_SEARCH_RADIUS = 10;
+    private static final int DEATH_STONE_SWAP_RETRY_TIMEOUT_TICKS = 40;
+    private static final double DEATH_STONE_TELEPORT_ARRIVAL_DISTANCE_SQUARED = 16.0D;
+    private static final double PICKUP_HOSTILE_DETECTION_RADIUS = 16.0D;
+    private static final double PICKUP_HOSTILE_DETECTION_RADIUS_SQUARED =
+        PICKUP_HOSTILE_DETECTION_RADIUS * PICKUP_HOSTILE_DETECTION_RADIUS;
+    private static final double PICKUP_ALLOWED_SEARCH_RADIUS_MARGIN = 4.0D;
+    private static final double PICKUP_PROGRESS_MOVEMENT_SQUARED = 0.04D;
+    private static final double PICKUP_TARGET_INTERACTION_MARGIN = 0.15D;
+    private static final double STABLE_GROUND_VERTICAL_VELOCITY = 0.08D;
+    private static final String DEATH_STONE_NAMESPACE = "opolisutilities";
+    private static final String DEATH_STONE_PATH = "death_stone";
     private static final int NO_WORLD_TIMEOUT_TICKS = 200;
     private enum RecoveryState {
         IDLE,
@@ -72,6 +91,7 @@ public final class DeathRecoveryController {
     private static boolean deathStonePickupStarted;
     private static int respawnRetryTicks;
     private static int deathStoneUseRetryTicks;
+    private static int deathStoneSwapRetryTicks;
     private static int stableGroundTicks;
     private static BlockPos lastStablePosition;
     private static String pendingFinishStatus = "Recovery complete";
@@ -82,9 +102,25 @@ public final class DeathRecoveryController {
     private static int deathStoneInventorySlot = -1;
     private static ItemStack displacedDeathStoneHotbarItem = ItemStack.EMPTY;
     private static LocalPlayer deathStoneSwapOwner;
-    private static String status = "Idle";
+    private static volatile String status = "Idle";
 
     private DeathRecoveryController() {
+    }
+
+    private static void resetRecoveryState() {
+        state = RecoveryState.IDLE;
+        deathPosition = null;
+        deathDimension = null;
+        respawnRequested = false;
+        deathStonePickupStarted = false;
+        respawnRetryTicks = 0;
+        deathStoneUseRetryTicks = 0;
+        deathStoneSwapRetryTicks = 0;
+        stableGroundTicks = 0;
+        lastStablePosition = null;
+        tickCounter = 0;
+        noWorldTicks = 0;
+        pendingFinishStatus = "Recovery complete";
     }
 
     /** Advances respawn, Death Stone return, and optional death-drop recovery. */
@@ -100,19 +136,10 @@ public final class DeathRecoveryController {
             restoreSelectedSlot(minecraft.player);
             BaritoneSettingsGuard.restore();
             AutonomousGatheringController.cancelDeathResume();
-            state = RecoveryState.IDLE;
-            deathPosition = null;
-            deathDimension = null;
-            respawnRequested = false;
-            deathStonePickupStarted = false;
-            respawnRetryTicks = 0;
-            stableGroundTicks = 0;
-            lastStablePosition = null;
-            tickCounter = 0;
-            noWorldTicks = 0;
-            deathStoneUseRetryTicks = 0;
-            pendingFinishStatus = "Recovery complete";
-            status = "Death recovery stopped: " + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
+            resetRecoveryState();
+            LOGGER.error("Death recovery failed; the recovery state was reset.", exception);
+            status = "Death recovery stopped: "
+                + (exception.getMessage() == null ? exception.getClass().getSimpleName() : exception.getMessage());
         }
     }
 
@@ -146,14 +173,7 @@ public final class DeathRecoveryController {
             if (++noWorldTicks >= NO_WORLD_TIMEOUT_TICKS) {
                 stopPickupProcess();
                 BaritoneSettingsGuard.restore();
-                state = RecoveryState.IDLE;
-                tickCounter = 0;
-                noWorldTicks = 0;
-                deathStoneUseRetryTicks = 0;
-                deathPosition = null;
-                deathDimension = null;
-                respawnRequested = false;
-                deathStonePickupStarted = false;
+                resetRecoveryState();
                 AutonomousGatheringController.cancelDeathResume();
                 status = "Death recovery stopped because the world was closed; pending inventory restoration was preserved";
             }
@@ -177,6 +197,8 @@ public final class DeathRecoveryController {
                 }
 
                 respawnRetryTicks = 0;
+                // A second death may have interrupted a Death Stone swap; restore it on the live inventory.
+                restoreSelectedSlot(player);
                 SurvivalController.stopAutoEatingForSafety(minecraft);
                 state = RecoveryState.FINDING_DEATH_STONE;
                 tickCounter = 0;
@@ -196,22 +218,17 @@ public final class DeathRecoveryController {
 
     /** Stops recovery and releases any temporary item-pickup process. */
     public static void reset() {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        boolean pendingInventoryRestore = deathStoneInventorySlot >= 9;
+
         stopPickupProcess();
         AutonomousGatheringController.cancelDeathResume();
-        restoreSelectedSlot(Minecraft.getInstance().player);
+        restoreSelectedSlot(player);
         BaritoneSettingsGuard.restore();
-        state = RecoveryState.IDLE;
-        deathPosition = null;
-        deathDimension = null;
-        respawnRequested = false;
-        deathStonePickupStarted = false;
-        respawnRetryTicks = 0;
-        deathStoneUseRetryTicks = 0;
-        stableGroundTicks = 0;
-        lastStablePosition = null;
-        tickCounter = 0;
-        noWorldTicks = 0;
-        status = Minecraft.getInstance().player == null && deathStoneInventorySlot >= 9
+        resetRecoveryState();
+
+        status = player == null && pendingInventoryRestore
             ? "Idle; pending Death Stone inventory restoration preserved for reconnect"
             : "Idle";
     }
