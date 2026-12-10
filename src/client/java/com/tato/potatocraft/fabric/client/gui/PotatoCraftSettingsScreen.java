@@ -388,7 +388,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Tool selection compares drop eligibility, pickaxe preference, speed, and durability.", left + 4, row + 116, COLOR_MUTED);
                 this.addLabel("Manual auto-tool switching stays out of Baritone gathering tasks.", left + 4, row + 134, COLOR_MUTED);
                 this.addToggle(
-                    "Left click mode: " + (ClientConfig.leftClickHoldMode ? "HOLD" : "REPEATED CLICKS"),
+                    "Hold to mine (F6): " + (ClientConfig.leftClickHoldMode ? "HOLD" : "REPEATED CLICKS"),
                     ClientConfig.leftClickHoldMode,
                     () -> {
                         ClientConfig.leftClickHoldMode = !ClientConfig.leftClickHoldMode;
@@ -396,7 +396,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     },
                     row + 160
                 );
-                this.addLabel("F6 toggles left click; F7 toggles right click. Hold mode keeps attack pressed until stopped.", left + 4, row + 198, COLOR_MUTED);
+                this.addLabel("F6 starts/stops left-click automation. HOLD keeps attack pressed; right-click remains repeated clicks on F7.", left + 4, row + 198, COLOR_MUTED);
 
                 this.addLabel("COBBLESTONE SELLING", left + 4, row + 232, COLOR_ACCENT);
                 this.addToggle(
