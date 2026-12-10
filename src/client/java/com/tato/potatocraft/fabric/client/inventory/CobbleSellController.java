@@ -156,6 +156,16 @@ public final class CobbleSellController {
         }
     }
 
+    /** Stops the active sell trip and releases its temporary Baritone ownership. */
+    public static void stop() {
+        if (running) finish("Cobble selling stopped by user.");
+    }
+
+    /** Releases pathing and the open chest menu when emergency survival controls take priority. */
+    public static void stopForSafety() {
+        if (running) failAndStop("Cobble selling stopped for emergency survival protection.");
+    }
+
     /** Returns whether this controller currently owns the storage/selling trip. */
     public static boolean isRunning() {
         return running;
