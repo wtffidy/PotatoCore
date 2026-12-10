@@ -4,6 +4,9 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.process.IBaritoneProcess;
@@ -11,7 +14,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemTags;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,7 +34,9 @@ import net.minecraft.world.phys.Vec3;
 /** Performs client-side fall clutches using safe items from the hotbar or main inventory. */
 public final class AutoClutchController {
     private static final float FALL_DAMAGE_THRESHOLD = 3.0F;
-    private static final double MINIMUM_FALL_SPEED = -0.15D;
+    private static final double FALLING_VELOCITY_THRESHOLD = -0.15D;
+    private static final int WATER_STATE_TIMEOUT_TICKS = 200;
+    private static final Logger LOGGER = Logger.getLogger(AutoClutchController.class.getName());
     private static final double MAXIMUM_CLUTCH_HEIGHT = 12.0D;
     private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 20.25D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
@@ -55,6 +60,7 @@ public final class AutoClutchController {
     private static int pendingWaterWaitTicks;
     private static int waterPickupDelayTicks;
     private static int waterPlacementWaitTicks;
+    private static int waterPickupOverallTicks;
     private static boolean waterPickupRequested;
     private static int waterPickupAttempts;
     private static int waterPickupRetryTicks;
@@ -67,7 +73,7 @@ public final class AutoClutchController {
     private static int emergencyWaterPickupDelayTicks;
     private static int emergencyWaterWaitTicks;
     private static int emergencyWaterRetryTicks;
-    private static int emergencyWaterPlacementWaitTicks;
+    private static int emergencyWaterOverallTicks;
     private static boolean emergencyWaterPickupRequested;
     private static int emergencyWaterPickupAttempts;
     private static int emergencyWaterPickupRetryTicks;
@@ -77,7 +83,8 @@ public final class AutoClutchController {
     private static ItemStack emergencyDisplacedHotbarItem = ItemStack.EMPTY;
     private static IBaritone registeredClutchBaritone;
     private static ClutchPauseProcess clutchPauseProcess;
-    private static String status = "Idle";
+    private static volatile String status = "Idle";
+    private static boolean baritonePauseFailureLogged;
 
     private AutoClutchController() {
     }
@@ -99,7 +106,7 @@ public final class AutoClutchController {
             } else {
                 emergencyWaterPosition = null;
                 emergencyWaterDimension = null;
-                emergencyWaterPlacementWaitTicks = 0;
+                emergencyWaterOverallTicks = 0;
                 emergencyWaterOriginalSlot = -1;
                 emergencyWaterHotbarSlot = -1;
                 emergencyWaterInventorySlot = -1;
@@ -158,11 +165,6 @@ public final class AutoClutchController {
             status = "Emergency extinguish: no water bucket in inventory";
             return;
         }
-        if (bucketSlot >= 9 && !(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
-            status = "Emergency extinguish: inventory is not available for bucket swap";
-            return;
-        }
-
         emergencyWaterPlayer = player;
         emergencyWaterPickupSlot = -1;
         emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
@@ -223,7 +225,7 @@ public final class AutoClutchController {
 
         emergencyWaterPosition = support.above();
         emergencyWaterDimension = minecraft.level.dimension().toString();
-        emergencyWaterPlacementWaitTicks = 0;
+        emergencyWaterOverallTicks = 0;
         emergencyWaterPickupRequested = false;
         emergencyWaterPickupAttempts = 0;
         emergencyWaterPickupRetryTicks = 0;
@@ -232,6 +234,7 @@ public final class AutoClutchController {
         emergencyWaterRetryTicks = 0;
         setClutchPauseActive(minecraft, true);
         emergencyWaterPickupDelayTicks = 6;
+        emergencyWaterOverallTicks = 0;
         emergencyWaterWaitTicks = 0;
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
     }
@@ -271,18 +274,7 @@ public final class AutoClutchController {
                         || supportState.getBlock() instanceof FallingBlock
                         || !supportState.isSolidRender()
                         || supportState.getCollisionShape(minecraft.level, support).isEmpty()
-                        || supportState.is(Blocks.CACTUS)
-                        || supportState.is(Blocks.MAGMA_BLOCK)
-                        || supportState.is(Blocks.CAMPFIRE)
-                        || supportState.is(Blocks.SOUL_CAMPFIRE)
-                        || supportState.is(Blocks.FIRE)
-                        || supportState.is(Blocks.SOUL_FIRE)
-                        || supportState.is(Blocks.WITHER_ROSE)
-                        || supportState.is(Blocks.SWEET_BERRY_BUSH)
-                        || supportState.is(Blocks.POWDER_SNOW)
-                        || supportState.is(Blocks.POINTED_DRIPSTONE)
-                        || supportState.is(Blocks.TNT)
-                        || supportState.is(Blocks.RESPAWN_ANCHOR)
+                        || isDangerousClutchSurface(supportState)
                         || !minecraft.level.getBlockState(waterPosition).isAir()
                         || !minecraft.level.getFluidState(waterPosition).isEmpty()) {
                         continue;
@@ -302,6 +294,11 @@ public final class AutoClutchController {
     }
 
     private static void tickEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player) {
+        // Bound the full recovery lifecycle, not just the hazard-wait sub-state.
+        if (++emergencyWaterOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
+            finishEmergencyWaterPickup(minecraft, player, "Emergency water recovery timed out; Baritone resumed");
+            return;
+        }
         if (minecraft.gui.screen() != null) {
             minecraft.gui.setScreen(null);
             if (!(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
@@ -499,6 +496,8 @@ public final class AutoClutchController {
                     net.minecraft.world.inventory.ContainerInput.SWAP,
                     player
                 );
+            } else {
+                LOGGER.warning("Emergency water inventory swap no longer matches its snapshot; leaving current items untouched.");
             }
 
             emergencyWaterInventorySlot = -1;
@@ -515,7 +514,7 @@ public final class AutoClutchController {
         emergencyWaterHotbarSlot = -1;
         emergencyWaterPlayer = null;
         emergencyWaterDimension = null;
-        emergencyWaterPlacementWaitTicks = 0;
+        emergencyWaterOverallTicks = 0;
         emergencyWaterPickupSlot = -1;
         emergencyDisplacedHotbarItem = ItemStack.EMPTY;
         return true;
@@ -556,7 +555,7 @@ public final class AutoClutchController {
             || player.hasEffect(MobEffects.SLOW_FALLING)
             || player.onGround()
             || player.isInWater()
-            || player.getDeltaMovement().y >= MINIMUM_FALL_SPEED) {
+            || player.getDeltaMovement().y >= FALLING_VELOCITY_THRESHOLD) {
             if (clutchAttemptPending) {
                 clutchAttemptPending = false;
                 setClutchPauseActive(minecraft, false);
@@ -630,9 +629,7 @@ public final class AutoClutchController {
             clutchAttemptPending = false;
             setClutchPauseActive(minecraft, false);
             actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
-            if (!status.startsWith("Water bucket") && !status.startsWith("Fall clutch:")) {
-                status = "Water bucket placement was not accepted; skipped block fallback.";
-            }
+            // tryWaterClutch owns the detailed failure status; do not parse status text.
             return;
         }
 
@@ -940,6 +937,7 @@ public final class AutoClutchController {
             : player.getMainHandItem()).getAttackAnimation(), true);
         actionCooldownTicks = 2;
         waterPickupDelayTicks = 4;
+        waterPickupOverallTicks = 0;
         return true;
     }
 
@@ -1039,16 +1037,30 @@ public final class AutoClutchController {
         return true;
     }
 
-    private static boolean tryBoatClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult hit) {
+    private static boolean tryBoatClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult landingHit) {
+        // BoatItem.use performs a fluid raycast itself; aim at the visible water and use the item.
+        Vec3 eyePosition = player.getEyePosition();
+        BlockHitResult waterHit = minecraft.level.clip(new ClipContext(
+            eyePosition,
+            landingHit.getLocation(),
+            ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.ANY,
+            player
+        ));
+        double reachSquared = BlockInteractionGuard.getBlockReachDistance()
+            * BlockInteractionGuard.getBlockReachDistance();
+        if (waterHit.getType() != HitResult.Type.BLOCK
+            || !minecraft.level.getFluidState(waterHit.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER)
+            || eyePosition.distanceToSqr(waterHit.getLocation()) > reachSquared) return false;
+
         for (int slot = 0; slot < 9; slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.isEmpty()) continue;
-            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-            if (!itemId.endsWith("_boat") && !itemId.endsWith("_raft")) continue;
+            if (!stack.is(ItemTags.BOATS)) continue;
 
             originalSelectedSlot = player.getInventory().getSelectedSlot();
             player.getInventory().setSelectedSlot(slot);
-            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, waterHit.getLocation());
+            net.minecraft.world.InteractionResult result = minecraft.gameMode.useItem(player, InteractionHand.MAIN_HAND);
             if (!result.consumesAction()) {
                 player.getInventory().setSelectedSlot(originalSelectedSlot);
                 originalSelectedSlot = -1;
@@ -1104,6 +1116,11 @@ public final class AutoClutchController {
     }
 
     private static void tickWaterPickup(Minecraft minecraft, LocalPlayer player) {
+        // Count airborne and UI-blocked ticks too, preventing an indefinite Baritone pause.
+        if (++waterPickupOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
+            finishWaterPickup(minecraft, player, "Water recovery timed out; Baritone resumed");
+            return;
+        }
         if (minecraft.gui.screen() != null) {
             minecraft.gui.setScreen(null);
             if (!(player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
@@ -1177,7 +1194,7 @@ public final class AutoClutchController {
         }
 
         if (!sourceStillWater) {
-            if (++waterPlacementWaitTicks <= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
+            if (++waterPlacementWaitTicks < WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) return;
             finishWaterPickup(minecraft, player, "Water placement was not confirmed by the server");
             return;
         }
@@ -1273,6 +1290,8 @@ public final class AutoClutchController {
                 net.minecraft.world.inventory.ContainerInput.SWAP,
                 player
             );
+        } else {
+            LOGGER.warning("Water clutch inventory swap no longer matches its snapshot; leaving current items untouched.");
         }
 
         placedWaterInventorySlot = -1;
@@ -1298,16 +1317,7 @@ public final class AutoClutchController {
             && !(state.getBlock() instanceof FallingBlock)
             && state.isSolidRender()
             && !state.getCollisionShape(player.level(), BlockPos.ZERO).isEmpty()
-            && !state.is(Blocks.CACTUS)
-            && !state.is(Blocks.MAGMA_BLOCK)
-            && !state.is(Blocks.CAMPFIRE)
-            && !state.is(Blocks.SOUL_CAMPFIRE)
-            && !state.is(Blocks.FIRE)
-            && !state.is(Blocks.SOUL_FIRE)
-            && !state.is(Blocks.WITHER_ROSE)
-            && !state.is(Blocks.SWEET_BERRY_BUSH)
-            && !state.is(Blocks.POINTED_DRIPSTONE)
-            && !state.is(Blocks.POWDER_SNOW)
+            && !isDangerousClutchSurface(state)
             && !stack.is(Items.TNT)
             && !stack.is(Items.END_CRYSTAL)
             && !stack.is(Items.RESPAWN_ANCHOR);
@@ -1356,6 +1366,7 @@ public final class AutoClutchController {
         waterPickupAttempts = 0;
         waterPickupRetryTicks = 0;
         waterPickupConfirmationTicks = 0;
+        waterPickupOverallTicks = 0;
     }
 
     private static void setClutchPauseActive(Minecraft minecraft, boolean active) {
@@ -1367,13 +1378,22 @@ public final class AutoClutchController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (registeredClutchBaritone != baritone || clutchPauseProcess == null) {
+                // Unregister the old process before changing Baritone owners.
+                if (registeredClutchBaritone != null && clutchPauseProcess != null) {
+                    registeredClutchBaritone.getPathingControlManager().unregisterProcess(clutchPauseProcess);
+                    clutchPauseProcess.setActive(false);
+                }
                 registeredClutchBaritone = baritone;
                 clutchPauseProcess = new ClutchPauseProcess();
                 baritone.getPathingControlManager().registerProcess(clutchPauseProcess);
             }
             clutchPauseProcess.setActive(true);
-        } catch (RuntimeException ignored) {
-            // The clutch remains usable if Baritone is unavailable during world transitions.
+            baritonePauseFailureLogged = false;
+        } catch (RuntimeException exception) {
+            if (!baritonePauseFailureLogged) {
+                LOGGER.log(Level.WARNING, "Unable to register the temporary Baritone clutch pause; continuing without pathing protection.", exception);
+                baritonePauseFailureLogged = true;
+            }
         }
     }
 
@@ -1453,16 +1473,16 @@ public final class AutoClutchController {
         }
 
         boolean emergencyWaterRestored = true;
-        if (player != null && emergencyWaterPlayer == player) {
+        if (emergencyWaterPlayer == player) {
             emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
-        } else if (player != null && emergencyWaterPlayer != null && emergencyWaterPlayer != player) {
+        } else if (emergencyWaterPlayer != null && emergencyWaterPlayer != player) {
             if (canRebindEmergencyWater(player)) {
                 emergencyWaterPlayer = player;
                 emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
             } else {
                 emergencyWaterPosition = null;
                 emergencyWaterDimension = null;
-                emergencyWaterPlacementWaitTicks = 0;
+                emergencyWaterOverallTicks = 0;
                 emergencyWaterOriginalSlot = -1;
                 emergencyWaterHotbarSlot = -1;
                 emergencyWaterInventorySlot = -1;
@@ -1476,11 +1496,8 @@ public final class AutoClutchController {
                 emergencyWaterPickupSlot = -1;
                 emergencyDisplacedHotbarItem = ItemStack.EMPTY;
             }
-        } else if (player == null && emergencyWaterPlayer != null) {
-            emergencyWaterRestored = false;
-        }
         boolean waterSwapRestored = restoreWaterInventorySwap(minecraft, player);
-        if (player != null && waterSwapRestored) restoreSelectedSlot(player);
+        if (waterSwapRestored) restoreSelectedSlot(player);
 
         actionCooldownTicks = 0;
         if (waterSwapRestored) {
