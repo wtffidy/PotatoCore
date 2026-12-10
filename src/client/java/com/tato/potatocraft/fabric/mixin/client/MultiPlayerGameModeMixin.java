@@ -3,7 +3,6 @@ package com.tato.potatocraft.fabric.mixin.client;
 import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -32,14 +31,14 @@ public abstract class MultiPlayerGameModeMixin {
     }
 
     @Inject(method = "useItemOn", at = @At("HEAD"))
-    private void potatoCraft$capturePlacement(Player player, InteractionHand hand, BlockHitResult hit,
+    private void potatoCraft$capturePlacement(LocalPlayer player, InteractionHand hand, BlockHitResult hit,
                                                CallbackInfoReturnable<InteractionResult> callback) {
         BlockPos position = hit.getBlockPos().relative(hit.getDirection());
         AutomationBlockTracker.beforePlace(position, player.level().getBlockState(position));
     }
 
     @Inject(method = "useItemOn", at = @At("RETURN"))
-    private void potatoCraft$recordPlacement(Player player, InteractionHand hand, BlockHitResult hit,
+    private void potatoCraft$recordPlacement(LocalPlayer player, InteractionHand hand, BlockHitResult hit,
                                               CallbackInfoReturnable<InteractionResult> callback) {
         BlockPos position = hit.getBlockPos().relative(hit.getDirection());
         AutomationBlockTracker.afterPlace(position, callback.getReturnValue().consumesAction());
