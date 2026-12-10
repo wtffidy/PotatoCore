@@ -23,7 +23,8 @@ import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
-import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;\nimport com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController;
+import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
+import com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController;
 
 
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
@@ -54,6 +55,7 @@ public final class ClientRuntime {
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
             CobbleSellController.stopForSafety();
+            ShopPurchaseController.stop();
             if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
                 if (!DeathRecoveryController.isWaitingForRespawn()) {
                     ThreatHandlingController.tick(minecraft);
@@ -68,7 +70,8 @@ public final class ClientRuntime {
         if (minecraft.player == null || minecraft.level == null) {
             if (!worldUnavailableResetApplied) {
                 ClickAutomation.stopAll();
-                CobbleSellController.stopForSafety();\n                ShopPurchaseController.stop();
+                CobbleSellController.stopForSafety();
+                ShopPurchaseController.stop();
                 MacroEngine.stop();
                 MovementController.reset();
                 ZoomController.reset();
@@ -204,6 +207,8 @@ public final class ClientRuntime {
         }
         CobbleSellController.requestIfNeeded(minecraft);
         CobbleSellController.tick(minecraft);
+        ShopPurchaseController.requestIfNeeded(minecraft);
+        ShopPurchaseController.tick(minecraft);
 
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
@@ -236,6 +241,7 @@ public final class ClientRuntime {
             MovementController.reset();
             InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
             CobbleSellController.stopForSafety();
+            ShopPurchaseController.stop();
             SurvivalController.stopAutoEatingForSafety(minecraft);
             BaritoneFeatureController.stopAutoEating(minecraft);
             clutchInputResetApplied = true;
