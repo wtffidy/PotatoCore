@@ -47,6 +47,7 @@ import org.slf4j.Logger;
 public final class ThreatHandlingController {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
+    private static final int OFFHAND_CONTAINER_SLOT = 40;
     static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final double CREEPER_ALERT_DISTANCE = 8.0D;
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
@@ -315,7 +316,7 @@ public final class ThreatHandlingController {
             boolean emergencyRetreatRequired = ClientConfig.threatEmergencyRetreatEnabled
                 && currentThreat != null
                 && (isCreeperThreat(currentThreat) || !isSafeToMelee(currentThreat));
-            if (pauseProcess != null && !emergencyRetreatRequired && !groupRetreating) {
+            if (!emergencyRetreatRequired && !groupRetreating) {
                 pauseProcess.setRetreatGoal(null);
                 retreating = false;
             }
@@ -493,10 +494,8 @@ public final class ThreatHandlingController {
 
             if (shouldEngage && !canAttack) applyCombatPathingAvoidance();
 
-            if (pauseProcess != null) {
-                pauseProcess.setActive(shouldEngage);
-                pauseProcess.setCombatGoal(shouldEngage && !canAttack ? currentThreat.blockPosition() : null);
-            }
+            pauseProcess.setActive(shouldEngage);
+            pauseProcess.setCombatGoal(shouldEngage && !canAttack ? currentThreat.blockPosition() : null);
 
             if (canAttack) {
                 attackThreat(minecraft, currentThreat);
@@ -1066,7 +1065,7 @@ public final class ThreatHandlingController {
             || !(player.containerMenu instanceof InventoryMenu)) return false;
 
         Inventory inventory = player.getInventory();
-        if (!inventory.getItem(40).is(Items.SHIELD)) {
+        if (!inventory.getItem(OFFHAND_CONTAINER_SLOT).is(Items.SHIELD)) {
             if (shieldInventorySlot < 0) {
                 shieldInventorySlot = findShieldSlot(player);
             }
@@ -1081,7 +1080,7 @@ public final class ThreatHandlingController {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 shieldMenuSlot,
-                40,
+                OFFHAND_CONTAINER_SLOT,
                 ContainerInput.SWAP,
                 player
             );
@@ -1269,6 +1268,7 @@ public final class ThreatHandlingController {
             case "netherite_sword", "netherite_axe" -> 5.0D;
             default -> 2.0D;
         };
+        // Intentionally prefer any sword over any axe; this controller favors sword sweep/attack behavior in emergency defense.
         double weaponTypeScore = stack.is(ItemTags.SWORDS) ? 100.0D : 50.0D;
         double durabilityScore = stack.getMaxDamage() <= 0
             ? 1.0D
