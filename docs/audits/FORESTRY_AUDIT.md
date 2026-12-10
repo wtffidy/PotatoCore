@@ -11,14 +11,14 @@ The controller:
 4. Requires nearby leaf-tagged blocks before treating a cluster as a natural tree. This is a conservative heuristic intended to avoid ordinary wooden builds.
 5. Rejects clusters larger than 256 logs.
 6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
-7. Checks direct line-of-sight and reach before waiting for path calculations; reachable logs are chopped immediately and the redundant route is cancelled.
+7. Uses the shared `BlockInteractionGuard` to check actual block reach and raycast visibility. It samples exposed face points at several heights instead of aiming only at the log center, so an upper trunk log cannot hide every aim point on the lower target. Reachable logs are chopped immediately and the redundant route is cancelled.
 8. Uses a forestry-only low block-placement penalty and allows Baritone to pull an eligible throwaway block from the main inventory, favoring tracked scaffolding/pillaring over long detours when a safe placement route is available.
 9. Advances only after the current target position is no longer a matching log. A target that cannot be reached after the pathing grace period is skipped.
 10. After a tree is harvested, searches all 36 player inventory slots for a matching sapling or fungus. If it is in the main inventory, it temporarily swaps it into the selected hotbar slot, attempts to replant it at the original base, and swaps the displaced hotbar item back when the slot still matches.
 11. Waits for the client world to confirm the sapling placement before reporting it as replanted.
 12. Searches for another nearby tree until the additional-drop quota is met or no eligible nearby tree remains.
 
-The custom process is registered with Baritone's pathing control manager and uses exact `GoalGetToBlock` targets. Directly reachable logs bypass route calculation. When routing is needed, forestry lowers Baritone's block-placement penalty to 1 tick and enables inventory moves so accepted throwaway blocks can be used for scaffolding; the original placement penalty and inventory setting are restored when the task stops. It does not invoke MineProcess and does not enable the global explore-for-blocks fallback.
+The custom process is registered with Baritone's pathing control manager and uses exact `GoalGetToBlock` targets. Forestry chopping, sapling replanting, scaffold placement/recovery, dump-chest opening, and cobble-stockpile opening share the same reach/line-of-sight validation. Directly reachable logs bypass route calculation. When routing is needed, forestry lowers Baritone's block-placement penalty to 1 tick and enables inventory moves so accepted throwaway blocks can be used for scaffolding; the original placement penalty and inventory setting are restored when the task stops. It does not invoke MineProcess and does not enable the global explore-for-blocks fallback.
 
 ## Quota and inventory behavior
 
