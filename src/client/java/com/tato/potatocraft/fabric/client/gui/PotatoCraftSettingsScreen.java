@@ -647,7 +647,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterDraft);
                     }
                     this.rebuildWidgets();
-                }).bounds(left, freeSlotsY + 82, 206, 22).build());
+                }).bounds(left, freeSlotsY + 82, Math.min(206, this.contentWidth - 20), 22).build());
                 this.addLabel("Comma-separated exact item IDs. Applying this assigns the chest to Custom.", left + 4, freeSlotsY + 108, COLOR_MUTED);
                 this.addLabel("Cobble sale stockpile stores only cobblestone; the sell controller later withdraws from these marked chests.", left + 4, freeSlotsY + 126, COLOR_MUTED);
                 this.addLabel("CHEST RESTOCK RULES", left + 4, freeSlotsY + 154, COLOR_ACCENT);
