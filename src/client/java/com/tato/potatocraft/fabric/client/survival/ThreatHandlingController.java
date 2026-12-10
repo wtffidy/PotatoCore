@@ -5,7 +5,6 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
-import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 
 import com.mojang.logging.LogUtils;
 
@@ -54,9 +53,6 @@ public final class ThreatHandlingController {
     private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
     private static final double CREEPER_ALERT_DISTANCE = 8.0D;
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
-    private static final double LAVA_CLEARANCE_DISTANCE = 2.5D;
-    private static final double LAVA_CLEARANCE_DISTANCE_SQUARED = LAVA_CLEARANCE_DISTANCE * LAVA_CLEARANCE_DISTANCE;
-    private static final double LAVA_GOAL_MINIMUM_CLEARANCE = 3.25D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
@@ -101,11 +97,6 @@ public final class ThreatHandlingController {
     private static final int THREAT_SCAN_INTERVAL_TICKS = 2;
     private static boolean retreating;
     private static boolean hazardRetreating;
-    private static Level cachedLavaGoalLevel;
-    private static BlockPos cachedLavaClearanceGoal;
-    private static Vec3 cachedLavaClearanceSource;
-    private static BlockPos cachedLavaFailureCenter;
-    private static int cachedLavaFailureTicks;
     private static Level cachedRetreatGoalLevel;
     private static BlockPos cachedSafeRetreatGoal;
     private static Vec3 cachedRetreatSource;
@@ -1001,7 +992,6 @@ public final class ThreatHandlingController {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
     }
 
-    /** Allows nearby hostile mobs to be selected for defense while crop farming is active. */
     /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
     private static boolean isEmergencyRetreatThreat(Mob mob) {
         if (!(mob instanceof Enemy)) {
@@ -1475,8 +1465,7 @@ public final class ThreatHandlingController {
             cachedRetreatGoalLevel,
             cachedSafeRetreatGoal,
             cachedRetreatSource,
-            hazardSource,
-            false
+            hazardSource
         )) {
             return cachedSafeRetreatGoal;
         }
@@ -1549,8 +1538,7 @@ public final class ThreatHandlingController {
         Level cachedLevel,
         BlockPos cachedGoal,
         Vec3 cachedSource,
-        Vec3 currentSource,
-        boolean requireLavaClearance
+        Vec3 currentSource
     ) {
         if (minecraft == null || minecraft.level == null || player == null
             || cachedGoal == null
@@ -1566,14 +1554,6 @@ public final class ThreatHandlingController {
 
         Vec3 destination = Vec3.atCenterOf(cachedGoal);
         double playerDistanceFromHazard = player.position().distanceToSqr(currentSource);
-        if (requireLavaClearance) {
-            double minimumClearanceSquared = Math.max(
-                LAVA_GOAL_MINIMUM_CLEARANCE * LAVA_GOAL_MINIMUM_CLEARANCE,
-                playerDistanceFromHazard + 4.0D
-            );
-            return destination.distanceToSqr(currentSource) >= minimumClearanceSquared;
-        }
-
         return destination.distanceToSqr(currentSource) >= playerDistanceFromHazard + 4.0D;
     }
 
@@ -1605,11 +1585,6 @@ public final class ThreatHandlingController {
     }
 
     private static void clearRetreatGoalCaches() {
-        cachedLavaGoalLevel = null;
-        cachedLavaClearanceGoal = null;
-        cachedLavaClearanceSource = null;
-        cachedLavaFailureCenter = null;
-        cachedLavaFailureTicks = 0;
         cachedRetreatGoalLevel = null;
         cachedSafeRetreatGoal = null;
         cachedRetreatSource = null;
