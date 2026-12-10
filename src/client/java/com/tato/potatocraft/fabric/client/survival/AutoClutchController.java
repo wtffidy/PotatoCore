@@ -32,7 +32,7 @@ import net.minecraft.world.phys.Vec3;
 public final class AutoClutchController {
     private static final float FALL_DAMAGE_THRESHOLD = 3.0F;
     private static final double MINIMUM_FALL_SPEED = -0.15D;
-    private static final double MAXIMUM_CLUTCH_HEIGHT = 4.5D;
+    private static final double MAXIMUM_CLUTCH_HEIGHT = 12.0D;
     private static final double MAXIMUM_INTERACTION_DISTANCE_SQUARED = 20.25D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static final int FAILED_ACTION_RETRY_TICKS = 3;
