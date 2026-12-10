@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
@@ -18,6 +19,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -243,12 +245,26 @@ public final class CobbleSellController {
         }
 
         if (minecraft.player.blockPosition().distSqr(target) <= INTERACTION_DISTANCE_SQUARED) {
+            BlockInteractionGuard.TargetHit chestHit = BlockInteractionGuard.findVisibleHit(minecraft, target);
+            if (chestHit == null) {
+                if (++pathStallTicks > PATH_STALL_LIMIT_TICKS) {
+                    status = "Cobble stockpile at " + format(target) + " has no visible reachable face. Trying the next stockpile.";
+                    advanceSource(minecraft);
+                } else {
+                    status = "At cobble stockpile range; checking for a clear, reachable face ("
+                        + pathStallTicks + "/" + PATH_STALL_LIMIT_TICKS + ").";
+                }
+                return;
+            }
+
+            pathStallTicks = 0;
             state = SellState.OPENING;
             waitTicks = 0;
+            minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, chestHit.aimPoint());
             minecraft.gameMode.useItemOn(
                 minecraft.player,
                 InteractionHand.MAIN_HAND,
-                new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false)
+                chestHit.hit()
             );
             status = "Opening cobble stockpile at " + format(target) + ".";
             return;
