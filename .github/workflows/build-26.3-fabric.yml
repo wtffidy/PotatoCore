@@ -72,15 +72,11 @@ jobs:
         shell: pwsh
         run: |
           $source = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/mixin/client/MultiPlayerGameModeMixin.java"
-          $expected = @(
-            'private\\s+void\\s+potatoCraft\\$capturePlacement\\s*\\(\\s*LocalPlayer\\s+player',
-            'private\\s+void\\s+potatoCraft\\$recordPlacement\\s*\\(\\s*LocalPlayer\\s+player'
-          )
-          foreach ($pattern in $expected) {
-            if ($source -notmatch $pattern) { throw "MultiPlayerGameMode useItemOn handler does not match the LocalPlayer target descriptor: $pattern" }
+          if ($source -notmatch 'potatoCraft\$capturePlacement\(LocalPlayer player') {
+            throw "The placement capture handler must use LocalPlayer."
           }
-          if ($source -match 'private\\s+void\\s+potatoCraft\\$(?:capturePlacement|recordPlacement)\\s*\\(\\s*Player\\s+player') {
-            throw "MultiPlayerGameMode useItemOn handlers must not use the broader Player type."
+          if ($source -notmatch 'potatoCraft\$recordPlacement\(LocalPlayer player') {
+            throw "The placement record handler must use LocalPlayer."
           }
           Write-Host "Verified both useItemOn injection handlers use LocalPlayer."
 
