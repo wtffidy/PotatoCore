@@ -10,15 +10,17 @@ The controller:
 3. Groups face-, edge-, and corner-adjacent logs into connected clusters so diagonal branches remain part of their tree.
 4. Requires nearby leaf-tagged blocks before treating a cluster as a natural tree. This is a conservative heuristic intended to avoid ordinary wooden builds.
 5. Rejects clusters larger than 256 logs.
-6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
-7. Uses the shared `BlockInteractionGuard` to check actual block reach and raycast visibility. It samples exposed face points at several heights instead of aiming only at the log center, so an upper trunk log cannot hide every aim point on the lower target. Reachable logs are chopped immediately and the redundant route is cancelled.
-8. Uses a forestry-only low block-placement penalty and allows Baritone to pull an eligible throwaway block from the main inventory, favoring tracked scaffolding/pillaring over long detours when a safe placement route is available.
-9. Advances only after the current target position is no longer a matching log. A target that cannot be reached after the pathing grace period is skipped.
-10. After a tree is harvested, searches all 36 player inventory slots for a matching sapling or fungus. If it is in the main inventory, it temporarily swaps it into the selected hotbar slot, attempts to replant it at the original base, and swaps the displaced hotbar item back when the slot still matches.
-11. Waits for the client world to confirm the sapling placement before reporting it as replanted.
-12. Searches for another nearby tree until the additional-drop quota is met or no eligible nearby tree remains.
+6. Selects the nearest eligible tree and sorts its connected logs by distance from the player, so the closest exposed log is the first target rather than always forcing the lowest trunk log first.
+7. Uses a `GoalNear` position beside each log instead of pathing into the occupied log block. The path-progress watchdog measures three-dimensional movement, so vertical climbing counts as progress instead of being mistaken for a stall.
+8. Uses the shared `BlockInteractionGuard` to check actual block reach and raycast visibility. It samples exposed face points at several heights instead of aiming only at the log center, so an upper trunk log cannot hide every aim point on the lower target. Reachable logs are chopped immediately and the redundant route is cancelled.
+9. Uses a forestry-only low block-placement penalty and enables inventory moves so Baritone can climb with preferred temporary blocks (dirt, scaffolding, leaves, and other recoverable solids) rather than making long detours when a safe placement route is available.
+10. Advances only after the current target position is no longer a matching log. A target that cannot be reached after the pathing grace period is skipped.
+11. After the final log, waits for leaves to decay and collects nearby log drops, apples, sticks, and sapling/propagule/fungus drops. Pickup goals are bounded to the harvested tree's canopy and prioritize the nearest item.
+12. Recovers tracked temporary climbing blocks before attempting to replant. It searches all 36 player inventory slots for a matching sapling or fungus. If it is in the main inventory, it temporarily swaps it into the selected hotbar slot, attempts to replant it at the original base, and swaps the displaced hotbar item back when the slot still matches.
+13. Waits for the client world to confirm the sapling placement before reporting it as replanted.
+14. Searches for another nearby tree until the additional-log quota is met or no eligible nearby tree remains.
 
-The custom process is registered with Baritone's pathing control manager and uses exact `GoalGetToBlock` targets. Forestry chopping, sapling replanting, scaffold placement/recovery, dump-chest opening, and cobble-stockpile opening share the same reach/line-of-sight validation. Directly reachable logs bypass route calculation. When routing is needed, forestry lowers Baritone's block-placement penalty to 1 tick and enables inventory moves so accepted throwaway blocks can be used for scaffolding; the original placement penalty and inventory setting are restored when the task stops. It does not invoke MineProcess and does not enable the global explore-for-blocks fallback.
+The custom process is registered with Baritone's pathing control manager. Log targets use a one-block `GoalNear` radius so Baritone can stop beside the target; item pickup uses a zero-radius `GoalNear` to walk into dropped-item pickup range. Forestry chopping, sapling replanting, scaffold placement/recovery, dump-chest opening, and cobble-stockpile opening share the same reach/line-of-sight validation. Directly reachable logs bypass route calculation. When routing is needed, forestry lowers Baritone's block-placement penalty to 1 tick and prioritizes dirt, scaffolding, leaves, and other recoverable throwaway blocks; the original placement penalty and inventory setting are restored when the task stops. It does not invoke MineProcess and does not enable the global explore-for-blocks fallback.
 
 ## Quota and inventory behavior
 
@@ -69,8 +71,9 @@ A successful compile validates API compatibility only. The following still requi
 8. Fill the inventory and confirm it stops without leaving a live process.
 9. Test with matching saplings in the main inventory but not the hotbar. Confirm the sapling is temporarily swapped, planted, and the displaced hotbar item is restored.
 10. Test on the target multiplayer server to verify that server protections and interaction acknowledgements behave as expected.
-11. Test a tall tree with an eligible throwaway block (dirt, cobblestone, netherrack, or stone) only in the main inventory. Confirm reachable logs are chopped without route calculation, then forestry pillars when needed and later recovers its placed blocks.
-12. Repeat without any eligible throwaway blocks. Confirm forestry does not attempt unsafe placement and can still use a reachable natural route.
+11. Test a tall tree with dirt, scaffolding, leaves, and cobblestone in the main inventory. Confirm the nearest log is targeted, vertical climbing does not trigger a false stall, and every temporary climbing block is recovered before replanting.
+12. Harvest an oak or dark-oak tree with apples, sticks, and saplings dropping from leaves. Confirm forestry waits for the canopy drops, routes to each nearby item, collects them, and then replants.
+13. Repeat without any eligible throwaway blocks. Confirm forestry does not attempt unsafe placement and can still use a reachable natural route.
 
 ## Known follow-up work
 
