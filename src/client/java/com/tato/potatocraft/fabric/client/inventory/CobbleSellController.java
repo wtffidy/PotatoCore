@@ -714,6 +714,7 @@ public final class CobbleSellController {
             minecraft.player.closeContainer();
         }
         finish(message);
+        ClickAutomation.stopAll();
         AutonomousGatheringController.stop();
         BaritoneFeatureController.stop();
     }
