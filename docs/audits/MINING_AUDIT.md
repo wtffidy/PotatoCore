@@ -52,7 +52,7 @@ Builder material gathering now computes the current matching-loot count and asks
 
 The MineProcess watchdog uses Baritone's current selected-block raycast and independently checks the nearest point on that block's outline against the active reach distance before allowing the forced attack input to remain held. A missing, unloaded, or out-of-reach target releases the attack input.
 
-Bounded Builder clearing and Excavation use Baritone's `RotationUtils.reachable` when selecting a break target. Crop Farming continues to use Baritone's native FarmProcess target rotations. PotatoCraft's custom direct interactions use the shared `BlockInteractionGuard` to find an exposed target face inside block reach before sending the interaction.
+Bounded Builder clearing and Excavation use Baritone's `RotationUtils.reachable` when selecting a break target. Crop Farming retains Baritone's native FarmProcess target rotations, with a PotatoCraft watchdog that releases stale left/right interaction input when there is no selected block inside reach. PotatoCraft's custom direct interactions use the shared `BlockInteractionGuard` to find an exposed target face inside block reach before sending the interaction.
 
 ### Trial-spawner and vault protection had been reverted
 
