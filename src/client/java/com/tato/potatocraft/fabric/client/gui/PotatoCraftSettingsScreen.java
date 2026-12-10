@@ -269,7 +269,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
             case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
-            case AUTOMATION -> 640;\n            case SHOP -> 330;
+            case AUTOMATION -> 640;\n            case SHOP -> 360;
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
@@ -1404,6 +1404,13 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private void resetCurrentTab() {
         switch (this.activeTab) {
             case GENERAL -> {
+            }
+            case SHOP -> {
+                ClientConfig.shopPurchaseEnabled = false;
+                ClientConfig.shopPurchaseCommand = "/shop";
+                ClientConfig.shopPurchaseSlots = "23,11,13";
+                ClientConfig.shopPurchaseExpectedNames = "Tools & Combat|Tools|Copper Pick";
+                ClientConfig.shopPurchaseDurabilityPercent = 15;
             }
             case AUTOMATION -> {
                 ClientConfig.leftClickIntervalMs = 120;
