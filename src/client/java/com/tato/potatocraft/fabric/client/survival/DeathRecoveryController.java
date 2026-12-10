@@ -565,15 +565,6 @@ public final class DeathRecoveryController {
         deathStoneSwapOwner = null;
     }
 
-    private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
-        if (current.isEmpty() || snapshot.isEmpty()) {
-            return current.isEmpty() && snapshot.isEmpty();
-        }
-
-        return ItemStack.isSameItemSameComponents(current, snapshot)
-            && current.getCount() == snapshot.getCount();
-    }
-
     private static void finish(String finalStatus) {
         stopPickupProcess();
         Minecraft minecraft = Minecraft.getInstance();
