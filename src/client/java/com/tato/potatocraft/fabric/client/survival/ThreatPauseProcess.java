@@ -37,7 +37,7 @@ final class ThreatPauseProcess implements IBaritoneProcess {
     private Vec3 lastCombatPosition;
     private int combatStuckTicks;
 
-    private void setActive(boolean active) {
+    void setActive(boolean active) {
         if (this.active && !active) {
             DeathRecoveryController.notifyThreatPathingReleased();
         } else if (!this.active && active) {
@@ -57,11 +57,11 @@ final class ThreatPauseProcess implements IBaritoneProcess {
         this.active = active;
     }
 
-    private void setVehiclePaused(boolean vehiclePaused) {
+    void setVehiclePaused(boolean vehiclePaused) {
         this.vehiclePaused = vehiclePaused;
     }
 
-    private void setRetreatGoal(BlockPos retreatGoal) {
+    void setRetreatGoal(BlockPos retreatGoal) {
         if (this.retreatGoal == null ? retreatGoal == null : this.retreatGoal.equals(retreatGoal)) {
             return;
         }
@@ -77,7 +77,7 @@ final class ThreatPauseProcess implements IBaritoneProcess {
         this.retreatStuckTicks = 0;
     }
 
-    private void setCombatGoal(BlockPos combatGoal) {
+    void setCombatGoal(BlockPos combatGoal) {
         if (this.combatGoal == null ? combatGoal == null
             : combatGoal != null && this.combatGoal.distSqr(combatGoal) < 4.0D) {
             return;
@@ -97,7 +97,7 @@ final class ThreatPauseProcess implements IBaritoneProcess {
                 || baritone.getPathingBehavior().getInProgress().isPresent());
     }
 
-    private boolean consumeRetreatRouteFailure() {
+    boolean consumeRetreatRouteFailure() {
         if (!retreatRouteFailed) return false;
         retreatRouteFailed = false;
         return true;
