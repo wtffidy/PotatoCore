@@ -514,7 +514,9 @@ public final class InventoryDumpController {
     public static void tick(Minecraft minecraft) {
         if (AutoClutchController.isClutchPending()) return;
         if (!running) {
-            if (!ThreatHandlingController.hasCurrentThreat()
+            // Do not let chest restocking interfere with a cobble withdrawal or shop purchase menu.
+            if (!CobbleSellController.isRunning() && !ShopPurchaseController.isRunning()
+                && !ThreatHandlingController.hasCurrentThreat()
                 && !ThreatHandlingController.isRetreating()
                 && !SurvivalController.isCriticalHealthMode()) {
                 tickRestockFromOpenChest(minecraft);
