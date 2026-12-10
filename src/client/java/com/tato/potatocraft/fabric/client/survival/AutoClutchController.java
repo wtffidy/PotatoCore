@@ -574,13 +574,10 @@ public final class AutoClutchController {
             setClutchPauseActive(minecraft, false);
             return;
         }
-        // Do not use a guessed vertical hit as a placement target. Wait until the
-        // upper face is actually visible from the player's eyes and inside block reach.
-        BlockInteractionGuard.TargetHit visibleLandingHit = BlockInteractionGuard.findVisibleHit(
-            minecraft,
-            landingHit.getBlockPos(),
-            Direction.UP
-        );
+        // Re-raycast from the player's eyes toward the actual top-surface hit.
+        // This waits for a genuine, reachable top-face view and also supports slabs
+        // and other non-full-block landing shapes.
+        BlockHitResult visibleLandingHit = validateLandingHit(minecraft, player, landingHit);
         boolean landingOutsideInteractionReach = visibleLandingHit == null;
         if (!wouldLandingCauseFallDamage(player, landingHit)) {
             status = "Fall clutch: predicted landing does not require a clutch.";
@@ -610,17 +607,14 @@ public final class AutoClutchController {
                 // Keep the camera aimed down at the landing block while it comes into view.
                 // No inventory swap or bucket interaction is attempted until its top face
                 // can be raycast within the player's actual block reach.
-                player.lookAt(
-                    EntityAnchorArgument.Anchor.EYES,
-                    Vec3.atCenterOf(landingHit.getBlockPos()).add(0.0D, 0.5D, 0.0D)
-                );
+                player.lookAt(EntityAnchorArgument.Anchor.EYES, landingHit.getLocation());
                 status = "Fall clutch: aiming down and waiting for the landing block to become visible.";
                 clutchAttemptPending = false;
                 setClutchPauseActive(minecraft, false);
                 return;
             }
 
-            if (tryWaterClutch(minecraft, player, visibleLandingHit.hit(), waterBucketSlot)) {
+            if (tryWaterClutch(minecraft, player, visibleLandingHit, waterBucketSlot)) {
                 clutchAttemptPending = false;
                 return;
             }
@@ -891,25 +885,17 @@ public final class AutoClutchController {
             player.getInventory().setSelectedSlot(placedWaterSlot);
         }
 
-        BlockInteractionGuard.TargetHit visibleTarget = BlockInteractionGuard.findVisibleHit(
-            minecraft,
-            hit.getBlockPos(),
-            Direction.UP
-        );
-        if (visibleTarget == null) {
+        BlockHitResult placementHit = validateLandingHit(minecraft, player, hit);
+        if (placementHit == null) {
             cancelPendingWaterPlacement(
                 minecraft,
                 player,
-                "Water bucket not placed: waiting for the landing block's top face to become visible."
+                "Water bucket not placed: landing surface is not yet visible within reach."
             );
             return false;
         }
 
-        BlockHitResult placementHit = visibleTarget.hit();
-        player.lookAt(
-            EntityAnchorArgument.Anchor.EYES,
-            visibleTarget.aimPoint()
-        );
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, placementHit.getLocation());
         InteractionResult result = minecraft.gameMode.useItemOn(
             player,
             placedWaterHand,
@@ -943,6 +929,42 @@ public final class AutoClutchController {
         waterPickupDelayTicks = 4;
         waterPickupOverallTicks = 0;
         return true;
+    }
+
+    /**
+     * Confirms that the real top surface detected below the player can be reached
+     * from the player's eyes. The hit point comes from the collision ray, so slabs,
+     * stairs and other partial-height surfaces are handled without guessing their top Y.
+     */
+    private static BlockHitResult validateLandingHit(Minecraft minecraft, LocalPlayer player, BlockHitResult candidate) {
+        if (minecraft == null || player == null || minecraft.level == null || minecraft.gameMode == null
+            || candidate == null || candidate.getType() != HitResult.Type.BLOCK
+            || candidate.getDirection() != Direction.UP
+            || !minecraft.level.hasChunkAt(candidate.getBlockPos())
+            || minecraft.level.getBlockState(candidate.getBlockPos()).isAir()) {
+            return null;
+        }
+
+        Vec3 eyePosition = player.getEyePosition();
+        Vec3 hitLocation = candidate.getLocation();
+        double reachDistance = BlockInteractionGuard.getBlockReachDistance();
+        if (eyePosition.distanceToSqr(hitLocation) > reachDistance * reachDistance) return null;
+
+        HitResult visibleResult = minecraft.level.clip(new ClipContext(
+            eyePosition,
+            hitLocation.add(0.0D, -0.01D, 0.0D),
+            ClipContext.Block.COLLIDER,
+            ClipContext.Fluid.NONE,
+            player
+        ));
+        if (!(visibleResult instanceof BlockHitResult visibleHit)
+            || visibleHit.getType() != HitResult.Type.BLOCK
+            || !visibleHit.getBlockPos().equals(candidate.getBlockPos())
+            || visibleHit.getDirection() != Direction.UP) {
+            return null;
+        }
+
+        return visibleHit;
     }
 
     private static void cancelPendingWaterPlacement(Minecraft minecraft, LocalPlayer player, String finalStatus) {
