@@ -236,16 +236,38 @@ public abstract class MineProcessMixin {
 
     @Unique
     private void potatoCraft$releaseBreakInput(Minecraft minecraft, IBaritone baritone) {
-        if (baritone == null) return;
+        boolean forcedBreak = potatoCraft$breakInputWasForced;
+        try {
+            if (baritone != null) {
+                forcedBreak |= baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT);
+                if (forcedBreak) {
+                    baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Baritone can be tearing down while the client changes worlds.
+        } finally {
+            potatoCraft$breakInputWasForced = false;
+        }
 
-        boolean forcedBreak = potatoCraft$breakInputWasForced
-            || baritone.getInputOverrideHandler().isInputForcedDown(Input.CLICK_LEFT);
-        if (!forcedBreak) return;
+        if (forcedBreak && minecraft != null && minecraft.gameMode != null) {
+            try {
+                minecraft.gameMode.stopDestroyBlock();
+            } catch (RuntimeException ignored) {
+                // The game mode may already be invalid during disconnect.
+            }
+        }
+    }
 
-        baritone.getInputOverrideHandler().setInputForceState(Input.CLICK_LEFT, false);
-        potatoCraft$breakInputWasForced = false;
-        if (minecraft != null && minecraft.gameMode != null) {
-            minecraft.gameMode.stopDestroyBlock();
+    @Inject(method = "onLostControl", at = @At("HEAD"), remap = false)
+    private void potatoCraft$releaseBreakOnLostControl(CallbackInfo callback) {
+        try {
+            Minecraft minecraft = Minecraft.getInstance();
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            potatoCraft$releaseBreakInput(minecraft, baritone);
+            potatoCraft$resetBreakWatchdog();
+        } catch (RuntimeException ignored) {
+            potatoCraft$breakInputWasForced = false;
         }
     }
 
