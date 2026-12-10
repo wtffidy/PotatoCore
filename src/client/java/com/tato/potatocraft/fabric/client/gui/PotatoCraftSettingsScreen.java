@@ -276,7 +276,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case HUD -> 160;
             case ZOOM -> 252;
             case GATHERING -> 842 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
-            case EXCAVATION -> 330;
+            case EXCAVATION -> 380;
             case FARMING -> 550;
             case BUILDER -> 480;
             case EXPLORATION -> 260;
@@ -831,38 +831,46 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     BaritoneFeatureController.setExcavationCornerCoordinates(this.minecraft, true, this.excavationCornerAEdit.getValue());
                     this.rebuildWidgets();
                 }).bounds(left + this.contentWidth - 92, row + 80, 72, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Set A here"), button -> {
+                    BaritoneFeatureController.setExcavationCorner(this.minecraft, true);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 108, 116, 22).build());
 
-                this.excavationCornerBEdit = new EditBox(this.font, left, row + 110, this.contentWidth - 104, 22, Component.literal("B: X, Y, Z"));
+                this.excavationCornerBEdit = new EditBox(this.font, left, row + 138, this.contentWidth - 104, 22, Component.literal("B: X, Y, Z"));
                 this.excavationCornerBEdit.setMaxLength(48);
                 this.excavationCornerBEdit.setValue(BaritoneFeatureController.getExcavationCornerCoordinates(false));
                 this.addRenderableWidget(this.excavationCornerBEdit);
                 this.addRenderableWidget(Button.builder(Component.literal("Set B"), button -> {
                     BaritoneFeatureController.setExcavationCornerCoordinates(this.minecraft, false, this.excavationCornerBEdit.getValue());
                     this.rebuildWidgets();
-                }).bounds(left + this.contentWidth - 92, row + 110, 72, 22).build());
+                }).bounds(left + this.contentWidth - 92, row + 138, 72, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Set B here"), button -> {
+                    BaritoneFeatureController.setExcavationCorner(this.minecraft, false);
+                    this.rebuildWidgets();
+                }).bounds(left, row + 166, 116, 22).build());
 
                 this.addRenderableWidget(Button.builder(Component.literal("Filter: " + BaritoneFeatureController.getExcavationFilterLabel()), button -> {
                     BaritoneFeatureController.cycleExcavationFilter();
                     this.rebuildWidgets();
-                }).bounds(left, row + 140, 180, 22).build());
+                }).bounds(left, row + 196, 180, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Preview region"), button -> this.rebuildWidgets())
-                    .bounds(left + 192, row + 140, 132, 22).build());
+                    .bounds(left + 192, row + 196, 132, 22).build());
                 BaritoneFeatureController.ExcavationPreview preview = BaritoneFeatureController.getExcavationPreview(this.minecraft);
-                this.addLabel(preview.message(), left + 4, row + 172, preview.valid() ? COLOR_ACCENT : 0xFFFF7777);
+                this.addLabel(preview.message(), left + 4, row + 228, preview.valid() ? COLOR_ACCENT : 0xFFFF7777);
                 if (preview.valid()) {
                     this.addLabel("Size  " + preview.width() + " x " + preview.height() + " x " + preview.length()
-                        + "  |  " + preview.blockCount() + " blocks", left + 4, row + 190, COLOR_TEXT);
+                        + "  |  " + preview.blockCount() + " blocks", left + 4, row + 246, COLOR_TEXT);
                 }
                 this.addRenderableWidget(Button.builder(Component.literal("Start excavation"), button -> {
                     BaritoneFeatureController.startExcavation(this.minecraft);
                     this.rebuildWidgets();
-                }).bounds(left, row + 216, 132, 22).build());
+                }).bounds(left, row + 272, 132, 22).build());
                 this.addRenderableWidget(Button.builder(Component.literal("Stop mining"), button -> {
                     BaritoneFeatureController.stop();
                     this.rebuildWidgets();
-                }).bounds(left + 144, row + 216, 132, 22).build());
-                this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 246, COLOR_TEXT);
-                this.addLabel("Only loaded, safe terrain is accepted. Fluids, block entities, falling blocks, explosives, hazards, and your current support block are rejected.", left + 4, row + 266, COLOR_MUTED);
+                }).bounds(left + 144, row + 272, 132, 22).build());
+                this.addLabel("Status  " + BaritoneFeatureController.getStatus(), left + 4, row + 302, COLOR_TEXT);
+                this.addLabel("Only loaded, safe terrain is accepted. Fluids, block entities, falling blocks, explosives, hazards, and your current support block are rejected.", left + 4, row + 322, COLOR_MUTED);
             }
             case EXPLORATION -> {
                 this.addLabel("WORLD EXPLORATION", left + 4, row, COLOR_ACCENT);
