@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
@@ -103,7 +104,9 @@ public final class CobbleSellController {
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()
-            || (!AutonomousGatheringController.isMiningActive() && !BaritoneFeatureController.isMiningFeatureActive())) {
+            || (!ClickAutomation.isLeftEnabled()
+                && !AutonomousGatheringController.isMiningActive()
+                && !BaritoneFeatureController.isMiningFeatureActive())) {
             return;
         }
 
@@ -641,6 +644,7 @@ public final class CobbleSellController {
         String action = ClientConfig.cobbleSellAfterAction;
         if (action.equals("STOP")) {
             finish("Cobble sale complete: " + totalSold + " items (~" + formatMoney(totalEstimatedValue) + ").");
+            ClickAutomation.stopAll();
             AutonomousGatheringController.stop();
             BaritoneFeatureController.stop();
             return;
