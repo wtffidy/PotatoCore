@@ -1180,12 +1180,13 @@ public final class ThreatHandlingController {
         if (minecraft == null || player == null || target == null || minecraft.gameMode == null
             || !target.isAlive() || target.isRemoved() || target.hurtTime > 0
             || player.distanceToSqr(target) > ATTACK_DISTANCE_SQUARED
-            || !player.hasLineOfSight(target)
-            || player.getAttackStrengthScale(0.5F) < 1.0F) {
+            || !player.hasLineOfSight(target)) {
             return false;
         }
 
         selectWeapon(player);
+        // Check cooldown after equipping because weapon attack speed changes the cooldown scale.
+        if (player.getAttackStrengthScale(0.5F) < 1.0F) return false;
         player.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
         boolean wasSprinting = player.isSprinting();
         try {
