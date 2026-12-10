@@ -49,7 +49,7 @@ public final class ShopPurchaseController {
     /** Starts a shop visit when mining needs a replacement copper pickaxe. */
     public static void requestIfNeeded(Minecraft minecraft) {
         if (!ClientConfig.shopPurchaseEnabled || running
-            || CobbleSellController.isRunning()
+            || CobbleSellController.isRunning() || InventoryDumpController.isRunning()
             || minecraft == null || minecraft.player == null || minecraft.level == null
             || minecraft.gameMode == null || minecraft.gui.screen() != null
             || (!AutonomousGatheringController.isMiningActive()
