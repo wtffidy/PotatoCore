@@ -329,7 +329,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     () -> ClientConfig.shopPurchaseEnabled = !ClientConfig.shopPurchaseEnabled,
                     row + 24
                 );
-                this.addLabel("Restocks when no copper pickaxe is found, or all carried copper picks are at or below the durability threshold.", left + 4, row + 58, COLOR_MUTED);
+                this.labels.add(new ScreenLabel(left + 4, row + 58, "Restocks when no copper pickaxe is found, or all carried copper picks are at or below the durability threshold.", COLOR_MUTED));
                 this.addLabel("Shop command", left + 4, row + 88, COLOR_TEXT);
                 this.shopPurchaseCommandEdit = new EditBox(this.font, left, row + 108, this.contentWidth - 20, 22, Component.literal("/shop"));
                 this.shopPurchaseCommandEdit.setMaxLength(128);
@@ -356,7 +356,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 248
                 );
                 this.addLabel("Status: " + com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController.getStatus(), left + 4, row + 286, COLOR_TEXT);
-                this.addLabel("Each slot is checked against its expected display name before it is clicked.", left + 4, row + 306, COLOR_MUTED);
+                this.labels.add(new ScreenLabel(left + 4, row + 306, "Each slot is checked against its expected display name before it is clicked.", COLOR_MUTED));
                 this.addRenderableWidget(Button.builder(Component.literal("Save shop settings"), button -> {
                     ClientConfig.save();
                     this.rebuildWidgets();
