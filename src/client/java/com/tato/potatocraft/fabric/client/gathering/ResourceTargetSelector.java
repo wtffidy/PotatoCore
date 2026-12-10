@@ -4,6 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
@@ -60,6 +61,53 @@ public final class ResourceTargetSelector {
 
         included.removeAll(excluded);
         return List.copyOf(included);
+    }
+
+    /**
+     * Resolves a mining selector and removes vanilla ores that only generate in a
+     * different vanilla dimension. Modded ores remain eligible unless their registry
+     * path explicitly identifies them as Nether-only.
+     */
+    public static List<Block> resolveMining(String selector, Level level) {
+        List<Block> matches = resolve(selector);
+        if (level == null || matches.isEmpty()) return matches;
+
+        boolean overworld = level.dimension().equals(Level.OVERWORLD);
+        boolean nether = level.dimension().equals(Level.NETHER);
+        boolean end = level.dimension().equals(Level.END);
+        if (!overworld && !nether && !end) return matches;
+
+        List<Block> filtered = new ArrayList<>(matches.size());
+        for (Block block : matches) {
+            String path = BuiltInRegistries.BLOCK.getKey(block).getPath().toLowerCase(Locale.ROOT);
+            boolean netherOre = isNetherOnlyOre(path);
+            boolean overworldOre = OVERWORLD_ORE_PATHS.contains(path);
+
+            if (overworld && netherOre) continue;
+            if (nether && overworldOre) continue;
+            if (end && (netherOre || overworldOre)) continue;
+            filtered.add(block);
+        }
+
+        return List.copyOf(filtered);
+    }
+
+    private static final Set<String> OVERWORLD_ORE_PATHS = Set.of(
+        "coal_ore", "deepslate_coal_ore",
+        "copper_ore", "deepslate_copper_ore",
+        "iron_ore", "deepslate_iron_ore",
+        "gold_ore", "deepslate_gold_ore",
+        "redstone_ore", "deepslate_redstone_ore",
+        "lapis_ore", "deepslate_lapis_ore",
+        "diamond_ore", "deepslate_diamond_ore",
+        "emerald_ore", "deepslate_emerald_ore"
+    );
+
+    private static boolean isNetherOnlyOre(String path) {
+        return path.equals("ancient_debris")
+            || path.equals("nether_quartz_ore")
+            || path.equals("nether_gold_ore")
+            || (path.startsWith("nether_") && (path.endsWith("_ore") || path.contains("_ore_")));
     }
 
     private static List<Block> resolveSingle(String value) {
