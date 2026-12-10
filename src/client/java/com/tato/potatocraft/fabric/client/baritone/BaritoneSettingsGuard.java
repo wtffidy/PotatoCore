@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.baritone;
 
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
+
 import com.tato.potatocraft.fabric.client.ClientConfig;
 
 import baritone.api.BaritoneAPI;
@@ -58,6 +60,7 @@ public final class BaritoneSettingsGuard {
 
     /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
     public static void applyNavigationProfile() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = capture();
         applyNavigationSettings(
             settings,
@@ -201,6 +204,7 @@ public final class BaritoneSettingsGuard {
 
     /** Keeps long-distance forest discovery in travel-only mode. */
     public static void applyForestryExplorationMode() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = BaritoneAPI.getSettings();
         settings.allowSprint.value = true;
         settings.allowBreak.value = false;
@@ -214,6 +218,7 @@ public final class BaritoneSettingsGuard {
 
     /** Re-enables controlled climbing and tracked scaffolding only after a tree is selected. */
     public static void applyForestryHarvestingMode() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         Settings settings = BaritoneAPI.getSettings();
         settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
         settings.allowBreak.value = true;
@@ -266,6 +271,7 @@ public final class BaritoneSettingsGuard {
 
     /** Temporarily applies safe routing without losing the active mining/farming profile. */
     public static void applyTemporaryNavigationProfile() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         restoreTemporaryNavigationProfile();
         Settings settings = BaritoneAPI.getSettings();
         temporaryNavigationSnapshot = new TemporaryNavigationSnapshot(settings);
@@ -281,6 +287,7 @@ public final class BaritoneSettingsGuard {
 
     /** Restores the exact active Baritone profile that was in place before temporary routing. */
     public static void restoreTemporaryNavigationProfile() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         if (temporaryNavigationSnapshot == null) return;
 
         try {
@@ -295,6 +302,7 @@ public final class BaritoneSettingsGuard {
 
     /** Restores every Baritone setting changed by this guard to its pre-task value. */
     public static void restore() {
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         restoreTemporaryNavigationProfile();
         if (!captured) {
             return;

@@ -11,23 +11,20 @@ import com.mojang.logging.LogUtils;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.Settings;
-import baritone.api.pathing.goals.GoalBlock;
-import baritone.api.pathing.goals.GoalNear;
-import baritone.api.process.IBaritoneProcess;
-import baritone.api.process.PathingCommand;
-import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
@@ -40,8 +37,9 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import org.slf4j.Logger;
 
@@ -49,44 +47,36 @@ import org.slf4j.Logger;
 public final class ThreatHandlingController {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
-    private static final int COMBAT_PATH_RETRY_INTERVAL_TICKS = 12;
-    private static final int COMBAT_STUCK_TIMEOUT_TICKS = 40;
+    static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final double CREEPER_ALERT_DISTANCE = 8.0D;
     private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
+    private static final double SCREEN_INTERRUPT_DISTANCE_SQUARED = 6.0D * 6.0D;
+    private static final double CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED = 10.0D * 10.0D;
+    private static final double PRESSURING_HOSTILE_RADIUS = 8.0D;
+    private static final double PRESSURING_HOSTILE_RADIUS_SQUARED = PRESSURING_HOSTILE_RADIUS * PRESSURING_HOSTILE_RADIUS;
+    private static final double PRESSURING_HOSTILE_NEAR_DISTANCE_SQUARED = 5.0D * 5.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
-    private static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
-    private static final Set<String> NON_MELEE_THREAT_IDS = Set.of(
-        "creeper",
-        "ghast",
-        "blaze",
-        "witch",
-        "skeleton",
-        "stray",
-        "bogged",
-        "breeze",
-        "shulker",
-        "guardian",
-        "elder_guardian",
-        "warden",
-        "wither",
-        "ender_dragon",
-        "pillager",
-        "evoker",
-        "ravager",
-        "enderman",
-        "wither_skeleton",
-        "vindicator",
-        "piglin_brute",
-        "hoglin",
-        "zoglin"
-    );
+    private enum ThreatKind {
+        CREEPER,
+        RANGED_SHIELD,
+        RANGED,
+        MELEE_UNSAFE,
+        MELEE_SAFE
+    }
+
+    // Entity types are stable for the lifetime of the client, so registry IDs are resolved once.
+    private static final Map<EntityType<?>, ThreatKind> THREAT_KIND_CACHE = new HashMap<>();
 
     private static IBaritone registeredBaritone;
     private static ThreatPauseProcess pauseProcess;
     private static Mob currentThreat;
     private static List<Mob> pressuringHostiles = List.of();
+    private static Level cachedThreatScanLevel;
+    private static LocalPlayer cachedThreatScanPlayer;
+    private static long cachedThreatScanGameTime = Long.MIN_VALUE;
+    private static List<Mob> cachedThreatScanEntities = List.of();
     private static Mob lastDamagingMob;
     private static int currentThreatLockTicks;
     private static boolean groupRetreating;
@@ -133,7 +123,8 @@ public final class ThreatHandlingController {
     private static boolean originalAllowWaterBucketFall;
     private static boolean originalAssumeWalkOnLava;
     private static int originalMaxFallHeightNoWater;
-    private static List<net.minecraft.world.level.block.Block> originalBlocksToAvoid = List.of();
+    private static List<Block> originalBlocksToAvoid = List.of();
+    private static List<Block> combatBlocksToAvoid = List.of();
     private static String status = "Idle";
 
     private ThreatHandlingController() {
@@ -253,7 +244,7 @@ public final class ThreatHandlingController {
                         currentThreatLockTicks = currentThreat == null ? 0 : 16;
                     }
                     boolean immediateThreat = (currentThreat != null
-                        && (player.distanceToSqr(currentThreat) <= 36.0D
+                        && (player.distanceToSqr(currentThreat) <= SCREEN_INTERRUPT_DISTANCE_SQUARED
                             || currentThreat.getTarget() == player
                             || isEmergencyRetreatThreat(currentThreat)))
                         || !nearbyPressures.isEmpty();
@@ -261,16 +252,7 @@ public final class ThreatHandlingController {
                     if (immediateThreat) {
                         minecraft.gui.setScreen(null);
                     } else {
-                        pauseProcess.setActive(false);
-                        pauseProcess.setRetreatGoal(null);
-                        pauseProcess.setCombatGoal(null);
-                        restoreCombatMovementProfile();
-                        retreating = false;
-                        groupRetreating = false;
-                        groupRetreatGoal = null;
-                        restoreSelectedSlot(player);
-                        restoreShield(minecraft, player);
-                        status = "Paused while a screen is open; no immediate hostile nearby";
+                        releaseCombatControl(minecraft, player, "Paused while a screen is open; no immediate hostile nearby");
                         return;
                     }
                 } else {
@@ -301,7 +283,7 @@ public final class ThreatHandlingController {
                 boolean immediateThreat = currentThreat != null
                     && currentThreat.isAlive()
                     && (currentThreat.getTarget() == player
-                        || player.distanceToSqr(currentThreat) <= 100.0D);
+                        || player.distanceToSqr(currentThreat) <= CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED);
                 if (immediateThreat) {
                     BlockPos escapeGoal = createSafeRetreatGoal(minecraft, player, currentThreat.position());
                     pauseProcess.setCombatGoal(null);
@@ -324,16 +306,7 @@ public final class ThreatHandlingController {
                     return;
                 }
 
-                pauseProcess.setCombatGoal(null);
-                pauseProcess.setRetreatGoal(null);
-                pauseProcess.setActive(false);
-                retreating = false;
-                groupRetreating = false;
-                groupRetreatGoal = null;
-                restoreCombatMovementProfile();
-                restoreSelectedSlot(player);
-                restoreShield(minecraft, player);
-                status = SurvivalController.getStatus();
+                releaseCombatControl(minecraft, player, SurvivalController.getStatus());
                 return;
             }
 
@@ -346,8 +319,9 @@ public final class ThreatHandlingController {
                 retreating = false;
             }
 
+            // Two hostile mobs pressuring the player are an outnumbered situation even when the nearest one is melee-safe.
             if (ClientConfig.threatEmergencyRetreatEnabled && pressuringHostiles.size() >= 2
-                && currentThreat != null && !isSafeToMelee(currentThreat)) {
+                && currentThreat != null) {
                 boolean currentGoalUnsafe = groupRetreatGoal != null
                     && !isSafeRetreatDestination(minecraft, groupRetreatGoal);
                 boolean currentGoalReached = groupRetreatGoal != null
@@ -389,14 +363,7 @@ public final class ThreatHandlingController {
             }
 
             if (currentThreat == null) {
-                if (pauseProcess != null) {
-                    pauseProcess.setCombatGoal(null);
-                    pauseProcess.setActive(false);
-                }
-                restoreCombatMovementProfile();
-                restoreSelectedSlot(player);
-                restoreShield(minecraft, player);
-                status = "Area clear";
+                releaseCombatControl(minecraft, player, "Area clear");
                 return;
             }
 
@@ -666,6 +633,19 @@ public final class ThreatHandlingController {
         status = "Disabled";
     }
 
+    private static void releaseCombatControl(Minecraft minecraft, LocalPlayer player, String nextStatus) {
+        pauseProcess.setActive(false);
+        pauseProcess.setRetreatGoal(null);
+        pauseProcess.setCombatGoal(null);
+        restoreCombatMovementProfile();
+        retreating = false;
+        groupRetreating = false;
+        groupRetreatGoal = null;
+        restoreSelectedSlot(player);
+        restoreShield(minecraft, player);
+        status = nextStatus;
+    }
+
     private static void ensurePauseProcess() {
         IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (registeredBaritone == baritone && pauseProcess != null) {
@@ -673,7 +653,7 @@ public final class ThreatHandlingController {
         }
 
         registeredBaritone = baritone;
-        pauseProcess = new ThreatPauseProcess();
+        pauseProcess = new ThreatPauseProcess(baritone);
         baritone.getPathingControlManager().registerProcess(pauseProcess);
     }
 
@@ -684,12 +664,7 @@ public final class ThreatHandlingController {
         }
 
         Settings settings = BaritoneAPI.getSettings();
-        if (!settingsCaptured) {
-            originalAvoidance = settings.avoidance.value;
-            originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
-            originalMobAvoidanceRadius = settings.mobAvoidanceRadius.value;
-            settingsCaptured = true;
-        }
+        captureAvoidanceSettings(settings);
 
         settings.avoidance.value = true;
         settings.mobAvoidanceCoefficient.value = 0.75D;
@@ -700,17 +675,20 @@ public final class ThreatHandlingController {
 
     private static void applyCombatPathingAvoidance() {
         Settings settings = BaritoneAPI.getSettings();
-        if (!settingsCaptured) {
-            originalAvoidance = settings.avoidance.value;
-            originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
-            originalMobAvoidanceRadius = settings.mobAvoidanceRadius.value;
-            settingsCaptured = true;
-        }
+        captureAvoidanceSettings(settings);
 
         // Do not steer away from the mob the combat process is actively pursuing.
         settings.avoidance.value = true;
         settings.mobAvoidanceCoefficient.value = 0.0D;
         settings.mobAvoidanceRadius.value = 0;
+    }
+
+    private static void captureAvoidanceSettings(Settings settings) {
+        if (settingsCaptured) return;
+        originalAvoidance = settings.avoidance.value;
+        originalMobAvoidanceCoefficient = settings.mobAvoidanceCoefficient.value;
+        originalMobAvoidanceRadius = settings.mobAvoidanceRadius.value;
+        settingsCaptured = true;
     }
 
     private static void restorePathingAvoidance() {
@@ -744,6 +722,9 @@ public final class ThreatHandlingController {
             originalAssumeWalkOnLava = settings.assumeWalkOnLava.value;
             originalMaxFallHeightNoWater = settings.maxFallHeightNoWater.value;
             originalBlocksToAvoid = List.copyOf(settings.blocksToAvoid.value);
+            ArrayList<Block> combatAvoidBlocks = new ArrayList<>(originalBlocksToAvoid);
+            addHazardBlocks(combatAvoidBlocks);
+            combatBlocksToAvoid = List.copyOf(combatAvoidBlocks);
             combatSettingsCaptured = true;
             combatSettingsProfileRevision = currentProfileRevision;
         }
@@ -757,9 +738,8 @@ public final class ThreatHandlingController {
         settings.assumeWalkOnLava.value = false;
         settings.maxFallHeightNoWater.value = Math.min(originalMaxFallHeightNoWater, 3);
 
-        List<net.minecraft.world.level.block.Block> blocksToAvoid = new ArrayList<>(settings.blocksToAvoid.value);
-        addHazardBlocks(blocksToAvoid);
-        settings.blocksToAvoid.value = blocksToAvoid;
+        // Reuse the immutable combat snapshot instead of rebuilding the hazard list every tick.
+        settings.blocksToAvoid.value = combatBlocksToAvoid;
     }
 
     private static void restoreCombatMovementProfile() {
@@ -792,10 +772,17 @@ public final class ThreatHandlingController {
         combatSettingsCaptured = false;
         combatSettingsProfileRevision = 0L;
         originalBlocksToAvoid = List.of();
+        combatBlocksToAvoid = List.of();
+    }
+
+    /** Releases temporary overrides before a guarded Baritone profile is replaced. */
+    public static void releaseCombatMovementProfileForProfileChange() {
+        restoreCombatMovementProfile();
     }
 
     private static Mob refreshThreat(Minecraft minecraft) {
         LocalPlayer player = minecraft.player;
+        List<Mob> nearbyMobs = getNearbyMobsForCurrentTick(minecraft, player);
         double currentThreatRangeSquared = currentThreat != null && isCreeperThreat(currentThreat)
             ? CREEPER_ALERT_DISTANCE_SQUARED
             : (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
@@ -806,25 +793,19 @@ public final class ThreatHandlingController {
         }
 
         if (recentAttackerTicks > 0) recentAttackerTicks--;
-        Mob detectedAttacker = getRecentAttacker(minecraft, player);
+        Mob detectedAttacker = getRecentAttacker(player, nearbyMobs);
         if (detectedAttacker != null) {
             lastDamagingMob = detectedAttacker;
             recentAttackerTicks = 20;
         }
 
-        pressuringHostiles = findPressuringHostiles(minecraft, player);
+        pressuringHostiles = findPressuringHostiles(player, nearbyMobs);
 
         // Proximity alone is enough to evade a creeper, even when terrain blocks line of sight.
         // A nearby creeper always outranks the mob that most recently dealt damage.
-        Mob nearbyCreeper = minecraft.level.getEntitiesOfClass(
-                Mob.class,
-                player.getBoundingBox().inflate(CREEPER_ALERT_DISTANCE),
-                mob -> isCreeperThreat(mob)
-                    && mob.isAlive()
-                    && !mob.isRemoved()
-                    && player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED
-            )
-            .stream()
+        Mob nearbyCreeper = nearbyMobs.stream()
+            .filter(mob -> isCreeperThreat(mob)
+                && player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
             .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
         if (nearbyCreeper != null) {
@@ -855,7 +836,7 @@ public final class ThreatHandlingController {
         recentAttackerTicks = 0;
 
         if (threatScanCooldownTicks <= 0) {
-            Mob selectedThreat = findThreat(minecraft);
+            Mob selectedThreat = findThreat(player, nearbyMobs);
             if (selectedThreat == null) {
                 if (currentThreatLockTicks <= 0) currentThreat = null;
             } else if (currentThreat == null || selectedThreat == currentThreat || currentThreatLockTicks <= 0
@@ -873,27 +854,17 @@ public final class ThreatHandlingController {
         return currentThreat;
     }
 
-    private static Mob getRecentAttacker(Minecraft minecraft, LocalPlayer player) {
+    private static Mob getRecentAttacker(LocalPlayer player, List<Mob> nearbyMobs) {
         if (player == null || player.hurtTime <= 0) return null;
+        if (player.getLastHurtByMob() instanceof Mob attacker && isValidRecentAttacker(player, attacker)) return attacker;
 
-        if (player.getLastHurtByMob() instanceof Mob attacker && isValidRecentAttacker(player, attacker)) {
-            return attacker;
-        }
-
-        // The local client does not always retain the server's attacker reference. When damage
-        // arrives without that reference, use the closest hostile in immediate reach as a fallback.
+        // The local client may omit the attacker reference; resolve a nearby hostile from the tick snapshot.
         double reactionDistance = Math.min(ClientConfig.threatDetectionRadius, CREEPER_ALERT_DISTANCE);
         double reactionDistanceSquared = reactionDistance * reactionDistance;
-        return minecraft.level.getEntitiesOfClass(
-                Mob.class,
-                player.getBoundingBox().inflate(reactionDistance),
-                mob -> mob.isAlive()
-                    && !mob.isRemoved()
-                    && mob instanceof Enemy
-                    && player.distanceToSqr(mob) <= reactionDistanceSquared
-                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
-            )
-            .stream()
+        return nearbyMobs.stream()
+            .filter(mob -> mob instanceof Enemy
+                && player.distanceToSqr(mob) <= reactionDistanceSquared
+                && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED))
             .min(Comparator.<Mob>comparingInt(mob -> mob.getTarget() == player ? 0 : isCreeperThreat(mob) ? 1 : 2)
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
@@ -916,49 +887,57 @@ public final class ThreatHandlingController {
                 || (lastDamagingMob == threat && recentAttackerTicks > 0));
     }
 
-    private static Mob findThreat(Minecraft minecraft) {
-        LocalPlayer player = minecraft.player;
+    private static Mob findThreat(LocalPlayer player, List<Mob> nearbyMobs) {
         double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
-        Mob detectedAttacker = getRecentAttacker(minecraft, player);
-        Mob recentAttacker = detectedAttacker != null ? detectedAttacker
-            : recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob) ? lastDamagingMob : null;
+        Mob recentAttacker = recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)
+            ? lastDamagingMob
+            : null;
 
-        return minecraft.level.getEntitiesOfClass(
-                Mob.class,
-                player.getBoundingBox().inflate(ClientConfig.threatDetectionRadius),
-                mob -> mob.isAlive()
-                    && !mob.isRemoved()
-                    && player.distanceToSqr(mob) <= radiusSquared
-                    && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
-                    && (mob == recentAttacker || (mob.getTarget() == player && (isAutomationDefenseActive()
-                            || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
-                        || (isAutomationDefenseActive()
-                            && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
-                                || mob.getTarget() == player || isCreeperThreat(mob))
-                            && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
-                        || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy
-                            && (isSafeToMelee(mob) || isEmergencyRetreatThreat(mob)))
-                        || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
+        return nearbyMobs.stream()
+            .filter(mob -> player.distanceToSqr(mob) <= radiusSquared
+                && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
+                && (mob == recentAttacker
+                    || (mob.getTarget() == player && (isAutomationDefenseActive()
+                        || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
+                    || (isAutomationDefenseActive()
+                        && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
+                            || mob.getTarget() == player || isCreeperThreat(mob))
+                        && (isEmergencyRetreatThreat(mob) || mob instanceof Enemy))
+                    || (ClientConfig.threatAutoDefenseEnabled && mob instanceof Enemy
+                        && (isSafeToMelee(mob) || isEmergencyRetreatThreat(mob)))
+                    || (ClientConfig.threatAfkProtectionEnabled && mob instanceof Enemy && isSafeToMelee(mob))
+                    || (isMiningAutomationActive() && isCloseMiningThreat(player, mob)))
             )
-            .stream()
             .min(Comparator.<Mob>comparingInt(mob -> mob == recentAttacker ? -1 : getThreatPriority(player, mob))
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
     }
 
-    private static List<Mob> findPressuringHostiles(Minecraft minecraft, LocalPlayer player) {
-        return minecraft.level.getEntitiesOfClass(
-                Mob.class,
-                player.getBoundingBox().inflate(8.0D),
-                mob -> mob instanceof Enemy
-                    && mob.isAlive()
-                    && !mob.isRemoved()
-                    && player.distanceToSqr(mob) <= 64.0D
-                    && (mob.getTarget() == player || player.distanceToSqr(mob) <= 25.0D)
-            )
-            .stream()
+    private static List<Mob> findPressuringHostiles(LocalPlayer player, List<Mob> nearbyMobs) {
+        return nearbyMobs.stream()
+            .filter(mob -> mob instanceof Enemy
+                && player.distanceToSqr(mob) <= PRESSURING_HOSTILE_RADIUS_SQUARED
+                && (mob.getTarget() == player || player.distanceToSqr(mob) <= PRESSURING_HOSTILE_NEAR_DISTANCE_SQUARED))
             .toList();
+    }
+
+    private static List<Mob> getNearbyMobsForCurrentTick(Minecraft minecraft, LocalPlayer player) {
+        long gameTime = minecraft.level.getGameTime();
+        if (cachedThreatScanLevel != minecraft.level
+            || cachedThreatScanPlayer != player
+            || cachedThreatScanGameTime != gameTime) {
+            double scanRadius = Math.max(CREEPER_ALERT_DISTANCE, ClientConfig.threatDetectionRadius);
+            double scanRadiusSquared = scanRadius * scanRadius;
+            cachedThreatScanEntities = minecraft.level.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(scanRadius),
+                mob -> mob.isAlive() && !mob.isRemoved() && player.distanceToSqr(mob) <= scanRadiusSquared
+            );
+            cachedThreatScanLevel = minecraft.level;
+            cachedThreatScanPlayer = player;
+            cachedThreatScanGameTime = gameTime;
+        }
+        return cachedThreatScanEntities;
     }
 
     private static BlockPos createGroupRetreatGoal(Minecraft minecraft, LocalPlayer player, List<Mob> hostiles) {
@@ -994,22 +973,29 @@ public final class ThreatHandlingController {
 
     /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
     private static boolean isEmergencyRetreatThreat(Mob mob) {
-        if (!(mob instanceof Enemy)) {
-            return false;
-        }
-
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
-        return switch (entityId) {
-            case "creeper", "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze",
-                "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither", "ender_dragon",
-                "ravager", "wither_skeleton", "vindicator", "piglin_brute", "hoglin", "zoglin" -> true;
-            default -> false;
-        };
+        if (!(mob instanceof Enemy)) return false;
+        ThreatKind kind = getThreatKind(mob);
+        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED;
     }
 
     /** Creepers must be escaped rather than pursued by the melee combat controller. */
     private static boolean isCreeperThreat(Mob mob) {
-        return mob != null && BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("creeper");
+        return mob != null && getThreatKind(mob) == ThreatKind.CREEPER;
+    }
+
+    private static ThreatKind getThreatKind(Mob mob) {
+        return THREAT_KIND_CACHE.computeIfAbsent(mob.getType(), type -> {
+            String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(type).getPath();
+            return switch (entityId) {
+                case "creeper" -> ThreatKind.CREEPER;
+                case "skeleton", "stray", "bogged", "pillager" -> ThreatKind.RANGED_SHIELD;
+                case "witch", "evoker", "ghast", "blaze", "breeze", "shulker", "guardian",
+                    "elder_guardian", "warden", "wither", "ender_dragon", "ravager",
+                    "wither_skeleton", "vindicator", "piglin_brute", "hoglin", "zoglin" -> ThreatKind.RANGED;
+                case "enderman" -> ThreatKind.MELEE_UNSAFE;
+                default -> ThreatKind.MELEE_SAFE;
+            };
+        });
     }
 
     /** Identifies hostiles close enough to interrupt mining without reacting to every nearby mob. */
@@ -1025,27 +1011,19 @@ public final class ThreatHandlingController {
 
     /** Returns the distance at which mining should yield to an immediate hostile threat. */
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
-        // Give mining defense enough warning to acquire ordinary melee hostiles
-        // before they are already standing on the player. Keep creepers and ranged
-        // attackers at the same cautious distance; their dedicated handling takes over.
-        double triggerDistance = switch (entityId) {
-            case "creeper" -> 8.0D;
-            case "skeleton", "stray", "bogged", "witch", "pillager", "evoker", "ghast", "blaze" -> 8.0D;
-            default -> 10.0D;
-        };
-        return triggerDistance * triggerDistance;
+        // Keep the original caution radius for ranged and emergency threats.
+        ThreatKind kind = getThreatKind(threat);
+        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED
+            ? CREEPER_ALERT_DISTANCE_SQUARED
+            : CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED;
     }
 
     /** Prioritizes active attackers and ranged threats so a nearby mob cannot hide a skeleton behind it. */
     private static int getThreatPriority(LocalPlayer player, Mob threat) {
-        if (isCreeperThreat(threat)) return 0;
+        ThreatKind kind = getThreatKind(threat);
+        if (kind == ThreatKind.CREEPER) return 0;
         if (threat.getTarget() == player) return 1;
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
-        return switch (entityId) {
-            case "skeleton", "stray", "bogged", "pillager", "witch", "evoker", "ghast", "blaze" -> 2;
-            default -> 3;
-        };
+        return kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED ? 2 : 3;
     }
 
     /** Uses a shield against a visible ranged attacker while preserving the mining task. */
@@ -1053,18 +1031,14 @@ public final class ThreatHandlingController {
         if (minecraft.gameMode == null || threat == null || !threat.isAlive()
             || AutoTotemController.isTotemEquipped()
             || !player.hasLineOfSight(threat)) return false;
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
-        return switch (entityId) {
-            case "skeleton", "stray", "bogged", "pillager" ->
-                (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0)
-                    && player.distanceToSqr(threat) <= 20.0D * 20.0D
-                    && (threat.getTarget() == player
-                        || wasRecentlyAttackedBy(player, threat)
-                        || ClientConfig.threatAutoDefenseEnabled
-                        || (isAutomationDefenseActive() && !isMiningAutomationActive())
-                        || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
-            default -> false;
-        };
+        if (getThreatKind(threat) != ThreatKind.RANGED_SHIELD) return false;
+        return (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0)
+            && player.distanceToSqr(threat) <= 20.0D * 20.0D
+            && (threat.getTarget() == player
+                || wasRecentlyAttackedBy(player, threat)
+                || ClientConfig.threatAutoDefenseEnabled
+                || (isAutomationDefenseActive() && !isMiningAutomationActive())
+                || (isMiningAutomationActive() && isCloseMiningThreat(player, threat)));
     }
 
     private static boolean matchesStackSnapshot(ItemStack current, ItemStack snapshot) {
@@ -1168,8 +1142,7 @@ public final class ThreatHandlingController {
             return false;
         }
 
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(threat.getType()).getPath();
-        return !NON_MELEE_THREAT_IDS.contains(entityId);
+        return getThreatKind(threat) == ThreatKind.MELEE_SAFE;
     }
 
     /**
@@ -1402,15 +1375,6 @@ public final class ThreatHandlingController {
         }
     }
 
-    private static boolean isRetreatPathActive() {
-        if (registeredBaritone == null) {
-            return false;
-        }
-
-        return registeredBaritone.getPathingBehavior().hasPath()
-            || registeredBaritone.getPathingBehavior().getInProgress().isPresent();
-    }
-
     private static Vec3 findNearestHazardPosition(Minecraft minecraft, LocalPlayer player) {
         BlockPos center = player.blockPosition();
         if (cachedHazardScanLevel == minecraft.level
@@ -1595,6 +1559,10 @@ public final class ThreatHandlingController {
         cachedHazardScanCenter = null;
         cachedNearestHazardBlock = null;
         hazardScanCooldownTicks = 0;
+        cachedThreatScanLevel = null;
+        cachedThreatScanPlayer = null;
+        cachedThreatScanGameTime = Long.MIN_VALUE;
+        cachedThreatScanEntities = List.of();
     }
 
     /** Rejects retreat positions with damaging blocks or lava inside the player's immediate footprint. */
@@ -1653,221 +1621,5 @@ public final class ThreatHandlingController {
         return message == null || message.isBlank() ? exception.getClass().getSimpleName() : message;
     }
 
-    private static final class ThreatPauseProcess implements IBaritoneProcess {
-        private volatile boolean active;
-        private volatile boolean vehiclePaused;
-        private volatile BlockPos retreatGoal;
-        private volatile BlockPos combatGoal;
-        private boolean goalIssued;
-        private boolean retryRequested;
-        private int retryCooldownTicks;
-        private volatile boolean retreatRouteFailed;
-        private Vec3 lastRetreatPosition;
-        private int retreatStuckTicks;
-        private boolean combatGoalIssued;
-        private boolean combatRetryRequested;
-        private int combatRetryCooldownTicks;
-        private Vec3 lastCombatPosition;
-        private int combatStuckTicks;
 
-        private void setActive(boolean active) {
-            if (this.active && !active) {
-                DeathRecoveryController.notifyThreatPathingReleased();
-            } else if (!this.active && active) {
-                // A previous temporary process may have left a path behind.
-                goalIssued = false;
-                retryRequested = false;
-                retryCooldownTicks = 0;
-                retreatRouteFailed = false;
-                lastRetreatPosition = null;
-                retreatStuckTicks = 0;
-                combatGoalIssued = false;
-                combatRetryRequested = false;
-                combatRetryCooldownTicks = 0;
-                lastCombatPosition = null;
-                combatStuckTicks = 0;
-            }
-            this.active = active;
-        }
-
-        private void setVehiclePaused(boolean vehiclePaused) {
-            this.vehiclePaused = vehiclePaused;
-        }
-
-        private void setRetreatGoal(BlockPos retreatGoal) {
-            if (this.retreatGoal == null ? retreatGoal == null : this.retreatGoal.equals(retreatGoal)) {
-                return;
-            }
-
-            // Destination searches already cache validated goals. Accept a changed goal
-            // immediately so a source that invalidated that cache cannot keep an old path.
-            this.retreatGoal = retreatGoal;
-            this.goalIssued = false;
-            this.retryRequested = false;
-            this.retryCooldownTicks = 0;
-            this.retreatRouteFailed = false;
-            this.lastRetreatPosition = null;
-            this.retreatStuckTicks = 0;
-        }
-
-        private void setCombatGoal(BlockPos combatGoal) {
-            if (this.combatGoal == null ? combatGoal == null
-                : combatGoal != null && this.combatGoal.distSqr(combatGoal) < 4.0D) {
-                return;
-            }
-
-            this.combatGoal = combatGoal;
-            this.combatGoalIssued = false;
-            this.combatRetryRequested = false;
-            this.combatRetryCooldownTicks = 0;
-            this.lastCombatPosition = null;
-            this.combatStuckTicks = 0;
-        }
-
-        private BlockPos getRetreatGoal() {
-            return retreatGoal;
-        }
-
-        private boolean consumeRetreatRouteFailure() {
-            if (!retreatRouteFailed) return false;
-            retreatRouteFailed = false;
-            return true;
-        }
-
-        @Override
-        public boolean isActive() {
-            return active;
-        }
-
-        @Override
-        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-            if (vehiclePaused) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            BlockPos retreatDestination = retreatGoal;
-            if (retreatDestination != null) {
-                if (retreatRouteFailed) {
-                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-                }
-
-                Minecraft minecraft = Minecraft.getInstance();
-                LocalPlayer player = minecraft.player;
-                if (player == null || new GoalBlock(retreatDestination).isInGoal(player.blockPosition())) {
-                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-                }
-
-                boolean retreatPathActive = isRetreatPathActive();
-                if (lastRetreatPosition == null
-                    || player.position().distanceToSqr(lastRetreatPosition) >= 0.04D) {
-                    lastRetreatPosition = player.position();
-                    retreatStuckTicks = 0;
-                } else if (retreatPathActive && ++retreatStuckTicks >= 60) {
-                    retryRequested = true;
-                    retryCooldownTicks = 0;
-                    goalIssued = false;
-                    retreatStuckTicks = 0;
-                }
-
-                if (retryCooldownTicks > 0) {
-                    retryCooldownTicks--;
-                }
-                if (calcFailed) {
-                    // A failed emergency route must not leave the player waiting beside a
-                    // creeper or other dangerous mob while Baritone retries forever.
-                    retreatRouteFailed = true;
-                    goalIssued = false;
-                    retryRequested = false;
-                    retryCooldownTicks = 0;
-                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-                }
-                if (goalIssued && !retreatPathActive) {
-                    retryRequested = true;
-                }
-
-                if (!goalIssued || (retryRequested && retryCooldownTicks == 0)) {
-                    goalIssued = true;
-                    retryRequested = false;
-                    retryCooldownTicks = RETREAT_PATH_RETRY_INTERVAL_TICKS;
-                    return new PathingCommand(new GoalBlock(retreatDestination), PathingCommandType.SET_GOAL_AND_PATH);
-                }
-
-                return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
-            }
-
-            BlockPos combatDestination = combatGoal;
-            if (combatDestination == null) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            Minecraft minecraft = Minecraft.getInstance();
-            LocalPlayer player = minecraft.player;
-            if (player == null) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            GoalNear nearGoal = new GoalNear(combatDestination, 1);
-            BlockPos playerPosition = player.blockPosition();
-            if (nearGoal.isInGoal(playerPosition.getX(), playerPosition.getY(), playerPosition.getZ())) {
-                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
-            }
-
-            if (combatRetryCooldownTicks > 0) combatRetryCooldownTicks--;
-            if (calcFailed) combatRetryRequested = true;
-
-            boolean pathActive = registeredBaritone != null
-                && (registeredBaritone.getPathingBehavior().hasPath()
-                    || registeredBaritone.getPathingBehavior().getInProgress().isPresent());
-            if (lastCombatPosition == null || player.position().distanceToSqr(lastCombatPosition) >= 0.04D) {
-                lastCombatPosition = player.position();
-                combatStuckTicks = 0;
-            } else if (pathActive && ++combatStuckTicks >= COMBAT_STUCK_TIMEOUT_TICKS) {
-                // A live path with no player movement is not progress. Force a fresh calculation.
-                combatRetryRequested = true;
-                combatRetryCooldownTicks = 0;
-                combatGoalIssued = false;
-                combatStuckTicks = 0;
-            }
-
-            if (!combatGoalIssued
-                || (combatRetryRequested && combatRetryCooldownTicks == 0)
-                || (!pathActive && combatRetryCooldownTicks == 0)) {
-                combatGoalIssued = true;
-                combatRetryRequested = false;
-                combatRetryCooldownTicks = COMBAT_PATH_RETRY_INTERVAL_TICKS;
-                return new PathingCommand(nearGoal, PathingCommandType.SET_GOAL_AND_PATH);
-            }
-
-            return new PathingCommand(null, PathingCommandType.SET_GOAL_AND_PATH);
-        }
-
-        @Override
-        public boolean isTemporary() {
-            return true;
-        }
-
-        @Override
-        public void onLostControl() {
-            // Preserve the interrupted task, but force a fresh combat path on reactivation.
-            combatGoalIssued = false;
-            combatRetryRequested = true;
-            combatRetryCooldownTicks = 0;
-            lastCombatPosition = null;
-            combatStuckTicks = 0;
-            lastRetreatPosition = null;
-            retreatStuckTicks = 0;
-        }
-
-        @Override
-        public double priority() {
-            return 100.0D;
-        }
-
-        @Override
-        public String displayName0() {
-            return retreatGoal != null
-                ? "PotatoCraft Retreat"
-                : combatGoal != null ? "PotatoCraft Combat" : "PotatoCraft Defense";
-        }
-    }
 }
