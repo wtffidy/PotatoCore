@@ -435,7 +435,9 @@ public final class InventoryDumpController {
     /** Starts a dump when the player's main inventory is approaching capacity. */
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (AutoClutchController.isClutchPending()
-            || !ClientConfig.inventoryAutoDumpEnabled || running || minecraft == null
+            || !ClientConfig.inventoryAutoDumpEnabled || running
+            || CobbleSellController.isRunning() || ShopPurchaseController.isRunning()
+            || minecraft == null
             || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
             || minecraft.player.isPassenger()
             || ThreatHandlingController.hasCurrentThreat()
