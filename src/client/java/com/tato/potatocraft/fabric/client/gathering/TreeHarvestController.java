@@ -12,7 +12,7 @@ import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.IBaritone;
 import baritone.api.process.IExploreProcess;
-import baritone.api.pathing.goals.GoalGetToBlock;
+import baritone.api.pathing.goals.GoalNear;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
@@ -23,6 +23,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
@@ -88,6 +91,12 @@ public final class TreeHarvestController {
     private static final int SCAN_BLOCK_BUDGET_PER_TICK = 4096;
     private static final int PATH_STALL_TICKS = 100;
     private static final int MAX_PATH_REPLANS = 2;
+    private static final int DROP_SETTLE_TICKS = 60;
+    private static final int DROP_EMPTY_WAIT_TICKS = 60;
+    private static final int DROP_TARGET_WAIT_TICKS = 40;
+    private static final int DROP_PICKUP_MAX_TICKS = 600;
+    private static final int DROP_SCAN_INTERVAL_TICKS = 5;
+    private static final double DROP_PICKUP_MARGIN = 0.15D;
 
     private static final TreeProcess PROCESS = new TreeProcess();
     private static IBaritone registeredBaritone;
@@ -112,6 +121,16 @@ public final class TreeHarvestController {
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
     private static int replantWaitTicks;
     private static boolean replantAttempted;
+    private static boolean collectingDrops;
+    private static AABB dropSearchArea;
+    private static ItemEntity currentDropTarget;
+    private static int dropSettleTicks;
+    private static int dropEmptyTicks;
+    private static int dropTargetWaitTicks;
+    private static int dropScanTicks;
+    private static int dropElapsedTicks;
+    private static int dropPathFailureCount;
+    private static final Set<Integer> ignoredDropEntityIds = new HashSet<>();
     private static boolean finishingAfterCleanup;
     private static boolean exploring;
     private static BlockPos explorationOrigin;
@@ -159,6 +178,7 @@ public final class TreeHarvestController {
             allowedLogTypes = List.copyOf(allowedLogs);
             completedBases.clear();
             resetPathProgress();
+            resetDropRecovery();
             replantWaitTicks = 0;
             rescanTicks = 0;
             running = true;
@@ -253,6 +273,7 @@ public final class TreeHarvestController {
             currentTarget = null;
             currentBase = null;
             currentSapling = null;
+            resetDropRecovery();
             PROCESS.setTarget(null);
             status = "Forestry quota reached. Recovering temporary climbing blocks.";
         }
@@ -321,10 +342,8 @@ public final class TreeHarvestController {
                 pathCalculationTicks = 0;
                 pathStallTicks = 0;
                 lastProgressPosition = minecraft.player.position();
-                lastTargetDistanceSquared = horizontalDistanceSquared(
-                    minecraft.player.position(),
-                    Vec3.atCenterOf(currentTarget)
-                );
+                lastTargetDistanceSquared = minecraft.player.position()
+                    .distanceToSqr(Vec3.atCenterOf(currentTarget));
                 PROCESS.setTarget(currentTarget);
                 status = "Forestry route failed for log " + format(currentTarget)
                     + ". Retrying (" + pathReplanCount + "/" + MAX_PATH_REPLANS + ").";
@@ -367,9 +386,9 @@ public final class TreeHarvestController {
             }
 
             Vec3 currentPosition = minecraft.player.position();
-            double targetDistanceSquared = horizontalDistanceSquared(currentPosition, Vec3.atCenterOf(currentTarget));
+            double targetDistanceSquared = currentPosition.distanceToSqr(Vec3.atCenterOf(currentTarget));
             boolean madeProgress = lastProgressPosition == null
-                || horizontalDistanceSquared(currentPosition, lastProgressPosition) >= 0.04D
+                || currentPosition.distanceToSqr(lastProgressPosition) >= 0.04D
                 || targetDistanceSquared + 0.04D < lastTargetDistanceSquared;
             if (madeProgress) {
                 lastProgressPosition = currentPosition;
@@ -398,6 +417,17 @@ public final class TreeHarvestController {
             return;
         }
 
+        if (collectingDrops && tickDropRecovery(minecraft)) {
+            return;
+        }
+
+        // Recover temporary climbing blocks before replanting so the player does not
+        // plant while still standing on the scaffold used to reach the upper logs.
+        if (AutomationBlockTracker.tickForestryCleanup(minecraft)) {
+            status = "Forestry: recovering temporary climbing blocks.";
+            return;
+        }
+
         if (currentBase != null && currentSapling != null) {
             if (tryReplant(minecraft)) {
                 finishCurrentTree(minecraft);
@@ -413,8 +443,8 @@ public final class TreeHarvestController {
             return;
         }
 
-        if (AutomationBlockTracker.tickForestryCleanup(minecraft)) {
-            status = "Forestry: recovering temporary climbing blocks.";
+        if (currentBase != null) {
+            finishCurrentTree(minecraft);
             return;
         }
         if (finishingAfterCleanup) {
@@ -546,8 +576,11 @@ public final class TreeHarvestController {
             }
 
             Block logType = minecraft.level.getBlockState(base).getBlock();
-            cluster.sort(Comparator.comparingInt((BlockPos position) -> position.getY())
-                .thenComparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
+            // Chop the closest log first instead of forcing the player to start at the
+            // lowest log even when another exposed trunk section is already reachable.
+            cluster.sort(Comparator
+                .comparingDouble((BlockPos position) -> position.distToCenterSqr(minecraft.player.position()))
+                .thenComparingInt(BlockPos::getY));
             if (exploring) {
                 stopExploration(minecraft);
             }
@@ -646,12 +679,7 @@ public final class TreeHarvestController {
 
         currentTarget = null;
         PROCESS.setTarget(null);
-        if (currentSapling != null) {
-            replantWaitTicks = 0;
-            status = "Tree chopped. Preparing to replant.";
-        } else {
-            finishCurrentTree(minecraft);
-        }
+        beginDropRecovery(minecraft);
     }
 
     private static boolean tryReplant(Minecraft minecraft) {
@@ -747,6 +775,211 @@ public final class TreeHarvestController {
             ? "Replanting the harvested tree"
             : "Sapling placement was rejected; skipping this tree";
         return false;
+    }
+
+
+    /** Starts a bounded pickup pass around the harvested tree while its leaves decay. */
+    private static void beginDropRecovery(Minecraft minecraft) {
+        resetDropRecovery();
+        if (currentTree.isEmpty() || minecraft == null || minecraft.level == null) {
+            return;
+        }
+
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockPos log : currentTree) {
+            minX = Math.min(minX, log.getX());
+            minY = Math.min(minY, log.getY());
+            minZ = Math.min(minZ, log.getZ());
+            maxX = Math.max(maxX, log.getX());
+            maxY = Math.max(maxY, log.getY());
+            maxZ = Math.max(maxZ, log.getZ());
+        }
+
+        // Include the canopy around the trunk so falling leaf drops remain in scope.
+        dropSearchArea = new AABB(minX, minY, minZ, maxX + 1.0D, maxY + 1.0D, maxZ + 1.0D)
+            .inflate(8.0D, 8.0D, 8.0D);
+        collectingDrops = true;
+        dropSettleTicks = DROP_SETTLE_TICKS;
+        dropEmptyTicks = 0;
+        dropTargetWaitTicks = 0;
+        dropScanTicks = 0;
+        dropElapsedTicks = 0;
+        dropPathFailureCount = 0;
+        currentDropTarget = null;
+        ignoredDropEntityIds.clear();
+        PROCESS.setTarget(null);
+        status = "Tree harvested. Waiting for leaves to decay and drops to spawn.";
+    }
+
+    /** Collects matching tree drops before scaffold recovery and sapling replanting. */
+    private static boolean tickDropRecovery(Minecraft minecraft) {
+        if (!collectingDrops) {
+            return false;
+        }
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || dropSearchArea == null) {
+            finishDropRecovery();
+            return false;
+        }
+
+        if (++dropElapsedTicks >= DROP_PICKUP_MAX_TICKS) {
+            finishDropRecovery();
+            status = "Forestry: drop collection timed out; continuing tree cleanup.";
+            return false;
+        }
+
+        if (dropSettleTicks > 0) {
+            dropSettleTicks--;
+            status = "Forestry: waiting for leaves to decay (" + dropSettleTicks + " ticks).";
+            return true;
+        }
+
+        if (currentDropTarget != null) {
+            ItemStack stack = currentDropTarget.getItem();
+            if (!currentDropTarget.isAlive() || stack.isEmpty()) {
+                currentDropTarget = null;
+                dropTargetWaitTicks = 0;
+                dropPathFailureCount = 0;
+                PROCESS.setTarget(null);
+            } else {
+                if (!hasDropInventorySpace(minecraft, stack)) {
+                    ignoredDropEntityIds.add(currentDropTarget.getId());
+                    currentDropTarget = null;
+                    PROCESS.setTarget(null);
+                    status = "Forestry: inventory has no room for " + stack.getHoverName().getString() + ".";
+                    return true;
+                }
+
+                if (minecraft.player.getBoundingBox().inflate(DROP_PICKUP_MARGIN)
+                    .intersects(currentDropTarget.getBoundingBox())) {
+                    PROCESS.setTarget(null);
+                    if (++dropTargetWaitTicks >= DROP_TARGET_WAIT_TICKS) {
+                        ignoredDropEntityIds.add(currentDropTarget.getId());
+                        currentDropTarget = null;
+                        dropTargetWaitTicks = 0;
+                        status = "Forestry: a tree drop did not register; moving to the next item.";
+                    } else {
+                        status = "Forestry: waiting for " + stack.getHoverName().getString() + " to be picked up.";
+                    }
+                    return true;
+                }
+
+                BlockPos targetPosition = currentDropTarget.blockPosition();
+                if (!PROCESS.isPickupTarget() || !PROCESS.targetEquals(targetPosition)) {
+                    PROCESS.setPickupTarget(targetPosition);
+                    dropPathFailureCount = 0;
+                }
+                if (PROCESS.consumePathFailure(targetPosition)) {
+                    if (++dropPathFailureCount >= MAX_PATH_REPLANS) {
+                        ignoredDropEntityIds.add(currentDropTarget.getId());
+                        currentDropTarget = null;
+                        PROCESS.setTarget(null);
+                        status = "Forestry: skipping an unreachable tree drop.";
+                    } else {
+                        PROCESS.setPickupTarget(targetPosition);
+                        status = "Forestry: retrying the route to a tree drop.";
+                    }
+                    return true;
+                }
+
+                dropEmptyTicks = 0;
+                status = "Forestry: collecting " + stack.getHoverName().getString() + ".";
+                return true;
+            }
+        }
+
+        if (dropScanTicks > 0) {
+            dropScanTicks--;
+            return true;
+        }
+        dropScanTicks = DROP_SCAN_INTERVAL_TICKS;
+
+        ItemEntity nextDrop = findNearestForestryDrop(minecraft);
+        if (nextDrop == null) {
+            PROCESS.setTarget(null);
+            if (++dropEmptyTicks >= DROP_EMPTY_WAIT_TICKS) {
+                finishDropRecovery();
+                return false;
+            }
+
+            status = "Forestry: waiting for remaining leaf drops.";
+            return true;
+        }
+
+        currentDropTarget = nextDrop;
+        dropTargetWaitTicks = 0;
+        dropPathFailureCount = 0;
+        PROCESS.setPickupTarget(nextDrop.blockPosition());
+        status = "Forestry: collecting " + nextDrop.getItem().getHoverName().getString() + ".";
+        return true;
+    }
+
+    /** Finds the nearest eligible item inside the current tree's bounded drop area. */
+    private static ItemEntity findNearestForestryDrop(Minecraft minecraft) {
+        return minecraft.level.getEntitiesOfClass(
+            ItemEntity.class,
+            dropSearchArea,
+            entity -> entity.isAlive()
+                && !entity.getItem().isEmpty()
+                && !ignoredDropEntityIds.contains(entity.getId())
+                && isForestryDrop(entity.getItem())
+        ).stream()
+            .min(Comparator.comparingDouble(minecraft.player::distanceToSqr))
+            .orElse(null);
+    }
+
+    /** Includes the tree's logs, matching saplings, sticks, apples, and other vanilla sapling variants. */
+    private static boolean isForestryDrop(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+
+        if (stack.is(Items.STICK) || stack.is(Items.APPLE)
+            || (currentLogType != null && stack.is(currentLogType.asItem()))
+            || (currentSapling != null && stack.is(currentSapling.asItem()))) {
+            return true;
+        }
+
+        String itemPath = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return itemPath.endsWith("_sapling")
+            || itemPath.endsWith("_propagule")
+            || itemPath.endsWith("_fungus");
+    }
+
+    /** Avoids pathing to a drop that cannot fit in any player inventory slot. */
+    private static boolean hasDropInventorySpace(Minecraft minecraft, ItemStack targetStack) {
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack inventoryStack = minecraft.player.getInventory().getItem(slot);
+            if (inventoryStack.isEmpty()
+                || (ItemStack.isSameItemSameComponents(inventoryStack, targetStack)
+                    && inventoryStack.getCount() < inventoryStack.getMaxStackSize())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void finishDropRecovery() {
+        collectingDrops = false;
+        dropSearchArea = null;
+        currentDropTarget = null;
+        dropSettleTicks = 0;
+        dropEmptyTicks = 0;
+        dropTargetWaitTicks = 0;
+        dropScanTicks = 0;
+        dropElapsedTicks = 0;
+        dropPathFailureCount = 0;
+        ignoredDropEntityIds.clear();
+        PROCESS.setTarget(null);
+    }
+
+    private static void resetDropRecovery() {
+        finishDropRecovery();
     }
 
     private static boolean isBaritoneBreaking() {
@@ -898,12 +1131,6 @@ public final class TreeHarvestController {
         destroyingFace = null;
     }
 
-    private static double horizontalDistanceSquared(Vec3 first, Vec3 second) {
-        double deltaX = first.x - second.x;
-        double deltaZ = first.z - second.z;
-        return deltaX * deltaX + deltaZ * deltaZ;
-    }
-
     private static void resetPathProgress() {
         pathStallTicks = 0;
         pathCalculationTicks = 0;
@@ -931,6 +1158,7 @@ public final class TreeHarvestController {
         activeTarget = "";
         replantWaitTicks = 0;
         replantAttempted = false;
+        resetDropRecovery();
         PROCESS.setTarget(null);
         rescanTicks = 0;
         status = !replantExpected
@@ -1032,6 +1260,7 @@ public final class TreeHarvestController {
         resetPathProgress();
         replantWaitTicks = 0;
         replantAttempted = false;
+        resetDropRecovery();
         finishingAfterCleanup = false;
         rescanTicks = 0;
         exploring = false;
@@ -1053,6 +1282,7 @@ public final class TreeHarvestController {
         private BlockPos target;
         private BlockPos failedTarget;
         private boolean active;
+        private boolean pickupTarget;
 
         private void activate() {
             active = true;
@@ -1062,11 +1292,23 @@ public final class TreeHarvestController {
             active = false;
             target = null;
             failedTarget = null;
+            pickupTarget = false;
         }
 
         private void setTarget(BlockPos position) {
-            if (target == null || !target.equals(position)) failedTarget = null;
-            target = position;
+            setTarget(position, false);
+        }
+
+        private void setPickupTarget(BlockPos position) {
+            setTarget(position, true);
+        }
+
+        private void setTarget(BlockPos position, boolean pickup) {
+            if (target == null || !target.equals(position) || pickupTarget != pickup) {
+                failedTarget = null;
+            }
+            target = position == null ? null : position.immutable();
+            pickupTarget = position != null && pickup;
         }
 
         private boolean consumePathFailure(BlockPos expectedTarget) {
@@ -1080,6 +1322,10 @@ public final class TreeHarvestController {
             return target != null && target.equals(position);
         }
 
+        private boolean isPickupTarget() {
+            return pickupTarget;
+        }
+
         @Override
         public boolean isActive() {
             return active && target != null;
@@ -1089,7 +1335,7 @@ public final class TreeHarvestController {
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
             if (calcFailed && target != null) failedTarget = target.immutable();
             return new PathingCommand(
-                target == null ? null : new GoalGetToBlock(target),
+                target == null ? null : new GoalNear(target, pickupTarget ? 0 : 1),
                 PathingCommandType.REVALIDATE_GOAL_AND_PATH
             );
         }
