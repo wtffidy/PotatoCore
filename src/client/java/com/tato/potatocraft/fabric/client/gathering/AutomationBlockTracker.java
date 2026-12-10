@@ -25,6 +25,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Iterator;
 import java.util.Set;
 
 /**
@@ -190,7 +191,7 @@ public final class AutomationBlockTracker {
     private static void confirmPendingScaffolds(Minecraft minecraft) {
         if (pendingScaffoldConfirmations.isEmpty()) return;
 
-        var iterator = pendingScaffoldConfirmations.entrySet().iterator();
+        Iterator<Map.Entry<BlockPos, Integer>> iterator = pendingScaffoldConfirmations.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<BlockPos, Integer> entry = iterator.next();
             BlockPos position = entry.getKey();
