@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
+import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -155,12 +156,15 @@ public abstract class MineProcessMixin {
         potatoCraft$breakInputWasForced = true;
 
         BlockPos selectedPosition = baritone.getPlayerContext().getSelectedBlock().orElse(null);
-        if (selectedPosition == null || !minecraft.level.hasChunkAt(selectedPosition)) {
+        if (selectedPosition == null || !minecraft.level.hasChunkAt(selectedPosition)
+            || !BlockInteractionGuard.isWithinReach(minecraft, selectedPosition)) {
             potatoCraft$releaseBreakInput(minecraft, baritone);
             potatoCraft$pauseBreakWatchdog();
             return;
         }
 
+        // Baritone's selected block supplies the raycast/rotation check; this guard independently
+        // confirms the nearest point on that block remains inside the active interaction reach.
         BlockState selectedState = minecraft.level.getBlockState(selectedPosition);
         if (selectedState.isAir()) {
             potatoCraft$releaseBreakInput(minecraft, baritone);
