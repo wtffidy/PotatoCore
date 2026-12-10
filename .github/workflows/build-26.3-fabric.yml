@@ -68,6 +68,22 @@ jobs:
         shell: pwsh
         run: gradle clean build --build-cache --parallel --no-daemon
 
+      - name: Verify MultiPlayerGameMode mixin parameter types
+        shell: pwsh
+        run: |
+          $source = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/mixin/client/MultiPlayerGameModeMixin.java"
+          $expected = @(
+            'private\\s+void\\s+potatoCraft\\$capturePlacement\\s*\\(\\s*LocalPlayer\\s+player',
+            'private\\s+void\\s+potatoCraft\\$recordPlacement\\s*\\(\\s*LocalPlayer\\s+player'
+          )
+          foreach ($pattern in $expected) {
+            if ($source -notmatch $pattern) { throw "MultiPlayerGameMode useItemOn handler does not match the LocalPlayer target descriptor: $pattern" }
+          }
+          if ($source -match 'private\\s+void\\s+potatoCraft\\$(?:capturePlacement|recordPlacement)\\s*\\(\\s*Player\\s+player') {
+            throw "MultiPlayerGameMode useItemOn handlers must not use the broader Player type."
+          }
+          Write-Host "Verified both useItemOn injection handlers use LocalPlayer."
+
       - name: Verify bundled Baritone mixin targets
         shell: pwsh
         run: |
@@ -130,8 +146,8 @@ jobs:
           $jar = "build/libs/PotatoCraft-Fabric-26.3-$version.jar"
           if (-not (Test-Path -LiteralPath $jar)) { throw "Built mod JAR not found: $jar" }
           New-Item -ItemType Directory -Path "release-assets" -Force | Out-Null
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path -LiteralPath $compiler)) { $compiler = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          $compiler = "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe"
+          if (-not (Test-Path -LiteralPath $compiler)) { $compiler = "${env:ProgramFiles}\\Inno Setup 6\\ISCC.exe" }
           if (-not (Test-Path -LiteralPath $compiler)) { throw "Inno Setup compiler was not installed." }
           & $compiler "/DAppVersion=$version" "/Orelease-assets" "installer/PotatoCraft.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed: $LASTEXITCODE" }
