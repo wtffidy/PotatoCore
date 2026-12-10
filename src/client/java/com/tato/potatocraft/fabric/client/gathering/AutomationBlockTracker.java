@@ -44,6 +44,7 @@ public final class AutomationBlockTracker {
     private static BlockState pendingBreakState;
     private static BlockPos pendingPlacement;
     private static BlockState pendingPlacementState;
+    private static final Map<BlockPos, Integer> pendingScaffoldConfirmations = new LinkedHashMap<>();
     private static ClientLevel trackedLevel;
     private static BlockPos pendingHoleRepair;
     private static long pendingHoleRepairDenialCount;
@@ -96,6 +97,8 @@ public final class AutomationBlockTracker {
             if (!placed.isAir()) {
                 forestryScaffolds.put(position.immutable(), placed);
                 trim(forestryScaffolds);
+            } else {
+                pendingScaffoldConfirmations.put(position.immutable(), 40);
             }
         }
         pendingPlacement = null;
@@ -122,6 +125,7 @@ public final class AutomationBlockTracker {
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) return false;
         ensureWorld(minecraft);
+        confirmPendingScaffolds(minecraft);
         if (pendingScaffoldCleanup != null) {
             if (ClaimProtectionTracker.getDenialCount() > pendingScaffoldCleanupDenialCount) {
                 forestryScaffolds.remove(pendingScaffoldCleanup);
@@ -181,6 +185,35 @@ public final class AutomationBlockTracker {
             pendingScaffoldCleanup = null;
         }
         return true;
+    }
+
+    private static void confirmPendingScaffolds(Minecraft minecraft) {
+        if (pendingScaffoldConfirmations.isEmpty()) return;
+
+        var iterator = pendingScaffoldConfirmations.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<BlockPos, Integer> entry = iterator.next();
+            BlockPos position = entry.getKey();
+            if (!minecraft.level.hasChunkAt(position)) {
+                iterator.remove();
+                continue;
+            }
+
+            BlockState placed = minecraft.level.getBlockState(position);
+            if (!placed.isAir()) {
+                forestryScaffolds.put(position.immutable(), placed);
+                trim(forestryScaffolds);
+                iterator.remove();
+                continue;
+            }
+
+            int remainingTicks = entry.getValue() - 1;
+            if (remainingTicks <= 0) {
+                iterator.remove();
+            } else {
+                entry.setValue(remainingTicks);
+            }
+        }
     }
 
     /** Returns whether verified mining openings still need cleanup. */
@@ -381,6 +414,7 @@ public final class AutomationBlockTracker {
         pendingBreakState = null;
         pendingPlacement = null;
         pendingPlacementState = null;
+        pendingScaffoldConfirmations.clear();
         trackedLevel = null;
     }
 }
