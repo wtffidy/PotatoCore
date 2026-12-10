@@ -106,7 +106,7 @@ public final class TreeHarvestController {
     private TreeHarvestController() {
     }
 
-    /** Starts tree-aware forestry without enabling Baritone's global log exploration fallback. */
+    /** Starts tree-aware forestry with bounded travel through unexplored chunks. */
     public static boolean start(Minecraft minecraft, String selector, int quantity, List<Block> allowedLogs) {
         stop();
         if (minecraft == null || minecraft.player == null || minecraft.level == null) {

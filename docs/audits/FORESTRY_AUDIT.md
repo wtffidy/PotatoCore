@@ -6,8 +6,8 @@ Forestry now uses a dedicated tree-aware controller instead of Baritone's generi
 
 The controller:
 1. Resolves the configured selector and filters it to the Minecraft logs block tag.
-2. Searches a bounded area around the player for loaded matching log blocks.
-3. Groups face-, edge-, and corner-adjacent logs into connected clusters.
+2. Incrementally scans a 16-block local radius for loaded matching log blocks, capped at 4,096 block-state checks per client tick.
+3. Groups face-adjacent logs into connected clusters to reduce accidental merging of neighboring trees.
 4. Requires nearby leaf-tagged blocks before treating a cluster as a natural tree. This is a conservative heuristic intended to avoid ordinary wooden builds.
 5. Rejects clusters larger than 256 logs.
 6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
@@ -32,7 +32,7 @@ This is a client-side heuristic, not a server-side tree classifier.
 
 - Log connectivity includes all 26 neighboring positions, allowing diagonal branches.
 - A candidate cluster must have nearby blocks in the Minecraft leaves tag.
-- Search is limited to a 12-block horizontal radius, 8 blocks below the player, and 24 blocks above.
+- The local scan window is 16 blocks horizontally, 24 blocks below the player, and 64 blocks above. This is only the local discovery window; it does not limit long-distance forest exploration.
 - The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases. Crop-drop fallback scans are throttled to once every five ticks and are limited to the configured farm radius.
 - Clusters above 1,024 logs are rejected.
 - Tree grouping uses face-adjacent logs to reduce accidental merging of neighboring trees. Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
