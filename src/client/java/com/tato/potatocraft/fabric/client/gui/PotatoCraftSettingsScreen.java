@@ -277,7 +277,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 842 + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
+            case GATHERING -> 842 + (this.contentWidth - 20 < 354 ? 112 : 56) + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
             case EXCAVATION -> 380;
             case FARMING -> 570;
             case BUILDER -> 480;
@@ -577,35 +577,64 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 );
                 this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 402, COLOR_MUTED);
                 this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 424, COLOR_TEXT);
-                this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
-                    InventoryDumpController.addLookedAtChest(this.minecraft);
-                    this.rebuildWidgets();
-                }).bounds(left, row + 450, 206, 22).build());
-                this.addRenderableWidget(Button.builder(
-                    Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
-                    button -> {
-                        ClientConfig.inventoryAutoDumpEnabled = !ClientConfig.inventoryAutoDumpEnabled;
-                        ClientConfig.save();
+                int dumpControlsY = row + 450;
+                int dumpControlsWidth = this.contentWidth - 20;
+                boolean compactDumpControls = dumpControlsWidth < 354;
+                if (compactDumpControls) {
+                    this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
+                        InventoryDumpController.addLookedAtChest(this.minecraft);
                         this.rebuildWidgets();
-                    }
-                ).bounds(left + 214, row + 402, 132, 22).build());
-                this.addRenderableWidget(Button.builder(Component.literal("Chest category: " + InventoryDumpController.getLookedAtChestRole(this.minecraft)), button -> {
-                    InventoryDumpController.cycleLookedAtChestRole(this.minecraft);
-                    this.rebuildWidgets();
-                }).bounds(left, row + 430, 206, 22).build());
-                this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
-                    InventoryDumpController.removeLookedAtChest(this.minecraft);
-                    this.rebuildWidgets();
-                }).bounds(left + 214, row + 430, 132, 22).build());
+                    }).bounds(left, dumpControlsY, dumpControlsWidth, 22).build());
+                    this.addRenderableWidget(Button.builder(
+                        Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
+                        button -> {
+                            ClientConfig.inventoryAutoDumpEnabled = !ClientConfig.inventoryAutoDumpEnabled;
+                            ClientConfig.save();
+                            this.rebuildWidgets();
+                        }
+                    ).bounds(left, dumpControlsY + 28, dumpControlsWidth, 22).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Chest category: " + InventoryDumpController.getLookedAtChestRole(this.minecraft)), button -> {
+                        InventoryDumpController.cycleLookedAtChestRole(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left, dumpControlsY + 56, dumpControlsWidth, 22).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
+                        InventoryDumpController.removeLookedAtChest(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left, dumpControlsY + 84, dumpControlsWidth, 22).build());
+                } else {
+                    this.addRenderableWidget(Button.builder(Component.literal("Add looked-at chest as dump point"), button -> {
+                        InventoryDumpController.addLookedAtChest(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left, dumpControlsY, 206, 22).build());
+                    this.addRenderableWidget(Button.builder(
+                        Component.literal("Auto dump: " + (ClientConfig.inventoryAutoDumpEnabled ? "ON" : "OFF")),
+                        button -> {
+                            ClientConfig.inventoryAutoDumpEnabled = !ClientConfig.inventoryAutoDumpEnabled;
+                            ClientConfig.save();
+                            this.rebuildWidgets();
+                        }
+                    ).bounds(left + 214, dumpControlsY, 132, 22).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Chest category: " + InventoryDumpController.getLookedAtChestRole(this.minecraft)), button -> {
+                        InventoryDumpController.cycleLookedAtChestRole(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left, dumpControlsY + 28, 206, 22).build());
+                    this.addRenderableWidget(Button.builder(Component.literal("Remove looked-at chest"), button -> {
+                        InventoryDumpController.removeLookedAtChest(this.minecraft);
+                        this.rebuildWidgets();
+                    }).bounds(left + 214, dumpControlsY + 28, 132, 22).build());
+                }
+
+                int dumpControlsHeight = compactDumpControls ? 106 : 50;
+                int freeSlotsY = dumpControlsY + dumpControlsHeight + 8;
                 this.addAdjuster(
                     "Keep this many free slots before dumping",
                     Integer.toString(ClientConfig.inventoryDumpFreeSlots),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots - 1, 1, 12),
                     () -> ClientConfig.inventoryDumpFreeSlots = clamp(ClientConfig.inventoryDumpFreeSlots + 1, 1, 12),
-                    row + 458
+                    freeSlotsY
                 );
-                this.addLabel("CUSTOM CHEST ITEM FILTER", left + 4, row + 492, COLOR_ACCENT);
-                this.inventoryDumpChestFilterEdit = new EditBox(this.font, left, row + 512, this.contentWidth - 20, 22, Component.literal("minecraft:rotten_flesh,minecraft:spider_eye"));
+                this.addLabel("CUSTOM CHEST ITEM FILTER", left + 4, freeSlotsY + 34, COLOR_ACCENT);
+                this.inventoryDumpChestFilterEdit = new EditBox(this.font, left, freeSlotsY + 54, this.contentWidth - 20, 22, Component.literal("minecraft:rotten_flesh,minecraft:spider_eye"));
                 this.inventoryDumpChestFilterEdit.setMaxLength(1024);
                 this.inventoryDumpChestFilterEdit.setValue(this.inventoryDumpChestFilterDraft == null
                     ? InventoryDumpController.getLookedAtChestFilter(this.minecraft)
@@ -618,11 +647,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
                         InventoryDumpController.setLookedAtChestFilter(this.minecraft, this.inventoryDumpChestFilterDraft);
                     }
                     this.rebuildWidgets();
-                }).bounds(left, row + 540, 206, 22).build());
-                this.addLabel("Comma-separated exact item IDs. Applying this assigns the chest to Custom.", left + 4, row + 566, COLOR_MUTED);
-                this.addLabel("Cobble sale stockpile stores only cobblestone; the sell controller later withdraws from these marked chests.", left + 4, row + 584, COLOR_MUTED);
-                this.addLabel("CHEST RESTOCK RULES", left + 4, row + 612, COLOR_ACCENT);
-                this.inventoryRestockRulesEdit = new EditBox(this.font, left, row + 632, this.contentWidth - 20, 22, Component.literal("item id=count"));
+                }).bounds(left, freeSlotsY + 82, 206, 22).build());
+                this.addLabel("Comma-separated exact item IDs. Applying this assigns the chest to Custom.", left + 4, freeSlotsY + 108, COLOR_MUTED);
+                this.addLabel("Cobble sale stockpile stores only cobblestone; the sell controller later withdraws from these marked chests.", left + 4, freeSlotsY + 126, COLOR_MUTED);
+                this.addLabel("CHEST RESTOCK RULES", left + 4, freeSlotsY + 154, COLOR_ACCENT);
+                this.inventoryRestockRulesEdit = new EditBox(this.font, left, freeSlotsY + 174, this.contentWidth - 20, 22, Component.literal("item id=count"));
                 this.inventoryRestockRulesEdit.setMaxLength(512);
                 this.inventoryRestockRulesEdit.setValue(ClientConfig.inventoryRestockRules);
                 this.inventoryRestockRulesEdit.setResponder(value -> ClientConfig.inventoryRestockRules = value);
@@ -631,26 +660,26 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     "Auto-restock matching items when a chest is opened",
                     ClientConfig.inventoryRestockEnabled,
                     () -> ClientConfig.inventoryRestockEnabled = !ClientConfig.inventoryRestockEnabled,
-                    row + 660
+                    freeSlotsY + 202
                 );
-                this.addLabel("Example: minecraft:torch=64,minecraft:cooked_beef=32. Quick-moves only listed items.", left + 4, row + 686, COLOR_MUTED);
+                this.addLabel("Example: minecraft:torch=64,minecraft:cooked_beef=32. Quick-moves only listed items.", left + 4, freeSlotsY + 228, COLOR_MUTED);
                 this.addLabel(
                     "Saved dump chests: " + InventoryDumpController.getDumpPointCount(this.minecraft)
                         + " | " + InventoryDumpController.getStatus(),
-                    left + 4, row + 712, COLOR_MUTED
+                    left + 4, freeSlotsY + 254, COLOR_MUTED
                 );
 
-                this.addLabel("SAVED DUMP CHESTS", left + 4, row + 742, COLOR_ACCENT);
-                this.addLabel("Select a chest to rename it. Highlighted chests receive an outline in the world.", left + 4, row + 760, COLOR_MUTED);
+                this.addLabel("SAVED DUMP CHESTS", left + 4, freeSlotsY + 284, COLOR_ACCENT);
+                this.addLabel("Select a chest to rename it. Highlighted chests receive an outline in the world.", left + 4, freeSlotsY + 302, COLOR_MUTED);
                 List<InventoryDumpController.DumpPoint> dumpPoints = InventoryDumpController.getDumpPoints(this.minecraft);
                 if (dumpPoints.isEmpty()) {
-                    this.addLabel("No saved dump chests yet. Look at a chest and use Add looked-at chest above.", left + 4, row + 790, COLOR_MUTED);
+                    this.addLabel("No saved dump chests yet. Look at a chest and use Add looked-at chest above.", left + 4, freeSlotsY + 332, COLOR_MUTED);
                 } else {
                     int nameButtonWidth = Math.max(56, this.contentWidth - 100);
                     this.dumpChestNameEdit = new EditBox(
                         this.font,
                         left,
-                        row + 786,
+                        freeSlotsY + 328,
                         nameButtonWidth,
                         22,
                         Component.literal("Selected dump chest name")
@@ -663,9 +692,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
                             InventoryDumpController.renameSelectedDumpPoint(this.minecraft, this.dumpChestNameEdit.getValue());
                         }
                         this.rebuildWidgets();
-                    }).bounds(left + nameButtonWidth + 6, row + 786, 88, 22).build());
+                    }).bounds(left + nameButtonWidth + 6, freeSlotsY + 328, 88, 22).build());
 
-                    int listY = row + 816;
+                    int listY = freeSlotsY + 358;
                     int rowWidth = this.contentWidth - 20;
                     int deleteWidth = Math.min(54, Math.max(40, rowWidth / 4));
                     int highlightWidth = Math.min(78, Math.max(60, rowWidth / 3));
