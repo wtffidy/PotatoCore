@@ -5,6 +5,9 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
+import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -67,6 +70,14 @@ public final class ShopPurchaseController {
         if (!running) return;
         if (minecraft == null || minecraft.player == null || minecraft.level == null || minecraft.gameMode == null) {
             finish("Shop purchase stopped because the player or world is unavailable.");
+            return;
+        }
+
+        if (AutoClutchController.isClutchPending()
+            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isRetreating()
+            || SurvivalController.isCriticalHealthMode()) {
+            failAndStop("Shop purchase stopped for survival protection.");
             return;
         }
 
