@@ -86,11 +86,11 @@ public final class BlockInteractionGuard {
             return false;
         }
 
-        net.minecraft.world.phys.AABB bounds = minecraft.level.getBlockState(target)
-            .getShape(minecraft.level, target)
-            .bounds();
-        if (bounds == null) return false;
+        net.minecraft.world.phys.shapes.VoxelShape shape = minecraft.level.getBlockState(target)
+            .getShape(minecraft.level, target);
+        if (shape.isEmpty()) return false;
 
+        net.minecraft.world.phys.AABB bounds = shape.bounds();
         double minX = target.getX() + bounds.minX;
         double minY = target.getY() + bounds.minY;
         double minZ = target.getZ() + bounds.minZ;
@@ -98,11 +98,11 @@ public final class BlockInteractionGuard {
         double maxY = target.getY() + bounds.maxY;
         double maxZ = target.getZ() + bounds.maxZ;
         Vec3 eye = minecraft.player.getEyePosition();
-        double closestX = Math.max(minX, Math.min(maxX, eye.x));
-        double closestY = Math.max(minY, Math.min(maxY, eye.y));
-        double closestZ = Math.max(minZ, Math.min(maxZ, eye.z));
+        double deltaX = eye.x - Math.max(minX, Math.min(maxX, eye.x));
+        double deltaY = eye.y - Math.max(minY, Math.min(maxY, eye.y));
+        double deltaZ = eye.z - Math.max(minZ, Math.min(maxZ, eye.z));
         double reachDistance = getBlockReachDistance();
-        return eye.distanceToSqr(closestX, closestY, closestZ) <= reachDistance * reachDistance;
+        return deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ <= reachDistance * reachDistance;
     }
 
     /** Returns the reach distance used by Baritone's player controller, with a safe vanilla fallback. */
