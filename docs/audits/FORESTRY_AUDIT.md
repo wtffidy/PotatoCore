@@ -36,6 +36,7 @@ This is a client-side heuristic, not a server-side tree classifier.
 - The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases. Crop-drop fallback scans are throttled to once every five ticks and are limited to the configured farm radius.
 - Clusters above 1,024 logs are rejected.
 - Tree grouping uses face-adjacent logs to reduce accidental merging of neighboring trees. Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
+- Loaded-chunk scanning is incremental and limited to 4,096 block-state checks per client tick to avoid a large synchronous world scan.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.
 - Replanting can use a matching sapling/fungus from the hotbar or main inventory. If the source inventory slot changes before restoration, the controller avoids overwriting the changed slot.
@@ -63,8 +64,8 @@ A successful compile validates API compatibility only. The following still requi
 3. Test birch, spruce, jungle, acacia, dark oak, cherry, pale oak, and mangrove trees.
 4. Test a mixed forest and confirm the selector restricts eligible log types.
 5. Stand near a wooden house with leaves nearby. Confirm the natural-leaf heuristic does not select it.
-6. Start where there are no nearby trees. Confirm it stops without wandering.
-7. Stop while travelling to a log. Confirm pathing ends and does not restart.
+6. Start where there are no nearby trees. Confirm it enters chunk exploration, finds a distant forest, and stops only when the configured radius or log quota is reached.
+7. Stop while exploring or travelling to a log. Confirm exploration and pathing end and do not restart.
 8. Fill the inventory and confirm it stops without leaving a live process.
 9. Test with matching saplings in the main inventory but not the hotbar. Confirm the sapling is temporarily swapped, planted, and the displaced hotbar item is restored.
 10. Test on the target multiplayer server to verify that server protections and interaction acknowledgements behave as expected.
@@ -75,4 +76,5 @@ A successful compile validates API compatibility only. The following still requi
 
 - Consider per-tree distance/height limits for unusually large connected structures.
 - Add runtime telemetry for tree discovery, current target, pathing, harvested logs, and replant confirmation.
+- Validate Forestry's axe selection against vanilla and modded axes, including tool swaps from the main inventory.
 - Validate the custom Baritone process under path calculation failures, pauses, combat interruption, world changes, reconnects, and multi-mile ExploreProcess travel.

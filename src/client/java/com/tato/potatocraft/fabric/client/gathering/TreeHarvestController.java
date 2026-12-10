@@ -29,6 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -59,7 +60,8 @@ public final class TreeHarvestController {
     };
     private static final int MAX_REPLANT_WAIT_TICKS = 240;
     private static final int RESCAN_DELAY_TICKS = 40;
-    private static final int MAX_COMPLETED_TREES = 512;
+    private static final int MAX_COMPLETED_TREES = 4096;
+    private static final int SCAN_BLOCK_BUDGET_PER_TICK = 4096;
     private static final int PATH_STALL_TICKS = 100;
     private static final int MAX_PATH_REPLANS = 2;
 
@@ -89,6 +91,14 @@ public final class TreeHarvestController {
     private static boolean finishingAfterCleanup;
     private static boolean exploring;
     private static BlockPos explorationOrigin;
+    private static Level scanLevel;
+    private static BlockPos scanOrigin;
+    private static int scanMinY;
+    private static int scanMaxY;
+    private static int scanColumn;
+    private static int scanY;
+    private static boolean scanInProgress;
+    private static final List<BlockPos> scanCandidates = new ArrayList<>();
     private static int rescanTicks;
     private static long lastClaimDenialCount;
     private static final Set<BlockPos> completedBases = new LinkedHashSet<>();
@@ -131,7 +141,11 @@ public final class TreeHarvestController {
             finishingAfterCleanup = false;
 
             if (!selectNextTree(minecraft, allowedLogs)) {
-                beginExploration(minecraft);
+                if (scanInProgress) {
+                    status = "Forestry: scanning nearby trees before travelling.";
+                } else {
+                    beginExploration(minecraft);
+                }
             }
 
             if (currentTarget != null) {
@@ -385,12 +399,21 @@ public final class TreeHarvestController {
             return;
         }
 
-        if (rescanTicks++ < RESCAN_DELAY_TICKS) {
-            return;
+        if (!scanInProgress) {
+            if (rescanTicks++ < RESCAN_DELAY_TICKS) {
+                return;
+            }
+            rescanTicks = 0;
         }
-        rescanTicks = 0;
+
         if (!selectNextTree(minecraft, allowedLogTypes)) {
-            beginExploration(minecraft);
+            if (scanInProgress) {
+                status = exploring
+                    ? getExplorationStatus(minecraft)
+                    : "Forestry: scanning nearby trees.";
+            } else {
+                beginExploration(minecraft);
+            }
         }
     }
 
@@ -431,25 +454,57 @@ public final class TreeHarvestController {
     }
 
     private static boolean selectNextTree(Minecraft minecraft, List<Block> allowedLogs) {
-        BlockPos origin = minecraft.player.blockPosition();
-        Set<Block> allowedLogSet = Set.copyOf(allowedLogs);
-        List<BlockPos> candidates = new ArrayList<>();
-        int minY = Math.max(minecraft.level.getMinY(), origin.getY() - SEARCH_BELOW);
-        int maxY = Math.min(minecraft.level.getMaxY() - 1, origin.getY() + SEARCH_ABOVE);
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || allowedLogs == null || allowedLogs.isEmpty()) {
+            resetTreeScan();
+            return false;
+        }
 
-        for (int x = origin.getX() - SEARCH_HORIZONTAL_RADIUS; x <= origin.getX() + SEARCH_HORIZONTAL_RADIUS; x++) {
-            for (int z = origin.getZ() - SEARCH_HORIZONTAL_RADIUS; z <= origin.getZ() + SEARCH_HORIZONTAL_RADIUS; z++) {
-                if (!minecraft.level.hasChunkAt(new BlockPos(x, minY, z))) continue;
-                for (int y = minY; y <= maxY; y++) {
-                    BlockPos position = new BlockPos(x, y, z);
-                    BlockState state = minecraft.level.getBlockState(position);
-                    if (state.is(BlockTags.LOGS) && allowedLogSet.contains(state.getBlock())) {
-                        candidates.add(position);
-                    }
+        if (!scanInProgress) {
+            beginTreeScan(minecraft);
+        } else if (scanLevel != minecraft.level) {
+            resetTreeScan();
+            beginTreeScan(minecraft);
+        }
+
+        Set<Block> allowedLogSet = Set.copyOf(allowedLogs);
+        int width = SEARCH_HORIZONTAL_RADIUS * 2 + 1;
+        int columnCount = width * width;
+        int budget = SCAN_BLOCK_BUDGET_PER_TICK;
+
+        while (scanColumn < columnCount && budget > 0) {
+            int x = scanOrigin.getX() - SEARCH_HORIZONTAL_RADIUS + scanColumn / width;
+            int z = scanOrigin.getZ() - SEARCH_HORIZONTAL_RADIUS + scanColumn % width;
+            if (scanY == scanMinY && !minecraft.level.hasChunkAt(new BlockPos(x, scanMinY, z))) {
+                scanColumn++;
+                continue;
+            }
+
+            while (scanY <= scanMaxY && budget > 0) {
+                BlockPos position = new BlockPos(x, scanY, z);
+                BlockState state = minecraft.level.getBlockState(position);
+                if (state.is(BlockTags.LOGS) && allowedLogSet.contains(state.getBlock())) {
+                    scanCandidates.add(position);
                 }
+                scanY++;
+                budget--;
+            }
+
+            if (scanY > scanMaxY) {
+                scanColumn++;
+                scanY = scanMinY;
             }
         }
 
+        if (scanColumn < columnCount) {
+            scanInProgress = true;
+            return false;
+        }
+
+        scanInProgress = false;
+        List<BlockPos> candidates = new ArrayList<>(scanCandidates);
+        scanCandidates.clear();
+        scanOrigin = null;
+        scanLevel = null;
         candidates.sort(Comparator.comparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
         Set<BlockPos> visited = new HashSet<>();
         for (BlockPos candidate : candidates) {
@@ -488,6 +543,31 @@ public final class TreeHarvestController {
             return true;
         }
         return false;
+    }
+
+    private static void beginTreeScan(Minecraft minecraft) {
+        if (exploring) {
+            stopExploration(minecraft);
+        }
+        scanLevel = minecraft.level;
+        scanOrigin = minecraft.player.blockPosition().immutable();
+        scanMinY = Math.max(minecraft.level.getMinY(), scanOrigin.getY() - SEARCH_BELOW);
+        scanMaxY = Math.min(minecraft.level.getMaxY() - 1, scanOrigin.getY() + SEARCH_ABOVE);
+        scanColumn = 0;
+        scanY = scanMinY;
+        scanCandidates.clear();
+        scanInProgress = true;
+    }
+
+    private static void resetTreeScan() {
+        scanLevel = null;
+        scanOrigin = null;
+        scanMinY = 0;
+        scanMaxY = -1;
+        scanColumn = 0;
+        scanY = 0;
+        scanInProgress = false;
+        scanCandidates.clear();
     }
 
     private static List<BlockPos> collectConnectedLogs(Minecraft minecraft, BlockPos seed, Set<Block> allowedLogs, Set<BlockPos> visited) {
@@ -674,7 +754,7 @@ public final class TreeHarvestController {
 
     /** Starts or resumes chunk exploration while keeping the overall search bounded. */
     private static void beginExploration(Minecraft minecraft) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null) return;
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || scanInProgress) return;
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
@@ -696,6 +776,8 @@ public final class TreeHarvestController {
 
     /** Releases Baritone's exploration process before the dedicated tree process takes control. */
     private static void stopExploration(Minecraft minecraft) {
+        if (!exploring) return;
+
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             IExploreProcess exploreProcess = baritone.getExploreProcess();
@@ -938,6 +1020,7 @@ public final class TreeHarvestController {
         rescanTicks = 0;
         exploring = false;
         explorationOrigin = null;
+        resetTreeScan();
         completedBases.clear();
     }
 
