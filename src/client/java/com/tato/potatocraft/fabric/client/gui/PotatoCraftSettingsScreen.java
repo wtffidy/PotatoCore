@@ -10,6 +10,7 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
@@ -329,7 +330,16 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 );
                 this.addLabel("Tool selection compares drop eligibility, pickaxe preference, speed, and durability.", left + 4, row + 116, COLOR_MUTED);
                 this.addLabel("Manual auto-tool switching stays out of Baritone gathering tasks.", left + 4, row + 134, COLOR_MUTED);
-                this.addLabel("F6 and F7 can run independently or at the same time.", left + 4, row + 170, COLOR_MUTED);
+                this.addToggle(
+                    "Left click mode: " + (ClientConfig.leftClickHoldMode ? "HOLD" : "REPEATED CLICKS"),
+                    ClientConfig.leftClickHoldMode,
+                    () -> {
+                        ClientConfig.leftClickHoldMode = !ClientConfig.leftClickHoldMode;
+                        ClickAutomation.onLeftClickModeChanged();
+                    },
+                    row + 160
+                );
+                this.addLabel("F6 toggles left click; F7 toggles right click. Hold mode keeps attack pressed until stopped.", left + 4, row + 198, COLOR_MUTED);
             }
             case MACROS -> {
                 this.addToggle("Loop macro sequence", ClientConfig.loopMacro, () -> ClientConfig.loopMacro = !ClientConfig.loopMacro, row);
@@ -1287,6 +1297,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case AUTOMATION -> {
                 ClientConfig.leftClickIntervalMs = 120;
                 ClientConfig.rightClickIntervalMs = 250;
+                ClientConfig.leftClickHoldMode = false;
                 ClientConfig.autoToolSwitchEnabled = true;
             }
             case MACROS -> {

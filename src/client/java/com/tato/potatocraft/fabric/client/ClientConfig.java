@@ -14,6 +14,7 @@ public final class ClientConfig {
     private static final long MAX_CONFIG_FILE_BYTES = 1_048_576L;
 
     public static int leftClickIntervalMs = 120;
+    public static boolean leftClickHoldMode;
     public static int rightClickIntervalMs = 250;
     public static boolean showHud = true;
     public static boolean warnLowDurability = true;
@@ -109,6 +110,7 @@ public final class ClientConfig {
         }
 
         leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
+        leftClickHoldMode = parseBoolean(properties, "leftClickHoldMode", leftClickHoldMode);
         rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
         showHud = parseBoolean(properties, "showHud", showHud);
         warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
@@ -189,6 +191,7 @@ public final class ClientConfig {
         normalizeStringSettings();
         Properties properties = new Properties();
         properties.setProperty("leftClickIntervalMs", Integer.toString(clamp(leftClickIntervalMs, 50, 5000)));
+        properties.setProperty("leftClickHoldMode", Boolean.toString(leftClickHoldMode));
         properties.setProperty("rightClickIntervalMs", Integer.toString(clamp(rightClickIntervalMs, 50, 5000)));
         properties.setProperty("showHud", Boolean.toString(showHud));
         properties.setProperty("warnLowDurability", Boolean.toString(warnLowDurability));

@@ -15,6 +15,7 @@ public final class ClickAutomation {
     private static boolean rightEnabled;
     private static long nextLeftClickAt;
     private static long nextRightClickAt;
+    private static boolean leftHoldApplied;
 
     private ClickAutomation() {
     }
@@ -23,6 +24,7 @@ public final class ClickAutomation {
         leftEnabled = !leftEnabled;
         nextLeftClickAt = 0L;
         if (!leftEnabled) {
+            releaseLeftHold(Minecraft.getInstance());
             clearQueuedClicks(Minecraft.getInstance().options.keyAttack);
         }
     }
@@ -36,29 +38,20 @@ public final class ClickAutomation {
     }
 
     public static void tick(Minecraft minecraft, long now) {
-        if ((!leftEnabled && !rightEnabled) || minecraft.player == null) {
+        if (minecraft == null) return;
+
+        if (minecraft.player == null) {
+            releaseLeftHold(minecraft);
             return;
         }
 
-        if (minecraft.gui.screen() != null || minecraft.isPaused()) {
-            clearQueuedClicks(minecraft.options.keyAttack);
-            clearQueuedClicks(minecraft.options.keyUse);
-            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
-            nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
-            return;
-        }
-
-        if (SurvivalController.isAutoEatingActive() || BaritoneFeatureController.isAutoEatingActive()) {
-            clearQueuedClicks(minecraft.options.keyAttack);
-            clearQueuedClicks(minecraft.options.keyUse);
-            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
-            nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
-            return;
-        }
-
-        if (ThreatHandlingController.hasCurrentThreat()
+        if (minecraft.gui.screen() != null || minecraft.isPaused()
+            || SurvivalController.isAutoEatingActive()
+            || BaritoneFeatureController.isAutoEatingActive()
+            || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()) {
+            releaseLeftHold(minecraft);
             clearQueuedClicks(minecraft.options.keyAttack);
             clearQueuedClicks(minecraft.options.keyUse);
             nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
@@ -66,15 +59,40 @@ public final class ClickAutomation {
             return;
         }
 
-        if (leftEnabled && now >= nextLeftClickAt) {
-            KeyMapping.click(KeyMappingHelper.getBoundKeyOf(minecraft.options.keyAttack));
-            nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
+        if (leftEnabled && ClientConfig.leftClickHoldMode) {
+            if (!leftHoldApplied) {
+                minecraft.options.keyAttack.setDown(true);
+                leftHoldApplied = true;
+            }
+        } else {
+            releaseLeftHold(minecraft);
+            if (leftEnabled && now >= nextLeftClickAt) {
+                KeyMapping.click(KeyMappingHelper.getBoundKeyOf(minecraft.options.keyAttack));
+                nextLeftClickAt = now + ClientConfig.leftClickIntervalMs;
+            }
         }
 
         if (rightEnabled && now >= nextRightClickAt) {
             KeyMapping.click(KeyMappingHelper.getBoundKeyOf(minecraft.options.keyUse));
             nextRightClickAt = now + ClientConfig.rightClickIntervalMs;
         }
+    }
+
+    /** Releases an automated hold before any mode change, safety interrupt, or disconnect. */
+    public static void releaseLeftHold(Minecraft minecraft) {
+        if (!leftHoldApplied) return;
+
+        if (minecraft != null) {
+            minecraft.options.keyAttack.setDown(false);
+        }
+        leftHoldApplied = false;
+    }
+
+    /** Releases the current hold when the user changes from hold mode back to repeated clicks. */
+    public static void onLeftClickModeChanged() {
+        releaseLeftHold(Minecraft.getInstance());
+        clearQueuedClicks(Minecraft.getInstance().options.keyAttack);
+        nextLeftClickAt = 0L;
     }
 
     public static void stopAll() {
@@ -84,6 +102,7 @@ public final class ClickAutomation {
         nextRightClickAt = 0L;
 
         Minecraft minecraft = Minecraft.getInstance();
+        releaseLeftHold(minecraft);
         clearQueuedClicks(minecraft.options.keyAttack);
         clearQueuedClicks(minecraft.options.keyUse);
     }
