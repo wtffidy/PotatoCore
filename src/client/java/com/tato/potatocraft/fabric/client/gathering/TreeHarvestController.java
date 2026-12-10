@@ -269,13 +269,19 @@ public final class TreeHarvestController {
         if (requestedDrops > 0 && countAllowedLogs(minecraft, allowedLogTypes) - startingDropCount >= requestedDrops) {
             requestedDrops = 0;
             finishingAfterCleanup = true;
-            currentTree = List.of();
-            currentTarget = null;
-            currentBase = null;
-            currentSapling = null;
-            resetDropRecovery();
-            PROCESS.setTarget(null);
-            status = "Forestry quota reached. Recovering temporary climbing blocks.";
+
+            // Finish the already-selected tree so its leaf drops are collected and its
+            // temporary climbing blocks are recovered before the quota stops forestry.
+            if (currentBase == null) {
+                currentTree = List.of();
+                currentTarget = null;
+                currentSapling = null;
+                resetDropRecovery();
+                PROCESS.setTarget(null);
+                status = "Forestry quota reached. Recovering temporary climbing blocks.";
+            } else {
+                status = "Forestry quota reached. Finishing this tree and collecting its drops.";
+            }
         }
 
         if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft)) {
