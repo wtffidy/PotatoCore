@@ -54,9 +54,32 @@ public final class TreeHarvestController {
     private static final int SEARCH_ABOVE = 64;
     private static final int MAX_TREE_LOGS = 1024;
     private static final BlockPos[] LOG_NEIGHBORS = new BlockPos[] {
-        new BlockPos(1, 0, 0), new BlockPos(-1, 0, 0),
-        new BlockPos(0, 1, 0), new BlockPos(0, -1, 0),
-        new BlockPos(0, 0, 1), new BlockPos(0, 0, -1)
+        new BlockPos(-1, -1, -1),
+        new BlockPos(-1, -1, 0),
+        new BlockPos(-1, -1, 1),
+        new BlockPos(-1, 0, -1),
+        new BlockPos(-1, 0, 0),
+        new BlockPos(-1, 0, 1),
+        new BlockPos(-1, 1, -1),
+        new BlockPos(-1, 1, 0),
+        new BlockPos(-1, 1, 1),
+        new BlockPos(0, -1, -1),
+        new BlockPos(0, -1, 0),
+        new BlockPos(0, -1, 1),
+        new BlockPos(0, 0, -1),
+        new BlockPos(0, 0, 1),
+        new BlockPos(0, 1, -1),
+        new BlockPos(0, 1, 0),
+        new BlockPos(0, 1, 1),
+        new BlockPos(1, -1, -1),
+        new BlockPos(1, -1, 0),
+        new BlockPos(1, -1, 1),
+        new BlockPos(1, 0, -1),
+        new BlockPos(1, 0, 0),
+        new BlockPos(1, 0, 1),
+        new BlockPos(1, 1, -1),
+        new BlockPos(1, 1, 0),
+        new BlockPos(1, 1, 1)
     };
     private static final int MAX_REPLANT_WAIT_TICKS = 240;
     private static final int RESCAN_DELAY_TICKS = 40;

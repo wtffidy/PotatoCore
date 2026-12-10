@@ -7,7 +7,7 @@ Forestry now uses a dedicated tree-aware controller instead of Baritone's generi
 The controller:
 1. Resolves the configured selector and filters it to the Minecraft logs block tag.
 2. Incrementally scans a 16-block local radius for loaded matching log blocks, capped at 4,096 block-state checks per client tick.
-3. Groups face-adjacent logs into connected clusters to reduce accidental merging of neighboring trees.
+3. Groups face-, edge-, and corner-adjacent logs into connected clusters so diagonal branches remain part of their tree.
 4. Requires nearby leaf-tagged blocks before treating a cluster as a natural tree. This is a conservative heuristic intended to avoid ordinary wooden builds.
 5. Rejects clusters larger than 256 logs.
 6. Selects one tree, sorts its exact log positions from low to high, and registers a dedicated Baritone pathing process whose goal is the current log position.
@@ -22,7 +22,7 @@ The custom process is registered with Baritone's pathing control manager and use
 
 ## Quota and inventory behavior
 
-The configured forestry quota is additional matching log drops. The controller snapshots the count of eligible log items in the player's inventory at startup and stops after the requested additional amount has been collected. A value of zero means no drop quota.
+The configured forestry quota is additional matching log drops. The controller snapshots the count of eligible log items in the player's inventory at startup and stops after the requested additional amount has been collected. The default is zero (unlimited), so the configured forest-search radius is the default stopping boundary.
 
 The inventory guard accepts empty slots and partially filled stacks of eligible log items. It stops when there is no remaining capacity for eligible drops.
 
@@ -35,7 +35,7 @@ This is a client-side heuristic, not a server-side tree classifier.
 - The local scan window is 16 blocks horizontally, 24 blocks below the player, and 64 blocks above. This is only the local discovery window; it does not limit long-distance forest exploration.
 - The controller only examines already loaded chunks. Empty-area rescans are throttled to once every 40 ticks, and completed-tree history is capped at 512 bases. Crop-drop fallback scans are throttled to once every five ticks and are limited to the configured farm radius.
 - Clusters above 1,024 logs are rejected.
-- Tree grouping uses face-adjacent logs to reduce accidental merging of neighboring trees. Nearby player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
+- Tree grouping includes all 26 neighboring positions so diagonal branches stay connected. Dense player-built structures that contain connected logs and leaf blocks can still resemble a natural tree.
 - Loaded-chunk scanning is incremental and limited to 4,096 block-state checks per client tick to avoid a large synchronous world scan.
 - Tree growth styles with detached roots, unusual modded log tags, or leaves farther than the detection window may not be recognized.
 - Only the matching vanilla sapling/fungus inferred from the lowest log's registry path is considered.

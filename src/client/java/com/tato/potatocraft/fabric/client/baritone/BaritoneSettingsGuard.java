@@ -202,6 +202,7 @@ public final class BaritoneSettingsGuard {
     /** Keeps long-distance forest discovery in travel-only mode. */
     public static void applyForestryExplorationMode() {
         Settings settings = BaritoneAPI.getSettings();
+        settings.allowSprint.value = true;
         settings.allowBreak.value = false;
         settings.allowPlace.value = false;
         settings.allowParkour.value = false;
@@ -214,6 +215,7 @@ public final class BaritoneSettingsGuard {
     /** Re-enables controlled climbing and tracked scaffolding only after a tree is selected. */
     public static void applyForestryHarvestingMode() {
         Settings settings = BaritoneAPI.getSettings();
+        settings.allowSprint.value = !ClientConfig.miningPrecisionMode;
         settings.allowBreak.value = true;
         settings.allowPlace.value = true;
         settings.allowParkour.value = true;

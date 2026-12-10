@@ -1310,7 +1310,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.miningSelector = "#minecraft:ores";
                 ClientConfig.miningQuantity = 64;
                 ClientConfig.forestrySelector = "*";
-                ClientConfig.forestryQuantity = 64;
+                ClientConfig.forestryQuantity = 0;
                 ClientConfig.forestryExploreRadius = 8192;
             }
             case EXCAVATION -> {

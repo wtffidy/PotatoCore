@@ -29,7 +29,7 @@ public final class ClientConfig {
     public static boolean miningPrecisionMode = true;
     public static String excavationFilter = "all_safe";
     public static String forestrySelector = "*";
-    public static int forestryQuantity = 64;
+    public static int forestryQuantity = 0;
     public static int forestryExploreRadius = 8192;
     public static int farmRange = 32;
     public static boolean farmReplantCrops = true;
