@@ -12,6 +12,7 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.integration.jei.SchematicMaterialPlanner;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 
 import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
 
@@ -1715,7 +1716,7 @@ public final class BaritoneFeatureController {
             }
         }
 
-        if (InventoryDumpController.isRunning()) {
+        if (InventoryDumpController.isRunning() || CobbleSellController.isRunning()) {
             return;
         }
         if (materialGatherDumpResumePending) {

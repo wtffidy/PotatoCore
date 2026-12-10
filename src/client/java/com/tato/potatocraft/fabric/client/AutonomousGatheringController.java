@@ -12,6 +12,7 @@ import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -297,7 +298,7 @@ public final class AutonomousGatheringController {
                 : "Could not resume gathering after death: " + status;
             return;
         }
-        if (InventoryDumpController.isRunning()) {
+        if (InventoryDumpController.isRunning() || CobbleSellController.isRunning()) {
             return;
         }
         if (inventoryDumpResumePending) {

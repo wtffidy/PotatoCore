@@ -23,6 +23,7 @@ import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 
 
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
@@ -193,10 +194,13 @@ public final class ClientRuntime {
         AutoTameController.tick(minecraft);
 
         InventoryDumpController.tick(minecraft);
-        if (AutonomousGatheringController.isRunning()
-            || BaritoneFeatureController.getActiveFeature().equals("Material gathering")) {
+        if (!CobbleSellController.isRunning()
+            && (AutonomousGatheringController.isRunning()
+                || BaritoneFeatureController.getActiveFeature().equals("Material gathering"))) {
             InventoryDumpController.requestIfNeeded(minecraft);
         }
+        CobbleSellController.requestIfNeeded(minecraft);
+        CobbleSellController.tick(minecraft);
 
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
