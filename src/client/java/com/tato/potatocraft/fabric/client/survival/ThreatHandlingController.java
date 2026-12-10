@@ -311,7 +311,7 @@ public final class ThreatHandlingController {
                     pauseProcess.setCombatGoal(null);
                     pauseProcess.setRetreatGoal(escapeGoal);
                     pauseProcess.setActive(true);
-                    retreating = true;
+                    retreating = escapeGoal != null;
                     groupRetreating = false;
                     groupRetreatGoal = null;
                     restoreCombatMovementProfile();
@@ -366,6 +366,7 @@ public final class ThreatHandlingController {
                 }
 
                 groupRetreating = true;
+                retreating = groupRetreatGoal != null;
                 pauseProcess.setCombatGoal(null);
                 pauseProcess.setRetreatGoal(groupRetreatGoal);
                 pauseProcess.setActive(true);
@@ -1601,6 +1602,15 @@ public final class ThreatHandlingController {
     }
 
     private static BlockPos createSafeRetreatGoal(Minecraft minecraft, LocalPlayer player, Vec3 hazardSource) {
+        // A destination is not useful when Baritone cannot calculate a path to it.
+        // Cache that failed route briefly so the caller can use its emergency melee fallback.
+        if (pauseProcess != null && pauseProcess.consumeRetreatRouteFailure()) {
+            cachedRetreatGoalLevel = minecraft.level;
+            cachedSafeRetreatGoal = null;
+            cachedRetreatFailureCenter = player.blockPosition().immutable();
+            cachedRetreatFailureTicks = RETREAT_FAILURE_RETRY_INTERVAL_TICKS;
+        }
+
         if (isCachedRetreatGoalValid(
             minecraft,
             player,
@@ -1817,6 +1827,7 @@ public final class ThreatHandlingController {
         private boolean goalIssued;
         private boolean retryRequested;
         private int retryCooldownTicks;
+        private volatile boolean retreatRouteFailed;
         private Vec3 lastRetreatPosition;
         private int retreatStuckTicks;
         private boolean combatGoalIssued;
@@ -1833,6 +1844,7 @@ public final class ThreatHandlingController {
                 goalIssued = false;
                 retryRequested = false;
                 retryCooldownTicks = 0;
+                retreatRouteFailed = false;
                 lastRetreatPosition = null;
                 retreatStuckTicks = 0;
                 combatGoalIssued = false;
@@ -1859,6 +1871,7 @@ public final class ThreatHandlingController {
             this.goalIssued = false;
             this.retryRequested = false;
             this.retryCooldownTicks = 0;
+            this.retreatRouteFailed = false;
             this.lastRetreatPosition = null;
             this.retreatStuckTicks = 0;
         }
@@ -1881,6 +1894,12 @@ public final class ThreatHandlingController {
             return retreatGoal;
         }
 
+        private boolean consumeRetreatRouteFailure() {
+            if (!retreatRouteFailed) return false;
+            retreatRouteFailed = false;
+            return true;
+        }
+
         @Override
         public boolean isActive() {
             return active;
@@ -1894,6 +1913,10 @@ public final class ThreatHandlingController {
 
             BlockPos retreatDestination = retreatGoal;
             if (retreatDestination != null) {
+                if (retreatRouteFailed) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+
                 Minecraft minecraft = Minecraft.getInstance();
                 LocalPlayer player = minecraft.player;
                 if (player == null || new GoalBlock(retreatDestination).isInGoal(player.blockPosition())) {
@@ -1915,7 +1938,16 @@ public final class ThreatHandlingController {
                 if (retryCooldownTicks > 0) {
                     retryCooldownTicks--;
                 }
-                if (calcFailed || (goalIssued && !retreatPathActive)) {
+                if (calcFailed) {
+                    // A failed emergency route must not leave the player waiting beside a
+                    // creeper or other dangerous mob while Baritone retries forever.
+                    retreatRouteFailed = true;
+                    goalIssued = false;
+                    retryRequested = false;
+                    retryCooldownTicks = 0;
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+                if (goalIssued && !retreatPathActive) {
                     retryRequested = true;
                 }
 
