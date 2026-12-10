@@ -47,6 +47,7 @@ public final class ClientRuntime {
         }
 
         if (ClientKeyMappings.EMERGENCY_STOP.consumeClick()) {
+            ShopPurchaseController.stop();
             BaritoneCommandController.emergencyStop();
         }
 
