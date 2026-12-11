@@ -48,6 +48,8 @@ The touchscreen now has two pages:
 - **Overview:** live heat, measured heat trend, safe-start estimate, multiplier, RF/steam output, fuel and depletion.
 - **Core / Radiation diagnostics:** multiblock formation, recipe state, fuel-cell/moderator/heat-sink counts, optional irradiation metrics, control interface and telemetry age.
 
+On shorter monitors the same pages automatically use a compact layout so the primary heat, output, fuel, structure and radiation-API status remain visible without scrolling.
+
 Touch the page-selector row to switch pages. The START and STOP controls remain available on both pages. The control row is labelled **CONTROL REQUEST** because the current ComputerCraft API does not expose an authoritative enabled-state getter.
 
 Radiation values are deliberately not fabricated. The current 1.20.1 NuclearCraft ComputerCraft peripheral does not expose player contamination or chunk radiation, so those rows identify the limitation rather than showing misleading zeroes. Irradiator/flux rows also show N/A unless the installed peripheral build exposes optional getters for them.
