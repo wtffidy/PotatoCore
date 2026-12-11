@@ -1,11 +1,10 @@
 -- PotatoCore NuclearCraft: local emergency heat watcher.
 -- Runs beside the reactor controller and does not depend on the modem link.
--- The computer's BACK redstone output faces the reactor controller.
 
 local REACTOR_TYPE = "nc_fission_reactor"
 local WARNING_PERCENT = 0.60
 local SHUTDOWN_PERCENT = 0.70
-local DEFAULT_MAX_HEAT = 480000
+local DEFAULT_MAX_HEAT = 4800000
 local CONTROL_SIDE = "left"
 local CHECK_SECONDS = 0.1
 local LOG_FILE = "/nuclearcraft_safety.log"
