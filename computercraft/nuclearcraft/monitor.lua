@@ -134,8 +134,8 @@ local function draw()
 
     local heat = type(state.heat) == "number" and state.heat or 0
     local maxHeat = type(state.maxHeat) == "number" and state.maxHeat or 480000
-    local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or 288000
-    local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or 336000
+    local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or maxHeat * 0.60
+    local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or maxHeat * 0.70
     local heatRate = type(state.heatRatePerSecond) == "number" and state.heatRatePerSecond or nil
     local controlOn = state.controlOutput == true
 
@@ -160,7 +160,8 @@ local function draw()
     bar(8, heat, maxHeat)
     line(10, "HEAT GENERATION", commas(state.heatGeneration) .. " /t", colors.yellow)
     line(11, "COOLING", commas(state.cooling) .. " /t", colors.cyan)
-    line(12, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
+    line(12, "NET HEAT CHANGE", commas(state.netHeatPerTick) .. " /t", type(state.netHeatPerTick) == "number" and (state.netHeatPerTick > 0 and colors.orange or colors.lime) or colors.gray)
+    line(13, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
     local cooldownText
     if heat <= warningHeat then
         cooldownText = "READY TO START"
@@ -171,15 +172,14 @@ local function draw()
     else
         cooldownText = "CALCULATING"
     end
-    line(13, "TIME TO START SAFE", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
-    line(14, "ENERGY STORED", commas(state.energyStored) .. " RF", colors.yellow)
-    line(15, "ENERGY OUTPUT", commas(state.energyPerTick) .. " RF/t", colors.yellow)
-    line(16, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
-    line(17, "DEPLETION", state.depletion and (tostring(state.depletion) .. "%") or "N/A", colors.white)
-    line(18, "MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
-    line(19, "CONTROL OUTPUT", controlOn and "ON" or "OFF", controlOn and colors.lime or colors.red)
-    line(20, "CONTROL RESULT", state.controlStatus or "READY", colors.yellow)
-    if state.steamMode then line(21, "STEAM RATE", commas(state.steamRate) .. " /t", colors.cyan) end
+    line(14, "TIME TO START SAFE", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
+    line(15, "ENERGY STORED", commas(state.energyStored) .. " RF", colors.yellow)
+    line(16, "ENERGY OUTPUT", commas(state.energyPerTick) .. " RF/t", colors.yellow)
+    line(17, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
+    line(18, "DEPLETION", state.depletion and (tostring(state.depletion) .. "%") or "N/A", colors.white)
+    line(19, "MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
+    line(20, "CONTROL OUTPUT", controlOn and "ON" or "OFF", controlOn and colors.lime or colors.red)
+    line(21, "CONTROL RESULT", state.controlStatus or "READY", colors.yellow)
 
     drawButtons()
     monitor.setCursorPos(2, height)
