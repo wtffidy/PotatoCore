@@ -24,10 +24,18 @@ local lastReceived = 0
 
 local function commas(value)
     if type(value) ~= "number" then return "N/A" end
-    local s = tostring(math.floor(value))
-    local sign = ""
-    if s:sub(1, 1) == "-" then sign, s = "-", s:sub(2) end
+    local s = tostring(math.floor(math.abs(value)))
+    local sign = value < 0 and "-" or ""
     return sign .. s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+end
+
+local function formatDuration(seconds)
+    if type(seconds) ~= "number" or seconds < 0 then return "N/A" end
+    seconds = math.floor(seconds)
+    local minutes = math.floor(seconds / 60)
+    local remaining = seconds % 60
+    if minutes > 0 then return minutes .. "m " .. remaining .. "s" end
+    return remaining .. "s"
 end
 
 local function line(y, label, value, valueColor)
@@ -128,7 +136,7 @@ local function draw()
     local maxHeat = type(state.maxHeat) == "number" and state.maxHeat or 480000
     local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or 288000
     local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or 336000
-    local netHeat = type(state.netHeat) == "number" and state.netHeat or 0
+    local heatRate = type(state.heatRatePerSecond) == "number" and state.heatRatePerSecond or nil
     local controlOn = state.controlOutput == true
 
     local status, statusColor
@@ -136,12 +144,14 @@ local function draw()
         status, statusColor = "SHUTDOWN THRESHOLD", colors.red
     elseif heat >= warningHeat then
         status, statusColor = "HIGH HEAT", colors.orange
-    elseif netHeat > 0 then
+    elseif heatRate and heatRate > 1 then
         status, statusColor = "HEATING", colors.yellow
-    elseif netHeat < 0 then
+    elseif heatRate and heatRate < -1 then
         status, statusColor = "COOLING", colors.lime
-    else
+    elseif heatRate then
         status, statusColor = "STABLE / IDLE", colors.lightGray
+    else
+        status, statusColor = "MEASURING TREND", colors.gray
     end
 
     line(5, "LINK STATUS", "CONNECTED", colors.lime)
@@ -150,7 +160,18 @@ local function draw()
     bar(8, heat, maxHeat)
     line(10, "HEAT GENERATION", commas(state.heatGeneration) .. " /t", colors.yellow)
     line(11, "COOLING", commas(state.cooling) .. " /t", colors.cyan)
-    line(12, "NET HEAT CHANGE", commas(netHeat) .. " /t", netHeat > 0 and colors.orange or colors.lime)
+    line(12, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
+    local cooldownText
+    if heat <= warningHeat then
+        cooldownText = "READY TO START"
+    elseif state.cooldownSeconds then
+        cooldownText = formatDuration(state.cooldownSeconds)
+    elseif heatRate and heatRate >= -1 then
+        cooldownText = "NOT COOLING"
+    else
+        cooldownText = "CALCULATING"
+    end
+    line(13, "TIME TO START SAFE", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
     line(14, "ENERGY STORED", commas(state.energyStored) .. " RF", colors.yellow)
     line(15, "ENERGY OUTPUT", commas(state.energyPerTick) .. " RF/t", colors.yellow)
     line(16, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
