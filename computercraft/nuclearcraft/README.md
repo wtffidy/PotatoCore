@@ -42,6 +42,16 @@ The shared startup file detects the role automatically:
 - The computer attached to the reactor runs telemetry, remote redstone control, and the local safety watcher.
 - The monitor computer runs the touchscreen dashboard and sends START/STOP commands over the Ender Modem.
 
+## Monitor pages
+
+The touchscreen now has two pages:
+- **Overview:** live heat, measured heat trend, safe-start estimate, multiplier, RF/steam output, fuel and depletion.
+- **Core / Radiation diagnostics:** multiblock formation, recipe state, fuel-cell/moderator/heat-sink counts, optional irradiation metrics, control interface and telemetry age.
+
+Touch the page-selector row to switch pages. The START and STOP controls remain available on both pages. The control row is labelled **CONTROL REQUEST** because the current ComputerCraft API does not expose an authoritative enabled-state getter.
+
+Radiation values are deliberately not fabricated. The current 1.20.1 NuclearCraft ComputerCraft peripheral does not expose player contamination or chunk radiation, so those rows identify the limitation rather than showing misleading zeroes. Irradiator/flux rows also show N/A unless the installed peripheral build exposes optional getters for them.
+
 ## Monitor controls
 
 - Touch **START REACTOR** and **STOP REACTOR** to control the reactor through its paired API methods when available, or through the redstone Switch-port fallback when they are not.
