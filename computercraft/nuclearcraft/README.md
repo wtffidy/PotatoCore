@@ -71,6 +71,12 @@ To change the limits, update `WARNING_PERCENT` and `SHUTDOWN_PERCENT` near the t
 - Verify that the port's Switch mode actually removes reactor activation and heat generation falls. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.
 
 
+
+## Heat multiplier and overcooling
+
+The reactor's heat multiplier is affected by the relationship between fuel heat generation and total cooling. More cooling is not always better: if cooling dwarfs heat generation, the multiplier can fall to zero, stopping useful FE output and fuel progress. Check the controller's heat multiplier alongside H/t and cooling/t before adding active heat sinks.
+
+In the dashboard, **ZERO HEAT MULTIPLIER** means the peripheral reports a multiplier of zero while no FE or steam output is being produced. Reduce excessive active cooling or increase the fuel's heat generation carefully, then verify the multiplier becomes positive before leaving the reactor unattended.
 ## Cooldown display
 
 The monitor shows theoretical net heat per tick (`getHeat()` minus `getCooling()`), the measured stored-heat trend in heat units per second, and estimates how long until it falls below the 60% safe-start threshold. This uses actual heat-storage samples rather than theoretical fuel heat generation, because the reactor can continue changing reactivity during shutdown.
