@@ -6,7 +6,7 @@ local REACTOR_TYPE = "nc_fission_reactor"
 local WARNING_PERCENT = 0.60
 local SHUTDOWN_PERCENT = 0.70
 local DEFAULT_MAX_HEAT = 480000
-local CONTROL_SIDE = "back"
+local CONTROL_SIDE = "left"
 local CHECK_SECONDS = 0.1
 local LOG_FILE = "/nuclearcraft_safety.log"
 
@@ -26,6 +26,7 @@ end
 local warned = false
 local shutdownRequested = false
 log("Safety watcher online. Limits are dynamic percentages of getMaxHeatCapacity().")
+log("Control output " .. CONTROL_SIDE .. " must be wired to a Reactor Port configured as Switch.")
 
 while true do
     local ok, heat = pcall(reactor.getHeatStored)
@@ -50,14 +51,8 @@ while true do
         if heat >= shutdownHeat and not shutdownRequested then
             shutdownRequested = true
             redstone.setOutput(CONTROL_SIDE, false)
-            local disabled, result = pcall(reactor.disableReactor)
-            if disabled then
-                log("EMERGENCY SHUTDOWN REQUESTED at heat " .. heat .. ". Redstone output disabled; verify reactor reactivity reaches zero.")
-                printError("NUCLEARCRAFT SHUTDOWN REQUESTED! Heat: " .. heat)
-            else
-                log("SHUTDOWN REQUEST FAILED at heat " .. heat .. ": " .. tostring(result))
-                printError("NUCLEARCRAFT SHUTDOWN FAILED: " .. tostring(result))
-            end
+            log("EMERGENCY SHUTDOWN SIGNAL SENT at heat " .. heat .. ". Verify the Switch-mode port removes reactor activation and heat generation falls.")
+            printError("NUCLEARCRAFT EMERGENCY STOP SIGNAL! Heat: " .. heat)
         end
     else
         log("Could not read reactor heat: " .. tostring(heat))
