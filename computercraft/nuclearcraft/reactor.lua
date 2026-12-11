@@ -93,6 +93,7 @@ local function buildPacket()
     local depletion = numeric(read("getDepletionProgress"))
     local formed = read("isFormed")
     local hasRecipe = read("hasRecipe")
+    local fuelStatus = getFuelStatus()
     local reactorEnabled = read("isReactorEnabled")
     local redstoneAllowed = read("isRedstoneActivated")
 
@@ -123,6 +124,10 @@ local function buildPacket()
         controlStatus = "GENERATING STEAM"
     elseif energyPerTick and energyPerTick > 0 then
         controlStatus = "GENERATING POWER"
+    elseif controlOutput and heatMultiplier ~= nil and heatMultiplier <= 0 and (energyPerTick or 0) <= 0 and (steamRate or 0) <= 0 then
+        controlStatus = "ZERO HEAT MULTIPLIER"
+    elseif controlOutput and fuelStatus == "EMPTY" then
+        controlStatus = "ENABLED / NO FUEL"
     elseif controlOutput and hasRecipe == true and heatRatePerSecond and heatRatePerSecond > 1 then
         controlStatus = "HEATING / REACTING"
     elseif controlOutput and hasRecipe == true then
@@ -149,7 +154,7 @@ local function buildPacket()
         energyPerTick = energyPerTick,
         heatMultiplier = heatMultiplier,
         depletion = depletion,
-        fuel = getFuelStatus(),
+        fuel = fuelStatus,
         steamMode = steamMode,
         steamRate = steamRate,
         warningHeat = warningHeat,
