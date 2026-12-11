@@ -229,7 +229,7 @@ local function drawOverview(width, height)
     row(18, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
     row(19, "FUEL DEPLETION", state.depletion ~= nil and (tostring(state.depletion) .. "%") or "N/A", colors.white)
     row(20, "REACTOR MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
-    row(21, "CONTROL OUTPUT", state.controlOutput == true and "ON" or "OFF", state.controlOutput == true and colors.lime or colors.red)
+    row(21, "CONTROL REQUEST", state.controlOutput == true and "ON" or "OFF", state.controlOutput == true and colors.lime or colors.red)
 end
 
 local function drawDiagnostics(width, height)
@@ -249,7 +249,7 @@ local function drawDiagnostics(width, height)
     row(13, "IRRADIATION LINES", number(state.irradiationLines), colors.white)
     row(14, "IRRADIATIVE FLUX", number(state.irradiativeFlux), colors.white)
     row(15, "CONTROL INTERFACE", state.controlMode or "UNKNOWN", colors.cyan)
-    row(16, "CONTROL OUTPUT", controlText, state.controlOutput == true and colors.lime or colors.red)
+    row(16, "CONTROL REQUEST", controlText, state.controlOutput == true and colors.lime or colors.red)
     row(17, "LIVE STATE", status, statusColor)
     row(18, "PLAYER RADIATION", "NOT EXPOSED BY CC API", colors.gray)
     row(19, "CHUNK RADIATION", "NOT EXPOSED BY CC API", colors.gray)
@@ -277,7 +277,7 @@ local function draw()
         drawDiagnostics(width, height)
     end
 
-    local footer = "WARN " .. commas(state and state.warningHeat or 0) .. " | TRIP " .. commas(state and state.shutdownHeat or 0)
+    local footer = state and ("WARN " .. commas(state.warningHeat) .. " | TRIP " .. commas(state.shutdownHeat)) or "WAITING FOR REACTOR TELEMETRY"
     if height >= 4 then writeLine(height - 2, footer, colors.gray) end
     drawPageSelector()
     drawButtons()
