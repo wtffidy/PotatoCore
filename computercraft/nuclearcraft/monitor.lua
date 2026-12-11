@@ -257,6 +257,59 @@ local function drawDiagnostics(width, height)
     row(21, "SAFETY LIMITS", commas(state.warningHeat) .. " / " .. commas(state.shutdownHeat), colors.yellow)
 end
 
+local function drawCompactOverview()
+    local heat = type(state.heat) == "number" and state.heat or 0
+    local maxHeat = type(state.maxHeat) == "number" and state.maxHeat > 0 and state.maxHeat or 4800000
+    local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or maxHeat * 0.60
+    local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or maxHeat * 0.70
+    local heatRate = type(state.heatRatePerSecond) == "number" and state.heatRatePerSecond or nil
+    local status, statusColor = getStatus()
+    local controlText = state.controlOutput == true and "ON" or "OFF"
+
+    row(5, "STATUS / CONTROL", status .. " / " .. controlText, statusColor)
+    row(6, "STORED HEAT", commas(heat) .. " / " .. commas(maxHeat), statusColor)
+    bar(7, heat, maxHeat, warningHeat, shutdownHeat)
+    row(8, "HEAT GENERATION", number(state.heatGeneration, " /t"), colors.yellow)
+    row(9, "COOLING", number(state.cooling, " /t"), colors.cyan)
+    local netColor = type(state.netHeatPerTick) == "number" and (state.netHeatPerTick > 0 and colors.orange or colors.lime) or colors.gray
+    row(10, "NET HEAT CHANGE", number(state.netHeatPerTick, " /t"), netColor)
+    row(11, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
+    local cooldownText
+    if heat <= warningHeat then cooldownText = "READY TO START"
+    elseif state.cooldownSeconds then cooldownText = formatDuration(state.cooldownSeconds)
+    elseif heatRate and heatRate >= -1 then cooldownText = "NOT COOLING"
+    else cooldownText = "CALCULATING" end
+    row(12, "TIME TO SAFE START", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
+    row(13, "HEAT MULT / MODE", (state.heatMultiplier == nil and "N/A" or string.format("%.2f x", state.heatMultiplier)) .. " / " .. (state.steamMode and "STEAM" or "POWER"), colors.cyan)
+    local outputText = state.steamMode and (number(state.steamRate, " steam/t") .. " | " .. number(state.energyStored, " RF stored")) or (number(state.energyPerTick, " RF/t") .. " | " .. number(state.energyStored, " RF stored"))
+    row(14, "OUTPUT / BUFFER", outputText, colors.yellow)
+    row(15, "FUEL / DEPLETION", (state.fuel or "UNKNOWN") .. " / " .. (state.depletion ~= nil and (tostring(state.depletion) .. "%") or "N/A"), colors.white)
+end
+
+local function drawCompactDiagnostics()
+    local status, statusColor = getStatus()
+    local formedText = state.formed == nil and "NOT EXPOSED" or (state.formed and "FORMED" or "INCOMPLETE")
+    local recipeText = state.hasRecipe == nil and "NOT EXPOSED" or (state.hasRecipe and "LOADED" or "NO ACTIVE RECIPE")
+    local irradiatorText
+    if type(state.validIrradiators) == "number" and type(state.allIrradiators) == "number" then
+        irradiatorText = commas(state.validIrradiators) .. " / " .. commas(state.allIrradiators)
+    else
+        irradiatorText = "NOT EXPOSED BY CC API"
+    end
+
+    row(5, "REACTOR", state.reactorName or "FISSION CONTROLLER", colors.cyan)
+    row(6, "MULTIBLOCK", formedText, state.formed == true and colors.lime or state.formed == false and colors.red or colors.gray)
+    row(7, "FUEL RECIPE", recipeText, state.hasRecipe == true and colors.lime or colors.orange)
+    row(8, "FUEL CELLS", number(state.fuelCells), colors.white)
+    row(9, "MODERATORS", number(state.moderators), colors.white)
+    row(10, "VALID HEAT SINKS", number(state.heatSinks), colors.white)
+    row(11, "ACTIVE HEAT SINKS", number(state.activeHeatSinks), colors.white)
+    row(12, "IRRADIATORS VALID / ALL", irradiatorText, colors.white)
+    row(13, "IRRADIATION FLUX", number(state.irradiativeFlux), colors.white)
+    row(14, "CONTROL INTERFACE", (state.controlMode or "UNKNOWN") .. " / " .. status, statusColor)
+    row(15, "RADIATION DATA", "PLAYER + CHUNK NOT EXPOSED BY CC API", colors.gray)
+end
+
 local function draw()
     local width, height = monitor.getSize()
     monitor.setBackgroundColor(colors.black)
@@ -271,6 +324,8 @@ local function draw()
         row(6, "DATA CHANNEL", tostring(DATA_CHANNEL), colors.cyan)
         row(7, "WAITING FOR REACTOR COMPUTER", "", colors.gray)
         if page == 2 then row(8, "RADIATION DATA", "NOT PROVIDED BY REACTOR LINK", colors.gray) end
+    elseif height < 24 then
+        if page == 1 then drawCompactOverview() else drawCompactDiagnostics() end
     elseif page == 1 then
         drawOverview(width, height)
     else
