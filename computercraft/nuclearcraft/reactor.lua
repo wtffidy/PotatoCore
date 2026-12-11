@@ -87,6 +87,7 @@ local function buildPacket()
     local energyStored = numeric(read("getEnergyStored"))
     local energyPerTick = numeric(read("getEnergyPerTick"))
     local steamRate = numeric(read("getSteamRate"))
+    local heatMultiplier = numeric(read("getHeatMultiplier"))
     local reactorEnabled = read("isReactorEnabled")
     local redstoneAllowed = read("isRedstoneActivated")
     local controlOutput = redstone.getOutput(CONTROL_SIDE)
@@ -97,6 +98,8 @@ local function buildPacket()
         controlStatus = "SHUTDOWN LATCH"
     elseif redstoneAllowed == false then
         controlStatus = "PORT SWITCH OFF"
+    elseif heatMultiplier ~= nil and heatMultiplier <= 0 and (energyPerTick or 0) <= 0 and (steamRate or 0) <= 0 then
+        controlStatus = "ZERO HEAT MULTIPLIER"
     elseif energyPerTick and energyPerTick > 0 then
         controlStatus = "GENERATING POWER"
     elseif steamMode == true and steamRate and steamRate > 0 then
@@ -118,6 +121,7 @@ local function buildPacket()
         cooldownSeconds = cooldownSeconds,
         energyStored = energyStored,
         energyPerTick = energyPerTick,
+        heatMultiplier = heatMultiplier,
         depletion = numeric(read("getDepletionProgress")),
         fuel = getFuelStatus(),
         steamMode = steamMode,
