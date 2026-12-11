@@ -1,10 +1,11 @@
 -- PotatoCore NuclearCraft: local emergency heat watcher.
--- This runs on the computer physically attached to the reactor controller.
--- It does not need a modem and never automatically re-enables the reactor.
+-- Runs beside the reactor controller and does not depend on the modem link.
+-- The computer's BACK redstone output faces the reactor controller.
 
 local REACTOR_TYPE = "nc_fission_reactor"
 local WARNING_HEAT = 288000
 local SHUTDOWN_HEAT = 336000
+local CONTROL_SIDE = "back"
 local CHECK_SECONDS = 0.1
 local LOG_FILE = "/nuclearcraft_safety.log"
 
@@ -23,7 +24,6 @@ end
 
 local warned = false
 local shutdownRequested = false
-
 log("Safety watcher online. Warning=" .. WARNING_HEAT .. ", shutdown=" .. SHUTDOWN_HEAT .. ".")
 
 while true do
@@ -34,13 +34,18 @@ while true do
             log("HIGH HEAT WARNING: " .. heat .. " / " .. SHUTDOWN_HEAT)
         elseif heat < WARNING_HEAT then
             warned = false
+            if shutdownRequested then
+                shutdownRequested = false
+                log("Heat below warning threshold. Safety watcher re-armed.")
+            end
         end
 
         if heat >= SHUTDOWN_HEAT and not shutdownRequested then
             shutdownRequested = true
+            redstone.setOutput(CONTROL_SIDE, false)
             local disabled, result = pcall(reactor.disableReactor)
             if disabled then
-                log("EMERGENCY SHUTDOWN REQUESTED at heat " .. heat .. ". Confirm the reactor actually stops.")
+                log("EMERGENCY SHUTDOWN REQUESTED at heat " .. heat .. ". Redstone output disabled; verify reactor reactivity reaches zero.")
                 printError("NUCLEARCRAFT SHUTDOWN REQUESTED! Heat: " .. heat)
             else
                 log("SHUTDOWN REQUEST FAILED at heat " .. heat .. ": " .. tostring(result))

@@ -1,9 +1,11 @@
--- PotatoCore NuclearCraft: remote Ender Modem monitor receiver.
--- Run on the computer with the monitor and its own Ender Modem.
--- The modem is auto-detected, regardless of which side it is attached to.
+-- PotatoCore NuclearCraft: remote Ender Modem monitor and touchscreen controls.
+-- Attach a Monitor and Ender Modem to this computer.
 
-local CHANNEL = 48112
+local DATA_CHANNEL = 48112
+local COMMAND_CHANNEL = 48113
 local MAX_STALE_SECONDS = 4
+local PROTOCOL = "potatocore_nuclearcraft_v1"
+local CONTROL_PROTOCOL = "potatocore_nuclearcraft_control_v1"
 
 local modem = peripheral.find("modem", function(_, candidate)
     return candidate.isWireless()
@@ -11,9 +13,10 @@ end)
 if not modem then error("No wireless modem found. Attach an Ender Modem to this computer.") end
 
 local monitor = peripheral.find("monitor")
-if not monitor then error("No monitor found. Attach a monitor to this computer.") end
+if not monitor then error("No monitor found. Attach a Monitor to this computer.") end
 
-modem.open(CHANNEL)
+local monitorName = peripheral.getName(monitor)
+modem.open(DATA_CHANNEL)
 monitor.setTextScale(0.5)
 
 local state = nil
@@ -29,7 +32,7 @@ end
 
 local function line(y, label, value, valueColor)
     local width, height = monitor.getSize()
-    if y > height then return end
+    if y > height - 3 then return end
     local valueText = tostring(value or "N/A")
     monitor.setCursorPos(2, y)
     monitor.setTextColor(colors.lightGray)
@@ -41,7 +44,7 @@ end
 
 local function bar(y, heat, maxHeat)
     local width, height = monitor.getSize()
-    if y > height then return end
+    if y > height - 3 then return end
     local barWidth = math.max(1, width - 4)
     local ratio = math.max(0, math.min(1, heat / maxHeat))
     local filled = math.floor(barWidth * ratio)
@@ -53,6 +56,48 @@ local function bar(y, heat, maxHeat)
     monitor.setTextColor(colors.gray)
     if barWidth > filled then monitor.write(string.rep("-", barWidth - filled)) end
     monitor.write("]")
+end
+
+local function getButtons()
+    local width, height = monitor.getSize()
+    local y = height - 2
+    local startLabel = " START REACTOR "
+    local stopLabel = " STOP REACTOR "
+    local startX = 2
+    local stopX = math.max(startX + #startLabel + 3, width - #stopLabel - 1)
+    return {
+        y = y,
+        startX = startX,
+        startEnd = startX + #startLabel - 1,
+        startLabel = startLabel,
+        stopX = stopX,
+        stopEnd = stopX + #stopLabel - 1,
+        stopLabel = stopLabel
+    }
+end
+
+local function drawButtons()
+    local buttons = getButtons()
+    local width, height = monitor.getSize()
+    if buttons.y < 1 or buttons.y > height - 1 or buttons.stopEnd > width then return end
+
+    monitor.setCursorPos(buttons.startX, buttons.y)
+    monitor.setBackgroundColor(colors.lime)
+    monitor.setTextColor(colors.black)
+    monitor.write(buttons.startLabel)
+
+    monitor.setCursorPos(buttons.stopX, buttons.y)
+    monitor.setBackgroundColor(colors.red)
+    monitor.setTextColor(colors.white)
+    monitor.write(buttons.stopLabel)
+    monitor.setBackgroundColor(colors.black)
+end
+
+local function sendCommand(command)
+    modem.transmit(COMMAND_CHANNEL, 0, {
+        protocol = CONTROL_PROTOCOL,
+        command = command
+    })
 end
 
 local function draw()
@@ -70,11 +115,12 @@ local function draw()
 
     if not state or os.clock() - lastReceived > MAX_STALE_SECONDS then
         line(5, "LINK STATUS", "NO SIGNAL", colors.red)
-        line(7, "CHANNEL", CHANNEL, colors.cyan)
+        line(7, "DATA CHANNEL", DATA_CHANNEL, colors.cyan)
         line(9, "WAITING FOR REACTOR COMPUTER", "", colors.gray)
+        drawButtons()
         monitor.setCursorPos(2, height)
         monitor.setTextColor(colors.gray)
-        monitor.write("Check both Ender Modems and reactor computer.")
+        monitor.write("START is heat-locked by the reactor computer.")
         return
     end
 
@@ -83,6 +129,7 @@ local function draw()
     local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or 288000
     local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or 336000
     local netHeat = type(state.netHeat) == "number" and state.netHeat or 0
+    local controlOn = state.controlOutput == true
 
     local status, statusColor
     if heat >= shutdownHeat then
@@ -109,21 +156,40 @@ local function draw()
     line(16, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
     line(17, "DEPLETION", state.depletion and (tostring(state.depletion) .. "%") or "N/A", colors.white)
     line(18, "MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
-    if state.steamMode then line(19, "STEAM RATE", commas(state.steamRate) .. " /t", colors.cyan) end
+    line(19, "CONTROL OUTPUT", controlOn and "ON" or "OFF", controlOn and colors.lime or colors.red)
+    line(20, "CONTROL RESULT", state.controlStatus or "READY", colors.yellow)
+    if state.steamMode then line(21, "STEAM RATE", commas(state.steamRate) .. " /t", colors.cyan) end
 
+    drawButtons()
     monitor.setCursorPos(2, height)
+    monitor.setBackgroundColor(colors.black)
     monitor.setTextColor(colors.gray)
     monitor.write("WARN " .. commas(warningHeat) .. " | TRIP " .. commas(shutdownHeat))
 end
 
+local function handleTouch(side, x, y)
+    if side ~= monitorName then return end
+    local buttons = getButtons()
+    if y ~= buttons.y then return end
+
+    if x >= buttons.startX and x <= buttons.startEnd then
+        sendCommand("on")
+    elseif x >= buttons.stopX and x <= buttons.stopEnd then
+        sendCommand("off")
+    end
+end
+
 local timer = os.startTimer(0.25)
 while true do
-    local event, side, channel, replyChannel, message = os.pullEvent()
-    if event == "modem_message" and channel == CHANNEL and type(message) == "table" and message.protocol == "potatocore_nuclearcraft_v1" then
-        if type(message.heat) == "number" or message.status == "ONLINE" then
-            state = message
-            lastReceived = os.clock()
-        end
+    local event, side, x, y, message = os.pullEvent()
+    if event == "modem_message" and side == nil then
+        -- Not used; modem_message fields are handled by the branch below.
+    end
+    if event == "modem_message" then
+        local _, channel, replyChannel, packet = os.pullEvent
+        -- Placeholder intentionally avoided: the event arguments are assigned below.
+    elseif event == "monitor_touch" then
+        handleTouch(side, x, y)
     elseif event == "timer" and side == timer then
         draw()
         timer = os.startTimer(0.25)

@@ -1,21 +1,23 @@
 # PotatoCore NuclearCraft ComputerCraft
 
-Remote NuclearCraft: Neoteric fission reactor dashboard and local heat safety watcher using Ender Modems.
+Remote NuclearCraft: Neoteric fission reactor dashboard with wireless touchscreen controls and a local heat safety watcher.
 
 ## Hardware
 
 ### Reactor computer
-- Place a ComputerCraft computer against the NuclearCraft reactor controller so it exposes the `nc_fission_reactor` peripheral.
-- Attach an Ender Modem to any side of that computer. The program auto-detects a wireless modem; it does not assume top, left, or right. The Ender Modem on top is found automatically.
+- Place the ComputerCraft computer directly against the **front of the reactor controller**.
+- The computer's **back face** must touch the controller. The scripts output redstone on the computer's `back` side to control the reactor.
+- Attach an Ender Modem to the computer's **top**. The program auto-detects a wireless modem and does not hardcode a side.
+- The computer sees the controller as the `nc_fission_reactor` peripheral.
 
 ### Monitor computer
 - Attach a second ComputerCraft computer to an Ender Modem.
-- Attach a Monitor to that computer.
-- The Ender Modem on this computer must be on the same modem channel network as the reactor computer's Ender Modem.
+- Attach a **touch-enabled Monitor** to that computer.
+- The Ender Modems must be able to communicate with each other.
 
 ## Install on BOTH computers
 
-Run the following commands in the CraftOS terminal on the reactor computer, then repeat them on the monitor computer:
+Run these commands in the CraftOS terminal on the reactor computer, then repeat them on the monitor computer:
 
 ```text
 delete reactor.lua
@@ -34,35 +36,32 @@ Then run this on **both** computers:
 startup
 ```
 
-The same startup file detects the role automatically:
-- A computer that sees `nc_fission_reactor` runs the broadcaster and local safety watcher.
-- A computer without that reactor peripheral runs the monitor receiver.
+The shared startup file detects the role automatically:
+- The computer attached to the reactor runs telemetry, remote redstone control, and the local safety watcher.
+- The monitor computer runs the touchscreen dashboard and sends START/STOP commands over the Ender Modem.
 
-Both computers will automatically start the correct program after reboot.
+## Monitor controls
 
-## Default heat limits
+- Touch **START REACTOR** to enable the computer's back-side redstone output and clear NuclearCraft's force-shutdown latch.
+- Touch **STOP REACTOR** to disable the output and request NuclearCraft shutdown.
+- START is rejected if stored heat is at or above 288,000 or the reactor is not formed.
+- STOP remains available at all times.
+- The computer starts with its back-side output OFF. After installation or reboot, use START on the monitor when ready.
 
-| Setting | Heat |
-|---|---:|
-| Warning | 288,000 (60% of 480,000) |
-| Shutdown request | 336,000 (70% of 480,000) |
-| Display capacity | 480,000 |
+## Channels and thresholds
 
-Change the constants near the top of `reactor.lua`, `safety.lua`, and `monitor.lua` together if your reactor has a different capacity or you want different thresholds.
+- Telemetry channel: `48112`.
+- Remote command channel: `48113`.
+- Warning threshold: 288,000 heat.
+- Emergency shutdown threshold: 336,000 heat.
+- Default displayed reference capacity: 480,000 heat. The monitor reads the actual controller capacity when available.
 
-## Network
-
-- Both computers use modem channel `48112`.
-- A wireless modem is auto-detected with `peripheral.find("modem", filter)` and `isWireless()`; no side name is hardcoded.
-- Ender Modems use the standard modem API and can communicate across dimensions. The monitor computer opens channel 48112 and receives periodic telemetry packets.
+Change the matching threshold constants near the top of `reactor.lua`, `safety.lua`, and `monitor.lua` together if you want different values.
 
 ## Safety behavior
 
-- The watcher runs on the computer connected directly to the reactor controller, so it does not depend on the remote monitor computer or modem link.
+- The safety watcher runs locally beside the controller and does not depend on the remote monitor or wireless link.
 - It checks `getHeatStored()` every 0.1 seconds.
-- At 288,000 heat it logs a warning.
-- At 336,000 heat it calls `disableReactor()` once and records that a shutdown was requested.
-- It never calls `enableReactor()` and never automatically restarts the reactor.
-- NuclearCraft's reactivity ramp logic can delay the actual stop after `disableReactor()`. This is not a substitute for an independent redstone shutdown or conservative reactor design. Keep the reactor attended during initial tests and verify that heat generation actually falls.
-
-The monitor shows stored heat from `getHeatStored()`, heat generation from `getHeat()`, and cooling from `getCooling()`. Net heat change is calculated as generation plus cooling because the mod reports cooling as a negative value.
+- At 336,000 heat it switches the computer's back-side redstone output OFF and calls `disableReactor()`.
+- It never automatically restarts the reactor. After heat falls below the warning threshold, the watcher re-arms for a future trip.
+- NuclearCraft's reactivity ramp logic can delay the actual stop after a shutdown request. Confirm that heat generation actually falls. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.

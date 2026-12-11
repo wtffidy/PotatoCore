@@ -1,9 +1,11 @@
--- PotatoCore NuclearCraft: reactor telemetry broadcaster.
--- Run on the computer attached to the NuclearCraft reactor controller.
--- The Ender Modem is auto-detected, regardless of which side it is attached to.
+-- PotatoCore NuclearCraft: reactor-side telemetry and remote control.
+-- The computer's BACK face must touch the reactor controller.
+-- The Ender Modem is auto-detected on any side (including TOP).
 
 local REACTOR_TYPE = "nc_fission_reactor"
-local CHANNEL = 48112
+local DATA_CHANNEL = 48112
+local COMMAND_CHANNEL = 48113
+local CONTROL_SIDE = "back"
 local WARNING_HEAT = 288000
 local SHUTDOWN_HEAT = 336000
 local MAX_HEAT = 480000
@@ -46,15 +48,18 @@ local function getFuelStatus()
     return tostring(fuel)
 end
 
+local commandStatus = "SAFE START: OUTPUT OFF"
+
 local function buildPacket()
     local heat = numeric(read("getHeatStored")) or 0
     local heatGeneration = numeric(read("getHeat")) or 0
     local cooling = numeric(read("getCooling")) or 0
     local steamMode = read("isSteamMode")
+
     return {
         protocol = "potatocore_nuclearcraft_v1",
         heat = heat,
-        maxHeat = MAX_HEAT,
+        maxHeat = numeric(read("getMaxHeatCapacity")) or MAX_HEAT,
         heatGeneration = heatGeneration,
         cooling = cooling,
         netHeat = heatGeneration + cooling,
@@ -66,18 +71,91 @@ local function buildPacket()
         steamRate = numeric(read("getSteamRate")),
         warningHeat = WARNING_HEAT,
         shutdownHeat = SHUTDOWN_HEAT,
+        controlOutput = redstone.getOutput(CONTROL_SIDE),
+        controlStatus = commandStatus,
+        controlSide = CONTROL_SIDE,
         updatedAt = os.clock()
     }
 end
 
-print("PotatoCore NuclearCraft broadcaster online.")
-print("Modem: auto-detected | Channel: " .. CHANNEL)
-
-while true do
-    local packet = buildPacket()
-    local ok, err = pcall(modem.transmit, CHANNEL, CHANNEL, packet)
-    if not ok then
-        printError("Modem transmit failed: " .. tostring(err))
+local function handleCommand(message)
+    if message.command == "off" then
+        redstone.setOutput(CONTROL_SIDE, false)
+        local ok, err = pcall(reactor.disableReactor)
+        if ok then
+            commandStatus = "STOP REQUESTED"
+            print("Remote STOP request accepted.")
+        else
+            commandStatus = "STOP FAILED: " .. tostring(err)
+            printError(commandStatus)
+        end
+        return
     end
-    sleep(UPDATE_SECONDS)
+
+    if message.command == "on" then
+        local heat = numeric(read("getHeatStored"))
+        local formed = read("isFormed")
+
+        if heat == nil then
+            commandStatus = "START BLOCKED: HEAT UNAVAILABLE"
+            return
+        end
+        if heat >= WARNING_HEAT then
+            commandStatus = "START BLOCKED: HEAT TOO HIGH"
+            return
+        end
+        if formed == false then
+            commandStatus = "START BLOCKED: REACTOR NOT FORMED"
+            return
+        end
+
+        local signalOk, signalError = pcall(redstone.setOutput, CONTROL_SIDE, true)
+        if not signalOk then
+            commandStatus = "START FAILED: " .. tostring(signalError)
+            return
+        end
+
+        local enableOk, enableError = pcall(reactor.enableReactor)
+        if enableOk then
+            commandStatus = "START REQUESTED"
+            print("Remote START request accepted.")
+        else
+            redstone.setOutput(CONTROL_SIDE, false)
+            commandStatus = "START FAILED: " .. tostring(enableError)
+            printError(commandStatus)
+        end
+    end
 end
+
+-- Start in a known, safe state. Use the remote monitor's START button when ready.
+redstone.setOutput(CONTROL_SIDE, false)
+local shutdownOk, shutdownError = pcall(reactor.disableReactor)
+if not shutdownOk then
+    commandStatus = "STARTUP SHUTDOWN FAILED: " .. tostring(shutdownError)
+end
+modem.open(COMMAND_CHANNEL)
+
+print("PotatoCore NuclearCraft controller online.")
+print("Wireless modem detected. Data channel: " .. DATA_CHANNEL)
+print("Command channel: " .. COMMAND_CHANNEL .. " | Redstone output: " .. CONTROL_SIDE)
+print("The reactor starts OFF. Use the remote monitor to start it.")
+
+local function broadcastLoop()
+    while true do
+        local packet = buildPacket()
+        local ok, err = pcall(modem.transmit, DATA_CHANNEL, DATA_CHANNEL, packet)
+        if not ok then printError("Telemetry transmit failed: " .. tostring(err)) end
+        sleep(UPDATE_SECONDS)
+    end
+end
+
+local function commandLoop()
+    while true do
+        local event, side, channel, replyChannel, message = os.pullEvent("modem_message")
+        if channel == COMMAND_CHANNEL and type(message) == "table" and message.protocol == "potatocore_nuclearcraft_control_v1" then
+            handleCommand(message)
+        end
+    end
+end
+
+parallel.waitForAll(broadcastLoop, commandLoop)
