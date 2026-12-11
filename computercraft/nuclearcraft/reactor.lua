@@ -14,9 +14,11 @@ if not reactor then
     error("Reactor peripheral not found. Place this computer against the reactor controller.")
 end
 
-local modem = peripheral.find("modem")
+local modem = peripheral.find("modem", function(_, candidate)
+    return candidate.isWireless()
+end)
 if not modem then
-    error("No modem found. Attach an Ender Modem to this computer.")
+    error("No wireless modem found. Attach an Ender Modem to this computer.")
 end
 
 local function read(method)
@@ -67,14 +69,6 @@ local function buildPacket()
         updatedAt = os.clock()
     }
 end
-
-modem.transmit(CHANNEL, CHANNEL, {
-    protocol = "potatocore_nuclearcraft_v1",
-    status = "ONLINE",
-    maxHeat = MAX_HEAT,
-    warningHeat = WARNING_HEAT,
-    shutdownHeat = SHUTDOWN_HEAT
-})
 
 print("PotatoCore NuclearCraft broadcaster online.")
 print("Modem: auto-detected | Channel: " .. CHANNEL)
