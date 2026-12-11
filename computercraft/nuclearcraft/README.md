@@ -52,24 +52,24 @@ The shared startup file detects the role automatically:
 
 - Telemetry channel: `48112`.
 - Remote command channel: `48113`.
-- Warning threshold: 288,000 heat.
-- Emergency shutdown threshold: 336,000 heat.
-- Default displayed reference capacity: 480,000 heat. The monitor reads the actual controller capacity when available.
+- Warning threshold: 60% of the controller's actual heat capacity.
+- Emergency shutdown threshold: 70% of the controller's actual heat capacity.
+- The controller's `getMaxHeatCapacity()` value is used dynamically, so larger reactors receive proportionally larger thresholds.
 
-Change the matching threshold constants near the top of `reactor.lua`, `safety.lua`, and `monitor.lua` together if you want different values.
+To change the limits, update `WARNING_PERCENT` and `SHUTDOWN_PERCENT` near the top of `reactor.lua` and `safety.lua`. The monitor receives the resulting values automatically.
 
 ## Safety behavior
 
 - The safety watcher runs locally beside the controller and does not depend on the remote monitor or wireless link.
 - It checks `getHeatStored()` every 0.1 seconds.
-- At 336,000 heat it switches the computer's back-side redstone output OFF and calls `disableReactor()`.
+- At 70% of the actual reactor heat capacity it switches the computer's back-side redstone output OFF and calls `disableReactor()`.
 - It never automatically restarts the reactor. After heat falls below the warning threshold, the watcher re-arms for a future trip.
 - NuclearCraft's reactivity ramp logic can delay the actual stop after a shutdown request. Confirm that heat generation actually falls. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.
 
 
 ## Cooldown display
 
-The monitor shows the reactor's measured stored-heat trend in heat units per second and estimates how long until it falls below the 288,000 safe-start threshold. This uses actual heat-storage samples rather than theoretical fuel heat generation, because the reactor can continue changing reactivity during shutdown.
+The monitor shows theoretical net heat per tick (`getHeat()` minus `getCooling()`), the measured stored-heat trend in heat units per second, and estimates how long until it falls below the 60% safe-start threshold. This uses actual heat-storage samples rather than theoretical fuel heat generation, because the reactor can continue changing reactivity during shutdown.
 
 NuclearCraft's `getCooling()` returns a positive cooling amount per tick. The reactor subtracts this amount from stored heat. The dashboard displays it as cooling capacity and does not add it to heat generation.
 
