@@ -16,6 +16,9 @@ if not reactor then
     error("Reactor peripheral not found. Place this computer against the reactor controller.")
 end
 
+local API_CONTROL = type(reactor.enableReactor) == "function" and type(reactor.disableReactor) == "function"
+local commandedOn = false
+
 local modem = peripheral.find("modem", function(_, candidate)
     return candidate.isWireless()
 end)
@@ -90,7 +93,12 @@ local function buildPacket()
     local heatMultiplier = numeric(read("getHeatMultiplier"))
     local reactorEnabled = read("isReactorEnabled")
     local redstoneAllowed = read("isRedstoneActivated")
-    local controlOutput = redstone.getOutput(CONTROL_SIDE)
+    local controlOutput
+    if API_CONTROL then
+        controlOutput = reactorEnabled == nil and commandedOn or reactorEnabled == true
+    else
+        controlOutput = redstone.getOutput(CONTROL_SIDE)
+    end
     local controlStatus
     if heat >= shutdownHeat then
         controlStatus = "SAFETY TRIP"
@@ -140,9 +148,19 @@ end
 local function handleCommand(message)
     if message.command == "off" then
         redstone.setOutput(CONTROL_SIDE, false)
-        -- Stop through the dedicated Switch-mode reactor port. Do not set NuclearCraft's
-        -- force-shutdown latch because some peripheral versions lack its matching enable API.
-        print("Remote STOP signal sent to the Switch-mode reactor port.")
+        if API_CONTROL then
+            local ok, err = pcall(reactor.disableReactor)
+            if not ok then
+                printError("Remote STOP failed: " .. tostring(err))
+                return
+            end
+            commandedOn = false
+            print("Remote STOP accepted by NuclearCraft.")
+        else
+            commandedOn = false
+            redstone.setOutput(CONTROL_SIDE, false)
+            print("Remote STOP signal sent to the Switch-mode reactor port.")
+        end
         return
     end
 
@@ -164,35 +182,48 @@ local function handleCommand(message)
             return
         end
 
-        -- Clear a legacy API shutdown latch only when the matching method exists.
-        if type(reactor.enableReactor) == "function" then
+        if API_CONTROL then
             local enableOk, enableError = pcall(reactor.enableReactor)
             if not enableOk then
                 printError("START FAILED: " .. tostring(enableError))
                 return
             end
+            commandedOn = true
+            print("START accepted by NuclearCraft.")
+        else
+            local signalOk, signalError = pcall(redstone.setOutput, CONTROL_SIDE, true)
+            if not signalOk then
+                printError("START FAILED: " .. tostring(signalError))
+                return
+            end
+            commandedOn = true
+            print("START signal sent to the Switch-mode reactor port.")
         end
-
-        local signalOk, signalError = pcall(redstone.setOutput, CONTROL_SIDE, true)
-        if not signalOk then
-            printError("START FAILED: " .. tostring(signalError))
-            return
-        end
-
-        print("START signal sent to the Switch-mode reactor port.")
     end
 end
 
--- Start with the external Switch-mode port signal OFF. Never set the controller's
--- force-shutdown latch here: older peripheral APIs may not expose enableReactor().
-redstone.setOutput(CONTROL_SIDE, false)
+-- Start safely. Use API shutdown only when both paired methods are available;
+-- otherwise use the external Switch-mode port and never latch force-shutdown.
+if API_CONTROL then
+    local shutdownOk, shutdownError = pcall(reactor.disableReactor)
+    if not shutdownOk then
+        printError("STARTUP SHUTDOWN FAILED: " .. tostring(shutdownError))
+    end
+else
+    redstone.setOutput(CONTROL_SIDE, false)
+end
+commandedOn = false
 modem.open(COMMAND_CHANNEL)
 
 print("PotatoCore NuclearCraft controller online.")
 print("Wireless modem detected. Data channel: " .. DATA_CHANNEL)
 local maxHeat, warningHeat, shutdownHeat = getHeatLimits()
 print("Command channel: " .. COMMAND_CHANNEL .. " | Redstone output: " .. CONTROL_SIDE)
-print("Connect this output to a Reactor Port configured as Switch.")
+if API_CONTROL then
+    print("Control mode: NuclearCraft ComputerCraft API.")
+else
+    print("Control mode: redstone fallback; connect output to a Switch-mode Reactor Port.")
+end
 print("Dynamic limits: warning=" .. math.floor(warningHeat) .. ", trip=" .. math.floor(shutdownHeat) .. " / " .. math.floor(maxHeat))
 print("The switch signal starts OFF. Use the remote monitor to start it.")
 
