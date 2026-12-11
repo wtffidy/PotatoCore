@@ -48,7 +48,6 @@ local function getFuelStatus()
     return tostring(fuel)
 end
 
-local commandStatus = "SAFE START: OUTPUT OFF"
 local function getHeatLimits()
     local maxHeat = numeric(read("getMaxHeatCapacity")) or DEFAULT_MAX_HEAT
     return maxHeat, maxHeat * WARNING_PERCENT, maxHeat * SHUTDOWN_PERCENT
@@ -84,6 +83,24 @@ local function buildPacket()
         cooldownSeconds = (heat - warningHeat) / -heatRatePerSecond
     end
 
+    -- Report live reactor state, not the last START/STOP command acknowledgement.
+    local energyStored = numeric(read("getEnergyStored"))
+    local energyPerTick = numeric(read("getEnergyPerTick"))
+    local steamRate = numeric(read("getSteamRate"))
+    local controlOutput = redstone.getOutput(CONTROL_SIDE)
+    local controlStatus
+    if heat >= shutdownHeat then
+        controlStatus = "SAFETY TRIP"
+    elseif energyPerTick and energyPerTick > 0 then
+        controlStatus = "GENERATING POWER"
+    elseif steamMode == true and steamRate and steamRate > 0 then
+        controlStatus = "GENERATING STEAM"
+    elseif controlOutput then
+        controlStatus = "SIGNAL ON / IDLE"
+    else
+        controlStatus = "OFF"
+    end
+
     return {
         protocol = "potatocore_nuclearcraft_v1",
         heat = heat,
@@ -93,16 +110,16 @@ local function buildPacket()
         netHeatPerTick = heatGeneration - cooling,
         heatRatePerSecond = heatRatePerSecond,
         cooldownSeconds = cooldownSeconds,
-        energyStored = numeric(read("getEnergyStored")),
-        energyPerTick = numeric(read("getEnergyPerTick")),
+        energyStored = energyStored,
+        energyPerTick = energyPerTick,
         depletion = numeric(read("getDepletionProgress")),
         fuel = getFuelStatus(),
         steamMode = steamMode,
-        steamRate = numeric(read("getSteamRate")),
+        steamRate = steamRate,
         warningHeat = warningHeat,
         shutdownHeat = shutdownHeat,
-        controlOutput = redstone.getOutput(CONTROL_SIDE),
-        controlStatus = heat >= shutdownHeat and "SAFETY TRIP" or commandStatus,
+        controlOutput = controlOutput,
+        controlStatus = controlStatus,
         controlSide = CONTROL_SIDE,
         updatedAt = os.clock()
     }
@@ -113,11 +130,9 @@ local function handleCommand(message)
         redstone.setOutput(CONTROL_SIDE, false)
         local ok, err = pcall(reactor.disableReactor)
         if ok then
-            commandStatus = "STOP REQUESTED"
             print("Remote STOP request accepted.")
         else
-            commandStatus = "STOP FAILED: " .. tostring(err)
-            printError(commandStatus)
+            printError("Remote STOP failed: " .. tostring(err))
         end
         return
     end
@@ -148,12 +163,10 @@ local function handleCommand(message)
 
         local enableOk, enableError = pcall(reactor.enableReactor)
         if enableOk then
-            commandStatus = "START REQUESTED"
             print("Remote START request accepted.")
         else
             redstone.setOutput(CONTROL_SIDE, false)
-            commandStatus = "START FAILED: " .. tostring(enableError)
-            printError(commandStatus)
+            printError("Remote START failed: " .. tostring(enableError))
         end
     end
 end
