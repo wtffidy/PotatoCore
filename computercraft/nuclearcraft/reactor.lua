@@ -1,6 +1,5 @@
 -- PotatoCore NuclearCraft: reactor-side telemetry and remote control.
--- The computer's BACK face must touch the reactor controller.
--- The Ender Modem is auto-detected on any side (including TOP).
+-- Keep the local safety watcher independent from the wireless monitor.
 
 local REACTOR_TYPE = "nc_fission_reactor"
 local DATA_CHANNEL = 48112
@@ -8,7 +7,7 @@ local COMMAND_CHANNEL = 48113
 local CONTROL_SIDE = "left"
 local WARNING_PERCENT = 0.60
 local SHUTDOWN_PERCENT = 0.70
-local DEFAULT_MAX_HEAT = 480000
+local DEFAULT_MAX_HEAT = 4800000
 local UPDATE_SECONDS = 0.5
 
 local reactor = peripheral.find(REACTOR_TYPE)
@@ -53,6 +52,7 @@ end
 
 local function getHeatLimits()
     local maxHeat = numeric(read("getMaxHeatCapacity")) or DEFAULT_MAX_HEAT
+    if maxHeat <= 0 then maxHeat = DEFAULT_MAX_HEAT end
     return maxHeat, maxHeat * WARNING_PERCENT, maxHeat * SHUTDOWN_PERCENT
 end
 
@@ -69,7 +69,7 @@ local function buildPacket()
     local now = os.clock()
     local heatRatePerSecond = nil
 
-    -- Measure actual stored-heat movement; getHeat() is theoretical and includes reactor output data during ramp-down.
+    -- Track real stored-heat movement instead of treating theoretical generation as net heating.
     if previousHeat ~= nil and previousSampleTime ~= nil then
         local elapsed = now - previousSampleTime
         if elapsed > 0 then
@@ -86,40 +86,58 @@ local function buildPacket()
         cooldownSeconds = (heat - warningHeat) / -heatRatePerSecond
     end
 
-    -- Report live reactor state, not the last START/STOP command acknowledgement.
     local energyStored = numeric(read("getEnergyStored"))
     local energyPerTick = numeric(read("getEnergyPerTick"))
     local steamRate = numeric(read("getSteamRate"))
     local heatMultiplier = numeric(read("getHeatMultiplier"))
+    local depletion = numeric(read("getDepletionProgress"))
+    local formed = read("isFormed")
+    local hasRecipe = read("hasRecipe")
     local reactorEnabled = read("isReactorEnabled")
     local redstoneAllowed = read("isRedstoneActivated")
+
+    -- Optional getters are included only when the installed NuclearCraft build exposes them.
+    local irradiationLines = numeric(read("getIrradiationLines"))
+    local irradiativeFlux = numeric(read("getIrradiativeFlux"))
+    local validIrradiators = numeric(read("getValidIrradiators"))
+    local allIrradiators = numeric(read("getAllIrradiators"))
+    local activeHeatSinks = numeric(read("getActiveHeatSinksCount"))
+
     local controlOutput
     if API_CONTROL then
         controlOutput = reactorEnabled == nil and commandedOn or reactorEnabled == true
     else
         controlOutput = redstone.getOutput(CONTROL_SIDE)
     end
+
     local controlStatus
     if heat >= shutdownHeat then
         controlStatus = "SAFETY TRIP"
+    elseif formed == false then
+        controlStatus = "REACTOR NOT FORMED"
     elseif reactorEnabled == false then
         controlStatus = "SHUTDOWN LATCH"
     elseif redstoneAllowed == false then
         controlStatus = "PORT SWITCH OFF"
-    elseif heatMultiplier ~= nil and heatMultiplier <= 0 and (energyPerTick or 0) <= 0 and (steamRate or 0) <= 0 then
-        controlStatus = "ZERO HEAT MULTIPLIER"
-    elseif energyPerTick and energyPerTick > 0 then
-        controlStatus = "GENERATING POWER"
     elseif steamMode == true and steamRate and steamRate > 0 then
         controlStatus = "GENERATING STEAM"
+    elseif energyPerTick and energyPerTick > 0 then
+        controlStatus = "GENERATING POWER"
+    elseif controlOutput and hasRecipe == true and heatRatePerSecond and heatRatePerSecond > 1 then
+        controlStatus = "HEATING / REACTING"
+    elseif controlOutput and hasRecipe == true then
+        controlStatus = "ENABLED / WAITING"
     elseif controlOutput then
-        controlStatus = "START SIGNAL / IDLE"
+        controlStatus = "STARTED / SPIN-UP"
+    elseif hasRecipe == true then
+        controlStatus = "COASTING / DECAYING"
     else
         controlStatus = "OFF"
     end
 
     return {
-        protocol = "potatocore_nuclearcraft_v1",
+        protocol = "potatocore_nuclearcraft_v2",
+        reactorName = read("getName"),
         heat = heat,
         maxHeat = maxHeat,
         heatGeneration = heatGeneration,
@@ -130,18 +148,29 @@ local function buildPacket()
         energyStored = energyStored,
         energyPerTick = energyPerTick,
         heatMultiplier = heatMultiplier,
-        depletion = numeric(read("getDepletionProgress")),
+        depletion = depletion,
         fuel = getFuelStatus(),
         steamMode = steamMode,
         steamRate = steamRate,
         warningHeat = warningHeat,
         shutdownHeat = shutdownHeat,
+        formed = formed,
+        hasRecipe = hasRecipe,
+        fuelCells = numeric(read("getFuelCellsCount")),
+        moderators = numeric(read("getModeratorsCount")),
+        heatSinks = numeric(read("getHeatSinksCount")),
+        activeHeatSinks = activeHeatSinks,
+        irradiationLines = irradiationLines,
+        irradiativeFlux = irradiativeFlux,
+        validIrradiators = validIrradiators,
+        allIrradiators = allIrradiators,
         controlOutput = controlOutput,
         controlStatus = controlStatus,
         reactorEnabled = reactorEnabled,
         redstoneAllowed = redstoneAllowed,
+        controlMode = API_CONTROL and "NUCLEARCRAFT API" or "SWITCH PORT",
         controlSide = CONTROL_SIDE,
-        updatedAt = os.clock()
+        updatedAt = now
     }
 end
 
@@ -202,8 +231,7 @@ local function handleCommand(message)
     end
 end
 
--- Start safely. Use API shutdown only when both paired methods are available;
--- otherwise use the external Switch-mode port and never latch force-shutdown.
+-- Start safely. The API is used only when both paired control methods exist.
 if API_CONTROL then
     local shutdownOk, shutdownError = pcall(reactor.disableReactor)
     if not shutdownOk then
@@ -216,16 +244,10 @@ commandedOn = false
 modem.open(COMMAND_CHANNEL)
 
 print("PotatoCore NuclearCraft controller online.")
-print("Wireless modem detected. Data channel: " .. DATA_CHANNEL)
-local maxHeat, warningHeat, shutdownHeat = getHeatLimits()
-print("Command channel: " .. COMMAND_CHANNEL .. " | Redstone output: " .. CONTROL_SIDE)
-if API_CONTROL then
-    print("Control mode: NuclearCraft ComputerCraft API.")
-else
-    print("Control mode: redstone fallback; connect output to a Switch-mode Reactor Port.")
-end
-print("Dynamic limits: warning=" .. math.floor(warningHeat) .. ", trip=" .. math.floor(shutdownHeat) .. " / " .. math.floor(maxHeat))
-print("The switch signal starts OFF. Use the remote monitor to start it.")
+print("Telemetry channel: " .. DATA_CHANNEL .. " | Command channel: " .. COMMAND_CHANNEL)
+print("Control mode: " .. (API_CONTROL and "NuclearCraft API" or "Switch-mode Reactor Port"))
+print("Redstone output: " .. CONTROL_SIDE .. " | Limits: " .. WARNING_PERCENT * 100 .. "% / " .. SHUTDOWN_PERCENT * 100 .. "%")
+print("Startup control state: OFF. Use the remote monitor to start.")
 
 local function broadcastLoop()
     while true do
@@ -238,7 +260,7 @@ end
 
 local function commandLoop()
     while true do
-        local event, side, channel, replyChannel, message = os.pullEvent("modem_message")
+        local _, _, channel, _, message = os.pullEvent("modem_message")
         if channel == COMMAND_CHANNEL and type(message) == "table" and message.protocol == "potatocore_nuclearcraft_control_v1" then
             handleCommand(message)
         end
