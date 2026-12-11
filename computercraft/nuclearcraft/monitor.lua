@@ -182,12 +182,15 @@ end
 local timer = os.startTimer(0.25)
 while true do
     local event, side, x, y, message = os.pullEvent()
-    if event == "modem_message" and side == nil then
-        -- Not used; modem_message fields are handled by the branch below.
-    end
     if event == "modem_message" then
-        local _, channel, replyChannel, packet = os.pullEvent
-        -- Placeholder intentionally avoided: the event arguments are assigned below.
+        local modemSide, channel, replyChannel, packet = side, x, y, message
+        if channel == DATA_CHANNEL and type(packet) == "table" and packet.protocol == PROTOCOL then
+            if type(packet.heat) == "number" then
+                state = packet
+                lastReceived = os.clock()
+                draw()
+            end
+        end
     elseif event == "monitor_touch" then
         handleTouch(side, x, y)
     elseif event == "timer" and side == timer then
