@@ -142,22 +142,22 @@ local function handleCommand(message)
         local formed = read("isFormed")
 
         if heat == nil then
-            commandStatus = "START BLOCKED: HEAT UNAVAILABLE"
+            printError("START BLOCKED: HEAT UNAVAILABLE")
             return
         end
         local _, warningHeat = getHeatLimits()
         if heat >= warningHeat then
-            commandStatus = "START BLOCKED: HEAT TOO HIGH"
+            printError("START BLOCKED: HEAT TOO HIGH")
             return
         end
         if formed ~= true then
-            commandStatus = "START BLOCKED: REACTOR NOT FORMED"
+            printError("START BLOCKED: REACTOR NOT FORMED")
             return
         end
 
         local signalOk, signalError = pcall(redstone.setOutput, CONTROL_SIDE, true)
         if not signalOk then
-            commandStatus = "START FAILED: " .. tostring(signalError)
+            printError("START FAILED: " .. tostring(signalError))
             return
         end
 
@@ -175,7 +175,7 @@ end
 redstone.setOutput(CONTROL_SIDE, false)
 local shutdownOk, shutdownError = pcall(reactor.disableReactor)
 if not shutdownOk then
-    commandStatus = "STARTUP SHUTDOWN FAILED: " .. tostring(shutdownError)
+    printError("STARTUP SHUTDOWN FAILED: " .. tostring(shutdownError))
 end
 modem.open(COMMAND_CHANNEL)
 
