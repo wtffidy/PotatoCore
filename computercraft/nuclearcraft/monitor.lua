@@ -307,7 +307,7 @@ local function drawCompactDiagnostics()
     row(12, "IRRADIATORS VALID / ALL", irradiatorText, colors.white)
     row(13, "IRRADIATION FLUX", number(state.irradiativeFlux), colors.white)
     row(14, "CONTROL INTERFACE", (state.controlMode or "UNKNOWN") .. " / " .. status, statusColor)
-    row(15, "RADIATION DATA", "PLAYER + CHUNK NOT EXPOSED BY CC API", colors.gray)
+    row(15, "RADIATION DATA", "NOT EXPOSED BY CC API", colors.gray)
 end
 
 local function draw()
