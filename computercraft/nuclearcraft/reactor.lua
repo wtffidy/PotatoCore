@@ -72,7 +72,7 @@ local function buildPacket()
         warningHeat = WARNING_HEAT,
         shutdownHeat = SHUTDOWN_HEAT,
         controlOutput = redstone.getOutput(CONTROL_SIDE),
-        controlStatus = commandStatus,
+        controlStatus = heat >= SHUTDOWN_HEAT and "SAFETY TRIP" or commandStatus,
         controlSide = CONTROL_SIDE,
         updatedAt = os.clock()
     }
