@@ -6,9 +6,9 @@ local REACTOR_TYPE = "nc_fission_reactor"
 local DATA_CHANNEL = 48112
 local COMMAND_CHANNEL = 48113
 local CONTROL_SIDE = "back"
-local WARNING_HEAT = 288000
-local SHUTDOWN_HEAT = 336000
-local MAX_HEAT = 480000
+local WARNING_PERCENT = 0.60
+local SHUTDOWN_PERCENT = 0.70
+local DEFAULT_MAX_HEAT = 480000
 local UPDATE_SECONDS = 0.5
 
 local reactor = peripheral.find(REACTOR_TYPE)
@@ -49,6 +49,11 @@ local function getFuelStatus()
 end
 
 local commandStatus = "SAFE START: OUTPUT OFF"
+local function getHeatLimits()
+    local maxHeat = numeric(read("getMaxHeatCapacity")) or DEFAULT_MAX_HEAT
+    return maxHeat, maxHeat * WARNING_PERCENT, maxHeat * SHUTDOWN_PERCENT
+end
+
 local previousHeat = nil
 local previousSampleTime = nil
 local smoothedHeatRate = nil
@@ -57,6 +62,7 @@ local function buildPacket()
     local heat = numeric(read("getHeatStored")) or 0
     local heatGeneration = numeric(read("getHeat")) or 0
     local cooling = numeric(read("getCooling")) or 0
+    local maxHeat, warningHeat, shutdownHeat = getHeatLimits()
     local steamMode = read("isSteamMode")
     local now = os.clock()
     local heatRatePerSecond = nil
@@ -74,16 +80,17 @@ local function buildPacket()
     previousSampleTime = now
 
     local cooldownSeconds = nil
-    if heatRatePerSecond and heatRatePerSecond < -0.01 and heat > WARNING_HEAT then
-        cooldownSeconds = (heat - WARNING_HEAT) / -heatRatePerSecond
+    if heatRatePerSecond and heatRatePerSecond < -0.01 and heat > warningHeat then
+        cooldownSeconds = (heat - warningHeat) / -heatRatePerSecond
     end
 
     return {
         protocol = "potatocore_nuclearcraft_v1",
         heat = heat,
-        maxHeat = numeric(read("getMaxHeatCapacity")) or MAX_HEAT,
+        maxHeat = maxHeat,
         heatGeneration = heatGeneration,
         cooling = cooling,
+        netHeatPerTick = heatGeneration - cooling,
         heatRatePerSecond = heatRatePerSecond,
         cooldownSeconds = cooldownSeconds,
         energyStored = numeric(read("getEnergyStored")),
@@ -92,10 +99,10 @@ local function buildPacket()
         fuel = getFuelStatus(),
         steamMode = steamMode,
         steamRate = numeric(read("getSteamRate")),
-        warningHeat = WARNING_HEAT,
-        shutdownHeat = SHUTDOWN_HEAT,
+        warningHeat = warningHeat,
+        shutdownHeat = shutdownHeat,
         controlOutput = redstone.getOutput(CONTROL_SIDE),
-        controlStatus = heat >= SHUTDOWN_HEAT and "SAFETY TRIP" or commandStatus,
+        controlStatus = heat >= shutdownHeat and "SAFETY TRIP" or commandStatus,
         controlSide = CONTROL_SIDE,
         updatedAt = os.clock()
     }
@@ -123,11 +130,12 @@ local function handleCommand(message)
             commandStatus = "START BLOCKED: HEAT UNAVAILABLE"
             return
         end
-        if heat >= WARNING_HEAT then
+        local _, warningHeat = getHeatLimits()
+        if heat >= warningHeat then
             commandStatus = "START BLOCKED: HEAT TOO HIGH"
             return
         end
-        if formed == false then
+        if formed ~= true then
             commandStatus = "START BLOCKED: REACTOR NOT FORMED"
             return
         end
@@ -160,7 +168,9 @@ modem.open(COMMAND_CHANNEL)
 
 print("PotatoCore NuclearCraft controller online.")
 print("Wireless modem detected. Data channel: " .. DATA_CHANNEL)
+local maxHeat, warningHeat, shutdownHeat = getHeatLimits()
 print("Command channel: " .. COMMAND_CHANNEL .. " | Redstone output: " .. CONTROL_SIDE)
+print("Dynamic limits: warning=" .. math.floor(warningHeat) .. ", trip=" .. math.floor(shutdownHeat) .. " / " .. math.floor(maxHeat))
 print("The reactor starts OFF. Use the remote monitor to start it.")
 
 local function broadcastLoop()
