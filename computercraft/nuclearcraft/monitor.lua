@@ -144,6 +144,8 @@ local function draw()
         status, statusColor = "SHUTDOWN THRESHOLD", colors.red
     elseif heat >= warningHeat then
         status, statusColor = "HIGH HEAT", colors.orange
+    elseif state.heatMultiplier ~= nil and state.heatMultiplier <= 0 then
+        status, statusColor = "ZERO HEAT MULTIPLIER", colors.red
     elseif heatRate and heatRate > 1 then
         status, statusColor = "HEATING", colors.yellow
     elseif heatRate and heatRate < -1 then
@@ -158,6 +160,8 @@ local function draw()
     line(6, "REACTOR STATUS", status, statusColor)
     line(7, "STORED HEAT", commas(heat) .. " / " .. commas(maxHeat), statusColor)
     bar(8, heat, maxHeat)
+    local multiplierText = state.heatMultiplier == nil and "N/A" or string.format("%.2f x", state.heatMultiplier)
+    line(9, "HEAT MULTIPLIER", multiplierText, state.heatMultiplier ~= nil and state.heatMultiplier <= 0 and colors.red or colors.lime)
     line(10, "HEAT GENERATION", commas(state.heatGeneration) .. " /t", colors.yellow)
     line(11, "COOLING", commas(state.cooling) .. " /t", colors.cyan)
     line(12, "NET HEAT CHANGE", commas(state.netHeatPerTick) .. " /t", type(state.netHeatPerTick) == "number" and (state.netHeatPerTick > 0 and colors.orange or colors.lime) or colors.gray)
