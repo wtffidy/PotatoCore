@@ -44,6 +44,9 @@ The shared startup file detects the role automatically:
 
 - Touch **START REACTOR** to enable the computer's back-side redstone output and clear NuclearCraft's force-shutdown latch.
 - Touch **STOP REACTOR** to disable the output and request NuclearCraft shutdown.
+- The monitor's **CONTROL STATE** is recalculated from live redstone, FE/t, and steam output on every telemetry update. It never leaves a stale START REQUESTED or STOP REQUESTED message on screen.
+- SIGNAL ON / IDLE means the start signal is present but no positive FE/t or steam output is currently being reported; it does not claim the reactor is generating.
+- GENERATING POWER and GENERATING STEAM require the corresponding live output rate to be greater than zero.
 - START is rejected if stored heat is at or above 288,000 or the reactor is not formed.
 - STOP remains available at all times.
 - The computer starts with its back-side output OFF. After installation or reboot, use START on the monitor when ready.
