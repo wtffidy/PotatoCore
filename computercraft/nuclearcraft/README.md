@@ -6,7 +6,7 @@ Remote NuclearCraft: Neoteric fission reactor dashboard and local heat safety wa
 
 ### Reactor computer
 - Place a ComputerCraft computer against the NuclearCraft reactor controller so it exposes the `nc_fission_reactor` peripheral.
-- Attach an Ender Modem to any side of that computer. The program auto-detects it; it does not assume top, left, or right.
+- Attach an Ender Modem to any side of that computer. The program auto-detects a wireless modem; it does not assume top, left, or right. The Ender Modem on top is found automatically.
 
 ### Monitor computer
 - Attach a second ComputerCraft computer to an Ender Modem.
@@ -53,7 +53,7 @@ Change the constants near the top of `reactor.lua`, `safety.lua`, and `monitor.l
 ## Network
 
 - Both computers use modem channel `48112`.
-- The modem is auto-detected with `peripheral.find("modem")`; no side name is hardcoded.
+- A wireless modem is auto-detected with `peripheral.find("modem", filter)` and `isWireless()`; no side name is hardcoded.
 - Ender Modems use the standard modem API and can communicate across dimensions. The monitor computer opens channel 48112 and receives periodic telemetry packets.
 
 ## Safety behavior
