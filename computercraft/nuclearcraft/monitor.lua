@@ -179,7 +179,7 @@ local function draw()
     line(18, "DEPLETION", state.depletion and (tostring(state.depletion) .. "%") or "N/A", colors.white)
     line(19, "MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
     line(20, "CONTROL OUTPUT", controlOn and "ON" or "OFF", controlOn and colors.lime or colors.red)
-    line(21, "CONTROL RESULT", state.controlStatus or "READY", colors.yellow)
+    line(21, "CONTROL STATE", state.controlStatus or "UNKNOWN", colors.yellow)
 
     drawButtons()
     monitor.setCursorPos(2, height)
