@@ -3,8 +3,9 @@
 -- The computer's BACK redstone output faces the reactor controller.
 
 local REACTOR_TYPE = "nc_fission_reactor"
-local WARNING_HEAT = 288000
-local SHUTDOWN_HEAT = 336000
+local WARNING_PERCENT = 0.60
+local SHUTDOWN_PERCENT = 0.70
+local DEFAULT_MAX_HEAT = 480000
 local CONTROL_SIDE = "back"
 local CHECK_SECONDS = 0.1
 local LOG_FILE = "/nuclearcraft_safety.log"
@@ -24,15 +25,21 @@ end
 
 local warned = false
 local shutdownRequested = false
-log("Safety watcher online. Warning=" .. WARNING_HEAT .. ", shutdown=" .. SHUTDOWN_HEAT .. ".")
+log("Safety watcher online. Limits are dynamic percentages of getMaxHeatCapacity().")
 
 while true do
     local ok, heat = pcall(reactor.getHeatStored)
+    local maxOk, maxHeat = pcall(reactor.getMaxHeatCapacity)
     if ok and type(heat) == "number" then
-        if heat >= WARNING_HEAT and not warned then
+        if not maxOk or type(maxHeat) ~= "number" or maxHeat <= 0 then
+            maxHeat = DEFAULT_MAX_HEAT
+        end
+        local warningHeat = maxHeat * WARNING_PERCENT
+        local shutdownHeat = maxHeat * SHUTDOWN_PERCENT
+        if heat >= warningHeat and not warned then
             warned = true
-            log("HIGH HEAT WARNING: " .. heat .. " / " .. SHUTDOWN_HEAT)
-        elseif heat < WARNING_HEAT then
+            log("HIGH HEAT WARNING: " .. heat .. " / " .. shutdownHeat)
+        elseif heat < warningHeat then
             warned = false
             if shutdownRequested then
                 shutdownRequested = false
@@ -40,7 +47,7 @@ while true do
             end
         end
 
-        if heat >= SHUTDOWN_HEAT and not shutdownRequested then
+        if heat >= shutdownHeat and not shutdownRequested then
             shutdownRequested = true
             redstone.setOutput(CONTROL_SIDE, false)
             local disabled, result = pcall(reactor.disableReactor)
