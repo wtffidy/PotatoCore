@@ -7,8 +7,9 @@ Remote NuclearCraft: Neoteric fission reactor dashboard with wireless touchscree
 ### Reactor computer
 - Place the ComputerCraft computer directly against the **Fission Reactor Controller** so it can see the `nc_fission_reactor` peripheral.
 - Attach an Ender Modem to the computer's **top**.
-- Run redstone dust from the computer's **left** output side to a dedicated Fission Reactor Port.
-- Sneak-right-click that port with an empty hand until its action-bar mode reads **Switch / Activation switch**. Do not use the controller casing itself as the redstone control input.
+- The program auto-detects whether this peripheral exposes both `enableReactor()` and `disableReactor()`.
+- If both methods exist, the computer uses the NuclearCraft API and needs no redstone control cable.
+- If either method is missing, run redstone dust from the computer's **left** output side to a dedicated Fission Reactor Port, then sneak-right-click that port with an empty hand until its action-bar mode reads **Switch / Activation switch**.
 - Keep the coolant/item/fluid ports separate from the Switch-mode control port.
 
 ### Monitor computer
@@ -43,13 +44,11 @@ The shared startup file detects the role automatically:
 
 ## Monitor controls
 
-- Touch **START REACTOR** to send a redstone signal from the computer's left side to the Switch-mode reactor port.
-- Touch **STOP REACTOR** to remove that signal. Do not use the NuclearCraft disable method for normal stopping because some peripheral builds expose no matching enable method.
+- Touch **START REACTOR** and **STOP REACTOR** to control the reactor through its paired API methods when available, or through the redstone Switch-port fallback when they are not.
 - The monitor's **CONTROL STATE** is recalculated from live reactor telemetry, optional enable/redstone status methods, and actual FE/steam output. It never preserves a stale command acknowledgement.
-- **START SIGNAL / IDLE** means the Switch signal is being sent, but output is not yet detected. **GENERATING POWER** and **GENERATING STEAM** require positive live output.
+- **START SIGNAL / IDLE** means the Switch signal is being sent, but output is not yet detected. **ZERO HEAT MULTIPLIER** means the reported multiplier is zero and no output is being produced.
 - START is rejected if stored heat is at or above 60% of actual capacity or the reactor is not formed.
 - STOP remains available at all times.
-- The computer starts with its left-side output OFF. After installation or reboot, use START on the monitor when ready.
 
 ## Channels and thresholds
 
@@ -65,10 +64,9 @@ To change the limits, update `WARNING_PERCENT` and `SHUTDOWN_PERCENT` near the t
 
 - The safety watcher runs locally beside the controller and does not depend on the remote monitor or wireless link.
 - It checks `getHeatStored()` every 0.1 seconds.
-- At 70% of the actual reactor heat capacity it switches the computer's left-side output OFF. The Switch-mode port must be wired to this output for the stop signal to reach the reactor.
-- It does not call the reactor disable method, avoiding a force-shutdown latch that older peripheral APIs may not let the computer clear.
+- At 70% of the actual reactor heat capacity it calls the paired NuclearCraft disable method when available, or switches the computer's left-side output OFF for the Switch-mode port fallback.
 - It never automatically restarts the reactor. After heat falls below the warning threshold, the watcher re-arms for a future manual START.
-- Verify that the port's Switch mode actually removes reactor activation and heat generation falls. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.
+- Verify that the shutdown actually removes generation. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.
 
 
 
