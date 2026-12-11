@@ -1,7 +1,6 @@
--- PotatoCore NuclearCraft: independent heat watcher.
--- This requests a reactor shutdown at the configured threshold.
--- NuclearCraft may ramp reactivity down before the reactor fully stops.
--- This script never automatically re-enables the reactor.
+-- PotatoCore NuclearCraft: local emergency heat watcher.
+-- This runs on the computer physically attached to the reactor controller.
+-- It does not need a modem and never automatically re-enables the reactor.
 
 local REACTOR_TYPE = "nc_fission_reactor"
 local WARNING_HEAT = 288000
@@ -17,16 +16,11 @@ local function log(message)
     end
 end
 
-local function findReactor()
-    while true do
-        local reactor = peripheral.find(REACTOR_TYPE)
-        if reactor then return reactor end
-        log("Waiting for " .. REACTOR_TYPE .. " peripheral.")
-        sleep(2)
-    end
+local reactor = peripheral.find(REACTOR_TYPE)
+if not reactor then
+    error("Reactor peripheral not found. Safety watcher must run beside the reactor controller.")
 end
 
-local reactor = findReactor()
 local warned = false
 local shutdownRequested = false
 
@@ -46,9 +40,11 @@ while true do
             shutdownRequested = true
             local disabled, result = pcall(reactor.disableReactor)
             if disabled then
-                log("EMERGENCY SHUTDOWN REQUESTED at heat " .. heat .. ". Verify reactor reactivity reaches zero.")
+                log("EMERGENCY SHUTDOWN REQUESTED at heat " .. heat .. ". Confirm the reactor actually stops.")
+                printError("NUCLEARCRAFT SHUTDOWN REQUESTED! Heat: " .. heat)
             else
                 log("SHUTDOWN REQUEST FAILED at heat " .. heat .. ": " .. tostring(result))
+                printError("NUCLEARCRAFT SHUTDOWN FAILED: " .. tostring(result))
             end
         end
     else
