@@ -49,12 +49,34 @@ local function getFuelStatus()
 end
 
 local commandStatus = "SAFE START: OUTPUT OFF"
+local previousHeat = nil
+local previousSampleTime = nil
+local smoothedHeatRate = nil
 
 local function buildPacket()
     local heat = numeric(read("getHeatStored")) or 0
     local heatGeneration = numeric(read("getHeat")) or 0
     local cooling = numeric(read("getCooling")) or 0
     local steamMode = read("isSteamMode")
+    local now = os.clock()
+    local heatRatePerSecond = nil
+
+    -- Measure actual stored-heat movement; getHeat() is theoretical and includes reactor output data during ramp-down.
+    if previousHeat ~= nil and previousSampleTime ~= nil then
+        local elapsed = now - previousSampleTime
+        if elapsed > 0 then
+            local measuredRate = (heat - previousHeat) / elapsed
+            smoothedHeatRate = smoothedHeatRate and (smoothedHeatRate * 0.6 + measuredRate * 0.4) or measuredRate
+            heatRatePerSecond = smoothedHeatRate
+        end
+    end
+    previousHeat = heat
+    previousSampleTime = now
+
+    local cooldownSeconds = nil
+    if heatRatePerSecond and heatRatePerSecond < -0.01 and heat > WARNING_HEAT then
+        cooldownSeconds = (heat - WARNING_HEAT) / -heatRatePerSecond
+    end
 
     return {
         protocol = "potatocore_nuclearcraft_v1",
@@ -62,7 +84,8 @@ local function buildPacket()
         maxHeat = numeric(read("getMaxHeatCapacity")) or MAX_HEAT,
         heatGeneration = heatGeneration,
         cooling = cooling,
-        netHeat = heatGeneration + cooling,
+        heatRatePerSecond = heatRatePerSecond,
+        cooldownSeconds = cooldownSeconds,
         energyStored = numeric(read("getEnergyStored")),
         energyPerTick = numeric(read("getEnergyPerTick")),
         depletion = numeric(read("getDepletionProgress")),
