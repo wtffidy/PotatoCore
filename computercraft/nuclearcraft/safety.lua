@@ -23,10 +23,12 @@ if not reactor then
     error("Reactor peripheral not found. Safety watcher must run beside the reactor controller.")
 end
 
+local API_CONTROL = type(reactor.enableReactor) == "function" and type(reactor.disableReactor) == "function"
 local warned = false
 local shutdownRequested = false
 log("Safety watcher online. Limits are dynamic percentages of getMaxHeatCapacity().")
-log("Control output " .. CONTROL_SIDE .. " must be wired to a Reactor Port configured as Switch.")
+log(API_CONTROL and "Using paired NuclearCraft enable/disable API control."
+    or ("Control output " .. CONTROL_SIDE .. " must be wired to a Reactor Port configured as Switch."))
 
 while true do
     local ok, heat = pcall(reactor.getHeatStored)
@@ -50,9 +52,20 @@ while true do
 
         if heat >= shutdownHeat and not shutdownRequested then
             shutdownRequested = true
-            redstone.setOutput(CONTROL_SIDE, false)
-            log("EMERGENCY SHUTDOWN SIGNAL SENT at heat " .. heat .. ". Verify the Switch-mode port removes reactor activation and heat generation falls.")
-            printError("NUCLEARCRAFT EMERGENCY STOP SIGNAL! Heat: " .. heat)
+            if API_CONTROL then
+                local disabled, result = pcall(reactor.disableReactor)
+                if not disabled then
+                    log("EMERGENCY API SHUTDOWN FAILED at heat " .. heat .. ": " .. tostring(result))
+                    printError("NUCLEARCRAFT API SHUTDOWN FAILED: " .. tostring(result))
+                else
+                    log("EMERGENCY API SHUTDOWN REQUESTED at heat " .. heat)
+                    printError("NUCLEARCRAFT EMERGENCY SHUTDOWN! Heat: " .. heat)
+                end
+            else
+                redstone.setOutput(CONTROL_SIDE, false)
+                log("EMERGENCY SHUTDOWN SIGNAL SENT at heat " .. heat .. ". Verify the Switch-mode port removes reactor activation and heat generation falls.")
+                printError("NUCLEARCRAFT EMERGENCY STOP SIGNAL! Heat: " .. heat)
+            end
         end
     else
         log("Could not read reactor heat: " .. tostring(heat))
