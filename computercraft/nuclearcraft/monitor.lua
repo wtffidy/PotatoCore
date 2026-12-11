@@ -5,8 +5,10 @@
 local CHANNEL = 48112
 local MAX_STALE_SECONDS = 4
 
-local modem = peripheral.find("modem")
-if not modem then error("No modem found. Attach an Ender Modem to this computer.") end
+local modem = peripheral.find("modem", function(_, candidate)
+    return candidate.isWireless()
+end)
+if not modem then error("No wireless modem found. Attach an Ender Modem to this computer.") end
 
 local monitor = peripheral.find("monitor")
 if not monitor then error("No monitor found. Attach a monitor to this computer.") end
