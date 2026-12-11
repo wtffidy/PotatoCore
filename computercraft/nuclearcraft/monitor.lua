@@ -1,10 +1,10 @@
--- PotatoCore NuclearCraft: remote Ender Modem monitor and touchscreen controls.
--- Attach a Monitor and Ender Modem to this computer.
+-- PotatoCore NuclearCraft: responsive Ender Modem monitor and touchscreen controls.
+-- Page 1: live reactor operation. Page 2: structure, control and radiation diagnostics.
 
 local DATA_CHANNEL = 48112
 local COMMAND_CHANNEL = 48113
 local MAX_STALE_SECONDS = 4
-local PROTOCOL = "potatocore_nuclearcraft_v1"
+local PROTOCOL = "potatocore_nuclearcraft_v2"
 local CONTROL_PROTOCOL = "potatocore_nuclearcraft_control_v1"
 
 local modem = peripheral.find("modem", function(_, candidate)
@@ -21,6 +21,7 @@ monitor.setTextScale(0.5)
 
 local state = nil
 local lastReceived = 0
+local page = 1
 
 local function commas(value)
     if type(value) ~= "number" then return "N/A" end
@@ -29,37 +30,85 @@ local function commas(value)
     return sign .. s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
 end
 
+local function number(value, suffix)
+    if type(value) ~= "number" then return "N/A" end
+    return commas(value) .. (suffix or "")
+end
+
+local function truncate(value, maxLength)
+    value = tostring(value or "")
+    if maxLength <= 0 then return "" end
+    if #value <= maxLength then return value end
+    if maxLength <= 3 then return string.sub(value, 1, maxLength) end
+    return string.sub(value, 1, maxLength - 3) .. "..."
+end
+
 local function formatDuration(seconds)
     if type(seconds) ~= "number" or seconds < 0 then return "N/A" end
     seconds = math.floor(seconds)
-    local minutes = math.floor(seconds / 60)
+    local hours = math.floor(seconds / 3600)
+    local minutes = math.floor((seconds % 3600) / 60)
     local remaining = seconds % 60
+    if hours > 0 then return hours .. "h " .. minutes .. "m" end
     if minutes > 0 then return minutes .. "m " .. remaining .. "s" end
     return remaining .. "s"
 end
 
-local function line(y, label, value, valueColor)
-    local width, height = monitor.getSize()
-    if y > height - 3 then return end
-    local valueText = tostring(value or "N/A")
-    monitor.setCursorPos(2, y)
-    monitor.setTextColor(colors.lightGray)
-    monitor.write(label)
-    monitor.setCursorPos(math.max(2, width - #valueText - 1), y)
-    monitor.setTextColor(valueColor or colors.white)
-    monitor.write(valueText)
+local function clearLine(y)
+    local width = monitor.getSize()
+    if y < 1 then return end
+    monitor.setCursorPos(1, y)
+    monitor.setBackgroundColor(colors.black)
+    monitor.setTextColor(colors.white)
+    monitor.write(string.rep(" ", width))
 end
 
-local function bar(y, heat, maxHeat)
+local function writeLine(y, value, color)
     local width, height = monitor.getSize()
-    if y > height - 3 then return end
+    if y < 1 or y > height then return end
+    clearLine(y)
+    monitor.setCursorPos(2, y)
+    monitor.setTextColor(color or colors.white)
+    monitor.write(truncate(value, math.max(0, width - 2)))
+end
+
+local function row(y, label, value, valueColor)
+    local width, height = monitor.getSize()
+    if y < 1 or y > height - 3 then return end
+
+    local labelText = tostring(label or "")
+    local valueText = tostring(value or "N/A")
+    clearLine(y)
+
+    if width < 34 then
+        writeLine(y, labelText .. ": " .. valueText, valueColor or colors.white)
+        return
+    end
+
+    local labelWidth = math.min(24, math.floor(width * 0.44))
+    local valueWidth = math.max(1, width - labelWidth - 5)
+    monitor.setCursorPos(2, y)
+    monitor.setTextColor(colors.lightGray)
+    monitor.write(truncate(labelText, labelWidth))
+    monitor.setCursorPos(labelWidth + 4, y)
+    monitor.setTextColor(valueColor or colors.white)
+    monitor.write(truncate(valueText, valueWidth))
+end
+
+local function bar(y, heat, maxHeat, warningHeat, shutdownHeat)
+    local width, height = monitor.getSize()
+    if y < 1 or y > height - 3 then return end
+
     local barWidth = math.max(1, width - 4)
-    local ratio = math.max(0, math.min(1, heat / maxHeat))
+    local ratio = maxHeat > 0 and math.max(0, math.min(1, heat / maxHeat)) or 0
+    local warningRatio = maxHeat > 0 and warningHeat / maxHeat or 0.6
+    local shutdownRatio = maxHeat > 0 and shutdownHeat / maxHeat or 0.7
     local filled = math.floor(barWidth * ratio)
+    clearLine(y)
     monitor.setCursorPos(2, y)
     monitor.setTextColor(colors.gray)
     monitor.write("[")
-    monitor.setTextColor(ratio >= 0.7 and colors.red or ratio >= 0.6 and colors.orange or colors.lime)
+    monitor.setTextColor(ratio >= shutdownRatio and colors.red or ratio >= warningRatio and colors.orange or colors.lime)
     if filled > 0 then monitor.write(string.rep("#", filled)) end
     monitor.setTextColor(colors.gray)
     if barWidth > filled then monitor.write(string.rep("-", barWidth - filled)) end
@@ -68,18 +117,17 @@ end
 
 local function getButtons()
     local width, height = monitor.getSize()
-    local y = height - 2
-    local startLabel = " START REACTOR "
-    local stopLabel = " STOP REACTOR "
+    local startLabel = width < 24 and "START" or "[ START REACTOR ]"
+    local stopLabel = width < 24 and "STOP" or "[ STOP REACTOR ]"
     local startX = 2
-    local stopX = math.max(startX + #startLabel + 3, width - #stopLabel - 1)
+    local stopX = math.max(startX + #startLabel + 2, width - #stopLabel - 1)
     return {
-        y = y,
+        y = height,
         startX = startX,
-        startEnd = startX + #startLabel - 1,
+        startEnd = math.min(width, startX + #startLabel - 1),
         startLabel = startLabel,
         stopX = stopX,
-        stopEnd = stopX + #stopLabel - 1,
+        stopEnd = math.min(width, stopX + #stopLabel - 1),
         stopLabel = stopLabel
     }
 end
@@ -87,18 +135,35 @@ end
 local function drawButtons()
     local buttons = getButtons()
     local width, height = monitor.getSize()
-    if buttons.y < 1 or buttons.y > height - 1 or buttons.stopEnd > width then return end
+    clearLine(buttons.y)
 
-    monitor.setCursorPos(buttons.startX, buttons.y)
-    monitor.setBackgroundColor(colors.lime)
-    monitor.setTextColor(colors.black)
-    monitor.write(buttons.startLabel)
-
-    monitor.setCursorPos(buttons.stopX, buttons.y)
-    monitor.setBackgroundColor(colors.red)
-    monitor.setTextColor(colors.white)
-    monitor.write(buttons.stopLabel)
+    if buttons.stopX <= buttons.startEnd then
+        monitor.setCursorPos(2, buttons.y)
+        monitor.setBackgroundColor(colors.lime)
+        monitor.setTextColor(colors.black)
+        monitor.write("START")
+        monitor.setCursorPos(math.max(1, math.floor(width / 2) + 1), buttons.y)
+        monitor.setBackgroundColor(colors.red)
+        monitor.setTextColor(colors.white)
+        monitor.write("STOP")
+    else
+        monitor.setCursorPos(buttons.startX, buttons.y)
+        monitor.setBackgroundColor(colors.lime)
+        monitor.setTextColor(colors.black)
+        monitor.write(truncate(buttons.startLabel, buttons.startEnd - buttons.startX + 1))
+        monitor.setCursorPos(buttons.stopX, buttons.y)
+        monitor.setBackgroundColor(colors.red)
+        monitor.setTextColor(colors.white)
+        monitor.write(truncate(buttons.stopLabel, width - buttons.stopX + 1))
+    end
     monitor.setBackgroundColor(colors.black)
+end
+
+local function drawPageSelector()
+    local width, height = monitor.getSize()
+    if height < 3 then return end
+    local label = page == 1 and "< OVERVIEW >     TAP FOR CORE / RADIATION" or "< CORE / RADIATION >     TAP FOR OVERVIEW"
+    writeLine(height - 1, label, colors.cyan)
 end
 
 local function sendCommand(command)
@@ -108,64 +173,44 @@ local function sendCommand(command)
     })
 end
 
-local function draw()
-    local width, height = monitor.getSize()
-    monitor.setBackgroundColor(colors.black)
-    monitor.clear()
-    monitor.setCursorPos(2, 1)
-    monitor.setTextColor(colors.cyan)
-    monitor.write("POTATOCORE / NUCLEARCRAFT")
-    monitor.setCursorPos(2, 2)
-    monitor.setTextColor(colors.gray)
-    monitor.write("ENDER MODEM REACTOR LINK")
-    monitor.setCursorPos(2, 3)
-    monitor.write(string.rep("-", math.max(1, width - 3)))
-
+local function getStatus()
     if not state or os.clock() - lastReceived > MAX_STALE_SECONDS then
-        line(5, "LINK STATUS", "NO SIGNAL", colors.red)
-        line(7, "DATA CHANNEL", DATA_CHANNEL, colors.cyan)
-        line(9, "WAITING FOR REACTOR COMPUTER", "", colors.gray)
-        drawButtons()
-        monitor.setCursorPos(2, height)
-        monitor.setTextColor(colors.gray)
-        monitor.write("START is heat-locked by the reactor computer.")
-        return
+        return "NO SIGNAL", colors.red
     end
-
     local heat = type(state.heat) == "number" and state.heat or 0
-    local maxHeat = type(state.maxHeat) == "number" and state.maxHeat or 480000
+    local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or (state.maxHeat or 4800000) * 0.60
+    local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or (state.maxHeat or 4800000) * 0.70
+
+    if heat >= shutdownHeat then return "SAFETY TRIP", colors.red end
+    if state.formed == false then return "NOT FORMED", colors.red end
+    if heat >= warningHeat then return "HIGH HEAT", colors.orange end
+    if state.controlStatus == "GENERATING POWER" then return "GENERATING POWER", colors.lime end
+    if state.controlStatus == "GENERATING STEAM" then return "GENERATING STEAM", colors.lime end
+    if state.controlStatus == "HEATING / REACTING" then return "HEATING / REACTING", colors.yellow end
+    if state.controlStatus == "COASTING / DECAYING" then return "COASTING / DECAYING", colors.yellow end
+    if state.controlStatus == "ENABLED / WAITING" or state.controlStatus == "STARTED / SPIN-UP" then return state.controlStatus, colors.cyan end
+    if state.heatMultiplier ~= nil and state.heatMultiplier <= 0 and state.controlOutput then return "ZERO HEAT MULTIPLIER", colors.orange end
+    return state.controlStatus or "UNKNOWN", colors.lightGray
+end
+
+local function drawOverview(width, height)
+    local heat = type(state.heat) == "number" and state.heat or 0
+    local maxHeat = type(state.maxHeat) == "number" and state.maxHeat > 0 and state.maxHeat or 4800000
     local warningHeat = type(state.warningHeat) == "number" and state.warningHeat or maxHeat * 0.60
     local shutdownHeat = type(state.shutdownHeat) == "number" and state.shutdownHeat or maxHeat * 0.70
     local heatRate = type(state.heatRatePerSecond) == "number" and state.heatRatePerSecond or nil
-    local controlOn = state.controlOutput == true
+    local status, statusColor = getStatus()
 
-    local status, statusColor
-    if heat >= shutdownHeat then
-        status, statusColor = "SHUTDOWN THRESHOLD", colors.red
-    elseif heat >= warningHeat then
-        status, statusColor = "HIGH HEAT", colors.orange
-    elseif state.heatMultiplier ~= nil and state.heatMultiplier <= 0 then
-        status, statusColor = "ZERO HEAT MULTIPLIER", colors.red
-    elseif heatRate and heatRate > 1 then
-        status, statusColor = "HEATING", colors.yellow
-    elseif heatRate and heatRate < -1 then
-        status, statusColor = "COOLING", colors.lime
-    elseif heatRate then
-        status, statusColor = "STABLE / IDLE", colors.lightGray
-    else
-        status, statusColor = "MEASURING TREND", colors.gray
-    end
+    row(5, "LINK STATUS", "CONNECTED", colors.lime)
+    row(6, "REACTOR STATUS", status, statusColor)
+    row(7, "STORED HEAT", commas(heat) .. " / " .. commas(maxHeat), statusColor)
+    bar(8, heat, maxHeat, warningHeat, shutdownHeat)
+    row(9, "HEAT GENERATION", number(state.heatGeneration, " /t"), colors.yellow)
+    row(10, "COOLING", number(state.cooling, " /t"), colors.cyan)
+    local netColor = type(state.netHeatPerTick) == "number" and (state.netHeatPerTick > 0 and colors.orange or colors.lime) or colors.gray
+    row(11, "NET HEAT CHANGE", number(state.netHeatPerTick, " /t"), netColor)
+    row(12, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
 
-    line(5, "LINK STATUS", "CONNECTED", colors.lime)
-    line(6, "REACTOR STATUS", status, statusColor)
-    line(7, "STORED HEAT", commas(heat) .. " / " .. commas(maxHeat), statusColor)
-    bar(8, heat, maxHeat)
-    local multiplierText = state.heatMultiplier == nil and "N/A" or string.format("%.2f x", state.heatMultiplier)
-    line(9, "HEAT MULTIPLIER", multiplierText, state.heatMultiplier ~= nil and state.heatMultiplier <= 0 and colors.red or colors.lime)
-    line(10, "HEAT GENERATION", commas(state.heatGeneration) .. " /t", colors.yellow)
-    line(11, "COOLING", commas(state.cooling) .. " /t", colors.cyan)
-    line(12, "NET HEAT CHANGE", commas(state.netHeatPerTick) .. " /t", type(state.netHeatPerTick) == "number" and (state.netHeatPerTick > 0 and colors.orange or colors.lime) or colors.gray)
-    line(13, "OBSERVED HEAT RATE", heatRate and (commas(heatRate) .. " /s") or "MEASURING", heatRate and (heatRate > 0 and colors.orange or colors.lime) or colors.gray)
     local cooldownText
     if heat <= warningHeat then
         cooldownText = "READY TO START"
@@ -176,31 +221,87 @@ local function draw()
     else
         cooldownText = "CALCULATING"
     end
-    line(14, "TIME TO START SAFE", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
-    line(15, "ENERGY STORED", commas(state.energyStored) .. " RF", colors.yellow)
-    line(16, "ENERGY OUTPUT", commas(state.energyPerTick) .. " RF/t", colors.yellow)
-    line(17, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
-    line(18, "DEPLETION", state.depletion and (tostring(state.depletion) .. "%") or "N/A", colors.white)
-    line(19, "MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
-    line(20, "CONTROL OUTPUT", controlOn and "ON" or "OFF", controlOn and colors.lime or colors.red)
-    line(21, "CONTROL STATE", state.controlStatus or "UNKNOWN", colors.yellow)
+    row(13, "TIME TO SAFE START", cooldownText, heat <= warningHeat and colors.lime or colors.yellow)
+    row(14, "HEAT MULTIPLIER", state.heatMultiplier == nil and "N/A" or string.format("%.2f x", state.heatMultiplier), state.heatMultiplier ~= nil and state.heatMultiplier <= 0 and colors.orange or colors.lime)
+    row(15, "ENERGY STORED", number(state.energyStored, " RF"), colors.yellow)
+    row(16, "ENERGY OUTPUT", number(state.energyPerTick, " RF/t"), colors.yellow)
+    row(17, "STEAM OUTPUT", number(state.steamRate, " /t"), colors.cyan)
+    row(18, "FUEL", state.fuel or "UNKNOWN", state.fuel == "LOADED" and colors.lime or colors.orange)
+    row(19, "FUEL DEPLETION", state.depletion ~= nil and (tostring(state.depletion) .. "%") or "N/A", colors.white)
+    row(20, "REACTOR MODE", state.steamMode == nil and "N/A" or (state.steamMode and "STEAM" or "POWER"), colors.cyan)
+    row(21, "CONTROL OUTPUT", state.controlOutput == true and "ON" or "OFF", state.controlOutput == true and colors.lime or colors.red)
+end
 
-    drawButtons()
-    monitor.setCursorPos(2, height)
+local function drawDiagnostics(width, height)
+    local status, statusColor = getStatus()
+    local formedText = state.formed == nil and "NOT EXPOSED" or (state.formed and "FORMED" or "INCOMPLETE")
+    local recipeText = state.hasRecipe == nil and "NOT EXPOSED" or (state.hasRecipe and "FUEL RECIPE LOADED" or "NO ACTIVE RECIPE")
+    local controlText = state.controlOutput == true and "ON" or "OFF"
+
+    row(5, "REACTOR", state.reactorName or "FISSION CONTROLLER", colors.cyan)
+    row(6, "MULTIBLOCK", formedText, state.formed == true and colors.lime or state.formed == false and colors.red or colors.gray)
+    row(7, "FUEL RECIPE", recipeText, state.hasRecipe == true and colors.lime or colors.orange)
+    row(8, "FUEL CELLS", number(state.fuelCells), colors.white)
+    row(9, "MODERATORS", number(state.moderators), colors.white)
+    row(10, "VALID HEAT SINKS", number(state.heatSinks), colors.white)
+    row(11, "ACTIVE HEAT SINKS", number(state.activeHeatSinks), colors.white)
+    row(12, "VALID IRRADIATORS", number(state.validIrradiators), colors.white)
+    row(13, "IRRADIATION LINES", number(state.irradiationLines), colors.white)
+    row(14, "IRRADIATIVE FLUX", number(state.irradiativeFlux), colors.white)
+    row(15, "CONTROL INTERFACE", state.controlMode or "UNKNOWN", colors.cyan)
+    row(16, "CONTROL OUTPUT", controlText, state.controlOutput == true and colors.lime or colors.red)
+    row(17, "LIVE STATE", status, statusColor)
+    row(18, "PLAYER RADIATION", "NOT EXPOSED BY CC API", colors.gray)
+    row(19, "CHUNK RADIATION", "NOT EXPOSED BY CC API", colors.gray)
+    row(20, "TELEMETRY AGE", formatDuration(os.clock() - lastReceived), colors.lightGray)
+    row(21, "SAFETY LIMITS", commas(state.warningHeat) .. " / " .. commas(state.shutdownHeat), colors.yellow)
+end
+
+local function draw()
+    local width, height = monitor.getSize()
     monitor.setBackgroundColor(colors.black)
-    monitor.setTextColor(colors.gray)
-    monitor.write("WARN " .. commas(warningHeat) .. " | TRIP " .. commas(shutdownHeat))
+    monitor.clear()
+
+    writeLine(1, "POTATOCORE / NUCLEARCRAFT", colors.cyan)
+    writeLine(2, page == 1 and "REACTOR OPERATIONS" or "CORE / IRRADIATION DIAGNOSTICS", colors.gray)
+    writeLine(3, string.rep("-", math.max(1, width - 2)), colors.gray)
+
+    if not state or os.clock() - lastReceived > MAX_STALE_SECONDS then
+        row(5, "LINK STATUS", "NO SIGNAL", colors.red)
+        row(6, "DATA CHANNEL", tostring(DATA_CHANNEL), colors.cyan)
+        row(7, "WAITING FOR REACTOR COMPUTER", "", colors.gray)
+        if page == 2 then row(8, "RADIATION DATA", "NOT PROVIDED BY REACTOR LINK", colors.gray) end
+    elseif page == 1 then
+        drawOverview(width, height)
+    else
+        drawDiagnostics(width, height)
+    end
+
+    local footer = "WARN " .. commas(state and state.warningHeat or 0) .. " | TRIP " .. commas(state and state.shutdownHeat or 0)
+    if height >= 4 then writeLine(height - 2, footer, colors.gray) end
+    drawPageSelector()
+    drawButtons()
 end
 
 local function handleTouch(side, x, y)
     if side ~= monitorName then return end
     local buttons = getButtons()
-    if y ~= buttons.y then return end
+    if y == buttons.y then
+        if buttons.stopX <= buttons.startEnd then
+            local width = monitor.getSize()
+            if x <= math.floor(width / 2) then sendCommand("on") else sendCommand("off") end
+        elseif x >= buttons.startX and x <= buttons.startEnd then
+            sendCommand("on")
+        elseif x >= buttons.stopX and x <= buttons.stopEnd then
+            sendCommand("off")
+        end
+        return
+    end
 
-    if x >= buttons.startX and x <= buttons.startEnd then
-        sendCommand("on")
-    elseif x >= buttons.stopX and x <= buttons.stopEnd then
-        sendCommand("off")
+    local _, height = monitor.getSize()
+    if y == height - 1 then
+        page = page == 1 and 2 or 1
+        draw()
     end
 end
 
@@ -208,7 +309,8 @@ local timer = os.startTimer(0.25)
 while true do
     local event, side, x, y, message = os.pullEvent()
     if event == "modem_message" then
-        local modemSide, channel, replyChannel, packet = side, x, y, message
+        local channel = x
+        local packet = message
         if channel == DATA_CHANNEL and type(packet) == "table" and packet.protocol == PROTOCOL then
             if type(packet.heat) == "number" then
                 state = packet
