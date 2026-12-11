@@ -65,3 +65,12 @@ Change the matching threshold constants near the top of `reactor.lua`, `safety.l
 - At 336,000 heat it switches the computer's back-side redstone output OFF and calls `disableReactor()`.
 - It never automatically restarts the reactor. After heat falls below the warning threshold, the watcher re-arms for a future trip.
 - NuclearCraft's reactivity ramp logic can delay the actual stop after a shutdown request. Confirm that heat generation actually falls. This is not a substitute for conservative reactor design, independent safety measures, or attending the reactor during initial testing.
+
+
+## Cooldown display
+
+The monitor shows the reactor's measured stored-heat trend in heat units per second and estimates how long until it falls below the 288,000 safe-start threshold. This uses actual heat-storage samples rather than theoretical fuel heat generation, because the reactor can continue changing reactivity during shutdown.
+
+NuclearCraft's `getCooling()` returns a positive cooling amount per tick. The reactor subtracts this amount from stored heat. The dashboard displays it as cooling capacity and does not add it to heat generation.
+
+The estimate is only meaningful after several telemetry updates and while the measured heat trend is falling. It is a projection, not a guarantee.
