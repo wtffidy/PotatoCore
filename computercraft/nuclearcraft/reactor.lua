@@ -5,7 +5,7 @@
 local REACTOR_TYPE = "nc_fission_reactor"
 local DATA_CHANNEL = 48112
 local COMMAND_CHANNEL = 48113
-local CONTROL_SIDE = "back"
+local CONTROL_SIDE = "left"
 local WARNING_PERCENT = 0.60
 local SHUTDOWN_PERCENT = 0.70
 local DEFAULT_MAX_HEAT = 480000
@@ -87,16 +87,22 @@ local function buildPacket()
     local energyStored = numeric(read("getEnergyStored"))
     local energyPerTick = numeric(read("getEnergyPerTick"))
     local steamRate = numeric(read("getSteamRate"))
+    local reactorEnabled = read("isReactorEnabled")
+    local redstoneAllowed = read("isRedstoneActivated")
     local controlOutput = redstone.getOutput(CONTROL_SIDE)
     local controlStatus
     if heat >= shutdownHeat then
         controlStatus = "SAFETY TRIP"
+    elseif reactorEnabled == false then
+        controlStatus = "SHUTDOWN LATCH"
+    elseif redstoneAllowed == false then
+        controlStatus = "PORT SWITCH OFF"
     elseif energyPerTick and energyPerTick > 0 then
         controlStatus = "GENERATING POWER"
     elseif steamMode == true and steamRate and steamRate > 0 then
         controlStatus = "GENERATING STEAM"
     elseif controlOutput then
-        controlStatus = "SIGNAL ON / IDLE"
+        controlStatus = "START SIGNAL / IDLE"
     else
         controlStatus = "OFF"
     end
@@ -120,6 +126,8 @@ local function buildPacket()
         shutdownHeat = shutdownHeat,
         controlOutput = controlOutput,
         controlStatus = controlStatus,
+        reactorEnabled = reactorEnabled,
+        redstoneAllowed = redstoneAllowed,
         controlSide = CONTROL_SIDE,
         updatedAt = os.clock()
     }
@@ -128,12 +136,9 @@ end
 local function handleCommand(message)
     if message.command == "off" then
         redstone.setOutput(CONTROL_SIDE, false)
-        local ok, err = pcall(reactor.disableReactor)
-        if ok then
-            print("Remote STOP request accepted.")
-        else
-            printError("Remote STOP failed: " .. tostring(err))
-        end
+        -- Stop through the dedicated Switch-mode reactor port. Do not set NuclearCraft's
+        -- force-shutdown latch because some peripheral versions lack its matching enable API.
+        print("Remote STOP signal sent to the Switch-mode reactor port.")
         return
     end
 
@@ -155,36 +160,37 @@ local function handleCommand(message)
             return
         end
 
+        -- Clear a legacy API shutdown latch only when the matching method exists.
+        if type(reactor.enableReactor) == "function" then
+            local enableOk, enableError = pcall(reactor.enableReactor)
+            if not enableOk then
+                printError("START FAILED: " .. tostring(enableError))
+                return
+            end
+        end
+
         local signalOk, signalError = pcall(redstone.setOutput, CONTROL_SIDE, true)
         if not signalOk then
             printError("START FAILED: " .. tostring(signalError))
             return
         end
 
-        local enableOk, enableError = pcall(reactor.enableReactor)
-        if enableOk then
-            print("Remote START request accepted.")
-        else
-            redstone.setOutput(CONTROL_SIDE, false)
-            printError("Remote START failed: " .. tostring(enableError))
-        end
+        print("START signal sent to the Switch-mode reactor port.")
     end
 end
 
--- Start in a known, safe state. Use the remote monitor's START button when ready.
+-- Start with the external Switch-mode port signal OFF. Never set the controller's
+-- force-shutdown latch here: older peripheral APIs may not expose enableReactor().
 redstone.setOutput(CONTROL_SIDE, false)
-local shutdownOk, shutdownError = pcall(reactor.disableReactor)
-if not shutdownOk then
-    printError("STARTUP SHUTDOWN FAILED: " .. tostring(shutdownError))
-end
 modem.open(COMMAND_CHANNEL)
 
 print("PotatoCore NuclearCraft controller online.")
 print("Wireless modem detected. Data channel: " .. DATA_CHANNEL)
 local maxHeat, warningHeat, shutdownHeat = getHeatLimits()
 print("Command channel: " .. COMMAND_CHANNEL .. " | Redstone output: " .. CONTROL_SIDE)
+print("Connect this output to a Reactor Port configured as Switch.")
 print("Dynamic limits: warning=" .. math.floor(warningHeat) .. ", trip=" .. math.floor(shutdownHeat) .. " / " .. math.floor(maxHeat))
-print("The reactor starts OFF. Use the remote monitor to start it.")
+print("The switch signal starts OFF. Use the remote monitor to start it.")
 
 local function broadcastLoop()
     while true do
