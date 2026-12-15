@@ -42,6 +42,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
     private static SalesHudConfig.Data configData = new SalesHudConfig.Data();
     private static long lastSaleTimeMs;
     private static final long FLASH_DURATION_MS = 450L;
+    private static final int DEFAULT_HISTORY_TIMEOUT_SECONDS = 8;
     private static final int BASE_WIDTH = 166;
     private static final int CARD_HEIGHT = 64;
     private static final int RIGHT_PADDING = 14;
@@ -73,6 +74,18 @@ public final class PotatoSalesHud implements ClientModInitializer {
         InputConstants.UNKNOWN.getValue(),
         KEY_CATEGORY
     ));
+    private static final KeyMapping OPEN_LAYOUT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        "key.potatocraft.sales_hud_layout",
+        InputConstants.Type.KEYBOARD,
+        InputConstants.KEY_K,
+        KEY_CATEGORY
+    ));
+    private static final KeyMapping CLEAR_HISTORY_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        "key.potatocraft.sales_hud_clear_history",
+        InputConstants.Type.KEYBOARD,
+        InputConstants.KEY_J,
+        KEY_CATEGORY
+    ));
 
     @Override
     public void onInitializeClient() {
@@ -90,6 +103,16 @@ public final class PotatoSalesHud implements ClientModInitializer {
                 resetStats();
                 sendActionbarFeedback(client, "§6[Spud Ledger] §eSales totals reset to 0!");
             }
+            while (OPEN_LAYOUT_KEY.consumeClick()) {
+                if (client.gui.screen() == null) {
+                    client.gui.setScreen(new SalesHudConfigScreen(null));
+                }
+            }
+            while (CLEAR_HISTORY_KEY.consumeClick()) {
+                clearRecentSales();
+                sendActionbarFeedback(client, "§6[Spud Ledger] §eRecent sale list cleared");
+            }
+            expireRecentSales();
         });
 
         registerClientCommands();
@@ -110,6 +133,17 @@ public final class PotatoSalesHud implements ClientModInitializer {
                     .executes(context -> {
                         resetStats();
                         context.getSource().sendFeedback(Component.literal("[Spud Ledger] Sales totals reset to 0."));
+                        return 1;
+                    }))
+                .then(ClientCommands.literal("edit")
+                    .executes(context -> {
+                        Minecraft.getInstance().gui.setScreen(new SalesHudConfigScreen(Minecraft.getInstance().gui.screen()));
+                        return 1;
+                    }))
+                .then(ClientCommands.literal("clear")
+                    .executes(context -> {
+                        clearRecentSales();
+                        context.getSource().sendFeedback(Component.literal("[Spud Ledger] Recent sale list cleared."));
                         return 1;
                     }))
                 .then(ClientCommands.literal("add")
@@ -193,6 +227,20 @@ public final class PotatoSalesHud implements ClientModInitializer {
         playSaleSound();
     }
 
+    /** Clears only the temporary recent-sale list, preserving lifetime totals. */
+    public static void clearRecentSales() {
+        RECENT_SALES.clear();
+        lastSaleTimeMs = 0L;
+    }
+
+    private static void expireRecentSales() {
+        int timeoutSeconds = configData.historyTimeoutSeconds;
+        if (timeoutSeconds > 0 && lastSaleTimeMs > 0L
+            && System.currentTimeMillis() - lastSaleTimeMs >= timeoutSeconds * 1_000L) {
+            clearRecentSales();
+        }
+    }
+
     /** Resets sales totals without changing HUD visibility or layout settings. */
     public static void resetStats() {
         itemsSold = 0;
@@ -219,6 +267,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
         offsetY = clamp(offsetY, -4096, 4096);
         sanitizeLayouts();
         configData.layoutVersion = SalesHudConfig.LAYOUT_VERSION;
+        configData.historyTimeoutSeconds = Math.max(0, Math.min(120, configData.historyTimeoutSeconds));
         saveStats();
     }
 
