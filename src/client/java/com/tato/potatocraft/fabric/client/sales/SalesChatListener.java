@@ -164,9 +164,10 @@ public final class SalesChatListener {
     private static void tick() {
         long now = System.currentTimeMillis();
         boolean hasItemDetails = PENDING_SALES.stream().anyMatch(pending -> pending.soldItemName != null);
-        Map<Item, Integer> remainingSoldItems = PENDING_SALES.isEmpty()
-            ? Map.of()
-            : InventoryDeltaTracker.consumeRecentSoldItems();
+        boolean hasReadySale = PENDING_SALES.stream().anyMatch(pending -> pending.ticksWaiting >= 1);
+        Map<Item, Integer> remainingSoldItems = hasReadySale
+            ? InventoryDeltaTracker.consumeRecentSoldItems()
+            : Map.of();
 
         Iterator<PendingSale> iterator = PENDING_SALES.iterator();
         while (iterator.hasNext()) {
