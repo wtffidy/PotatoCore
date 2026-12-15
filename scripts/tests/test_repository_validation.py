@@ -444,6 +444,7 @@ class RepositoryValidationTests(unittest.TestCase):
         runtime = (root / "ClientRuntime.java").read_text(encoding="utf-8")
 
         self.assertIn('sendCommand(minecraft, "sellgui")', sell)
+        self.assertIn("InventoryDeltaTracker.register();", sell)
         self.assertIn("InventoryDeltaTracker.beginAutomatedSellSession();", sell)
         self.assertIn("InventoryDeltaTracker.isCurrentSellMenu(currentMenu)", sell)
         self.assertIn("ContainerInput.QUICK_MOVE", sell)
