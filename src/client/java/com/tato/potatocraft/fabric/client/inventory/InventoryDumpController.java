@@ -177,7 +177,7 @@ public final class InventoryDumpController {
         return true;
     }
 
-    /** Returns whether a chest is assigned to a saved storage, restock, or cobble-sale role. */
+    /** Returns whether a chest is assigned to a saved storage or restock role. */
     public static boolean isRegisteredDumpPoint(Minecraft minecraft, BlockPos position) {
         if (minecraft == null || minecraft.level == null || position == null) return false;
 
