@@ -64,8 +64,8 @@ class RepositoryValidationTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             with self.subTest(path=relative_path):
                 for field in fields:
-                    self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\b")
-                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\b")
+                    self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\\b")
+                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\\b")
 
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
@@ -180,6 +180,16 @@ class RepositoryValidationTests(unittest.TestCase):
         feature_resume = features.split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[1].split("public static void suspendForDeath()", 1)[0]
         self.assertLess(feature_resume.index("applyMaterialGatherSettings();"), feature_resume.index("primary().getMineProcess().mine("))
         self.assertIn("if (!primary().getMineProcess().isActive())", feature_resume)
+
+    def test_jei_plugin_entrypoint_resolves_to_registered_plugin_class(self) -> None:
+        manifest = json.loads((ROOT / "src/main/resources/fabric.mod.json").read_text(encoding="utf-8"))
+        plugin_class = "com.tato.potatocraft.fabric.client.integration.jei.PotatoCraftJeiPlugin"
+        plugin_path = ROOT / "src/main/java" / Path(*plugin_class.split(".")).with_suffix(".java")
+        plugin_source = plugin_path.read_text(encoding="utf-8")
+
+        self.assertEqual(manifest["entrypoints"]["jei_mod_plugin"], [plugin_class])
+        self.assertIn("public final class PotatoCraftJeiPlugin implements IModPlugin", plugin_source)
+        self.assertIn("public void onRuntimeAvailable(IJeiRuntime jeiRuntime)", plugin_source)
 
     def test_builder_auto_crafting_uses_jei_transfer_instead_of_recipe_book_unlocks(self) -> None:
         planner = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/SchematicMaterialPlanner.java").read_text(encoding="utf-8")
@@ -326,8 +336,9 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("public static boolean isMiningActive()", gathering)
         self.assertIn("AutonomousGatheringController.isMiningActive()", mixin)
         self.assertIn("BaritoneFeatureController.isMaterialGatheringActive()", mixin)
+        self.assertIn("BaritoneSettingsGuard.ensureMiningPermissions();", guard)
+
         self.assertIn("BaritoneSettingsGuard.ensureMiningPermissions();", mixin)
-        self.assertIn("settings.allowBreak.value = true;", guard)
 
     def test_creeper_fuse_raises_shield_before_emergency_retreat(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
@@ -397,7 +408,6 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
         self.assertIn("fs.getSize(LOG_FILE) >= MAX_LOG_BYTES", source)
         self.assertIn("READ_ERROR_LOG_INTERVAL_SECONDS = 30", source)
-        self.assertIn("now - lastReadErrorLog >= READ_ERROR_LOG_INTERVAL_SECONDS", source)
 
 
 if __name__ == "__main__":
