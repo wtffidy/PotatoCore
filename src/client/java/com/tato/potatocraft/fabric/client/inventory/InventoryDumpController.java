@@ -710,11 +710,12 @@ public final class InventoryDumpController {
     /** Stops inventory dumping before emergency fall protection needs exclusive input and movement. */
     public static void stopForSafety(String reason) {
         resetRestockState();
+        if (!running) return;
+
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
             minecraft.player.closeContainer();
         }
-        if (!running) return;
         finish(reason == null || reason.isBlank()
             ? "Inventory dump paused for survival protection."
             : reason);
