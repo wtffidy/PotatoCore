@@ -548,17 +548,24 @@ public final class AutonomousGatheringController {
 
     /** Captures quota progress before Baritone's mine/farm process loses control to the dump process. */
     public static void pauseForInventoryDump(Minecraft minecraft) {
-        if (!running || minecraft == null || minecraft.player == null) {
+        if (!running || inventoryDumpResumePending || minecraft == null || minecraft.player == null) {
             return;
         }
+
+        IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (activeProcess == ActiveProcess.MINE) {
             int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
             if (matchingItems >= 0) {
                 activeGatheredBeforeDump += Math.max(0, matchingItems - activeStartingCount);
                 activeStartingCount = matchingItems;
             }
+
+            // The travel profile disables block breaking. Stop MineProcess first so it
+            // cannot keep ticking against that profile while the inventory trip owns Baritone.
+            baritone.getMineProcess().cancel();
             inventoryDumpResumePending = true;
         } else if (activeProcess == ActiveProcess.FARM) {
+            baritone.getFarmProcess().onLostControl();
             inventoryDumpResumePending = true;
         }
     }
@@ -577,11 +584,16 @@ public final class AutonomousGatheringController {
                 int gathered = activeGatheredBeforeDump;
                 int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - gathered) : 0;
                 activeStartingCount = currentCount;
+                BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
                 baritone.getMineProcess().mine(activeQuantity > 0 ? currentCount + remaining : 0, activeMiningLookup);
+                if (!baritone.getMineProcess().isActive()) {
+                    throw new IllegalStateException("Baritone rejected the resumed mining task.");
+                }
                 status = activeQuantity > 0
                     ? activeTaskName + " resumed after inventory dump (" + gathered + "/" + activeQuantity + " drops)."
                     : activeTaskName + " resumed after inventory dump.";
             } else if (activeProcess == ActiveProcess.FARM && activeFarmCenter != null) {
+                BaritoneSettingsGuard.applyFarmProfile(!ClientConfig.miningPrecisionMode, ClientConfig.farmAutoRefillEnabled);
                 baritone.getFarmProcess().farm(ClientConfig.farmRange, activeFarmCenter);
                 if (!baritone.getFarmProcess().isActive()) {
                     inventoryDumpResumePending = false;
