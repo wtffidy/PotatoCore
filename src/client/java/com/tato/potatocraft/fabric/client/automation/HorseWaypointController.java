@@ -355,7 +355,7 @@ public final class HorseWaypointController {
 
         boolean waterAhead = minecraft.level.getFluidState(ahead).is(FluidTags.WATER)
             || minecraft.level.getFluidState(ahead.below()).is(FluidTags.WATER)
-            || boat.isInWater();
+;
         if (!waterAhead) {
             pauseMountedExploration(minecraft, "Boat exploration reached the shoreline. Dismount to continue exploring on land.");
             return;
