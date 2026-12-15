@@ -476,10 +476,28 @@ public final class InventoryDumpController {
         boolean miningActive = AutonomousGatheringController.isMiningActive()
             || BaritoneFeatureController.isMaterialGatheringActive();
         if (forestryActive || miningActive) {
+            boolean autoSellEnabled = forestryActive
+                ? ClientConfig.forestryAutoDropJunkEnabled
+                : ClientConfig.miningAutoDropJunkEnabled;
+            String trashItemIds = forestryActive
+                ? ClientConfig.forestryTrashItemIds
+                : ClientConfig.miningTrashItemIds;
+            String taskName = forestryActive ? "Forestry" : "Mining";
+
+            if (autoSellEnabled && InventorySellController.start(minecraft, taskName, trashItemIds)) {
+                // Stop the task before /sellgui opens. Each controller retains its own
+                // resume snapshot and restarts only after the sell menu has closed.
+                AutonomousGatheringController.pauseForInventoryDump(minecraft);
+                BaritoneFeatureController.pauseForInventoryDump(minecraft);
+                TreeHarvestController.pauseForInventoryDump();
+                status = InventorySellController.getStatus();
+                return true;
+            }
+
             int droppedTrashStacks = GatheringInventoryCleanup.dropConfiguredTrash(
                 minecraft,
-                forestryActive ? ClientConfig.forestryAutoDropJunkEnabled : ClientConfig.miningAutoDropJunkEnabled,
-                forestryActive ? ClientConfig.forestryTrashItemIds : ClientConfig.miningTrashItemIds
+                autoSellEnabled,
+                trashItemIds
             );
             if (droppedTrashStacks > 0) {
                 status = (forestryActive ? "Forestry" : "Mining")
