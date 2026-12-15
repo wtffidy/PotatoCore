@@ -301,6 +301,9 @@ public final class AutoClutchController {
     private static void tickEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player) {
         // Bound the full recovery lifecycle, not just the hazard-wait sub-state.
         boolean screenReady = closeBlockingScreen(minecraft, player);
+        if (!screenReady) {
+            status = "Closing the open screen before recovering the emergency water bucket";
+        }
         if (++emergencyWaterOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
             if (!screenReady) {
                 status = "Emergency water recovery timed out; waiting for the inventory to close before restoring slots";
@@ -572,7 +575,7 @@ public final class AutoClutchController {
             tickWaterPickup(minecraft, player);
             return;
         }
-        if (pendingWaterHit != null) {
+        if (pendingWaterHit != null || placedWaterInventorySlot >= 9) {
             setClutchPauseActive(minecraft, true);
             tickPendingWaterPlacement(minecraft, player);
             return;
@@ -859,6 +862,15 @@ public final class AutoClutchController {
     }
 
     private static void tickPendingWaterPlacement(Minecraft minecraft, LocalPlayer player) {
+        // Close menus before identity or dimension cancellation can attempt inventory restoration.
+        // Otherwise restoreWaterInventorySwap can refuse the restore forever while this method
+        // keeps taking an earlier cancellation branch.
+        if (!closeBlockingScreen(minecraft, player)) {
+            pendingWaterWaitTicks++;
+            status = "Closing the open screen before completing the water clutch";
+            return;
+        }
+
         if (placedWaterOwner != null && !placedWaterOwner.matches(player)) {
             if (canRebindWaterState(player)) {
                 placedWaterOwner = PlayerIdentitySnapshot.capture(player);
@@ -874,11 +886,6 @@ public final class AutoClutchController {
             return;
         }
 
-        if (!closeBlockingScreen(minecraft, player)) {
-            pendingWaterWaitTicks++;
-            status = "Closing the open screen before completing the water clutch";
-            return;
-        }
         if (++pendingWaterWaitTicks > WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
             cancelPendingWaterPlacement(minecraft, player, "Water bucket swap timed out; inventory state was restored where safe.");
             return;
@@ -1394,6 +1401,9 @@ public final class AutoClutchController {
         // Count airborne and UI-blocked ticks too, but close containers before attempting
         // inventory restoration so an expired recovery cannot become stuck on an open menu.
         boolean screenReady = closeBlockingScreen(minecraft, player);
+        if (!screenReady) {
+            status = "Closing the open screen before recovering the water bucket";
+        }
         if (++waterPickupOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
             if (!screenReady) {
                 status = "Water recovery timed out; waiting for the inventory to close before restoring slots";
