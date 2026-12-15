@@ -92,7 +92,7 @@ public final class SalesHudConfigScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(timeoutLabel(), button -> {
             int current = PotatoSalesHud.getHistoryTimeoutSeconds();
-            int next = current == 0 ? 5 : current == 5 ? 10 : current == 10 ? 20 : 0;
+            int next = current <= 5 ? 10 : current <= 10 ? 20 : current <= 20 ? 0 : 5;
             PotatoSalesHud.setHistoryTimeoutSeconds(next);
             button.setMessage(timeoutLabel());
         }).bounds(leftX, 134, 190, 22).build());
