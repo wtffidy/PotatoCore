@@ -565,7 +565,7 @@ public final class TreeHarvestController {
 
     /** Returns whether forestry needs an inventory dump before harvesting can continue. */
     public static boolean isPausedForInventorySpace() {
-        return running && (inventorySpacePausePending || inventoryDumpPausePending);
+        return running && inventorySpacePausePending;
     }
 
     /** Releases Baritone's tree process while preserving the current tree and drop-recovery state. */
