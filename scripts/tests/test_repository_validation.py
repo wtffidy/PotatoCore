@@ -753,6 +753,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("Waiting for the shield swap to be confirmed", shield)
         self.assertIn("SHIELD_SWAP_CONFIRM_TIMEOUT_TICKS", shield)
         self.assertIn("player.getOffhandItem().is(Items.SHIELD)", shield)
+        self.assertIn("player.stopUsingItem();", shield)
         self.assertIn("enforceCombatWeaponSelection", threat)
         self.assertGreater(
             runtime.rindex("ThreatHandlingController.enforceCombatWeaponSelection(minecraft);"),
