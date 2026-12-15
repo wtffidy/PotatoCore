@@ -12,6 +12,7 @@ import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -127,7 +128,7 @@ public final class SalesChatListener {
         pruneRecentSales(now);
 
         for (PendingSale pending : PENDING_SALES) {
-            if (pending.amountCents != amountCents) {
+            if (pending.amountCents != amountCents || !Objects.equals(pending.soldItemName, soldItemName)) {
                 continue;
             }
             long elapsed = now - pending.receivedAtMs;
@@ -145,7 +146,7 @@ public final class SalesChatListener {
         }
 
         for (RecentSale recent : RECENT_SALES) {
-            if (recent.amountCents != amountCents) {
+            if (recent.amountCents != amountCents || !Objects.equals(recent.soldItemName, soldItemName)) {
                 continue;
             }
             long elapsed = now - recent.recordedAtMs;
@@ -198,7 +199,7 @@ public final class SalesChatListener {
                 remainingSoldItems.clear();
             }
 
-            RECENT_SALES.addLast(new RecentSale(pending.amountCents, pending.sources, now));
+            RECENT_SALES.addLast(new RecentSale(pending.amountCents, pending.sources, pending.soldItemName, now));
             iterator.remove();
         }
         pruneRecentSales(now);
@@ -288,11 +289,13 @@ public final class SalesChatListener {
     private static final class RecentSale {
         private final long amountCents;
         private final Set<Source> sources;
+        private final String soldItemName;
         private final long recordedAtMs;
 
-        private RecentSale(long amountCents, Set<Source> sources, long recordedAtMs) {
+        private RecentSale(long amountCents, Set<Source> sources, String soldItemName, long recordedAtMs) {
             this.amountCents = amountCents;
             this.sources = EnumSet.copyOf(sources);
+            this.soldItemName = soldItemName;
             this.recordedAtMs = recordedAtMs;
         }
     }
