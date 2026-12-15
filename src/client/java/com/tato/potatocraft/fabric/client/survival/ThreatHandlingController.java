@@ -576,6 +576,17 @@ public final class ThreatHandlingController {
         return currentThreat != null && currentThreat.isAlive();
     }
 
+    /** Returns whether the combat controller currently owns Baritone and the held weapon. */
+    public static boolean isCombatControlActive() {
+        return currentThreat != null
+            && currentThreat.isAlive()
+            && pauseProcess != null
+            && pauseProcess.isActive()
+            && !retreating
+            && !hazardRetreating
+            && !groupRetreating;
+    }
+
     /** Returns whether a hostile is close enough to justify immediate totem protection. */
     public static boolean hasImmediateThreat() {
         Minecraft minecraft = Minecraft.getInstance();
@@ -1337,6 +1348,7 @@ public final class ThreatHandlingController {
     public static void enforceCombatWeaponSelection(Minecraft minecraft) {
         if (minecraft == null || minecraft.player == null
             || currentThreat == null || !currentThreat.isAlive()
+            || pauseProcess == null || !pauseProcess.isActive()
             || retreating || hazardRetreating || groupRetreating
             || weaponSelectedSlot < 0 || weaponSelectedSlot >= 9) {
             return;
