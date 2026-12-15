@@ -27,17 +27,13 @@ public final class GatheringInventoryCleanup {
             return 0;
         }
 
-        Set<String> allowedItems = parseItemIds(configuredItemIds);
-        if (allowedItems.isEmpty()) return 0;
+        if (parseItemIds(configuredItemIds).isEmpty()) return 0;
 
         int droppedStacks = 0;
         int slotLimit = Math.min(36, minecraft.player.getInventory().getContainerSize());
         for (int slot = 9; slot < slotLimit; slot++) {
             ItemStack stack = minecraft.player.getInventory().getItem(slot);
-            if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem) || isProtected(stack)) continue;
-
-            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
-            if (!allowedItems.contains(itemId)) continue;
+            if (!isConfiguredTrashStack(stack, configuredItemIds)) continue;
 
             // InventoryMenu slots 9-35 map directly to the player's main inventory.
             minecraft.gameMode.handleContainerInput(
@@ -52,6 +48,16 @@ public final class GatheringInventoryCleanup {
         }
 
         return droppedStacks;
+    }
+
+    /** Returns true only for an explicitly configured, safe-to-discard block stack. */
+    public static boolean isConfiguredTrashStack(ItemStack stack, String configuredItemIds) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof BlockItem) || isProtected(stack)) {
+            return false;
+        }
+
+        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().toLowerCase(Locale.ROOT);
+        return parseItemIds(configuredItemIds).contains(itemId);
     }
 
     private static Set<String> parseItemIds(String configuredItemIds) {
