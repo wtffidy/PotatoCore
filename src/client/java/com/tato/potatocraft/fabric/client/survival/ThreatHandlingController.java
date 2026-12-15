@@ -1067,7 +1067,6 @@ public final class ThreatHandlingController {
     /** Uses a shield against a visible ranged attacker while preserving the mining task. */
     private static boolean shouldUseShield(Minecraft minecraft, LocalPlayer player, Mob threat) {
         if (minecraft.gameMode == null || threat == null || !threat.isAlive()
-            || AutoTotemController.isTotemEquipped()
             || !player.hasLineOfSight(threat)) return false;
         if (getThreatKind(threat) != ThreatKind.RANGED_SHIELD) return false;
         return (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0)
@@ -1089,6 +1088,14 @@ public final class ThreatHandlingController {
     /** Keeps Auto Totem from replacing the shield while a priming creeper is being blocked. */
     public static boolean isShieldBlockingAgainstCreeper() {
         return shieldBlocking && currentThreat instanceof Creeper;
+    }
+
+    /** Keeps Auto Totem from replacing a shield while a ranged hostile is being blocked. */
+    public static boolean isShieldProtectingAgainstRangedThreat() {
+        return currentThreat != null
+            && currentThreat.isAlive()
+            && getThreatKind(currentThreat) == ThreatKind.RANGED_SHIELD
+            && (shieldBlocking || shieldInventorySlot >= 0);
     }
 
     /** Raises a shield when a visible creeper begins its fuse and can reach the player. */
