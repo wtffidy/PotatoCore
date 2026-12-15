@@ -1033,7 +1033,9 @@ public final class TreeHarvestController {
         currentDropTarget = null;
         ignoredDropEntityIds.clear();
         PROCESS.setTarget(null);
-        status = "Tree harvested. Waiting for leaves to decay and drops to spawn.";
+        status = currentTreeHasSharedCanopy
+            ? "Tree harvested. Shared leaves are still supported by another trunk; moving on to it."
+            : "Tree harvested. Waiting for leaves to decay and drops to spawn.";
     }
 
     /** Collects matching tree drops before scaffold recovery and sapling replanting. */
