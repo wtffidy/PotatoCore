@@ -32,6 +32,7 @@ public final class ClientConfig {
     public static boolean miningPrecisionMode = true;
     public static boolean miningAutoDropJunkEnabled = true;
     public static String miningTrashItemIds = DEFAULT_GATHERING_TRASH_ITEM_IDS;
+    public static String miningReturnCommand = "/home mine";
     public static boolean miningAutoLootChestsEnabled = true;
     public static String excavationFilter = "all_safe";
     public static String forestrySelector = "*";
@@ -39,6 +40,7 @@ public final class ClientConfig {
     public static int forestryExploreRadius = 8192;
     public static boolean forestryAutoDropJunkEnabled = true;
     public static String forestryTrashItemIds = DEFAULT_GATHERING_TRASH_ITEM_IDS;
+    public static String forestryReturnCommand = "/home trees";
     public static int farmRange = 32;
     public static boolean farmReplantCrops = true;
     public static boolean farmReplantNetherWart = false;
@@ -134,6 +136,7 @@ public final class ClientConfig {
         miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
         miningAutoDropJunkEnabled = parseBoolean(properties, "miningAutoDropJunkEnabled", miningAutoDropJunkEnabled);
         miningTrashItemIds = readString(properties, "miningTrashItemIds", miningTrashItemIds, 1024);
+        miningReturnCommand = readString(properties, "miningReturnCommand", miningReturnCommand, 128);
         miningAutoLootChestsEnabled = parseBoolean(properties, "miningAutoLootChestsEnabled", miningAutoLootChestsEnabled);
         excavationFilter = readString(properties, "excavationFilter", excavationFilter, 32).toLowerCase(java.util.Locale.ROOT);
         if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
@@ -144,6 +147,7 @@ public final class ClientConfig {
         forestryExploreRadius = clamp(parseInt(properties, "forestryExploreRadius", forestryExploreRadius), 1024, 65536);
         forestryAutoDropJunkEnabled = parseBoolean(properties, "forestryAutoDropJunkEnabled", forestryAutoDropJunkEnabled);
         forestryTrashItemIds = readString(properties, "forestryTrashItemIds", forestryTrashItemIds, 1024);
+        forestryReturnCommand = readString(properties, "forestryReturnCommand", forestryReturnCommand, 128);
         farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
         farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
         farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
@@ -227,6 +231,7 @@ public final class ClientConfig {
         properties.setProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode));
         properties.setProperty("miningAutoDropJunkEnabled", Boolean.toString(miningAutoDropJunkEnabled));
         properties.setProperty("miningTrashItemIds", miningTrashItemIds);
+        properties.setProperty("miningReturnCommand", miningReturnCommand);
         properties.setProperty("miningAutoLootChestsEnabled", Boolean.toString(miningAutoLootChestsEnabled));
         properties.setProperty("excavationFilter", excavationFilter);
         properties.setProperty("forestrySelector", forestrySelector);
@@ -234,6 +239,7 @@ public final class ClientConfig {
         properties.setProperty("forestryExploreRadius", Integer.toString(clamp(forestryExploreRadius, 1024, 65536)));
         properties.setProperty("forestryAutoDropJunkEnabled", Boolean.toString(forestryAutoDropJunkEnabled));
         properties.setProperty("forestryTrashItemIds", forestryTrashItemIds);
+        properties.setProperty("forestryReturnCommand", forestryReturnCommand);
         properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
         properties.setProperty("farmReplantCrops", Boolean.toString(farmReplantCrops));
         properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));
@@ -313,12 +319,16 @@ public final class ClientConfig {
 
         autoToolPickaxePriority = sanitizeString(autoToolPickaxePriority, "stone,iron,diamond,netherite,gold,wood", 256);
         miningSelector = sanitizeString(miningSelector, "#minecraft:ores", 512);
+        miningReturnCommand = sanitizeString(miningReturnCommand, "/home mine", 128);
+        if (miningReturnCommand.contains("\n") || miningReturnCommand.contains("\r")) miningReturnCommand = "/home mine";
         excavationFilter = sanitizeString(excavationFilter, "all_safe", 32).toLowerCase(java.util.Locale.ROOT);
         if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
             excavationFilter = "stone";
         }
 
         forestrySelector = sanitizeString(forestrySelector, "*", 512);
+        forestryReturnCommand = sanitizeString(forestryReturnCommand, "/home trees", 128);
+        if (forestryReturnCommand.contains("\n") || forestryReturnCommand.contains("\r")) forestryReturnCommand = "/home trees";
         farmPickupFilter = sanitizeString(farmPickupFilter, "DEFAULT", 512);
         if (farmPickupFilter.isEmpty()) farmPickupFilter = "DEFAULT";
         itemPickupFilter = sanitizeString(itemPickupFilter, "*", 512);
