@@ -1341,7 +1341,7 @@ public final class ThreatHandlingController {
     private static void rebindCombatInventorySwaps(LocalPlayer player) {
         if (player == null) return;
 
-        if (shieldInventorySlot >= 0 && !shieldSwapOwner.matches(player)) {
+        if (shieldInventorySlot >= 0 && (shieldSwapOwner == null || !shieldSwapOwner.matches(player))) {
             boolean slotValid = shieldInventorySlot < player.getInventory().getContainerSize()
                 && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(shieldInventorySlot),
@@ -1353,7 +1353,7 @@ public final class ThreatHandlingController {
             else clearShieldSwapState();
         }
 
-        if (weaponInventorySlot >= 9 && !weaponSwapOwner.matches(player)) {
+        if (weaponInventorySlot >= 9 && (weaponSwapOwner == null || !weaponSwapOwner.matches(player))) {
             boolean slotsValid = weaponInventorySlot < player.getInventory().getContainerSize()
                 && weaponHotbarSlot >= 0
                 && weaponHotbarSlot < 9
