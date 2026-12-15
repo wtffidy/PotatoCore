@@ -36,12 +36,10 @@ public final class BaritoneScreenPauseController {
                 || !BaritoneFeatureController.getActiveFeature().isBlank()
                 || BaritoneCommandController.isRunning();
             boolean settingsScreenOpen = minecraft.gui.screen() instanceof PotatoCraftSettingsScreen;
-            // Closing PotatoCraft settings opened from Minecraft Options returns to the
-            // parent OptionsScreen. Treat that one handoff as part of the settings flow:
-            // pausing Baritone here invokes MineProcess.onLostControl(), which cancels mining.
-            // The settings screen is also where users start gathering. Exempt it even
-            // before the task's running flag is set, otherwise this tick's pause request
-            // can take Baritone control immediately before the mining button starts MineProcess.
+            // Closing PotatoCraft settings opened from Minecraft Options briefly returns to
+            // the parent OptionsScreen. Keep that handoff out of the screen-pausing process.
+            // The settings screen is also where users start gathering, so exempt it before
+            // the task's running flag is set as well as after mining has started.
             boolean potatoCraftSettingsFlowOpen = settingsScreenOpen
                 || (potatoCraftTaskActive && minecraft.gui.screen() instanceof OptionsScreen);
             boolean screenOpen = minecraft.gui.screen() != null
