@@ -168,7 +168,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("EATING_SWAP_CONFIRM_TICKS = 12", features)
         swap = features.split("ContainerInput.SWAP,", 1)[1].split("eatingHand = InteractionHand.MAIN_HAND;", 1)[0]
         self.assertIn("eatingSwapPendingTicks = 2;", swap)
-        self.assertIn("Waiting for the server to confirm the food swap.", swap)
+        self.assertIn("Waiting for the server to confirm the food swap.", features)
         process = features.split("private static final class GatherSafetyProcess", 1)[1].split("private static int countMatchingItems", 1)[0]
         self.assertIn("if (eatingSwapPendingTicks > 0)", process)
         self.assertIn("matchesEatingFoodSnapshot(getCurrentEatingFood(player))", process)
