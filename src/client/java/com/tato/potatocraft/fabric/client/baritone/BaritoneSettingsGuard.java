@@ -34,6 +34,7 @@ public final class BaritoneSettingsGuard {
     private static boolean previousExploreForBlocks;
     private static boolean previousAllowInventory;
     private static boolean previousAssumeExternalAutoTool;
+    private static boolean previousAutoTool;
     private static boolean previousBuildInLayers;
     private static boolean previousAvoidUpdatingFallingBlocks;
     private static Rotation previousBuildSchematicRotation;
@@ -80,6 +81,8 @@ public final class BaritoneSettingsGuard {
         Settings settings = prepareActiveWorkProfile();
         settings.allowBreak.value = true;
         settings.allowPlace.value = true;
+        settings.autoTool.value = false;
+        settings.assumeExternalAutoTool.value = false;
     }
 
     /** Keeps bounded excavation able to clear blocks and place its tracked scaffolding. */
@@ -308,6 +311,8 @@ public final class BaritoneSettingsGuard {
         settings.allowBreak.value = true;
         settings.allowPlace.value = true;
         settings.allowInventory.value = allowInventory;
+        settings.autoTool.value = false;
+        settings.assumeExternalAutoTool.value = false;
         settings.mineGoalUpdateInterval.value = 40;
         profileRevision++;
     }
@@ -390,6 +395,7 @@ public final class BaritoneSettingsGuard {
             settings.exploreForBlocks.value = previousExploreForBlocks;
             settings.allowInventory.value = previousAllowInventory;
             settings.assumeExternalAutoTool.value = previousAssumeExternalAutoTool;
+            settings.autoTool.value = previousAutoTool;
             settings.buildInLayers.value = previousBuildInLayers;
             settings.avoidUpdatingFallingBlocks.value = previousAvoidUpdatingFallingBlocks;
             settings.buildSchematicRotation.value = previousBuildSchematicRotation;
@@ -502,6 +508,7 @@ public final class BaritoneSettingsGuard {
         previousExploreForBlocks = settings.exploreForBlocks.value;
         previousAllowInventory = settings.allowInventory.value;
         previousAssumeExternalAutoTool = settings.assumeExternalAutoTool.value;
+        previousAutoTool = settings.autoTool.value;
         previousBuildInLayers = settings.buildInLayers.value;
         previousAvoidUpdatingFallingBlocks = settings.avoidUpdatingFallingBlocks.value;
         previousBuildSchematicRotation = settings.buildSchematicRotation.value;
