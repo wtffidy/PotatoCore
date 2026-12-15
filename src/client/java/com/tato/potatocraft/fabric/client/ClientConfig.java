@@ -17,6 +17,7 @@ public final class ClientConfig {
     public static boolean leftClickHoldMode;
     public static int rightClickIntervalMs = 250;
     public static boolean showHud = true;
+    public static String lastSettingsTab = "GENERAL";
     public static boolean warnLowDurability = true;
     public static int durabilityWarningPercent = 15;
     public static boolean loopMacro = true;
@@ -121,6 +122,7 @@ public final class ClientConfig {
         }
 
         leftClickIntervalMs = clamp(parseInt(properties, "leftClickIntervalMs", leftClickIntervalMs), 50, 5000);
+        lastSettingsTab = readString(properties, "lastSettingsTab", lastSettingsTab, 32).toUpperCase(java.util.Locale.ROOT);
         leftClickHoldMode = parseBoolean(properties, "leftClickHoldMode", leftClickHoldMode);
         rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
         showHud = parseBoolean(properties, "showHud", showHud);
@@ -223,6 +225,7 @@ public final class ClientConfig {
         properties.setProperty("leftClickHoldMode", Boolean.toString(leftClickHoldMode));
         properties.setProperty("rightClickIntervalMs", Integer.toString(clamp(rightClickIntervalMs, 50, 5000)));
         properties.setProperty("showHud", Boolean.toString(showHud));
+        properties.setProperty("lastSettingsTab", lastSettingsTab);
         properties.setProperty("warnLowDurability", Boolean.toString(warnLowDurability));
         properties.setProperty("durabilityWarningPercent", Integer.toString(clamp(durabilityWarningPercent, 1, 100)));
         properties.setProperty("loopMacro", Boolean.toString(loopMacro));
