@@ -69,7 +69,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
-import java.util.UUID;
+import com.tato.potatocraft.fabric.client.inventory.PlayerIdentitySnapshot;
 
 /** Coordinates Baritone features beyond gathering: building, exploration, and waypoints. */
 public final class BaritoneFeatureController {
@@ -111,7 +111,7 @@ public final class BaritoneFeatureController {
     private static int swappedFoodHotbarSlot = -1;
     private static ItemStack displacedEatingHotbarItem = ItemStack.EMPTY;
     private static ItemStack selectedEatingFoodSnapshot = ItemStack.EMPTY;
-    private static UUID eatingSwapOwner;
+    private static PlayerIdentitySnapshot eatingSwapOwner;
     private static InteractionHand eatingHand = InteractionHand.MAIN_HAND;
     private static int eatingFoodStartCount = -1;
     private static int eatingItemsConsumed;
@@ -2372,7 +2372,7 @@ public final class BaritoneFeatureController {
             swappedFoodHotbarSlot = selectedSlot;
             displacedEatingHotbarItem = player.getInventory().getItem(selectedSlot).copy();
             selectedEatingFoodSnapshot = player.getInventory().getItem(inventorySlot).copy();
-            eatingSwapOwner = player.getUUID();
+            eatingSwapOwner = PlayerIdentitySnapshot.capture(player);
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 inventorySlot,
@@ -2477,13 +2477,13 @@ public final class BaritoneFeatureController {
     }
 
     private static void rebindEatingSwap(LocalPlayer player) {
-        if (player == null || swappedFoodInventorySlot < 9 || player.getUUID().equals(eatingSwapOwner)) return;
+        if (player == null || swappedFoodInventorySlot < 9 || eatingSwapOwner != null && eatingSwapOwner.matches(player)) return;
         boolean slotsValid = swappedFoodInventorySlot < player.getInventory().getContainerSize()
             && swappedFoodHotbarSlot >= 0 && swappedFoodHotbarSlot < 9
             && ItemStackSnapshotMatcher.matches(player.getInventory().getItem(swappedFoodInventorySlot), displacedEatingHotbarItem);
         ItemStack hotbarFood = slotsValid ? player.getInventory().getItem(swappedFoodHotbarSlot) : ItemStack.EMPTY;
         if (slotsValid && matchesEatingFoodSnapshot(hotbarFood)) {
-            eatingSwapOwner = player.getUUID();
+            eatingSwapOwner = PlayerIdentitySnapshot.capture(player);
         } else {
             status = "Gathering food swap changed during reconnect; leaving the current inventory untouched.";
             clearEatingSelectionState();
