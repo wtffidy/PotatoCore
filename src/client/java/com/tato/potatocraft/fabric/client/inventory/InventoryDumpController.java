@@ -709,11 +709,12 @@ public final class InventoryDumpController {
 
     /** Stops inventory dumping before emergency fall protection needs exclusive input and movement. */
     public static void stopForSafety(String reason) {
-        if (!running) return;
+        resetRestockState();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
             minecraft.player.closeContainer();
         }
+        if (!running) return;
         finish(reason == null || reason.isBlank()
             ? "Inventory dump paused for survival protection."
             : reason);
@@ -721,6 +722,7 @@ public final class InventoryDumpController {
 
     /** Cancels an active dump when the owning gathering task is explicitly stopped. */
     public static void stop() {
+        resetRestockState();
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null && minecraft.player.containerMenu instanceof ChestMenu) {
             minecraft.player.closeContainer();
@@ -820,23 +822,25 @@ public final class InventoryDumpController {
         return free;
     }
 
+    private static void resetRestockState() {
+        restockMenuId = -1;
+        restockWaitTicks = 0;
+        restockScanCooldownTicks = 0;
+        restockPendingSlot = -1;
+        restockPendingCount = 0;
+        RESTOCK_SKIPPED_SLOTS.clear();
+    }
+
     private static void tickRestockFromOpenChest(Minecraft minecraft) {
         if (!ClientConfig.inventoryRestockEnabled || minecraft == null || minecraft.player == null
             || minecraft.gameMode == null || minecraft.gui.screen() == null
             || !(minecraft.player.containerMenu instanceof ChestMenu menu)) {
-            restockMenuId = -1;
-            restockWaitTicks = 0;
-            restockScanCooldownTicks = 0;
-            restockPendingSlot = -1;
-            RESTOCK_SKIPPED_SLOTS.clear();
+            resetRestockState();
             return;
         }
         if (restockMenuId != menu.containerId) {
+            resetRestockState();
             restockMenuId = menu.containerId;
-            restockWaitTicks = 0;
-            restockScanCooldownTicks = 0;
-            restockPendingSlot = -1;
-            RESTOCK_SKIPPED_SLOTS.clear();
         }
         if (restockWaitTicks > 0) {
             if (--restockWaitTicks > 0) return;
