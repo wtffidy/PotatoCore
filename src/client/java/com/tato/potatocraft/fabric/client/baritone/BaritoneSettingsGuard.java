@@ -330,8 +330,9 @@ public final class BaritoneSettingsGuard {
     public static void applyTemporaryNavigationProfile() {
         // Never disable breaking while a MineProcess is still active. Callers must
         // pause their owned gathering task first; unmanaged Baritone mining is left alone.
-        if (BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().isActive()) {
-            throw new IllegalStateException("Cannot apply temporary navigation while Baritone mining is active.");
+        baritone.api.IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+        if (baritone.getMineProcess().isActive() || baritone.getFarmProcess().isActive()) {
+            throw new IllegalStateException("Cannot apply temporary navigation while Baritone mining or farming is active.");
         }
 
         ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
