@@ -235,10 +235,11 @@ public final class HorseWaypointController {
 
         Vec3 difference = new Vec3(target.getX() + 0.5D, horse.getY(), target.getZ() + 0.5D).subtract(horse.position());
         double horizontalDistanceSquared = difference.x * difference.x + difference.z * difference.z;
-        if (horizontalDistanceSquared <= ARRIVAL_DISTANCE_SQUARED) {
+        if (horse.blockPosition().getX() == target.getX() && horse.blockPosition().getZ() == target.getZ()) {
             setMovementKeys(minecraft, false, false);
             setStatus("Exploring on horseback. Waiting for the next unexplored chunk.");
-            updateExplorationStallWatchdog(horse, "Horse");
+            lastHorsePosition = horse.position();
+            stuckTicks = 0;
             return;
         }
 
@@ -314,10 +315,11 @@ public final class HorseWaypointController {
     private static void steerExplorationBoat(Minecraft minecraft, LocalPlayer player, Entity boat, BlockPos target) {
         Vec3 difference = new Vec3(target.getX() + 0.5D, boat.getY(), target.getZ() + 0.5D).subtract(boat.position());
         double horizontalDistanceSquared = difference.x * difference.x + difference.z * difference.z;
-        if (horizontalDistanceSquared <= 100.0D) {
+        if (boat.blockPosition().getX() == target.getX() && boat.blockPosition().getZ() == target.getZ()) {
             setMovementKeys(minecraft, false, false);
             setStatus("Exploring by boat. Waiting for the next unexplored water route.");
-            updateExplorationStallWatchdog(boat, "Boat");
+            lastHorsePosition = boat.position();
+            stuckTicks = 0;
             return;
         }
 
