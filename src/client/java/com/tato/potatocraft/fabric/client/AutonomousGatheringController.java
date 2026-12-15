@@ -620,6 +620,11 @@ public final class AutonomousGatheringController {
         return running && activeProcess == ActiveProcess.MINE;
     }
 
+    /** Returns whether the active mining task should own Baritone's break permission this tick. */
+    public static boolean shouldEnforceMiningPermissions() {
+        return isMiningActive() && !inventoryDumpResumePending;
+    }
+
     /** Returns whether crop farming is currently active. */
     public static boolean isCropFarmingActive() {
         return running && activeProcess == ActiveProcess.FARM;
