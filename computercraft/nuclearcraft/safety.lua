@@ -8,8 +8,16 @@ local DEFAULT_MAX_HEAT = 4800000
 local CONTROL_SIDE = "left"
 local CHECK_SECONDS = 0.1
 local LOG_FILE = "/nuclearcraft_safety.log"
+local MAX_LOG_BYTES = 16 * 1024
+local READ_ERROR_LOG_INTERVAL_SECONDS = 30
+
+local lastReadErrorLog = -READ_ERROR_LOG_INTERVAL_SECONDS
 
 local function log(message)
+    if fs.exists(LOG_FILE) and fs.getSize(LOG_FILE) >= MAX_LOG_BYTES then
+        fs.delete(LOG_FILE)
+    end
+
     local file = fs.open(LOG_FILE, "a")
     if file then
         file.writeLine(os.date("%Y-%m-%d %H:%M:%S") .. "  " .. message)
@@ -67,7 +75,11 @@ while true do
             end
         end
     else
-        log("Could not read reactor heat: " .. tostring(heat))
+        local now = os.clock()
+        if now - lastReadErrorLog >= READ_ERROR_LOG_INTERVAL_SECONDS then
+            lastReadErrorLog = now
+            log("Could not read reactor heat: " .. tostring(heat))
+        end
     end
     sleep(CHECK_SECONDS)
 end
