@@ -432,6 +432,41 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("public final class PotatoCraftJeiPlugin implements IModPlugin", plugin_source)
         self.assertIn("public void onRuntimeAvailable(IJeiRuntime jeiRuntime)", plugin_source)
 
+    def test_full_inventory_sells_only_configured_trash_and_releases_gathering_after_sell(self) -> None:
+        root = ROOT / "src/client/java/com/tato/potatocraft/fabric/client"
+        sell = (root / "inventory/InventorySellController.java").read_text(encoding="utf-8")
+        tracker = (root / "sales/InventoryDeltaTracker.java").read_text(encoding="utf-8")
+        cleanup = (root / "gathering/GatheringInventoryCleanup.java").read_text(encoding="utf-8")
+        mining = (root / "AutonomousGatheringController.java").read_text(encoding="utf-8")
+        features = (root / "BaritoneFeatureController.java").read_text(encoding="utf-8")
+        forestry = (root / "gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+        dump = (root / "inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        runtime = (root / "ClientRuntime.java").read_text(encoding="utf-8")
+
+        self.assertIn('sendCommand(minecraft, "sellgui")', sell)
+        self.assertIn("InventoryDeltaTracker.beginAutomatedSellSession();", sell)
+        self.assertIn("InventoryDeltaTracker.isCurrentSellMenu(currentMenu)", sell)
+        self.assertIn("ContainerInput.QUICK_MOVE", sell)
+        self.assertIn("FIRST_MAIN_INVENTORY_SLOT = 9", sell)
+        self.assertIn("LAST_MAIN_INVENTORY_SLOT = 36", sell)
+        self.assertIn("GatheringInventoryCleanup.isConfiguredTrashStack", sell)
+        self.assertIn("public static boolean isCurrentSellMenu(AbstractContainerMenu menu)", tracker)
+        self.assertIn("stack.getItem() instanceof BlockItem", cleanup)
+        self.assertIn("isProtected(stack)", cleanup)
+        self.assertIn("public static boolean isConfiguredTrashStack", cleanup)
+
+        self.assertIn('InventorySellController.start(minecraft, "Mining"', mining)
+        self.assertIn('InventorySellController.start(minecraft, "Builder gathering"', features)
+        self.assertIn('InventorySellController.start(minecraft, "Forestry"', forestry)
+        self.assertIn("InventorySellController.start(minecraft, taskName, trashItemIds)", dump)
+        request = dump.split("public static boolean requestIfNeeded(Minecraft minecraft)", 1)[1].split("public static void tick(Minecraft minecraft)", 1)[0]
+        self.assertLess(request.index("InventorySellController.start(minecraft, taskName, trashItemIds)"),
+            request.index("GatheringInventoryCleanup.dropConfiguredTrash("))
+        self.assertLess(request.index("InventorySellController.start(minecraft, taskName, trashItemIds)"),
+            request.index("AutonomousGatheringController.pauseForInventoryDump(minecraft);"))
+        self.assertIn("InventorySellController.tick(minecraft);", runtime)
+        self.assertIn("if (InventorySellController.isRunning())", mining)
+
     def test_inventory_dump_starts_for_a_gathering_space_pause_even_with_empty_slots(self) -> None:
         dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
         mining = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
@@ -489,7 +524,7 @@ class RepositoryValidationTests(unittest.TestCase):
 
         gather = features.split('if (activeFeature.equals("Material gathering"))', 1)[1].split('if (activeFeature.equals("Excavation"))', 1)[0]
         self.assertIn("pauseMaterialGatherForInventorySpace(minecraft);", gather)
-        self.assertIn("Builder gathering paused: waiting for space or an inventory dump.", gather)
+        self.assertIn("Builder gathering paused: waiting for sell, storage, or a free slot.", gather)
         full_inventory_branch = gather.split("if (minecraft.gui.screen() == null && gatherItem != null", 1)[1].split("if (baritone.getMineProcess().isActive())", 1)[0]
         self.assertNotIn("materialGatherTasks = List.of();", full_inventory_branch)
         self.assertIn("materialGatherSpacePausePending", features)
