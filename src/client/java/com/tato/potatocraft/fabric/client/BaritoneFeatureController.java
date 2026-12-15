@@ -15,6 +15,7 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.integration.jei.SchematicMaterialPlanner;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.InventorySellController;
 import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
 
 import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
@@ -1845,7 +1846,7 @@ public final class BaritoneFeatureController {
             }
         }
 
-        if (InventoryDumpController.isRunning()) {
+        if (InventoryDumpController.isRunning() || InventorySellController.isRunning()) {
             return;
         }
         if (materialGatherSpacePausePending) {
@@ -1977,18 +1978,26 @@ public final class BaritoneFeatureController {
 
                 if (minecraft.gui.screen() == null && gatherItem != null && !hasInventorySpace(minecraft, gatherItem)
                     && !autoEatPauseRequested && !minecraft.player.isUsingItem()) {
+                    pauseMaterialGatherForInventorySpace(minecraft);
+                    if (ClientConfig.miningAutoDropJunkEnabled
+                        && InventorySellController.start(minecraft, "Builder gathering", ClientConfig.miningTrashItemIds)) {
+                        status = InventorySellController.getStatus();
+                        return;
+                    }
+
                     int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
                         minecraft,
                         ClientConfig.miningAutoDropJunkEnabled,
                         ClientConfig.miningTrashItemIds
                     );
                     if (droppedStacks > 0 && hasInventorySpace(minecraft, gatherItem)) {
+                        materialGatherSpacePausePending = false;
+                        resumeMaterialGatherAfterDump(minecraft);
                         status = "Builder gathering cleared " + droppedStacks + " configured junk stack(s); continuing.";
                         return;
                     }
 
-                    pauseMaterialGatherForInventorySpace(minecraft);
-                    status = "Builder gathering paused: waiting for space or an inventory dump.";
+                    status = "Builder gathering paused: waiting for sell, storage, or a free slot.";
                     return;
                 }
 
@@ -2326,6 +2335,7 @@ public final class BaritoneFeatureController {
     }
 
     public static void stop() {
+        InventorySellController.stop(Minecraft.getInstance());
         materialGatherDeathResumePending = false;
         navigationDeathResumePending = false;
         InventoryDumpController.stop();
