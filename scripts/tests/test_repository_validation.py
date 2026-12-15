@@ -304,6 +304,19 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("ClientConfig.lastSettingsTab = this.activeTab.name();", close)
         self.assertIn("ClientConfig.save();", close)
 
+    def test_threat_detection_uses_configured_radius_and_catches_aggro_mobs(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+
+        self.assertIn("private static double getThreatDetectionRadiusSquared()", source)
+        self.assertIn("double scanRadius = ClientConfig.threatDetectionRadius;", source)
+        self.assertIn("double radiusSquared = getThreatDetectionRadiusSquared();", source)
+        self.assertNotIn("CREEPER_ALERT_DISTANCE", source)
+        self.assertNotIn("PRESSURING_HOSTILE_RADIUS", source)
+        self.assertIn("mob.getTarget() == player", source)
+        self.assertIn("private static boolean isHostileThreat(Mob mob, LocalPlayer player)", source)
+        self.assertIn("currentThreat = null;\n                currentThreatLockTicks = 0;", source)
+        self.assertIn("default -> ThreatKind.DANGEROUS_NON_MELEE;", source)
+
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
