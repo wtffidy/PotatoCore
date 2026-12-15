@@ -50,7 +50,7 @@ public final class ClickAutomation {
             || BaritoneFeatureController.isAutoEatingActive()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
-            || SurvivalController.isCriticalHealthMode()
+            || SurvivalController.isCriticalHealthMode()) {
             releaseLeftHold(minecraft);
             clearQueuedClicks(minecraft.options.keyAttack);
             clearQueuedClicks(minecraft.options.keyUse);
