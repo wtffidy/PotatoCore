@@ -2,23 +2,27 @@ package com.tato.potatocraft.fabric.client;
 
 import net.minecraft.client.Minecraft;
 
-/** Sends the user's optional server-side home command for storage travel and critical-health returns. */
+/** Sends validated, user-configured server commands for storage and task returns. */
 public final class ServerHomeCommandController {
     private ServerHomeCommandController() {
     }
 
-    /** Sends the configured command when enabled and connected to a multiplayer server. */
+    /** Sends the configured storage/home command when enabled on a multiplayer server. */
     public static boolean sendConfiguredHomeCommand(Minecraft minecraft) {
-        if (!ClientConfig.serverHomeCommandEnabled
-            || minecraft == null
+        return ClientConfig.serverHomeCommandEnabled
+            && sendCommand(minecraft, ClientConfig.serverHomeCommand);
+    }
+
+    /** Sends a specific configured command without coupling it to the general Home toggle. */
+    public static boolean sendCommand(Minecraft minecraft, String configuredCommand) {
+        if (minecraft == null
             || minecraft.player == null
-            || minecraft.getSingleplayerServer() != null) {
+            || minecraft.getSingleplayerServer() != null
+            || configuredCommand == null) {
             return false;
         }
 
-        String command = ClientConfig.serverHomeCommand == null
-            ? ""
-            : ClientConfig.serverHomeCommand.trim();
+        String command = configuredCommand.trim();
         if (command.startsWith("/")) {
             command = command.substring(1).trim();
         }
