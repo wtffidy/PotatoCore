@@ -72,6 +72,11 @@ public final class AutoTotemController {
             || health <= maximumHealth * LOW_HEALTH_RATIO;
         boolean threatened = ThreatHandlingController.hasImmediateThreat()
             || ThreatHandlingController.isRetreating();
+        if (ThreatHandlingController.isShieldBlockingAgainstCreeper()) {
+            safeTicks = 0;
+            status = "Creeper shield active; emergency totem remains safely stored";
+            return;
+        }
         boolean shouldEquip = critical || (threatened && health <= maximumHealth * THREAT_HEALTH_RATIO);
 
         if (shouldEquip) {
