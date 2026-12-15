@@ -1,6 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -134,6 +135,8 @@ public final class TreeHarvestController {
     private static int dropPathFailureCount;
     private static final Set<Integer> ignoredDropEntityIds = new HashSet<>();
     private static boolean finishingAfterCleanup;
+    private static boolean inventorySpacePausePending;
+    private static boolean inventoryDumpPausePending;
     private static boolean exploring;
     private static BlockPos explorationOrigin;
     private static Level scanLevel;
@@ -186,6 +189,8 @@ public final class TreeHarvestController {
             rescanTicks = 0;
             running = true;
             finishingAfterCleanup = false;
+            inventorySpacePausePending = false;
+            inventoryDumpPausePending = false;
 
             if (!selectNextTree(minecraft)) {
                 if (scanInProgress) {
@@ -230,12 +235,34 @@ public final class TreeHarvestController {
 
     /** Runs one forestry update; the public tick boundary owns failure cleanup. */
     private static void tickActiveTask() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (inventoryDumpPausePending) {
+            if (InventoryDumpController.isRunning()) {
+                status = "Forestry paused while inventory is being dumped.";
+                return;
+            }
+
+            inventoryDumpPausePending = false;
+            inventorySpacePausePending = false;
+            if (exploring) {
+                BaritoneSettingsGuard.applyForestryExplorationMode();
+            } else {
+                BaritoneSettingsGuard.applyForestryProfile(!ClientConfig.miningPrecisionMode);
+            }
+
+            if (collectingDrops && currentDropTarget != null && currentDropTarget.isAlive()) {
+                PROCESS.setPickupTarget(currentDropTarget.blockPosition());
+            } else if (currentTarget != null) {
+                PROCESS.setTarget(currentTarget);
+            }
+            status = "Forestry resumed after inventory dump.";
+        }
+
         // Baritone requires a process to deactivate itself when it loses control.
         // Re-arm the retained target on the next client tick so higher-priority
         // safety processes can take over without leaving this process half-active.
         PROCESS.activate();
 
-        Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || !minecraft.player.isAlive()) {
             stopInternal(true);
             status = "Forestry stopped because the player or world is unavailable.";
@@ -297,8 +324,16 @@ public final class TreeHarvestController {
                 status = "Dropped " + droppedStacks + " configured junk stack(s); forestry resumed.";
                 return;
             }
-            stopInternal(true);
-            status = "Forestry stopped: inventory full. Protected items were kept.";
+
+            stopDestroying(minecraft);
+            try {
+                BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+            } catch (RuntimeException ignored) {
+                // Keep the forestry objective paused even if Baritone is already releasing control.
+            }
+            PROCESS.deactivate();
+            inventorySpacePausePending = true;
+            status = "Forestry paused: inventory full. Waiting for a dump or a free slot.";
             return;
         }
 
@@ -513,6 +548,28 @@ public final class TreeHarvestController {
     /** Returns whether tree-aware forestry currently owns a harvesting task. */
     public static boolean isRunning() {
         return running;
+    }
+
+    /** Returns whether forestry needs an inventory dump before harvesting can continue. */
+    public static boolean isPausedForInventorySpace() {
+        return running && (inventorySpacePausePending || inventoryDumpPausePending);
+    }
+
+    /** Releases Baritone's tree process while preserving the current tree and drop-recovery state. */
+    public static void pauseForInventoryDump() {
+        if (!running || inventoryDumpPausePending) return;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        stopDestroying(minecraft);
+        PROCESS.deactivate();
+        try {
+            BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
+        } catch (RuntimeException ignored) {
+            // The task state is retained and re-armed after the dump completes.
+        }
+        inventorySpacePausePending = false;
+        inventoryDumpPausePending = true;
+        status = "Forestry paused for inventory dump.";
     }
 
     /** Returns the current tree-harvesting status. */
@@ -1313,6 +1370,8 @@ public final class TreeHarvestController {
         private static void stopInternal(boolean cancelPathing) {
         stopExploration(Minecraft.getInstance());
         running = false;
+        inventorySpacePausePending = false;
+        inventoryDumpPausePending = false;
         PROCESS.deactivate();
         if (cancelPathing) {
             try {
