@@ -492,7 +492,9 @@ public final class ThreatHandlingController {
                     || miningDefense
                     || (ClientConfig.threatAutoDefenseEnabled && isSafeToMelee(currentThreat))
                     || (!isMiningAutomationActive() && isAutomationDefenseActive())
-                    || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))                && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+                    || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat))
+                    || currentThreat.getTarget() == player)
+                && distanceSquared <= getThreatDetectionRadiusSquared();
 
             boolean canAttack = shouldEngage
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
@@ -991,6 +993,7 @@ public final class ThreatHandlingController {
     private static boolean isMiningAutomationActive() {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
     }
+
     /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
     private static boolean isEmergencyRetreatThreat(Mob mob) {
         if (!(mob instanceof Enemy)) return false;
