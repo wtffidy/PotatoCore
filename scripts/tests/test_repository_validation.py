@@ -189,7 +189,7 @@ class RepositoryValidationTests(unittest.TestCase):
         vehicles = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/automation/HorseWaypointController.java").read_text(encoding="utf-8")
 
         self.assertIn("ensureExplorationVehicleProcess(baritone);", features)
-        self.assertIn("baritone.getExploreProcess().onTick(calcFailed, isSafeToCancel)", features)
+        self.assertIn("baritone.getExploreProcess().onTick(false, isSafeToCancel)", features)
         self.assertIn("exploreCommand.goal instanceof GoalComposite", features)
         self.assertIn("exploreCommand.goal instanceof GoalXZ", features)
         self.assertIn("new PathingCommand(null, PathingCommandType.REQUEST_PAUSE)", features)
