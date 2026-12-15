@@ -14,6 +14,7 @@ import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 
 import com.tato.potatocraft.fabric.client.baritone.BaritoneScreenPauseController;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
 import com.tato.potatocraft.fabric.client.gathering.AutomationBlockTracker;
 
@@ -230,6 +231,12 @@ public final class ClientRuntime {
         ClickAutomation.tick(minecraft, now);
         MacroEngine.tick(minecraft, now);
         MovementController.tick(minecraft);
+
+        // Other client controllers may temporarily apply navigation-only settings.
+        // Mining owns allowBreak while its MineProcess is active, unless an inventory trip paused it.
+        if (AutonomousGatheringController.shouldEnforceMiningPermissions()) {
+            BaritoneSettingsGuard.ensureMiningPermissions();
+        }
     }
 
     /** Releases stateful inputs once while a fall clutch owns inventory and movement. */
