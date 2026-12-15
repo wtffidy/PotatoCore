@@ -755,6 +755,10 @@ public final class AutonomousGatheringController {
             finishInventoryDumpDropRecovery();
             return;
         }
+        if (minecraft.gui.screen() != null || minecraft.player.isPassenger()) {
+            status = "Nearby mining drops are waiting until the screen closes and the player is on foot.";
+            return;
+        }
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
