@@ -88,6 +88,29 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_creeper_fuse_raises_shield_before_emergency_retreat(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+
+        self.assertIn("import net.minecraft.world.entity.monster.Creeper;", source)
+        tick_start = source.index("public static void tick(Minecraft minecraft)")
+        shield_check = source.index("shouldBlockCreeperExplosion(minecraft, player, currentThreat)", tick_start)
+        critical_health_check = source.index("if (SurvivalController.isCriticalHealthMode())", shield_check)
+        self.assertLess(shield_check, critical_health_check)
+
+        shield_branch = source[shield_check:critical_health_check]
+        self.assertIn("holdShield(minecraft, player)", shield_branch)
+        self.assertIn("pauseProcess.setRetreatGoal(null);", shield_branch)
+        self.assertIn("pauseProcess.setActive(true);", shield_branch)
+        self.assertIn('status = "Shielding against creeper explosion";', shield_branch)
+
+        helper_start = source.index("private static boolean shouldBlockCreeperExplosion(")
+        helper_end = source.index("private static boolean holdShield(", helper_start)
+        helper = source[helper_start:helper_end]
+        self.assertIn("creeper.getSwellDir() > 0 || creeper.isIgnited()", helper)
+        self.assertIn("player.hasLineOfSight(creeper)", helper)
+        self.assertIn("AutoTotemController.isTotemEquipped()", helper)
+        self.assertIn("player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0", helper)
+
     def test_settings_screen_restores_and_persists_last_tab(self) -> None:
         config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
         screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
