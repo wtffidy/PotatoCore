@@ -285,6 +285,14 @@ public final class TreeHarvestController {
             status = "Forestry paused by safety guard: exit your vehicle first.";
             return;
         }
+        if (inventorySpacePausePending) {
+            if (!hasInventorySpace(minecraft)) {
+                status = "Forestry paused: waiting for inventory space or a registered dump chest.";
+                return;
+            }
+            inventorySpacePausePending = false;
+            status = "Forestry resumed after inventory space was freed.";
+        }
         if (!exploring) {
             BaritoneSettingsGuard.ensureForestryPermissions();
         }
