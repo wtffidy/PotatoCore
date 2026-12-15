@@ -85,17 +85,6 @@ public final class ClientConfig {
     public static boolean survivalAutoReturnHomeEnabled = true;
     public static boolean autoTotemEnabled = true;
     public static String inventoryRestockRules = "minecraft:torch=64,minecraft:cooked_beef=32";
-    public static boolean cobbleSellEnabled;
-    public static int cobbleSellTriggerCount = 4096;
-    public static double cobbleSellUnitPrice;
-    public static double cobbleSellTriggerValue;
-    public static String cobbleSellCommand = "/sellgui";
-    public static String cobbleSellAfterAction = "CONTINUE";
-    public static boolean shopPurchaseEnabled;
-    public static String shopPurchaseCommand = "/shop";
-    public static String shopPurchaseSlots = "23,11,13";
-    public static String shopPurchaseExpectedNames = "Tools & Combat|Tools|Copper Pick";
-    public static int shopPurchaseDurabilityPercent = 15;
 
     private ClientConfig() {
     }
@@ -205,18 +194,6 @@ public final class ClientConfig {
         inventoryDumpPoints = readString(properties, "inventoryDumpPoints", inventoryDumpPoints, 8192);
         inventoryRestockEnabled = parseBoolean(properties, "inventoryRestockEnabled", inventoryRestockEnabled);
         inventoryRestockRules = readString(properties, "inventoryRestockRules", inventoryRestockRules, 4096);
-        cobbleSellEnabled = parseBoolean(properties, "cobbleSellEnabled", cobbleSellEnabled);
-        cobbleSellTriggerCount = clamp(parseInt(properties, "cobbleSellTriggerCount", cobbleSellTriggerCount), 0, 1000000);
-        cobbleSellUnitPrice = clamp(parseDouble(properties, "cobbleSellUnitPrice", cobbleSellUnitPrice), 0.0D, 100000000.0D);
-        cobbleSellTriggerValue = clamp(parseDouble(properties, "cobbleSellTriggerValue", cobbleSellTriggerValue), 0.0D, 100000000.0D);
-        cobbleSellCommand = readString(properties, "cobbleSellCommand", cobbleSellCommand, 128);
-        cobbleSellAfterAction = readString(properties, "cobbleSellAfterAction", cobbleSellAfterAction, 16).toUpperCase(java.util.Locale.ROOT);
-        if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
-        shopPurchaseEnabled = parseBoolean(properties, "shopPurchaseEnabled", shopPurchaseEnabled);
-        shopPurchaseCommand = readString(properties, "shopPurchaseCommand", shopPurchaseCommand, 128);
-        shopPurchaseSlots = readString(properties, "shopPurchaseSlots", shopPurchaseSlots, 128);
-        shopPurchaseExpectedNames = readString(properties, "shopPurchaseExpectedNames", shopPurchaseExpectedNames, 512);
-        shopPurchaseDurabilityPercent = clamp(parseInt(properties, "shopPurchaseDurabilityPercent", shopPurchaseDurabilityPercent), 1, 100);
         survivalAutoEatEnabled = parseBoolean(properties, "survivalAutoEatEnabled", survivalAutoEatEnabled);
         survivalAutoReturnHomeEnabled = parseBoolean(properties, "survivalAutoReturnHomeEnabled", survivalAutoReturnHomeEnabled);
         serverHomeCommandEnabled = parseBoolean(properties, "serverHomeCommandEnabled", serverHomeCommandEnabled);
@@ -299,17 +276,6 @@ public final class ClientConfig {
         properties.setProperty("inventoryDumpPoints", inventoryDumpPoints);
         properties.setProperty("inventoryRestockEnabled", Boolean.toString(inventoryRestockEnabled));
         properties.setProperty("inventoryRestockRules", inventoryRestockRules);
-        properties.setProperty("cobbleSellEnabled", Boolean.toString(cobbleSellEnabled));
-        properties.setProperty("cobbleSellTriggerCount", Integer.toString(clamp(cobbleSellTriggerCount, 0, 1000000)));
-        properties.setProperty("cobbleSellUnitPrice", Double.toString(clamp(cobbleSellUnitPrice, 0.0D, 100000000.0D)));
-        properties.setProperty("cobbleSellTriggerValue", Double.toString(clamp(cobbleSellTriggerValue, 0.0D, 100000000.0D)));
-        properties.setProperty("cobbleSellCommand", cobbleSellCommand);
-        properties.setProperty("cobbleSellAfterAction", cobbleSellAfterAction);
-        properties.setProperty("shopPurchaseEnabled", Boolean.toString(shopPurchaseEnabled));
-        properties.setProperty("shopPurchaseCommand", shopPurchaseCommand);
-        properties.setProperty("shopPurchaseSlots", shopPurchaseSlots);
-        properties.setProperty("shopPurchaseExpectedNames", shopPurchaseExpectedNames);
-        properties.setProperty("shopPurchaseDurabilityPercent", Integer.toString(clamp(shopPurchaseDurabilityPercent, 1, 100)));
         properties.setProperty("survivalAutoEatEnabled", Boolean.toString(survivalAutoEatEnabled));
         properties.setProperty("survivalAutoReturnHomeEnabled", Boolean.toString(survivalAutoReturnHomeEnabled));
         properties.setProperty("serverHomeCommandEnabled", Boolean.toString(serverHomeCommandEnabled));
@@ -371,16 +337,6 @@ public final class ClientConfig {
         serverHomeCommand = sanitizeString(serverHomeCommand, "/home home", 128);
         if (serverHomeCommand.contains("\n") || serverHomeCommand.contains("\r")) serverHomeCommand = "/home home";
         inventoryRestockRules = sanitizeString(inventoryRestockRules, "minecraft:torch=64,minecraft:cooked_beef=32", 4096);
-        cobbleSellCommand = sanitizeString(cobbleSellCommand, "/sellgui", 128);
-        if (cobbleSellCommand.isEmpty() || cobbleSellCommand.contains("\\n") || cobbleSellCommand.contains("\\r")) {
-            cobbleSellCommand = "/sellgui";
-        }
-        cobbleSellAfterAction = sanitizeString(cobbleSellAfterAction, "CONTINUE", 16).toUpperCase(java.util.Locale.ROOT);
-        if (!java.util.Set.of("STOP", "HOME", "CONTINUE").contains(cobbleSellAfterAction)) cobbleSellAfterAction = "CONTINUE";
-        shopPurchaseCommand = sanitizeString(shopPurchaseCommand, "/shop", 128);
-        if (shopPurchaseCommand.isEmpty() || shopPurchaseCommand.contains("\n") || shopPurchaseCommand.contains("\r")) shopPurchaseCommand = "/shop";
-        shopPurchaseSlots = sanitizeString(shopPurchaseSlots, "23,11,13", 128);
-        shopPurchaseExpectedNames = sanitizeString(shopPurchaseExpectedNames, "Tools & Combat|Tools|Copper Pick", 512);
     }
 
     private static String readString(Properties properties, String key, String fallback, int maximumLength) {
