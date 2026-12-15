@@ -11,7 +11,6 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
-import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.MovementController;
@@ -58,12 +57,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox farmPickupFilterEdit;
     private EditBox itemPickupFilterEdit;
     private EditBox inventoryRestockRulesEdit;
-    private EditBox cobbleSellPriceEdit;
-    private EditBox cobbleSellValueEdit;
-    private EditBox cobbleSellCommandEdit;
-    private EditBox shopPurchaseCommandEdit;
-    private EditBox shopPurchaseSlotsEdit;
-    private EditBox shopPurchaseExpectedNamesEdit;
     private EditBox inventoryDumpChestFilterEdit;
     private EditBox dumpChestNameEdit;
     private String inventoryDumpChestFilterDraft;
@@ -124,12 +117,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.farmPickupFilterEdit = null;
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
-        this.cobbleSellPriceEdit = null;
-        this.cobbleSellValueEdit = null;
-        this.cobbleSellCommandEdit = null;
-        this.shopPurchaseCommandEdit = null;
-        this.shopPurchaseSlotsEdit = null;
-        this.shopPurchaseExpectedNamesEdit = null;
         this.inventoryDumpChestFilterEdit = null;
         this.dumpChestNameEdit = null;
         this.serverHomeCommandEdit = null;
@@ -299,7 +286,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
         return switch (this.activeTab) {
             case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
             case AUTOMATION -> 640;
-            case SHOP -> 360;
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
@@ -351,47 +337,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("ZOOM  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 68, COLOR_TEXT);
                 this.addLabel("AUTO TOOL  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 88, COLOR_TEXT);
             }
-            case SHOP -> {
-                this.addLabel("SHOP RESTOCKING", left + 4, row, COLOR_ACCENT);
-                this.addToggle(
-                    "Automatically buy a replacement copper pickaxe",
-                    ClientConfig.shopPurchaseEnabled,
-                    () -> ClientConfig.shopPurchaseEnabled = !ClientConfig.shopPurchaseEnabled,
-                    row + 24
-                );
-                this.labels.add(new ScreenLabel(left + 4, row + 58, "Restocks when no copper pickaxe is found, or all carried copper picks are at or below the durability threshold.", COLOR_MUTED));
-                this.addLabel("Shop command", left + 4, row + 88, COLOR_TEXT);
-                this.shopPurchaseCommandEdit = new EditBox(this.font, left, row + 108, this.contentWidth - 20, 22, Component.literal("/shop"));
-                this.shopPurchaseCommandEdit.setMaxLength(128);
-                this.shopPurchaseCommandEdit.setValue(ClientConfig.shopPurchaseCommand);
-                this.shopPurchaseCommandEdit.setResponder(value -> ClientConfig.shopPurchaseCommand = value);
-                this.addRenderableWidget(this.shopPurchaseCommandEdit);
-                this.addLabel("Menu slot sequence (comma-separated)", left + 4, row + 140, COLOR_TEXT);
-                this.shopPurchaseSlotsEdit = new EditBox(this.font, left, row + 160, this.contentWidth - 20, 22, Component.literal("23,11,13"));
-                this.shopPurchaseSlotsEdit.setMaxLength(128);
-                this.shopPurchaseSlotsEdit.setValue(ClientConfig.shopPurchaseSlots);
-                this.shopPurchaseSlotsEdit.setResponder(value -> ClientConfig.shopPurchaseSlots = value);
-                this.addRenderableWidget(this.shopPurchaseSlotsEdit);
-                this.addLabel("Expected item names (separated with |)", left + 4, row + 192, COLOR_TEXT);
-                this.shopPurchaseExpectedNamesEdit = new EditBox(this.font, left, row + 212, this.contentWidth - 20, 22, Component.literal("Tools & Combat|Tools|Copper Pick"));
-                this.shopPurchaseExpectedNamesEdit.setMaxLength(512);
-                this.shopPurchaseExpectedNamesEdit.setValue(ClientConfig.shopPurchaseExpectedNames);
-                this.shopPurchaseExpectedNamesEdit.setResponder(value -> ClientConfig.shopPurchaseExpectedNames = value);
-                this.addRenderableWidget(this.shopPurchaseExpectedNamesEdit);
-                this.addAdjuster(
-                    "Replace pick when remaining durability is at or below",
-                    ClientConfig.shopPurchaseDurabilityPercent + "%",
-                    () -> ClientConfig.shopPurchaseDurabilityPercent = clamp(ClientConfig.shopPurchaseDurabilityPercent - 5, 1, 100),
-                    () -> ClientConfig.shopPurchaseDurabilityPercent = clamp(ClientConfig.shopPurchaseDurabilityPercent + 5, 1, 100),
-                    row + 248
-                );
-                this.addLabel("Status: " + com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController.getStatus(), left + 4, row + 286, COLOR_TEXT);
-                this.labels.add(new ScreenLabel(left + 4, row + 306, "Each slot is checked against its expected display name before it is clicked.", COLOR_MUTED));
-                this.addRenderableWidget(Button.builder(Component.literal("Save shop settings"), button -> {
-                    ClientConfig.save();
-                    this.rebuildWidgets();
-                }).bounds(left, row + 326, 152, 22).build());
-            }
             case AUTOMATION -> {
                 this.addAdjuster(
                     "Left-click interval",
@@ -426,62 +371,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 );
                 this.addLabel("F6 starts/stops left-click automation. HOLD keeps attack pressed; right-click remains repeated clicks on F7.", left + 4, row + 198, COLOR_MUTED);
 
-                this.addLabel("COBBLESTONE SELLING", left + 4, row + 232, COLOR_ACCENT);
-                this.addToggle(
-                    "Auto-sell marked cobblestone stockpiles",
-                    ClientConfig.cobbleSellEnabled,
-                    () -> ClientConfig.cobbleSellEnabled = !ClientConfig.cobbleSellEnabled,
-                    row + 250
-                );
-                this.addAdjuster(
-                    "Sell after this many newly gathered cobblestone (0 disables count trigger)",
-                    Integer.toString(ClientConfig.cobbleSellTriggerCount),
-                    () -> ClientConfig.cobbleSellTriggerCount = clamp(ClientConfig.cobbleSellTriggerCount - 256, 0, 1000000),
-                    () -> ClientConfig.cobbleSellTriggerCount = clamp(ClientConfig.cobbleSellTriggerCount + 256, 0, 1000000),
-                    row + 284
-                );
-                this.addLabel("Unit price per cobblestone", left + 4, row + 316, COLOR_TEXT);
-                this.cobbleSellPriceEdit = new EditBox(this.font, left, row + 336, this.contentWidth - 20, 22, Component.literal("0.00"));
-                this.cobbleSellPriceEdit.setMaxLength(24);
-                this.cobbleSellPriceEdit.setValue(String.format(Locale.ROOT, "%.4f", ClientConfig.cobbleSellUnitPrice));
-                this.cobbleSellPriceEdit.setResponder(value -> ClientConfig.cobbleSellUnitPrice = parseDecimal(value, ClientConfig.cobbleSellUnitPrice));
-                this.addRenderableWidget(this.cobbleSellPriceEdit);
-                this.addLabel("Sell when estimated value reaches (0 disables value trigger)", left + 4, row + 364, COLOR_TEXT);
-                this.cobbleSellValueEdit = new EditBox(this.font, left, row + 384, this.contentWidth - 20, 22, Component.literal("0.00"));
-                this.cobbleSellValueEdit.setMaxLength(24);
-                this.cobbleSellValueEdit.setValue(String.format(Locale.ROOT, "%.2f", ClientConfig.cobbleSellTriggerValue));
-                this.cobbleSellValueEdit.setResponder(value -> ClientConfig.cobbleSellTriggerValue = parseDecimal(value, ClientConfig.cobbleSellTriggerValue));
-                this.addRenderableWidget(this.cobbleSellValueEdit);
-                this.addLabel("Sell GUI command", left + 4, row + 412, COLOR_TEXT);
-                this.cobbleSellCommandEdit = new EditBox(this.font, left, row + 432, this.contentWidth - 20, 22, Component.literal("/sellgui"));
-                this.cobbleSellCommandEdit.setMaxLength(128);
-                this.cobbleSellCommandEdit.setValue(ClientConfig.cobbleSellCommand);
-                this.cobbleSellCommandEdit.setResponder(value -> ClientConfig.cobbleSellCommand = value);
-                this.addRenderableWidget(this.cobbleSellCommandEdit);
-                this.addLabel("All cobblestone stacks are moved into the sell GUI, then the GUI is closed to sell.", left + 4, row + 460, COLOR_MUTED);
-                this.addRenderableWidget(Button.builder(
-                    Component.literal("After sale: " + ClientConfig.cobbleSellAfterAction),
-                    button -> {
-                        ClientConfig.cobbleSellAfterAction = switch (ClientConfig.cobbleSellAfterAction) {
-                            case "STOP" -> "HOME";
-                            case "HOME" -> "CONTINUE";
-                            default -> "STOP";
-                        };
-                        ClientConfig.save();
-                        this.rebuildWidgets();
-                    }
-                ).bounds(left, row + 510, 152, 22).build());
-                this.addRenderableWidget(Button.builder(Component.literal("Save sell settings"), button -> {
-                    ClientConfig.save();
-                    this.rebuildWidgets();
-                }).bounds(left + 160, row + 510, 152, 22).build());
-                int cobbleStock = CobbleSellController.getAvailableCobbleCount(this.minecraft);
-                this.addLabel("Marked stock: " + cobbleStock + " cobblestone | Estimated: "
-                    + String.format(Locale.ROOT, "$%,.2f", cobbleStock * ClientConfig.cobbleSellUnitPrice),
-                    left + 4, row + 540, COLOR_TEXT);
-                this.addLabel("Status: " + CobbleSellController.getStatus(), left + 4, row + 560, COLOR_TEXT);
-                this.addLabel("Mark source chests in Gathering > Chest category > Cobble sale stockpile.", left + 4, row + 582, COLOR_MUTED);
-                this.addLabel("After selling, CONTINUE resumes mining; HOME uses your configured /home command; STOP ends mining.", left + 4, row + 600, COLOR_MUTED);
             }
             case MACROS -> {
                 this.addToggle("Loop macro sequence", ClientConfig.loopMacro, () -> ClientConfig.loopMacro = !ClientConfig.loopMacro, row);
@@ -1533,24 +1422,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
         switch (this.activeTab) {
             case GENERAL -> {
             }
-            case SHOP -> {
-                ClientConfig.shopPurchaseEnabled = false;
-                ClientConfig.shopPurchaseCommand = "/shop";
-                ClientConfig.shopPurchaseSlots = "23,11,13";
-                ClientConfig.shopPurchaseExpectedNames = "Tools & Combat|Tools|Copper Pick";
-                ClientConfig.shopPurchaseDurabilityPercent = 15;
-            }
             case AUTOMATION -> {
                 ClientConfig.leftClickIntervalMs = 120;
                 ClientConfig.rightClickIntervalMs = 250;
                 ClientConfig.leftClickHoldMode = false;
                 ClientConfig.autoToolSwitchEnabled = true;
-                ClientConfig.cobbleSellEnabled = false;
-                ClientConfig.cobbleSellTriggerCount = 4096;
-                ClientConfig.cobbleSellUnitPrice = 0.0D;
-                ClientConfig.cobbleSellTriggerValue = 0.0D;
-                ClientConfig.cobbleSellCommand = "/sellgui";
-                ClientConfig.cobbleSellAfterAction = "CONTINUE";
             }
             case MACROS -> {
                 ClientConfig.loopMacro = true;
@@ -1856,7 +1732,6 @@ public final class PotatoCraftSettingsScreen extends Screen {
         HUD("HUD", "General"),
         WAYPOINTS("Waypoints", "General"),
         AUTOMATION("Automation", "Gameplay"),
-        SHOP("Shop", "Gameplay"),
         MACROS("Macros", "Gameplay"),
         MOVEMENT("Movement", "Gameplay"),
         MINING("Mining", "Gameplay"),
