@@ -33,7 +33,7 @@ public final class AutoToolSwitcher {
     private static final int HOTBAR_SIZE = 9;
     private static final int INVENTORY_END = 36;
     private static final int MINIMUM_REMAINING_DURABILITY = 2;
-    private static final List<String> DEFAULT_PICKAXE_PRIORITY = List.of("stone", "iron", "diamond", "netherite", "gold", "wood");
+    private static final List<String> DEFAULT_PICKAXE_PRIORITY = List.of("stone", "copper", "iron", "diamond", "netherite", "gold", "wood");
     private static String cachedPriorityConfiguration;
     private static List<String> cachedPickaxePriorities = DEFAULT_PICKAXE_PRIORITY;
 
