@@ -148,7 +148,8 @@ class RepositoryValidationTests(unittest.TestCase):
 
         self.assertIn("import net.minecraft.client.gui.screens.options.OptionsScreen;", pause)
         self.assertIn("boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning()", pause)
-        self.assertIn("minecraft.gui.screen() instanceof OptionsScreen && potatoCraftTaskActive", pause)
+        self.assertIn("boolean potatoCraftSettingsFlowOpen = potatoCraftTaskActive", pause)
+        self.assertIn("settingsScreenOpen || minecraft.gui.screen() instanceof OptionsScreen", pause)
         self.assertIn("&& !potatoCraftSettingsFlowOpen;", pause)
 
     def test_mining_permissions_are_reasserted_after_client_controller_ticks(self) -> None:
