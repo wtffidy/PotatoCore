@@ -245,7 +245,8 @@ class RepositoryValidationTests(unittest.TestCase):
         gather = features.split('if (activeFeature.equals("Material gathering"))', 1)[1].split('if (activeFeature.equals("Excavation"))', 1)[0]
         self.assertIn("pauseMaterialGatherForInventorySpace(minecraft);", gather)
         self.assertIn("Builder gathering paused: waiting for space or an inventory dump.", gather)
-        self.assertNotIn("materialGatherTasks = List.of();", gather.split("pauseMaterialGatherForInventorySpace(minecraft);", 1)[0])
+        full_inventory_branch = gather.split("if (minecraft.gui.screen() == null && gatherItem != null", 1)[1].split("if (baritone.getMineProcess().isActive())", 1)[0]
+        self.assertNotIn("materialGatherTasks = List.of();", full_inventory_branch)
         self.assertIn("materialGatherSpacePausePending", features)
         self.assertIn("materialGatherSpacePausePending = false;", features)
 
