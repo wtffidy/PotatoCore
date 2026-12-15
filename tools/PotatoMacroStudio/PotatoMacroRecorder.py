@@ -183,6 +183,9 @@ class MacroRecorderApp:
         self.events: list[dict[str, Any]] = []
         self.events_lock = threading.RLock()
         self.command_queue: queue.Queue[tuple[str, Any]] = queue.Queue()
+        self.keyboard_listener: Any | None = None
+        self.mouse_listener: Any | None = None
+        self.hotkey_listener: Any | None = None
 
         self.record_state = "idle"
         self.play_state = "idle"
@@ -692,12 +695,34 @@ class MacroRecorderApp:
             self.mouse_listener.start()
             self.hotkey_listener.start()
         except Exception as exc:
+            for listener in (self.keyboard_listener, self.mouse_listener, self.hotkey_listener):
+                self._stop_listener(listener)
+            self.keyboard_listener = None
+            self.mouse_listener = None
+            self.hotkey_listener = None
             self._set_status("INPUT HOOK ERROR", COLORS["red"])
             messagebox.showerror(
                 "Input listener error",
                 "The global input listeners could not start.\n\n"
                 f"{exc}\n\nClose other macro tools and try again."
             )
+
+    @staticmethod
+    def _stop_listener(listener: Any | None) -> None:
+        """Stop and join a partially or fully started global input listener."""
+        if listener is None:
+            return
+
+        try:
+            listener.stop()
+        except Exception:
+            pass
+
+        try:
+            if listener.is_alive():
+                listener.join(timeout=0.5)
+        except Exception:
+            pass
 
     @staticmethod
     def _is_reserved_hotkey(key: Any) -> bool:
@@ -1526,12 +1551,8 @@ class MacroRecorderApp:
             self.play_pause.clear()
             if self.play_thread and self.play_thread.is_alive():
                 self.play_thread.join(timeout=0.75)
-        try:
-            self.keyboard_listener.stop()
-            self.mouse_listener.stop()
-            self.hotkey_listener.stop()
-        except Exception:
-            pass
+        for listener in (self.keyboard_listener, self.mouse_listener, self.hotkey_listener):
+            self._stop_listener(listener)
         self.root.destroy()
 
 
