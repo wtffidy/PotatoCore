@@ -16,6 +16,7 @@ import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.InventorySellController;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
@@ -327,6 +328,10 @@ public final class AutonomousGatheringController {
         if (InventoryDumpController.isRunning() || NearbyLootController.isRunning()) {
             return;
         }
+        if (InventorySellController.isRunning()) {
+            status = InventorySellController.getStatus();
+            return;
+        }
         if (inventoryDumpPickupPending) {
             tickInventoryDumpDropRecovery();
             return;
@@ -490,6 +495,12 @@ public final class AutonomousGatheringController {
             inventorySpacePausePending = true;
         }
 
+        if (ClientConfig.miningAutoDropJunkEnabled
+            && InventorySellController.start(minecraft, "Mining", ClientConfig.miningTrashItemIds)) {
+            status = InventorySellController.getStatus();
+            return;
+        }
+
         int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
             minecraft,
             ClientConfig.miningAutoDropJunkEnabled,
@@ -593,6 +604,7 @@ public final class AutonomousGatheringController {
         if (!preserveDeathResume) {
             cancelDeathResume();
         }
+        InventorySellController.stop(Minecraft.getInstance());
         InventoryDumpController.stop();
         NearbyLootController.stop();
         TreeHarvestController.stop();
