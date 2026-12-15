@@ -191,6 +191,73 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("public final class PotatoCraftJeiPlugin implements IModPlugin", plugin_source)
         self.assertIn("public void onRuntimeAvailable(IJeiRuntime jeiRuntime)", plugin_source)
 
+    def test_inventory_dump_starts_for_a_gathering_space_pause_even_with_empty_slots(self) -> None:
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        mining = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        forestry = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+
+        request = dump.split("public static boolean requestIfNeeded(Minecraft minecraft)", 1)[1].split("public static void tick(Minecraft minecraft)", 1)[0]
+        self.assertIn("freeSlots > ClientConfig.inventoryDumpFreeSlots && !inventorySpacePausePending", request)
+        self.assertIn("AutonomousGatheringController.isPausedForInventorySpace()", request)
+        self.assertIn("BaritoneFeatureController.isMaterialGatheringPausedForInventorySpace()", request)
+        self.assertIn("TreeHarvestController.isPausedForInventorySpace()", request)
+        self.assertIn("TreeHarvestController.pauseForInventoryDump();", request)
+        self.assertIn("AutonomousGatheringController.pauseForInventoryDump(minecraft);", request)
+        self.assertIn("BaritoneFeatureController.pauseForInventoryDump(minecraft);", request)
+        self.assertIn("public static boolean isPausedForInventorySpace()", mining)
+        self.assertIn("public static boolean isMaterialGatheringPausedForInventorySpace()", features)
+        self.assertIn("public static boolean isPausedForInventorySpace()", forestry)
+
+    def test_mining_and_forestry_return_commands_are_configurable_and_persisted(self) -> None:
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        sender = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ServerHomeCommandController.java").read_text(encoding="utf-8")
+
+        self.assertIn('public static String miningReturnCommand = "/home mine";', config)
+        self.assertIn('public static String forestryReturnCommand = "/home trees";', config)
+        self.assertIn('properties.setProperty("miningReturnCommand", miningReturnCommand);', config)
+        self.assertIn('properties.setProperty("forestryReturnCommand", forestryReturnCommand);', config)
+        self.assertIn('this.addLabel("RETURN TO MINE AFTER INVENTORY DUMP"', screen)
+        self.assertIn('this.addLabel("RETURN TO TREES AFTER INVENTORY DUMP"', screen)
+        self.assertIn("ClientConfig.miningReturnCommand = this.miningReturnCommandEdit.getValue().trim();", screen)
+        self.assertIn("ClientConfig.forestryReturnCommand = this.forestryReturnCommandEdit.getValue().trim();", screen)
+        self.assertIn("forestryActive", dump)
+        self.assertIn("ClientConfig.forestryReturnCommand.trim()", dump)
+        self.assertIn("ClientConfig.miningReturnCommand.trim()", dump)
+        self.assertIn("ServerHomeCommandController.sendCommand(minecraft, command)", dump)
+        self.assertIn("public static boolean sendCommand(Minecraft minecraft, String configuredCommand)", sender)
+        self.assertIn('state = DumpState.RETURN_COMMAND_WAIT;', dump)
+
+    def test_forestry_full_inventory_and_builder_gather_pause_instead_of_discarding_work(self) -> None:
+        forestry = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+
+        forestry_full = forestry.split("if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft))", 1)[1].split("if (exploring && currentTarget == null)", 1)[0]
+        self.assertIn("inventorySpacePausePending = true;", forestry_full)
+        self.assertIn("PROCESS.deactivate();", forestry_full)
+        self.assertNotIn("stopInternal(true);", forestry_full)
+        self.assertIn("if (inventorySpacePausePending)", forestry)
+        self.assertIn("currentDropTarget.blockPosition()", forestry)
+        self.assertIn("PROCESS.setTarget(currentTarget);", forestry)
+
+        gather = features.split('if (activeFeature.equals("Material gathering"))', 1)[1].split('if (activeFeature.equals("Excavation"))', 1)[0]
+        self.assertIn("pauseForInventoryDump(minecraft);", gather)
+        self.assertIn("Builder gathering paused: inventory full.", gather)
+        self.assertNotIn("materialGatherTasks = List.of();", gather.split("pauseForInventoryDump(minecraft);", 1)[0])
+
+    def test_mining_recovers_nearby_dropped_items_after_inventory_dump(self) -> None:
+        gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+
+        self.assertIn("BaritoneSettingsGuard.applyNavigationProfile();", gathering)
+        self.assertIn("baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);", gathering)
+        self.assertIn("private static void tickInventoryDumpDropRecovery()", gathering)
+        self.assertIn("INVENTORY_DUMP_PICKUP_MAX_TICKS = 160", gathering)
+        self.assertIn("INVENTORY_DUMP_PICKUP_EMPTY_TICKS = 10", gathering)
+        self.assertIn("baritone.getFollowProcess().cancel();", gathering)
+        self.assertIn("inventoryDumpResumePending = true;", gathering)
+
     def test_builder_auto_crafting_uses_jei_transfer_instead_of_recipe_book_unlocks(self) -> None:
         planner = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/SchematicMaterialPlanner.java").read_text(encoding="utf-8")
         crafter = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/AutoCraftController.java").read_text(encoding="utf-8")
