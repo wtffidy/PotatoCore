@@ -11,6 +11,7 @@ import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 import com.tato.potatocraft.fabric.client.gathering.ClientHarvestCompatibility;
 import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
 import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
+import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
 
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
@@ -25,6 +26,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
@@ -51,6 +54,12 @@ public final class AutonomousGatheringController {
     private static int activeGatheredBeforeDump;
     private static boolean inventoryDumpResumePending;
     private static boolean inventorySpacePausePending;
+    private static boolean inventoryDumpPickupPending;
+    private static boolean inventoryDumpPickupAttempted;
+    private static int inventoryDumpPickupTicks;
+    private static int inventoryDumpPickupEmptyTicks;
+    private static final int INVENTORY_DUMP_PICKUP_MAX_TICKS = 160;
+    private static final int INVENTORY_DUMP_PICKUP_EMPTY_TICKS = 10;
     private static BlockPos activeFarmCenter;
     private static long lastClaimDenialCount;
     private enum DeathResumeProcess {
@@ -316,6 +325,10 @@ public final class AutonomousGatheringController {
             return;
         }
         if (InventoryDumpController.isRunning() || NearbyLootController.isRunning()) {
+            return;
+        }
+        if (inventoryDumpPickupPending) {
+            tickInventoryDumpDropRecovery();
             return;
         }
         if (inventoryDumpResumePending) {
@@ -588,6 +601,10 @@ public final class AutonomousGatheringController {
         activeGatheredBeforeDump = 0;
         inventoryDumpResumePending = false;
         inventorySpacePausePending = false;
+        inventoryDumpPickupPending = false;
+        inventoryDumpPickupAttempted = false;
+        inventoryDumpPickupTicks = 0;
+        inventoryDumpPickupEmptyTicks = 0;
         activeFarmCenter = null;
         activeTaskName = "";
         restoreFarmSettings();
@@ -615,6 +632,7 @@ public final class AutonomousGatheringController {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             baritone.getMineProcess().cancel();
             baritone.getFarmProcess().onLostControl();
+            baritone.getFollowProcess().cancel();
             baritone.getPathingBehavior().cancelEverything();
         } catch (RuntimeException ignored) {
             // Baritone may not be initialized yet, for example before entering a world.
@@ -686,6 +704,18 @@ public final class AutonomousGatheringController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (activeProcess == ActiveProcess.MINE && activeMiningLookup != null) {
+                if (!inventoryDumpPickupAttempted && hasNearbyEligibleDroppedItems(minecraft)) {
+                    inventoryDumpPickupAttempted = true;
+                    inventoryDumpPickupTicks = 0;
+                    inventoryDumpPickupEmptyTicks = 0;
+                    BaritoneSettingsGuard.applyNavigationProfile();
+                    baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
+                    inventoryDumpPickupPending = true;
+                    inventoryDumpResumePending = false;
+                    status = "Collecting nearby mining drops before resuming the mine.";
+                    return;
+                }
+
                 int currentCount = countMatchingItems(minecraft, activeMiningLookup);
                 int gathered = activeGatheredBeforeDump;
                 int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - gathered) : 0;
@@ -695,6 +725,7 @@ public final class AutonomousGatheringController {
                 if (!baritone.getMineProcess().isActive()) {
                     throw new IllegalStateException("Baritone rejected the resumed mining task.");
                 }
+                inventoryDumpPickupAttempted = false;
                 status = activeQuantity > 0
                     ? activeTaskName + " resumed after inventory dump (" + gathered + "/" + activeQuantity + " drops)."
                     : activeTaskName + " resumed after inventory dump.";
@@ -715,6 +746,72 @@ public final class AutonomousGatheringController {
             stop();
             status = "Could not resume gathering after inventory dump: " + exception.getMessage();
         }
+    }
+
+    /** Collects eligible item entities left near the mining area after returning from storage. */
+    private static void tickInventoryDumpDropRecovery() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null) {
+            finishInventoryDumpDropRecovery();
+            return;
+        }
+
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            int nearbyItems = countNearbyEligibleDroppedItems(minecraft);
+            inventoryDumpPickupTicks++;
+
+            if (nearbyItems > 0) {
+                inventoryDumpPickupEmptyTicks = 0;
+                if (!baritone.getFollowProcess().isActive()) {
+                    baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
+                }
+                status = "Collecting " + nearbyItems + " nearby dropped item stack(s) before resuming mining.";
+            } else if (!baritone.getFollowProcess().isActive()) {
+                finishInventoryDumpDropRecovery();
+                return;
+            } else if (++inventoryDumpPickupEmptyTicks >= INVENTORY_DUMP_PICKUP_EMPTY_TICKS) {
+                finishInventoryDumpDropRecovery();
+                return;
+            }
+
+            if (inventoryDumpPickupTicks >= INVENTORY_DUMP_PICKUP_MAX_TICKS) {
+                status = "Nearby drop recovery timed out; resuming mining with remaining drops left untouched.";
+                finishInventoryDumpDropRecovery();
+            }
+        } catch (RuntimeException exception) {
+            status = "Nearby drop recovery failed safely: " + exception.getMessage();
+            finishInventoryDumpDropRecovery();
+        }
+    }
+
+    private static boolean hasNearbyEligibleDroppedItems(Minecraft minecraft) {
+        return countNearbyEligibleDroppedItems(minecraft) > 0;
+    }
+
+    private static int countNearbyEligibleDroppedItems(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null) return 0;
+        AABB searchArea = minecraft.player.getBoundingBox().inflate(48.0D, 24.0D, 48.0D);
+        return minecraft.level.getEntitiesOfClass(
+            ItemEntity.class,
+            searchArea,
+            entity -> entity.isAlive()
+                && !entity.getItem().isEmpty()
+                && ItemPickupFilterController.shouldPickup(entity.getItem())
+        ).size();
+    }
+
+    private static void finishInventoryDumpDropRecovery() {
+        try {
+            BaritoneAPI.getProvider().getPrimaryBaritone().getFollowProcess().cancel();
+        } catch (RuntimeException ignored) {
+            // Baritone can be unavailable while a world is closing.
+        }
+        inventoryDumpPickupPending = false;
+        inventoryDumpPickupTicks = 0;
+        inventoryDumpPickupEmptyTicks = 0;
+        inventoryDumpResumePending = true;
+        status = "Nearby drop recovery complete; resuming mining.";
     }
 
     public static boolean isRunning() {
