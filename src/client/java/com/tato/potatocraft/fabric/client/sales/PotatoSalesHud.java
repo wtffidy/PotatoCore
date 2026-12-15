@@ -184,8 +184,18 @@ public final class PotatoSalesHud implements ClientModInitializer {
         recordSale(Map.of(), quantity, earnings);
     }
 
-    /** Records the sold item identities, quantities, and transaction earnings. */
+    /** Records sold item identities and quantities without assigning an aggregate total to one item. */
     public static void recordSale(Map<net.minecraft.world.item.Item, Integer> soldItems, int fallbackQuantity, double earnings) {
+        recordSale(soldItems, fallbackQuantity, earnings, Map.of());
+    }
+
+    /** Records item-level earnings only when the server explicitly reports a price for that item. */
+    public static void recordSale(
+        Map<net.minecraft.world.item.Item, Integer> soldItems,
+        int fallbackQuantity,
+        double earnings,
+        Map<net.minecraft.world.item.Item, Double> itemEarnings
+    ) {
         if (!Double.isFinite(earnings) || earnings <= 0.0D) return;
 
         List<SaleLine> saleLines = new ArrayList<>();
@@ -200,7 +210,10 @@ public final class PotatoSalesHud implements ClientModInitializer {
                 int quantity = entry.getValue() == null ? 0 : entry.getValue();
                 if (entry.getKey() == null || quantity <= 0) continue;
                 String itemName = new ItemStack(entry.getKey()).getHoverName().getString();
-                saleLines.add(new SaleLine(entry.getKey(), itemName, quantity, 0.0D, false));
+                Double itemAmount = itemEarnings == null ? null : itemEarnings.get(entry.getKey());
+                boolean hasItemAmount = itemAmount != null && Double.isFinite(itemAmount) && itemAmount >= 0.0D;
+                saleLines.add(new SaleLine(entry.getKey(), itemName, quantity,
+                    hasItemAmount ? itemAmount : 0.0D, hasItemAmount));
                 soldQuantity = Math.addExact(soldQuantity, quantity);
             }
         }
@@ -209,13 +222,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
         if (saleLines.isEmpty()) {
             soldQuantity = Math.max(1, reportedQuantity);
             saleLines.add(new SaleLine(null, "Unknown item", soldQuantity, earnings, true));
-        } else {
-            if (reportedQuantity > soldQuantity) {
-                saleLines.add(new SaleLine(null, "Unknown item", reportedQuantity - soldQuantity, 0.0D, false));
-                soldQuantity = reportedQuantity;
-            }
-            SaleLine lastLine = saleLines.remove(saleLines.size() - 1);
-            saleLines.add(new SaleLine(lastLine.item(), lastLine.itemName(), lastLine.quantity(), earnings, true));
+        } else if (reportedQuantity > soldQuantity) {
+            saleLines.add(new SaleLine(null, "Unknown item", reportedQuantity - soldQuantity, 0.0D, false));
+            soldQuantity = reportedQuantity;
         }
 
         itemsSold = Math.addExact(itemsSold, soldQuantity);
