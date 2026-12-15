@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 
 import net.minecraft.client.Minecraft;
 
@@ -35,6 +36,12 @@ public final class MovementController {
 
     public static void tick(Minecraft minecraft) {
         if (minecraft.player == null) {
+            return;
+        }
+
+        if (AutoClutchController.isClutchPending()) {
+            minecraft.player.setSprinting(false);
+            minecraft.player.setShiftKeyDown(false);
             return;
         }
 
