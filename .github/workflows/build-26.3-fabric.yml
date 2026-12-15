@@ -140,6 +140,7 @@ jobs:
           foreach ($method in @(
             "ensureMiningPermissions",
             "ensureFarmingPermissions",
+            "ensureForestryPermissions",
             "ensureExcavationPermissions",
             "ensureBuilderPermissions"
           )) {
@@ -151,6 +152,11 @@ jobs:
           $gathering = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java"
           if ($gathering -notmatch "ensureMiningPermissions\(\)" -or $gathering -notmatch "ensureFarmingPermissions\(\)") {
             throw "Mining and farming must reassert their permissions while active."
+          }
+
+          $forestry = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java"
+          if ($forestry -notmatch "ensureForestryPermissions\(\)") {
+            throw "Active tree harvesting must reassert its break and placement permissions."
           }
 
           $features = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java"
@@ -168,7 +174,7 @@ jobs:
             throw "Settings navigation search must preserve focus and cursor after filtering."
           }
 
-          Write-Host "Verified mining, farming, excavation, Builder, command-deck, and settings-search guards."
+          Write-Host "Verified mining, farming, forestry, excavation, Builder, command-deck, and settings-search guards."
 
       - name: Validate installer PowerShell syntax
         shell: pwsh
