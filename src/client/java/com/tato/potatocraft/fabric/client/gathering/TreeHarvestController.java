@@ -36,6 +36,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
@@ -48,9 +49,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Harvests one naturally-leaved connected log cluster at a time using Baritone pathing.
- * The controller deliberately does not use MineProcess: every pathing goal is tied to a
- * specific log position so another tree or a wooden player build is not treated as the target.
+ * Harvests connected log clusters using Baritone pathing, including fallen or mushroom-associated
+ * logs that have no leaves. The controller deliberately does not use MineProcess: every pathing goal
+ * is tied to a specific log position so unrelated blocks are not treated as the target.
  */
 public final class TreeHarvestController {
     private static final int SEARCH_HORIZONTAL_RADIUS = 16;
@@ -579,7 +580,12 @@ public final class TreeHarvestController {
                 continue;
             }
             List<BlockPos> cluster = collectConnectedLogs(minecraft, candidate, allowedLogSet, visited);
-            if (cluster.isEmpty() || cluster.size() > MAX_TREE_LOGS || !hasNaturalLeaves(minecraft, cluster)) {
+            if (cluster.isEmpty() || cluster.size() > MAX_TREE_LOGS) {
+                continue;
+            }
+
+            boolean hasLeaves = hasNaturalLeaves(minecraft, cluster);
+            if (!hasLeaves && !isLeaflessLogCluster(minecraft, cluster)) {
                 continue;
             }
 
@@ -602,7 +608,8 @@ public final class TreeHarvestController {
             currentIndex = 0;
             currentBase = base;
             currentLogType = logType;
-            currentSapling = resolveSapling(logType);
+            // Leafless fallen logs are debris, not a live tree to replant.
+            currentSapling = hasLeaves ? resolveSapling(logType) : null;
             currentTarget = currentTree.get(0);
             activeTarget = BuiltInRegistries.BLOCK.getKey(logType).toString() + " tree (" + currentTree.size() + " logs)";
             resetPathProgress();
@@ -681,6 +688,48 @@ public final class TreeHarvestController {
                         nearby.set(log.getX() + x, log.getY() + y, log.getZ() + z);
                         if (minecraft.level.hasChunkAt(nearby)
                             && minecraft.level.getBlockState(nearby).is(BlockTags.LEAVES)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Accepts fallen logs and logs with nearby mushrooms even after their leaves are gone. */
+    private static boolean isLeaflessLogCluster(Minecraft minecraft, List<BlockPos> logs) {
+        if (hasHorizontalLog(minecraft, logs)) {
+            return true;
+        }
+
+        return hasNearbyMushrooms(minecraft, logs);
+    }
+
+    private static boolean hasHorizontalLog(Minecraft minecraft, List<BlockPos> logs) {
+        for (BlockPos log : logs) {
+            BlockState state = minecraft.level.getBlockState(log);
+            if (state.hasProperty(RotatedPillarBlock.AXIS)
+                && state.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasNearbyMushrooms(Minecraft minecraft, List<BlockPos> logs) {
+        BlockPos.MutableBlockPos nearby = new BlockPos.MutableBlockPos();
+        for (BlockPos log : logs) {
+            for (int x = -2; x <= 2; x++) {
+                for (int y = -2; y <= 2; y++) {
+                    for (int z = -2; z <= 2; z++) {
+                        nearby.set(log.getX() + x, log.getY() + y, log.getZ() + z);
+                        if (!minecraft.level.hasChunkAt(nearby)) {
+                            continue;
+                        }
+
+                        String path = BuiltInRegistries.BLOCK.getKey(minecraft.level.getBlockState(nearby).getBlock()).getPath();
+                        if (path.contains("mushroom") || path.contains("fungus")) {
                             return true;
                         }
                     }
