@@ -487,6 +487,15 @@ public final class InventoryDumpController {
                 return false;
             }
         }
+
+        boolean taskCanResume = AutonomousGatheringController.hasInventorySpaceForPausedMining(minecraft)
+            || BaritoneFeatureController.hasInventorySpaceForPausedMaterialGathering(minecraft)
+            || TreeHarvestController.hasInventorySpaceForPausedForestry(minecraft);
+        if (taskCanResume) {
+            status = "Configured junk cleanup freed a usable slot; resuming the interrupted gathering task.";
+            return false;
+        }
+
         if (!hasEligibleMainInventoryItems(minecraft)) {
             status = "Inventory is full of protected essentials; nothing eligible to dump.";
             return false;
