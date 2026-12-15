@@ -49,6 +49,7 @@ public final class InventorySellController {
         if (state != State.IDLE) return true;
         if (retryCooldownTicks > 0 || !canStart(minecraft, configuredItemIds)) return false;
 
+        InventoryDeltaTracker.register();
         InventoryDeltaTracker.beginAutomatedSellSession();
         if (!ServerHomeCommandController.sendCommand(minecraft, "sellgui")) {
             InventoryDeltaTracker.cancelAutomatedSellSession();
