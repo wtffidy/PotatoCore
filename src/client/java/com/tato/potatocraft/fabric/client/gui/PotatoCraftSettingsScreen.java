@@ -201,6 +201,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveFarmPickupFilter();
         this.saveItemPickupFilter();
         this.rebuildWidgets();
+
+        // The search responder rebuilds the screen to refresh filtered navigation buttons.
+        // Reassign focus to the replacement EditBox so consecutive keystrokes keep working.
+        if (this.navigationSearch != null) {
+            this.setFocused(this.navigationSearch);
+            this.navigationSearch.setFocused(true);
+            this.navigationSearch.setCursorPosition(this.navigationSearch.getValue().length());
+        }
     }
 
     private void updateNavigationWidgetVisibility() {
