@@ -143,6 +143,29 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("previousAutoTool = settings.autoTool.value;", capture)
         self.assertIn("settings.autoTool.value = previousAutoTool;", restore)
 
+    def test_mining_permissions_are_reasserted_after_client_controller_ticks(self) -> None:
+        runtime = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientRuntime.java").read_text(encoding="utf-8")
+        gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+        mixin = (ROOT / "src/client/java/com/tato/potatocraft/fabric/mixin/client/MineProcessMixin.java").read_text(encoding="utf-8")
+
+        enforcement = gathering.split("public static boolean shouldEnforceMiningPermissions()", 1)[1].split("public static String getStatus()", 1)[0]
+        self.assertIn("!inventoryDumpResumePending", enforcement)
+        self.assertIn("AutonomousGatheringController.shouldEnforceMiningPermissions()", runtime)
+        self.assertGreater(runtime.rindex("BaritoneSettingsGuard.ensureMiningPermissions();"), runtime.rindex("MovementController.tick(minecraft);"))
+        self.assertIn('at = @At("HEAD")', mixin)
+        self.assertIn('at = @At("TAIL")', mixin)
+        self.assertIn("potatoCraft$reassertMiningPermissionsAfterTick", mixin)
+
+    def test_forestry_accepts_leafless_fallen_and_mushroom_logs(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+
+        selection = source.split("List<BlockPos> cluster = collectConnectedLogs", 1)[1].split("BlockPos base =", 1)[0]
+        self.assertIn("hasNaturalLeaves(minecraft, cluster)", selection)
+        self.assertIn("!isLeaflessLogCluster(minecraft, cluster)", selection)
+        self.assertIn("state.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y", source)
+        self.assertIn('path.contains("mushroom") || path.contains("fungus")', source)
+        self.assertIn("currentSapling = hasLeaves ? resolveSapling(logType) : null;", source)
+
     def test_gathering_enforces_allow_break_at_mine_process_tick(self) -> None:
         features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
         mixin = (ROOT / "src/client/java/com/tato/potatocraft/fabric/mixin/client/MineProcessMixin.java").read_text(encoding="utf-8")
