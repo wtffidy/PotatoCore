@@ -10,6 +10,7 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 
 /** Temporarily pauses Baritone while another GUI is open, preserving the active task. */
@@ -31,14 +32,18 @@ public final class BaritoneScreenPauseController {
 
         try {
             ensureProcess();
+            boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning()
+                || !BaritoneFeatureController.getActiveFeature().isBlank()
+                || BaritoneCommandController.isRunning();
             boolean settingsScreenOpen = minecraft.gui.screen() instanceof PotatoCraftSettingsScreen;
-            boolean potatoCraftTaskStartedFromSettings = settingsScreenOpen
-                && (AutonomousGatheringController.isRunning()
-                    || !BaritoneFeatureController.getActiveFeature().isBlank()
-                    || BaritoneCommandController.isRunning());
+            // Closing PotatoCraft settings opened from Minecraft Options returns to the
+            // parent OptionsScreen. Treat that one handoff as part of the settings flow:
+            // pausing Baritone here invokes MineProcess.onLostControl(), which cancels mining.
+            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen
+                || (minecraft.gui.screen() instanceof OptionsScreen && potatoCraftTaskActive);
             boolean screenOpen = minecraft.gui.screen() != null
                 && !(minecraft.gui.screen() instanceof ChatScreen)
-                && !potatoCraftTaskStartedFromSettings;
+                && !potatoCraftSettingsFlowOpen;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
             if (process != null) {
