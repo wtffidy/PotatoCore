@@ -832,6 +832,11 @@ public final class AutonomousGatheringController {
         return running && activeProcess == ActiveProcess.MINE && inventorySpacePausePending;
     }
 
+    /** Checks whether the paused mining objective can accept its next drop after junk cleanup. */
+    public static boolean hasInventorySpaceForPausedMining(Minecraft minecraft) {
+        return inventorySpacePausePending && hasInventorySpace(minecraft);
+    }
+
     /** Returns whether the active mining task should own Baritone's break permission this tick. */
     public static boolean shouldEnforceMiningPermissions() {
         return isMiningActive() && !inventoryDumpResumePending && !inventorySpacePausePending;
