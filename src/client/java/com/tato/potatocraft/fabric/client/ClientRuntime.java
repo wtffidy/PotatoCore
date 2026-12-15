@@ -24,6 +24,7 @@ import com.tato.potatocraft.fabric.client.gathering.AutoToolSwitcher;
 import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.InventorySellController;
 import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
 
 
@@ -209,6 +210,7 @@ public final class ClientRuntime {
         }
 
 
+        InventorySellController.tick(minecraft);
         AutonomousGatheringController.tick();
         BaritoneFeatureController.tick(minecraft);
         if (BaritoneFeatureController.getActiveFeature().isBlank()) {
