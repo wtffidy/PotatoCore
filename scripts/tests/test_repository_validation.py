@@ -739,6 +739,30 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("currentThreat = null;\n                currentThreatLockTicks = 0;", source)
         self.assertIn("default -> ThreatKind.DANGEROUS_NON_MELEE;", source)
 
+    def test_ranged_combat_raises_shield_once_and_keeps_sword_selected(self) -> None:
+        root = ROOT / "src/client/java/com/tato/potatocraft/fabric/client"
+        threat = (root / "survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+        runtime = (root / "ClientRuntime.java").read_text(encoding="utf-8")
+
+        ranged = threat.split("boolean rangedThreat = shouldUseShield", 1)[1].split("if (!rangedThreat)", 1)[0]
+        shield = threat.split("private static boolean holdShield", 1)[1].split("/** Lowers the shield", 1)[0]
+        self.assertLess(ranged.index("selectWeapon(player);"), ranged.index("if (holdShield(minecraft, player))"))
+        self.assertNotIn("restoreSelectedSlot(player);", ranged)
+        self.assertIn("pauseProcess.setActive(true);", ranged)
+        self.assertIn("if (shieldInventorySlot < 0)", shield)
+        self.assertIn("Waiting for the shield swap to be confirmed", shield)
+        self.assertIn("SHIELD_SWAP_CONFIRM_TIMEOUT_TICKS", shield)
+        self.assertIn("player.getOffhandItem().is(Items.SHIELD)", shield)
+        self.assertIn("enforceCombatWeaponSelection", threat)
+        self.assertGreater(
+            runtime.rindex("ThreatHandlingController.enforceCombatWeaponSelection(minecraft);"),
+            runtime.rindex("BaritoneFeatureController.tick(minecraft);")
+        )
+        self.assertGreater(
+            runtime.rindex("ThreatHandlingController.enforceCombatWeaponSelection(minecraft);"),
+            runtime.rindex("MovementController.tick(minecraft);")
+        )
+
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
