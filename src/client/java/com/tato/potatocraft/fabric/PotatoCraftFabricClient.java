@@ -9,6 +9,8 @@ import com.tato.potatocraft.fabric.client.ui.StatusHud;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import com.tato.potatocraft.fabric.client.BaritoneShutdownController;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -30,6 +32,7 @@ public final class PotatoCraftFabricClient implements ClientModInitializer {
         ClientKeyMappings.register();
 
         ClientTickEvents.END_CLIENT_TICK.register(ClientRuntime::onClientTick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> BaritoneShutdownController.shutdown());
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> ClaimProtectionTracker.record(message));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClaimProtectionTracker.resetSession());
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
