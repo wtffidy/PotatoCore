@@ -161,7 +161,7 @@ public final class InventoryDumpController {
             status = "Register this chest before assigning a storage category.";
             return false;
         }
-        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM", "COBBLE_SALE"};
+        String[] roles = {"MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM"};
         String current = roleOf(points.get(index));
         int roleIndex = java.util.Arrays.asList(roles).indexOf(current);
         String next = roles[(roleIndex + 1) % roles.length];
@@ -207,19 +207,6 @@ public final class InventoryDumpController {
             BlockPos position = decode(encoded);
             if (position == null) continue;
             result.add(new DumpPoint(position.immutable(), nameOf(encoded), formatRole(roleOf(encoded)), isHighlighted(encoded)));
-        }
-        return List.copyOf(result);
-    }
-
-    /** Returns registered cobblestone stockpile chests used by the cobble-selling automation. */
-    public static List<BlockPos> getCobbleSalePoints(Minecraft minecraft) {
-        if (minecraft == null || minecraft.level == null) return List.of();
-
-        List<BlockPos> result = new ArrayList<>();
-        for (String encoded : getWorldPoints(minecraft)) {
-            if (!roleOf(encoded).equals("COBBLE_SALE")) continue;
-            BlockPos position = decode(encoded);
-            if (position != null) result.add(position.immutable());
         }
         return List.copyOf(result);
     }
@@ -458,7 +445,7 @@ public final class InventoryDumpController {
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (AutoClutchController.isClutchPending()
             || !ClientConfig.inventoryAutoDumpEnabled || running
-            || CobbleSellController.isRunning() || ShopPurchaseController.isRunning() || NearbyLootController.isRunning()
+            || NearbyLootController.isRunning()
             || minecraft == null
             || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
             || minecraft.player.isPassenger()
@@ -480,7 +467,6 @@ public final class InventoryDumpController {
         List<BlockPos> points = getWorldPoints(minecraft).stream()
             .map(InventoryDumpController::decode)
             .filter(position -> position != null)
-            .filter(position -> !roleForPosition(minecraft, position).equals("COBBLE_SALE"))
             .sorted(Comparator
                 .comparingInt((BlockPos position) -> rolePriority(roleForPosition(minecraft, position)))
                 .thenComparingDouble(position -> minecraft.player.distanceToSqr(Vec3.atCenterOf(position))))
@@ -536,9 +522,8 @@ public final class InventoryDumpController {
     public static void tick(Minecraft minecraft) {
         if (AutoClutchController.isClutchPending()) return;
         if (!running) {
-            // Do not let chest restocking interfere with a cobble withdrawal or shop purchase menu.
-            if (!CobbleSellController.isRunning() && !ShopPurchaseController.isRunning()
-                && !NearbyLootController.isRunning() && !ThreatHandlingController.hasCurrentThreat()
+            // Keep chest restocking out of active loot and survival interactions.
+            if (!NearbyLootController.isRunning() && !ThreatHandlingController.hasCurrentThreat()
                 && !ThreatHandlingController.isRetreating()
                 && !SurvivalController.isCriticalHealthMode()) {
                 tickRestockFromOpenChest(minecraft);
@@ -934,7 +919,6 @@ public final class InventoryDumpController {
         if (role.equals("CUSTOM")) return matchesCustomFilter(stack, chestPosition);
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().toLowerCase(Locale.ROOT);
         return switch (role) {
-            case "COBBLE_SALE" -> path.equals("cobblestone") || path.endsWith("_cobblestone");
             case "BLOCKS" -> containsAny(path, "stone", "cobble", "dirt", "grass_block", "sand", "gravel", "deepslate",
                 "netherrack", "end_stone", "bone_block", "planks", "log", "wood", "brick", "glass", "terracotta", "concrete", "slab", "stairs");
             case "ORES" -> path.endsWith("_ore") || path.startsWith("raw_")
@@ -997,7 +981,7 @@ public final class InventoryDumpController {
         String[] fields = metadataFields(encoded);
         if (fields.length < 2) return "MIXED";
         String role = fields[1].toUpperCase(Locale.ROOT);
-        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM", "COBBLE_SALE").contains(role)
+        return List.of("MIXED", "BLOCKS", "ORES", "FARMING", "MOB_DROPS", "CUSTOM").contains(role)
             ? role
             : "MIXED";
     }
@@ -1047,14 +1031,12 @@ public final class InventoryDumpController {
             case "FARMING" -> "Farm goods";
             case "MOB_DROPS" -> "Mob drops";
             case "CUSTOM" -> "Custom item filter";
-            case "COBBLE_SALE" -> "Cobble sale stockpile";
             default -> "Mixed storage";
         };
     }
 
     private static boolean isEligibleForTarget(ItemStack stack, String role, BlockPos chestPosition) {
-        // Cobble sale stockpiles are hopper-fed withdrawal sources, never dump destinations.
-        return !role.equals("COBBLE_SALE") && !isProtected(stack) && matchesRole(stack, role, chestPosition);
+        return !isProtected(stack) && matchesRole(stack, role, chestPosition);
     }
 
     private static boolean isEligibleForAnyDump(ItemStack stack, Minecraft minecraft) {
@@ -1065,7 +1047,7 @@ public final class InventoryDumpController {
             if (position == null) continue;
 
             String role = roleOf(encoded);
-            if (!role.equals("COBBLE_SALE") && !isProtected(stack) && matchesRole(stack, role, position)) {
+            if (!isProtected(stack) && matchesRole(stack, role, position)) {
                 return true;
             }
         }
