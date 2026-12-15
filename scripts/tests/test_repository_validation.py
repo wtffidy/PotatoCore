@@ -174,6 +174,47 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("matchesEatingFoodSnapshot(getCurrentEatingFood(player))", process)
         self.assertIn("Server did not confirm the food swap", process)
 
+    def test_mounted_controls_yield_to_screens_death_clutch_and_retreat(self) -> None:
+        vehicle = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/automation/HorseWaypointController.java").read_text(encoding="utf-8")
+        death = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/DeathRecoveryController.java").read_text(encoding="utf-8")
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+        pause = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneScreenPauseController.java").read_text(encoding="utf-8")
+        movement = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/MovementController.java").read_text(encoding="utf-8")
+
+        tick = vehicle.split("public static void tick(Minecraft minecraft)", 1)[1].split("private static void steerExploration", 1)[0]
+        self.assertIn("minecraft.gui.screen() != null", tick)
+        self.assertIn("DeathRecoveryController.isRunning()", tick)
+        self.assertIn("AutoClutchController.isClutchPending()", tick)
+        self.assertIn("SurvivalController.isCriticalHealthMode()", tick)
+        self.assertIn("ThreatHandlingController.isRetreating()", tick)
+        self.assertIn("releaseInputs(minecraft);", tick)
+
+        self.assertIn("HorseWaypointController.reset(minecraft);", death)
+        suspend = features.split("public static void suspendForDeath()", 1)[1].split("public static void stop()", 1)[0]
+        self.assertIn("releaseMountedHorseTravel();", suspend)
+        self.assertIn("mountedExplorationGoal = null;", suspend)
+
+        self.assertIn("public Screen getParentScreen()", screen)
+        self.assertIn("settingsScreen.getParentScreen()", pause)
+        self.assertIn("currentScreen == settingsParentScreen", pause)
+        self.assertIn("settingsParentHandoffTicks = 2", pause)
+        self.assertNotIn("OptionsScreen", pause)
+        self.assertNotIn("potatoCraftTaskActive", pause)
+
+        self.assertIn("AutoClutchController.isClutchPending()", movement)
+
+    def test_emergency_hazard_retreat_dismounts_before_baritone_pathing(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+        start = source.index("if (player.isOnFire() || player.isInLava())")
+        end = source.index("if (hazardRetreating)", start)
+        hazard = source[start:end]
+
+        self.assertIn("if (player.isPassenger()) player.stopRiding();", hazard)
+        self.assertLess(hazard.index("player.stopRiding();"), hazard.index("pauseProcess.setRetreatGoal(escapeGoal);"))
+        self.assertIn("pauseProcess.setVehiclePaused(false);", hazard)
+        self.assertIn("pauseProcess.setActive(true);", hazard)
+
     def test_preferred_pickaxe_priority_includes_copper(self) -> None:
         tool = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/AutoToolSwitcher.java").read_text(encoding="utf-8")
         config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
