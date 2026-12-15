@@ -4,7 +4,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.inventory.InventoryMenuSlotMapper;
 
-import java.util.UUID;
+import com.tato.potatocraft.fabric.client.inventory.PlayerIdentitySnapshot;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,7 +21,7 @@ public final class AutoTotemController {
     private static final int SAFE_RESTORE_TICKS = 80;
     private static final int OFFHAND_SWAP_BUTTON = 40;
 
-    private static UUID owner;
+    private static PlayerIdentitySnapshot owner;
     private static int displacedSlot = -1;
     private static ItemStack displacedOffhand = ItemStack.EMPTY;
     private static int safeTicks;
@@ -38,7 +38,7 @@ public final class AutoTotemController {
         }
 
         LocalPlayer player = minecraft.player;
-        if (owner != null && !owner.equals(player.getUUID())) {
+        if (owner != null && !owner.matches(player)) {
             boolean slotUnchanged = displacedSlot >= 0
                 && displacedSlot < player.getInventory().getContainerSize()
                 && matchesSnapshot(player.getInventory().getItem(displacedSlot), displacedOffhand);
@@ -46,7 +46,7 @@ public final class AutoTotemController {
                 || player.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
 
             if (slotUnchanged && offhandRecoverable) {
-                owner = player.getUUID();
+                owner = PlayerIdentitySnapshot.capture(player);
                 safeTicks = SAFE_RESTORE_TICKS;
                 status = "Recovered totem restoration state after respawn";
             } else {
@@ -116,7 +116,7 @@ public final class AutoTotemController {
         if (Minecraft.getInstance().player == null) return;
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player != null && player.getUUID().equals(owner)) {
+        if (player != null && owner != null && owner.matches(player)) {
             safeTicks = SAFE_RESTORE_TICKS;
             restoreDisplacedOffhand(minecraft, player);
         }
@@ -140,7 +140,7 @@ public final class AutoTotemController {
             ThreatHandlingController.prepareForTotemSwap(minecraft, player);
             displacedSlot = totemSlot;
             displacedOffhand = player.getInventory().getItem(40).copy();
-            owner = player.getUUID();
+            owner = PlayerIdentitySnapshot.capture(player);
         }
 
         int totemMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(totemSlot);
@@ -176,7 +176,7 @@ public final class AutoTotemController {
     }
 
     private static void restoreDisplacedOffhand(Minecraft minecraft, LocalPlayer player) {
-        if (owner == null || !owner.equals(player.getUUID()) || displacedSlot < 0) {
+        if (owner == null || !owner.matches(player) || displacedSlot < 0) {
             return;
         }
 
