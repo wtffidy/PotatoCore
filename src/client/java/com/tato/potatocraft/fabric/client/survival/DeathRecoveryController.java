@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.MovementController;
+import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.automation.MacroEngine;
 
@@ -279,6 +280,7 @@ public final class DeathRecoveryController {
         MovementController.reset();
         AutonomousGatheringController.suspendForDeath();
         BaritoneFeatureController.suspendForDeath();
+        HorseWaypointController.reset(minecraft);
         AutoClutchController.reset();
         ThreatHandlingController.reset();
         BaritoneSettingsGuard.restore();
