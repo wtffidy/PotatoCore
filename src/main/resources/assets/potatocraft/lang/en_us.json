@@ -22,5 +22,7 @@
   "key.potatocraft.sales_hud_toggle": "Toggle Spud Ledger HUD",
   "key.potatocraft.sales_hud_reset": "Reset Spud Ledger totals",
   "modmenu.summaryTranslation.potatocraft": "PotatoCraft automation tools with the Spud Ledger sales HUD.",
-  "modmenu.descriptionTranslation.potatocraft": "Client-side automation and quality-of-life tools, including Spud Ledger sales tracking with a live HUD preview and configurable positioning."
+  "modmenu.descriptionTranslation.potatocraft": "Client-side automation and quality-of-life tools, including Spud Ledger sales tracking with a live HUD preview and configurable positioning.",
+  "key.potatocraft.sales_hud_layout": "Open Spud Ledger Layout Editor",
+  "key.potatocraft.sales_hud_clear_history": "Clear Spud Ledger recent sales"
 }
