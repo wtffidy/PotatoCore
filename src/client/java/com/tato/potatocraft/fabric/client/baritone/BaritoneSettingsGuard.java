@@ -41,6 +41,7 @@ public final class BaritoneSettingsGuard {
     private static boolean previousAllowPlaceInFluidsSource;
     private static boolean previousAllowPlaceInFluidsFlow;
     private static int previousMineGoalUpdateInterval;
+    private static boolean previousForceInternalMining;
     private static int previousMineMaxOreLocationsCount;
     private static int previousMaxFallHeightNoWater;
     private static int previousCostVerificationLookahead;
@@ -198,8 +199,11 @@ public final class BaritoneSettingsGuard {
         settings.allowDownward.value = true;
 
         settings.exploreForBlocks.value = true;
-        settings.mineGoalUpdateInterval.value = 40;
+        // Refresh the target set frequently so newly exposed nearby blocks replace stale distant goals.
+        settings.mineGoalUpdateInterval.value = 5;
         settings.mineMaxOreLocationsCount.value = 64;
+        // Mine from an adjacent reachable position instead of pathing into the target block.
+        settings.forceInternalMining.value = false;
         settings.mineScanDroppedItems.value = true;
         // Keep the path alive after the ore disappears so Baritone can collect its drop.
         settings.cancelOnGoalInvalidation.value = false;
@@ -402,6 +406,7 @@ public final class BaritoneSettingsGuard {
             settings.allowPlaceInFluidsSource.value = previousAllowPlaceInFluidsSource;
             settings.allowPlaceInFluidsFlow.value = previousAllowPlaceInFluidsFlow;
             settings.mineGoalUpdateInterval.value = previousMineGoalUpdateInterval;
+            settings.forceInternalMining.value = previousForceInternalMining;
             settings.mineMaxOreLocationsCount.value = previousMineMaxOreLocationsCount;
             settings.backtrackCostFavoringCoefficient.value = previousBacktrackCostFavoringCoefficient;
             settings.blockPlacementPenalty.value = previousBlockPlacementPenalty;
@@ -515,6 +520,7 @@ public final class BaritoneSettingsGuard {
         previousAllowPlaceInFluidsSource = settings.allowPlaceInFluidsSource.value;
         previousAllowPlaceInFluidsFlow = settings.allowPlaceInFluidsFlow.value;
         previousMineGoalUpdateInterval = settings.mineGoalUpdateInterval.value;
+        previousForceInternalMining = settings.forceInternalMining.value;
         previousMineMaxOreLocationsCount = settings.mineMaxOreLocationsCount.value;
         previousBacktrackCostFavoringCoefficient = settings.backtrackCostFavoringCoefficient.value;
         previousBlockPlacementPenalty = settings.blockPlacementPenalty.value;
