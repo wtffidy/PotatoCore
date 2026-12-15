@@ -4,6 +4,7 @@ import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
@@ -458,6 +459,22 @@ public final class InventoryDumpController {
         int freeSlots = countFreeMainInventorySlots(minecraft);
         if (freeSlots > ClientConfig.inventoryDumpFreeSlots) {
             return false;
+        }
+
+        // Mining clears configured junk before taking a storage trip. If any stacks
+        // were removed, give the server a tick to apply the inventory changes and
+        // let mining continue into the freed slots before checking again.
+        if (AutonomousGatheringController.isMiningActive()) {
+            int droppedTrashStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                minecraft,
+                ClientConfig.miningAutoDropJunkEnabled,
+                ClientConfig.miningTrashItemIds
+            );
+            if (droppedTrashStacks > 0) {
+                status = "Mining cleared " + droppedTrashStacks
+                    + " configured trash stack(s); continuing before the inventory dump.";
+                return false;
+            }
         }
         if (!hasEligibleMainInventoryItems(minecraft)) {
             status = "Inventory is full of protected essentials; nothing eligible to dump.";
