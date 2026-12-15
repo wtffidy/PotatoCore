@@ -1,6 +1,9 @@
 package com.tato.potatocraft.fabric.client.sales;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 
 import java.util.ArrayDeque;
@@ -29,6 +32,9 @@ public final class SalesChatListener {
     );
     private static final Pattern SOLD_QUANTITY_PATTERN = Pattern.compile(
         "(?i)\\bsold\\s+([\\d,]+)\\s+items?\\b"
+    );
+    private static final Pattern ITEM_SALE_PATTERN = Pattern.compile(
+        "(?i)^(.+?)\\s+x([\\d,]+)\\s+sold\\s+for\\s+\\$([\\d,]+(?:\\.\\d+)?)([KMBT])?$"
     );
 
     private static final long SAME_SOURCE_DEDUPE_MS = 150L;
@@ -73,6 +79,16 @@ public final class SalesChatListener {
 
     private static void parseMessage(String rawText) {
         String clean = clean(rawText);
+        Matcher itemSale = ITEM_SALE_PATTERN.matcher(clean);
+        if (itemSale.matches()) {
+            Double itemAmount = parseAmount(itemSale.group(3), itemSale.group(4));
+            int quantity = parseQuantity(itemSale.group(2));
+            if (itemAmount != null && quantity > 0) {
+                queueSale(itemAmount, Source.MESSAGE, quantity, itemSale.group(1).trim());
+                return;
+            }
+        }
+
         Matcher exactTitle = TITLE_MONEY_PATTERN.matcher(clean);
         if (exactTitle.matches()) {
             Double amount = parseAmount(exactTitle.group(1), exactTitle.group(2));
@@ -102,6 +118,10 @@ public final class SalesChatListener {
     }
 
     private static void queueSale(double amount, Source source, int reportedQuantity) {
+        queueSale(amount, source, reportedQuantity, null);
+    }
+
+    private static void queueSale(double amount, Source source, int reportedQuantity, String soldItemName) {
         long now = System.currentTimeMillis();
         long amountCents = Math.round(amount * 100.0D);
         pruneRecentSales(now);
@@ -113,11 +133,13 @@ public final class SalesChatListener {
             long elapsed = now - pending.receivedAtMs;
             if (pending.sources.contains(source) && elapsed <= SAME_SOURCE_DEDUPE_MS) {
                 if (reportedQuantity > 0) pending.reportedQuantity = reportedQuantity;
+                if (soldItemName != null) pending.soldItemName = soldItemName;
                 return;
             }
             if (!pending.sources.contains(source) && elapsed <= CROSS_SOURCE_DEDUPE_MS) {
                 pending.sources.add(source);
                 if (reportedQuantity > 0) pending.reportedQuantity = reportedQuantity;
+                if (soldItemName != null) pending.soldItemName = soldItemName;
                 return;
             }
         }
@@ -136,11 +158,16 @@ public final class SalesChatListener {
             }
         }
 
-        PENDING_SALES.add(new PendingSale(amount, amountCents, source, reportedQuantity, now));
+        PENDING_SALES.add(new PendingSale(amount, amountCents, source, reportedQuantity, soldItemName, now));
     }
 
     private static void tick() {
         long now = System.currentTimeMillis();
+        boolean hasItemDetails = PENDING_SALES.stream().anyMatch(pending -> pending.soldItemName != null);
+        Map<Item, Integer> remainingSoldItems = PENDING_SALES.isEmpty()
+            ? Map.of()
+            : InventoryDeltaTracker.consumeRecentSoldItems();
+
         Iterator<PendingSale> iterator = PENDING_SALES.iterator();
         while (iterator.hasNext()) {
             PendingSale pending = iterator.next();
@@ -149,12 +176,47 @@ public final class SalesChatListener {
                 continue;
             }
 
-            Map<net.minecraft.world.item.Item, Integer> soldItems = InventoryDeltaTracker.consumeRecentSoldItems();
-            PotatoSalesHud.recordSale(soldItems, pending.reportedQuantity, pending.amount);
+            if (pending.soldItemName == null && pending.sources.contains(Source.TITLE) && hasItemDetails) {
+                iterator.remove();
+                continue;
+            }
+
+            if (pending.soldItemName != null) {
+                Item soldItem = findItemByDisplayName(pending.soldItemName);
+                if (soldItem != null) {
+                    int quantity = remainingSoldItems.getOrDefault(soldItem, pending.reportedQuantity);
+                    Map<Item, Integer> itemQuantity = Map.of(soldItem, Math.max(1, quantity));
+                    Map<Item, Double> itemAmount = Map.of(soldItem, pending.amount);
+                    remainingSoldItems.remove(soldItem);
+                    PotatoSalesHud.recordSale(itemQuantity, pending.reportedQuantity, pending.amount, itemAmount);
+                } else {
+                    PotatoSalesHud.recordSale(Map.of(), pending.reportedQuantity, pending.amount);
+                }
+            } else {
+                PotatoSalesHud.recordSale(remainingSoldItems, pending.reportedQuantity, pending.amount);
+                remainingSoldItems.clear();
+            }
+
             RECENT_SALES.addLast(new RecentSale(pending.amountCents, pending.sources, now));
             iterator.remove();
         }
         pruneRecentSales(now);
+    }
+
+    private static Item findItemByDisplayName(String itemName) {
+        if (itemName == null || itemName.isBlank()) return null;
+        return BuiltInRegistries.ITEM.stream()
+            .filter(item -> new ItemStack(item).getHoverName().getString().equalsIgnoreCase(itemName))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private static int parseQuantity(String value) {
+        try {
+            return Integer.parseInt(value.replace(",", ""));
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     private static void pruneRecentSales(long now) {
@@ -209,13 +271,15 @@ public final class SalesChatListener {
         private final Set<Source> sources;
         private final long receivedAtMs;
         private int reportedQuantity;
+        private String soldItemName;
         private int ticksWaiting;
 
-        private PendingSale(double amount, long amountCents, Source source, int reportedQuantity, long receivedAtMs) {
+        private PendingSale(double amount, long amountCents, Source source, int reportedQuantity, String soldItemName, long receivedAtMs) {
             this.amount = amount;
             this.amountCents = amountCents;
             this.sources = EnumSet.of(source);
             this.reportedQuantity = reportedQuantity;
+            this.soldItemName = soldItemName;
             this.receivedAtMs = receivedAtMs;
         }
     }
