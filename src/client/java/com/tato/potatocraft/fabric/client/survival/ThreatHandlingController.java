@@ -57,6 +57,9 @@ public final class ThreatHandlingController {
     static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
     private static final double SCREEN_INTERRUPT_DISTANCE_SQUARED = 6.0D * 6.0D;
     private static final double CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED = 10.0D * 10.0D;
+    private static final int SHIELD_SWAP_CONFIRM_TIMEOUT_TICKS = 10;
+    private static final int SHIELD_USE_RETRY_INTERVAL_TICKS = 4;
+    private static final int SHIELD_USE_MAX_WAIT_TICKS = 8;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
@@ -107,6 +110,8 @@ public final class ThreatHandlingController {
     private static net.minecraft.world.item.Item equippedWeaponItem;
     private static PlayerIdentitySnapshot weaponSwapOwner;
     private static int shieldInventorySlot = -1;
+    private static int shieldSwapPendingTicks;
+    private static int shieldUsePendingTicks;
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
     private static PlayerIdentitySnapshot shieldSwapOwner;
     private static boolean shieldBlocking;
@@ -392,6 +397,9 @@ public final class ThreatHandlingController {
             double distanceSquared = player.distanceToSqr(currentThreat);
             boolean rangedThreat = shouldUseShield(minecraft, player, currentThreat);
             if (rangedThreat) {
+                // Select the melee weapon before raising the offhand shield. Waiting until
+                // striking distance leaves mining's pickaxe selected throughout the approach.
+                selectWeapon(player);
                 if (distanceSquared <= ATTACK_DISTANCE_SQUARED
                     && player.hasLineOfSight(currentThreat)
                     && player.getAttackStrengthScale(0.5F) >= 1.0F) {
@@ -409,14 +417,17 @@ public final class ThreatHandlingController {
                         pauseProcess.setCombatGoal(currentThreat.blockPosition());
                         pauseProcess.setActive(true);
                     } else {
+                        // Keep the interrupted mining process paused while the shield is raised.
+                        // Releasing it here lets Baritone immediately reselect its pickaxe.
                         pauseProcess.setCombatGoal(null);
-                        pauseProcess.setActive(false);
+                        pauseProcess.setActive(true);
                         restoreCombatMovementProfile();
                     }
-                    restoreSelectedSlot(player);
-                    status = closingBehindShield
-                        ? "Shielding while closing on " + currentThreat.getName().getString()
-                        : "Shielding while weapon recharges against " + currentThreat.getName().getString();
+                    status = !shieldBlocking
+                        ? "Equipping shield against " + currentThreat.getName().getString()
+                        : closingBehindShield
+                            ? "Shielding while closing on " + currentThreat.getName().getString()
+                            : "Shielding while weapon recharges against " + currentThreat.getName().getString();
                     return;
                 }
 
@@ -1099,33 +1110,63 @@ public final class ThreatHandlingController {
             || !(player.containerMenu instanceof InventoryMenu)) return false;
 
         Inventory inventory = player.getInventory();
-        if (!inventory.getItem(OFFHAND_CONTAINER_SLOT).is(Items.SHIELD)) {
+        if (!player.getOffhandItem().is(Items.SHIELD)) {
             if (shieldInventorySlot < 0) {
                 shieldInventorySlot = findShieldSlot(player);
+                if (shieldInventorySlot < 0) return false;
+
+                // Submit the swap once, then wait for the server-confirmed offhand state.
+                // Reissuing SWAP every tick can put the shield straight back into the inventory.
+                displacedShieldOffhand = player.getOffhandItem().copy();
+                shieldSwapOwner = PlayerIdentitySnapshot.capture(player);
+                int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
+                if (shieldMenuSlot < 0) {
+                    clearShieldSwapState();
+                    return false;
+                }
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    shieldMenuSlot,
+                    OFFHAND_CONTAINER_SLOT,
+                    ContainerInput.SWAP,
+                    player
+                );
+                shieldSwapPendingTicks = 0;
             }
-            if (shieldInventorySlot < 0) return false;
-            displacedShieldOffhand = player.getOffhandItem().copy();
-            shieldSwapOwner = PlayerIdentitySnapshot.capture(player);
-            int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
-            if (shieldMenuSlot < 0) {
-                clearShieldSwapState();
-                return false;
+
+            if (!player.getOffhandItem().is(Items.SHIELD)) {
+                if (++shieldSwapPendingTicks >= SHIELD_SWAP_CONFIRM_TIMEOUT_TICKS) {
+                    status = "Shield swap was not confirmed by the server";
+                    return false;
+                }
+                status = "Waiting for the shield swap to be confirmed";
+                shieldBlocking = false;
+                return true;
             }
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                shieldMenuSlot,
-                OFFHAND_CONTAINER_SLOT,
-                ContainerInput.SWAP,
-                player
-            );
         }
 
+        shieldSwapPendingTicks = 0;
         player.lookAt(EntityAnchorArgument.Anchor.EYES, currentThreat.getEyePosition());
         if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.OFF_HAND) {
-            minecraft.gameMode.useItem(player, InteractionHand.OFF_HAND);
+            if (shieldUsePendingTicks == 0 || shieldUsePendingTicks >= SHIELD_USE_RETRY_INTERVAL_TICKS) {
+                if (shieldUsePendingTicks >= SHIELD_USE_MAX_WAIT_TICKS) {
+                    status = "Shield blocking input was not accepted";
+                    shieldUsePendingTicks = 0;
+                    return false;
+                }
+                minecraft.gameMode.useItem(player, InteractionHand.OFF_HAND);
+            }
+            shieldUsePendingTicks++;
         }
+
         shieldBlocking = player.isUsingItem() && player.getUsedItemHand() == InteractionHand.OFF_HAND;
-        return shieldBlocking;
+        if (!shieldBlocking) {
+            status = "Waiting for shield blocking to start";
+            return true;
+        }
+
+        shieldUsePendingTicks = 0;
+        return true;
     }
 
     /** Lowers the shield without moving it, allowing the main hand to attack during the counter window. */
@@ -1134,6 +1175,7 @@ public final class ThreatHandlingController {
             player.stopUsingItem();
         }
         shieldBlocking = false;
+        shieldUsePendingTicks = 0;
     }
 
     /** Returns an automatically equipped shield to its original inventory slot after danger passes. */
@@ -1170,6 +1212,8 @@ public final class ThreatHandlingController {
         shieldInventorySlot = -1;
         displacedShieldOffhand = ItemStack.EMPTY;
         shieldSwapOwner = null;
+        shieldSwapPendingTicks = 0;
+        shieldUsePendingTicks = 0;
         shieldBlocking = false;
     }
 
@@ -1271,9 +1315,31 @@ public final class ThreatHandlingController {
         }
 
         if (bestSlot >= 0) {
-            inventory.setSelectedSlot(bestSlot);
-            weaponSelectedSlot = bestSlot;
+            ItemStack weapon = inventory.getItem(bestSlot);
+            if (isWeapon(weapon)) {
+                equippedWeaponItem = weapon.getItem();
+                inventory.setSelectedSlot(bestSlot);
+                weaponSelectedSlot = bestSlot;
+            }
         }
+    }
+
+    /** Reasserts the selected combat weapon after Baritone and other automation controllers tick. */
+    public static void enforceCombatWeaponSelection(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null
+            || currentThreat == null || !currentThreat.isAlive()
+            || retreating || hazardRetreating || groupRetreating
+            || weaponSelectedSlot < 0 || weaponSelectedSlot >= 9) {
+            return;
+        }
+
+        ItemStack weapon = minecraft.player.getInventory().getItem(weaponSelectedSlot);
+        if (!isWeapon(weapon)
+            || (equippedWeaponItem != null && weapon.getItem() != equippedWeaponItem)) {
+            return;
+        }
+
+        minecraft.player.getInventory().setSelectedSlot(weaponSelectedSlot);
     }
 
     private static int findBestWeaponSlot(Inventory inventory, int startSlot, int endSlot) {
