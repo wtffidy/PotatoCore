@@ -15,6 +15,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
+import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -88,6 +90,16 @@ public abstract class MineProcessMixin {
     private boolean potatoCraft$breakInputWasForced;
 
 
+
+    @Inject(method = "onTick", at = @At("HEAD"), remap = false)
+    private void potatoCraft$enforceBuilderGatherMiningPermission(CallbackInfo callback) {
+        // MineProcess can tick after the controller that normally applies the profile.
+        // Reassert permission at the process boundary so a stale navigation profile
+        // cannot disable Builder's requested raw-material mining.
+        if (BaritoneFeatureController.isMaterialGatheringActive()) {
+            BaritoneSettingsGuard.ensureMiningPermissions();
+        }
+    }
 
     @Inject(method = "onTick", at = @At("HEAD"), remap = false)
     private void potatoCraft$replanStalledPath(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
