@@ -82,6 +82,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("WATER_GROUNDED_RECOVERY_TIMEOUT_TICKS", pickup)
         self.assertIn("player.onGround() && !player.isInWater()", pickup)
         self.assertIn("waterPickupOverallTicks", pickup)
+        self.assertIn("boolean screenReady = closeBlockingScreen(minecraft, player);", pickup)
 
     def test_auto_clutch_uses_reachable_collision_hit_and_defers_inventory_block_swap(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
@@ -90,6 +91,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("private static void tickPendingBlockClutch(", source)
         self.assertIn("pendingBlockRestoreTicks = BLOCK_SWAP_RESTORE_DELAY_TICKS;", source)
         self.assertIn("private static boolean restorePendingBlockSwap(", source)
+        self.assertIn("isExpectedPendingBlockStack(hotbar, true)", source)
         self.assertIn("pendingBlockInventorySlot >= 9", source)
 
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:

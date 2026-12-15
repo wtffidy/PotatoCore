@@ -290,11 +290,16 @@ public final class AutoClutchController {
 
     private static void tickEmergencyWaterPickup(Minecraft minecraft, LocalPlayer player) {
         // Bound the full recovery lifecycle, not just the hazard-wait sub-state.
+        boolean screenReady = closeBlockingScreen(minecraft, player);
         if (++emergencyWaterOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
+            if (!screenReady) {
+                status = "Emergency water recovery timed out; waiting for the inventory to close before restoring slots";
+                return;
+            }
             finishEmergencyWaterPickup(minecraft, player, "Emergency water recovery timed out; Baritone resumed");
             return;
         }
-        if (!closeBlockingScreen(minecraft, player)) return;
+        if (!screenReady) return;
         if (emergencyWaterDimension == null
             || !minecraft.level.dimension().toString().equals(emergencyWaterDimension)) {
             finishEmergencyWaterPickup(minecraft, player, "Emergency water pickup cancelled after dimension change");
@@ -848,12 +853,13 @@ public final class AutoClutchController {
             return;
         }
 
-        if (++pendingWaterWaitTicks > WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
-            cancelPendingWaterPlacement(minecraft, player, "Water bucket swap timed out; inventory state was restored where safe.");
+        if (!closeBlockingScreen(minecraft, player)) {
+            pendingWaterWaitTicks++;
+            status = "Closing the open screen before completing the water clutch";
             return;
         }
-        if (!closeBlockingScreen(minecraft, player)) {
-            status = "Closing the open screen before completing the water clutch";
+        if (++pendingWaterWaitTicks > WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+            cancelPendingWaterPlacement(minecraft, player, "Water bucket swap timed out; inventory state was restored where safe.");
             return;
         }
 
@@ -1186,9 +1192,19 @@ public final class AutoClutchController {
         ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
         ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
         return (ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
-                && (hotbar.isEmpty() || hotbar.is(pendingBlockItem)))
+                && isExpectedPendingBlockStack(hotbar, true))
             || (ItemStackSnapshotMatcher.matches(source, pendingBlockInventoryItemSnapshot)
                 && ItemStackSnapshotMatcher.matches(hotbar, pendingBlockDisplacedHotbarItem));
+    }
+
+    private static boolean isExpectedPendingBlockStack(ItemStack current, boolean allowConsumed) {
+        if (current.isEmpty()) {
+            return allowConsumed && pendingBlockInventoryItemSnapshot.getCount() == 1;
+        }
+        return !pendingBlockInventoryItemSnapshot.isEmpty()
+            && ItemStack.isSameItemSameComponents(current, pendingBlockInventoryItemSnapshot)
+            && current.getCount() <= pendingBlockInventoryItemSnapshot.getCount()
+            && current.getCount() >= Math.max(1, pendingBlockInventoryItemSnapshot.getCount() - 1);
     }
 
     private static boolean isPendingBlockSwapApplied(LocalPlayer player) {
@@ -1200,8 +1216,7 @@ public final class AutoClutchController {
         ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
         ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
         return ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
-            && !hotbar.isEmpty()
-            && hotbar.is(pendingBlockItem);
+            && isExpectedPendingBlockStack(hotbar, false);
     }
 
     private static boolean restorePendingBlockSwap(Minecraft minecraft, LocalPlayer player) {
@@ -1220,7 +1235,7 @@ public final class AutoClutchController {
         ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
         ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
         boolean swapApplied = ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
-            && (hotbar.isEmpty() || (pendingBlockItem != null && hotbar.is(pendingBlockItem)));
+            && isExpectedPendingBlockStack(hotbar, true);
         boolean swapNeverApplied = ItemStackSnapshotMatcher.matches(source, pendingBlockInventoryItemSnapshot)
             && ItemStackSnapshotMatcher.matches(hotbar, pendingBlockDisplacedHotbarItem);
 
@@ -1340,12 +1355,18 @@ public final class AutoClutchController {
     }
 
     private static void tickWaterPickup(Minecraft minecraft, LocalPlayer player) {
-        // Count airborne and UI-blocked ticks too, preventing an indefinite Baritone pause.
+        // Count airborne and UI-blocked ticks too, but close containers before attempting
+        // inventory restoration so an expired recovery cannot become stuck on an open menu.
+        boolean screenReady = closeBlockingScreen(minecraft, player);
         if (++waterPickupOverallTicks > WATER_STATE_TIMEOUT_TICKS) {
+            if (!screenReady) {
+                status = "Water recovery timed out; waiting for the inventory to close before restoring slots";
+                return;
+            }
             finishWaterPickup(minecraft, player, "Water recovery timed out; Baritone resumed");
             return;
         }
-        if (!closeBlockingScreen(minecraft, player)) return;
+        if (!screenReady) return;
         if (waterPickupDelayTicks > 0) {
             waterPickupDelayTicks--;
             return;
