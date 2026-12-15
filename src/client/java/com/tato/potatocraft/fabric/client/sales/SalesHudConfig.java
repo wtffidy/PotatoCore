@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 public final class SalesHudConfig {
-    public static final int LAYOUT_VERSION = 2;
+    public static final int LAYOUT_VERSION = 3;
 
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("saleshud.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -59,12 +59,18 @@ public final class SalesHudConfig {
             data.soldText = data.soldText == null ? PartLayout.soldText() : data.soldText;
             data.coinIcon = data.coinIcon == null ? PartLayout.coinIcon() : data.coinIcon;
             data.moneyText = data.moneyText == null ? PartLayout.moneyText() : data.moneyText;
+            data.saleHistoryBackground = data.saleHistoryBackground == null ? PartLayout.saleHistoryBackground() : data.saleHistoryBackground;
+            data.saleItemIcon = data.saleItemIcon == null ? PartLayout.saleItemIcon() : data.saleItemIcon;
+            data.saleLineText = data.saleLineText == null ? PartLayout.saleLineText() : data.saleLineText;
             sanitize(data.background);
             sanitize(data.header);
             sanitize(data.potatoIcon);
             sanitize(data.soldText);
             sanitize(data.coinIcon);
             sanitize(data.moneyText);
+            sanitize(data.saleHistoryBackground);
+            sanitize(data.saleItemIcon);
+            sanitize(data.saleLineText);
 
             return data;
         } catch (IOException | JsonParseException | IllegalStateException exception) {
@@ -132,6 +138,9 @@ public final class SalesHudConfig {
         public PartLayout soldText = PartLayout.soldText();
         public PartLayout coinIcon = PartLayout.coinIcon();
         public PartLayout moneyText = PartLayout.moneyText();
+        public PartLayout saleHistoryBackground = PartLayout.saleHistoryBackground();
+        public PartLayout saleItemIcon = PartLayout.saleItemIcon();
+        public PartLayout saleLineText = PartLayout.saleLineText();
     }
 
     public static final class PartLayout {
@@ -170,6 +179,18 @@ public final class SalesHudConfig {
 
         public static PartLayout moneyText() {
             return new PartLayout(33.0F, 45.0F, 1.0F);
+        }
+
+        public static PartLayout saleHistoryBackground() {
+            return new PartLayout(0.0F, 68.0F, 0.90F);
+        }
+
+        public static PartLayout saleItemIcon() {
+            return new PartLayout(8.0F, 72.0F, 0.80F);
+        }
+
+        public static PartLayout saleLineText() {
+            return new PartLayout(30.0F, 72.0F, 0.80F);
         }
     }
 }

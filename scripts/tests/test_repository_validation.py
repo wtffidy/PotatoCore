@@ -88,6 +88,26 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_spud_ledger_records_sold_item_identity_sprite_quantity_and_amount(self) -> None:
+        hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
+        tracker = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/InventoryDeltaTracker.java").read_text(encoding="utf-8")
+        listener = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesChatListener.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfig.java").read_text(encoding="utf-8")
+
+        self.assertIn("PENDING_SOLD_ITEMS.merge(item, consumedFromGui, Integer::sum);", tracker)
+        self.assertIn("public static Map<Item, Integer> consumeRecentSoldItems()", tracker)
+        self.assertIn("InventoryDeltaTracker.consumeRecentSoldItems()", listener)
+        self.assertIn("SOLD_QUANTITY_PATTERN", listener)
+        self.assertIn("getHoverName().getString()", hud)
+        self.assertIn("graphics.item(new ItemStack(line.item())", hud)
+        self.assertIn(" sold for ", hud)
+        self.assertIn("SALE_HISTORY_BACKGROUND", hud)
+        self.assertIn("SALE_ITEM_ICON", hud)
+        self.assertIn("SALE_LINE_TEXT", hud)
+        self.assertIn("saleHistoryBackground", config)
+        self.assertIn("saleItemIcon", config)
+        self.assertIn("saleLineText", config)
+
     def test_sales_hud_parts_have_independent_layout_and_26_3_drag_input(self) -> None:
         hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
         config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfig.java").read_text(encoding="utf-8")

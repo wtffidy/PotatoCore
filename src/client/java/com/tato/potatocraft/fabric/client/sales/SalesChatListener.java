@@ -9,6 +9,7 @@ import java.util.EnumSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,6 +26,9 @@ public final class SalesChatListener {
     private static final Pattern SALE_CONTEXT_PATTERN = Pattern.compile(
         "\\b(?:sold|sell|sale|selling|earned|received|proceeds)\\b",
         Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern SOLD_QUANTITY_PATTERN = Pattern.compile(
+        "(?i)\\bsold\\s+([\\d,]+)\\s+items?\\b"
     );
 
     private static final long SAME_SOURCE_DEDUPE_MS = 150L;
@@ -63,7 +67,7 @@ public final class SalesChatListener {
 
         Double amount = parseAmount(matcher.group(1), matcher.group(2));
         if (amount != null) {
-            queueSale(amount, Source.TITLE);
+            queueSale(amount, Source.TITLE, 0);
         }
     }
 
@@ -73,7 +77,7 @@ public final class SalesChatListener {
         if (exactTitle.matches()) {
             Double amount = parseAmount(exactTitle.group(1), exactTitle.group(2));
             if (amount != null) {
-                queueSale(amount, Source.MESSAGE);
+                queueSale(amount, Source.MESSAGE, 0);
             }
             return;
         }
@@ -91,13 +95,13 @@ public final class SalesChatListener {
 
             Double amount = parseAmount(money.group(1), money.group(2));
             if (amount != null) {
-                queueSale(amount, Source.MESSAGE);
+                queueSale(amount, Source.MESSAGE, parseSoldQuantity(clean));
                 return;
             }
         }
     }
 
-    private static void queueSale(double amount, Source source) {
+    private static void queueSale(double amount, Source source, int reportedQuantity) {
         long now = System.currentTimeMillis();
         long amountCents = Math.round(amount * 100.0D);
         pruneRecentSales(now);
@@ -108,10 +112,12 @@ public final class SalesChatListener {
             }
             long elapsed = now - pending.receivedAtMs;
             if (pending.sources.contains(source) && elapsed <= SAME_SOURCE_DEDUPE_MS) {
+                if (reportedQuantity > 0) pending.reportedQuantity = reportedQuantity;
                 return;
             }
             if (!pending.sources.contains(source) && elapsed <= CROSS_SOURCE_DEDUPE_MS) {
                 pending.sources.add(source);
+                if (reportedQuantity > 0) pending.reportedQuantity = reportedQuantity;
                 return;
             }
         }
@@ -130,7 +136,7 @@ public final class SalesChatListener {
             }
         }
 
-        PENDING_SALES.add(new PendingSale(amount, amountCents, source, now));
+        PENDING_SALES.add(new PendingSale(amount, amountCents, source, reportedQuantity, now));
     }
 
     private static void tick() {
@@ -143,8 +149,8 @@ public final class SalesChatListener {
                 continue;
             }
 
-            int soldCount = InventoryDeltaTracker.consumeRecentSoldCount();
-            PotatoSalesHud.recordSale(soldCount, pending.amount);
+            Map<net.minecraft.world.item.Item, Integer> soldItems = InventoryDeltaTracker.consumeRecentSoldItems();
+            PotatoSalesHud.recordSale(soldItems, pending.reportedQuantity, pending.amount);
             RECENT_SALES.addLast(new RecentSale(pending.amountCents, pending.sources, now));
             iterator.remove();
         }
@@ -154,6 +160,16 @@ public final class SalesChatListener {
     private static void pruneRecentSales(long now) {
         while (!RECENT_SALES.isEmpty() && now - RECENT_SALES.peekFirst().recordedAtMs > CROSS_SOURCE_DEDUPE_MS) {
             RECENT_SALES.removeFirst();
+        }
+    }
+
+    private static int parseSoldQuantity(String text) {
+        Matcher matcher = SOLD_QUANTITY_PATTERN.matcher(text);
+        if (!matcher.find()) return 0;
+        try {
+            return Integer.parseInt(matcher.group(1).replace(",", ""));
+        } catch (NumberFormatException exception) {
+            return 0;
         }
     }
 
@@ -192,12 +208,14 @@ public final class SalesChatListener {
         private final long amountCents;
         private final Set<Source> sources;
         private final long receivedAtMs;
+        private int reportedQuantity;
         private int ticksWaiting;
 
-        private PendingSale(double amount, long amountCents, Source source, long receivedAtMs) {
+        private PendingSale(double amount, long amountCents, Source source, int reportedQuantity, long receivedAtMs) {
             this.amount = amount;
             this.amountCents = amountCents;
             this.sources = EnumSet.of(source);
+            this.reportedQuantity = reportedQuantity;
             this.receivedAtMs = receivedAtMs;
         }
     }

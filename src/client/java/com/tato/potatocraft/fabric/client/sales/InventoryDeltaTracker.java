@@ -19,6 +19,7 @@ public final class InventoryDeltaTracker {
     private static final Map<Item, Integer> PENDING_DIRECT_ITEMS = new IdentityHashMap<>();
     private static final Map<Item, Integer> CURRENT_PLAYER_ITEMS = new IdentityHashMap<>();
     private static final Map<Item, Integer> CURRENT_GUI_ITEMS = new IdentityHashMap<>();
+    private static final Map<Item, Integer> PENDING_SOLD_ITEMS = new IdentityHashMap<>();
 
     private static int pendingSoldCount;
     private static long pendingSoldTimeMs;
@@ -41,6 +42,7 @@ public final class InventoryDeltaTracker {
         long now = System.currentTimeMillis();
         if (pendingSoldCount > 0 && now - pendingSoldTimeMs > TRACKING_WINDOW_MS) {
             pendingSoldCount = 0;
+            PENDING_SOLD_ITEMS.clear();
         }
         if (!PENDING_DIRECT_ITEMS.isEmpty() && now - pendingDirectTimeMs > TRACKING_WINDOW_MS) {
             PENDING_DIRECT_ITEMS.clear();
@@ -126,6 +128,7 @@ public final class InventoryDeltaTracker {
             if (consumedFromGui > 0) {
                 subtract(TRACKED_GUI_ITEMS, item, consumedFromGui);
                 pendingSoldCount += consumedFromGui;
+                PENDING_SOLD_ITEMS.merge(item, consumedFromGui, Integer::sum);
                 pendingSoldTimeMs = now;
             }
         }
@@ -136,22 +139,24 @@ public final class InventoryDeltaTracker {
         PREVIOUS_GUI_ITEMS.putAll(CURRENT_GUI_ITEMS);
     }
 
-    public static int consumeRecentSoldCount() {
+    /** Returns the exact item identities and quantities removed by the most recent sale. */
+    public static Map<Item, Integer> consumeRecentSoldItems() {
         long now = System.currentTimeMillis();
+        Map<Item, Integer> soldItems = new IdentityHashMap<>();
         if (pendingSoldCount > 0 && now - pendingSoldTimeMs <= TRACKING_WINDOW_MS) {
-            int count = pendingSoldCount;
-            pendingSoldCount = 0;
-            PENDING_DIRECT_ITEMS.clear();
-            return Math.max(1, count);
+            soldItems.putAll(PENDING_SOLD_ITEMS);
         }
-
+        pendingSoldCount = 0;
+        PENDING_SOLD_ITEMS.clear();
         if (!PENDING_DIRECT_ITEMS.isEmpty() && now - pendingDirectTimeMs <= TRACKING_WINDOW_MS) {
-            int count = PENDING_DIRECT_ITEMS.values().stream().mapToInt(Integer::intValue).sum();
-            PENDING_DIRECT_ITEMS.clear();
-            return Math.max(1, count);
+            PENDING_DIRECT_ITEMS.forEach((item, count) -> soldItems.merge(item, count, Integer::sum));
         }
+        PENDING_DIRECT_ITEMS.clear();
+        return soldItems;
+    }
 
-        return 1;
+    public static int consumeRecentSoldCount() {
+        return Math.max(1, consumeRecentSoldItems().values().stream().mapToInt(Integer::intValue).sum());
     }
 
     private static void subtract(Map<Item, Integer> values, Item item, int amount) {
@@ -171,6 +176,7 @@ public final class InventoryDeltaTracker {
         CURRENT_PLAYER_ITEMS.clear();
         CURRENT_GUI_ITEMS.clear();
         pendingSoldCount = 0;
+        PENDING_SOLD_ITEMS.clear();
         pendingSoldTimeMs = 0L;
         pendingDirectTimeMs = 0L;
         initialized = false;

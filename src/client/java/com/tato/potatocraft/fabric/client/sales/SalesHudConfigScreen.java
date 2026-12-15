@@ -294,6 +294,9 @@ public final class SalesHudConfigScreen extends Screen {
             PotatoSalesHud.HudPart.MONEY_TEXT,
             PotatoSalesHud.HudPart.POTATO_ICON,
             PotatoSalesHud.HudPart.COIN_ICON,
+            PotatoSalesHud.HudPart.SALE_LINE_TEXT,
+            PotatoSalesHud.HudPart.SALE_ITEM_ICON,
+            PotatoSalesHud.HudPart.SALE_HISTORY_BACKGROUND,
             PotatoSalesHud.HudPart.BACKGROUND
         };
         for (PotatoSalesHud.HudPart part : hitOrder) {

@@ -23,14 +23,19 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.text.NumberFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public final class PotatoSalesHud implements ClientModInitializer {
     public static int itemsSold;
     public static double totalEarned;
     public static boolean hudEnabled = true;
     public static HudAnchor hudAnchor = HudAnchor.TOP_RIGHT;
-    public static float hudScale = 0.85F
+    public static float hudScale = 0.85F;
     public static int offsetX;
     public static int offsetY;
 
@@ -42,6 +47,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
     private static final int RIGHT_PADDING = 14;
     private static final int ICON_SIZE = 16;
     private static final int SCREEN_MARGIN = 12;
+    private static final int MAX_VISIBLE_SALES = 4;
+    private static final int SALE_ROW_HEIGHT = 18;
+    private static final ArrayDeque<SaleLine> RECENT_SALES = new ArrayDeque<>();
 
     private static final Identifier HUD_ELEMENT_ID =
         Identifier.fromNamespaceAndPath("potatocraft", "spud_ledger_hud");
@@ -137,16 +145,50 @@ public final class PotatoSalesHud implements ClientModInitializer {
         }
     }
 
-    /** Records a completed sale and persists its quantity and earnings. */
+    /** Records a sale when only the total quantity and earnings are known. */
     public static void recordSale(int quantity, double earnings) {
-        if (quantity <= 0 || !Double.isFinite(earnings) || earnings <= 0.0D) {
-            return;
+        recordSale(Map.of(), quantity, earnings);
+    }
+
+    /** Records the sold item identities, quantities, and transaction earnings. */
+    public static void recordSale(Map<net.minecraft.world.item.Item, Integer> soldItems, int fallbackQuantity, double earnings) {
+        if (!Double.isFinite(earnings) || earnings <= 0.0D) return;
+
+        List<SaleLine> saleLines = new ArrayList<>();
+        int soldQuantity = 0;
+        if (soldItems != null && !soldItems.isEmpty()) {
+            List<Map.Entry<net.minecraft.world.item.Item, Integer>> sortedItems = new ArrayList<>(soldItems.entrySet());
+            sortedItems.sort(Comparator.comparing(
+                (Map.Entry<net.minecraft.world.item.Item, Integer> entry) -> new ItemStack(entry.getKey()).getHoverName().getString(),
+                String.CASE_INSENSITIVE_ORDER
+            ));
+            for (Map.Entry<net.minecraft.world.item.Item, Integer> entry : sortedItems) {
+                int quantity = entry.getValue() == null ? 0 : entry.getValue();
+                if (entry.getKey() == null || quantity <= 0) continue;
+                String itemName = new ItemStack(entry.getKey()).getHoverName().getString();
+                saleLines.add(new SaleLine(entry.getKey(), itemName, quantity, 0.0D, false));
+                soldQuantity = Math.addExact(soldQuantity, quantity);
+            }
         }
 
-        itemsSold = Math.addExact(itemsSold, quantity);
+        int reportedQuantity = Math.max(0, fallbackQuantity);
+        if (saleLines.isEmpty()) {
+            soldQuantity = Math.max(1, reportedQuantity);
+            saleLines.add(new SaleLine(null, "Unknown item", soldQuantity, earnings, true));
+        } else {
+            if (reportedQuantity > soldQuantity) {
+                saleLines.add(new SaleLine(null, "Unknown item", reportedQuantity - soldQuantity, 0.0D, false));
+                soldQuantity = reportedQuantity;
+            }
+            SaleLine lastLine = saleLines.remove(saleLines.size() - 1);
+            saleLines.add(new SaleLine(lastLine.item(), lastLine.itemName(), lastLine.quantity(), earnings, true));
+        }
+
+        itemsSold = Math.addExact(itemsSold, soldQuantity);
         totalEarned += earnings;
         lastSaleTimeMs = System.currentTimeMillis();
-
+        for (SaleLine saleLine : saleLines) RECENT_SALES.addLast(saleLine);
+        while (RECENT_SALES.size() > MAX_VISIBLE_SALES) RECENT_SALES.removeFirst();
         saveStats();
         playSaleSound();
     }
@@ -189,6 +231,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
             case SOLD_TEXT -> configData.soldText;
             case COIN_ICON -> configData.coinIcon;
             case MONEY_TEXT -> configData.moneyText;
+            case SALE_HISTORY_BACKGROUND -> configData.saleHistoryBackground;
+            case SALE_ITEM_ICON -> configData.saleItemIcon;
+            case SALE_LINE_TEXT -> configData.saleLineText;
             case WHOLE_HUD -> null;
         };
     }
@@ -201,6 +246,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
         configData.soldText = SalesHudConfig.PartLayout.soldText();
         configData.coinIcon = SalesHudConfig.PartLayout.coinIcon();
         configData.moneyText = SalesHudConfig.PartLayout.moneyText();
+        configData.saleHistoryBackground = SalesHudConfig.PartLayout.saleHistoryBackground();
+        configData.saleItemIcon = SalesHudConfig.PartLayout.saleItemIcon();
+        configData.saleLineText = SalesHudConfig.PartLayout.saleLineText();
         hudAnchor = HudAnchor.TOP_RIGHT;
         hudScale = 0.85F;
         offsetX = 0;
@@ -224,26 +272,21 @@ public final class PotatoSalesHud implements ClientModInitializer {
             case TOP_LEFT, TOP_RIGHT -> SCREEN_MARGIN;
             case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - (CARD_HEIGHT * backgroundScale) - SCREEN_MARGIN;
         };
+        int historyHeight = getHistoryRowCount(true) > 0 ? getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6 : 0;
+        if (hudAnchor == HudAnchor.BOTTOM_LEFT || hudAnchor == HudAnchor.BOTTOM_RIGHT) {
+            anchorY -= historyHeight * hudScale;
+        }
         return anchorY + offsetY;
     }
 
     /** Returns the bounds of a component in real GUI coordinates for preview hit-testing. */
-    public static PartBounds getPartBounds(
-        Minecraft client,
-        HudPart part,
-        float originX,
-        float originY,
-        int cardWidth
-    ) {
+    public static PartBounds getPartBounds(Minecraft client, HudPart part, float originX, float originY, int cardWidth) {
         if (part == HudPart.WHOLE_HUD) {
             SalesHudConfig.PartLayout background = configData.background;
             float scale = hudScale * background.scale;
-            return new PartBounds(
-                originX + background.x * hudScale,
-                originY + background.y * hudScale,
-                cardWidth * scale,
-                CARD_HEIGHT * scale
-            );
+            float historyHeight = (getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6) * hudScale;
+            return new PartBounds(originX + background.x * hudScale, originY + background.y * hudScale,
+                cardWidth * scale, CARD_HEIGHT * scale + historyHeight);
         }
 
         SalesHudConfig.PartLayout layout = getLayout(part);
@@ -251,27 +294,25 @@ public final class PotatoSalesHud implements ClientModInitializer {
             case HEADER -> headerText();
             case SOLD_TEXT -> soldText();
             case MONEY_TEXT -> moneyText();
+            case SALE_LINE_TEXT -> Component.literal(getPreviewSaleLineText());
             default -> null;
         };
         float scale = hudScale * layout.scale;
         float width = switch (part) {
-            case BACKGROUND -> cardWidth * scale;
-            case HEADER, SOLD_TEXT, MONEY_TEXT -> client.font.width(text) * scale;
-            case POTATO_ICON, COIN_ICON -> ICON_SIZE * scale;
+            case BACKGROUND, SALE_HISTORY_BACKGROUND -> cardWidth * scale;
+            case HEADER, SOLD_TEXT, MONEY_TEXT, SALE_LINE_TEXT -> client.font.width(text) * scale;
+            case POTATO_ICON, COIN_ICON, SALE_ITEM_ICON -> ICON_SIZE * scale;
             case WHOLE_HUD -> cardWidth * scale;
         };
         float height = switch (part) {
             case BACKGROUND -> CARD_HEIGHT * scale;
-            case HEADER, SOLD_TEXT, MONEY_TEXT -> client.font.lineHeight * scale;
-            case POTATO_ICON, COIN_ICON -> ICON_SIZE * scale;
+            case SALE_HISTORY_BACKGROUND -> Math.max(SALE_ROW_HEIGHT, getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6) * scale;
+            case HEADER, SOLD_TEXT, MONEY_TEXT, SALE_LINE_TEXT -> client.font.lineHeight * scale;
+            case POTATO_ICON, COIN_ICON, SALE_ITEM_ICON -> ICON_SIZE * scale;
             case WHOLE_HUD -> CARD_HEIGHT * scale;
         };
-        return new PartBounds(
-            originX + layout.x * hudScale,
-            originY + layout.y * hudScale,
-            Math.max(1.0F, width),
-            Math.max(1.0F, height)
-        );
+        return new PartBounds(originX + layout.x * hudScale, originY + layout.y * hudScale,
+            Math.max(1.0F, width), Math.max(1.0F, height));
     }
 
     public static int computeCardWidth(Minecraft client) {
@@ -282,7 +323,10 @@ public final class PotatoSalesHud implements ClientModInitializer {
         int textLeftOffset = 33;
         int maxTextWidth = Math.max(
             client.font.width(header) - (textLeftOffset - 14),
-            Math.max(client.font.width(soldText), client.font.width(moneyText))
+            Math.max(
+                Math.max(client.font.width(soldText), client.font.width(moneyText)),
+                getSaleLines(true).stream().mapToInt(line -> client.font.width(saleLineText(line))).max().orElse(0) - 30
+            )
         );
         return Math.max(BASE_WIDTH, textLeftOffset + maxTextWidth + RIGHT_PADDING);
     }
@@ -306,6 +350,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
         drawTextPart(graphics, client, HudPart.SOLD_TEXT, soldText(), originX, originY);
         drawSpritePart(graphics, HudPart.COIN_ICON, COIN_SPRITE, originX, originY);
         drawTextPart(graphics, client, HudPart.MONEY_TEXT, moneyText(), originX, originY);
+        drawSalesHistory(graphics, client, originX, originY, cardWidth, !showFlash);
 
         if (highlightedPart != null) {
             PartBounds bounds = getPartBounds(client, highlightedPart, originX, originY, cardWidth);
@@ -387,6 +432,60 @@ public final class PotatoSalesHud implements ClientModInitializer {
         graphics.pose().popMatrix();
     }
 
+    private static void drawSalesHistory(GuiGraphicsExtractor graphics, Minecraft client, float originX, float originY, int cardWidth, boolean preview) {
+        List<SaleLine> lines = getSaleLines(preview);
+        if (lines.isEmpty()) return;
+
+        SalesHudConfig.PartLayout background = configData.saleHistoryBackground;
+        float backgroundScale = hudScale * background.scale;
+        int backgroundX = Math.round(originX + background.x * hudScale);
+        int backgroundY = Math.round(originY + background.y * hudScale);
+        int backgroundWidth = Math.round(cardWidth * backgroundScale);
+        int backgroundHeight = Math.round((lines.size() * SALE_ROW_HEIGHT + 6) * backgroundScale);
+        graphics.fill(RenderPipelines.GUI, backgroundX, backgroundY, backgroundX + backgroundWidth, backgroundY + backgroundHeight, 0xC5121A22);
+        graphics.outline(backgroundX, backgroundY, backgroundWidth, backgroundHeight, 0xFF72512F);
+
+        SalesHudConfig.PartLayout iconLayout = configData.saleItemIcon;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX + iconLayout.x * hudScale, originY + iconLayout.y * hudScale);
+        graphics.pose().scale(hudScale * iconLayout.scale, hudScale * iconLayout.scale);
+        for (int index = 0; index < lines.size(); index++) {
+            SaleLine line = lines.get(lines.size() - 1 - index);
+            if (line.item() != null) graphics.item(new ItemStack(line.item()), 0, index * SALE_ROW_HEIGHT);
+        }
+        graphics.pose().popMatrix();
+
+        SalesHudConfig.PartLayout textLayout = configData.saleLineText;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX + textLayout.x * hudScale, originY + textLayout.y * hudScale);
+        graphics.pose().scale(hudScale * textLayout.scale, hudScale * textLayout.scale);
+        for (int index = 0; index < lines.size(); index++) {
+            SaleLine line = lines.get(lines.size() - 1 - index);
+            graphics.text(client.font, Component.literal(saleLineText(line)), 0, index * SALE_ROW_HEIGHT, 0xFFFFFFFF, true);
+        }
+        graphics.pose().popMatrix();
+    }
+
+    private static List<SaleLine> getSaleLines(boolean preview) {
+        List<SaleLine> lines = new ArrayList<>(RECENT_SALES);
+        if (lines.isEmpty() && preview) lines.add(new SaleLine(Items.POTATO, "Potato", 64, 12.50D, true));
+        return lines;
+    }
+
+    private static int getHistoryRowCount(boolean preview) {
+        return getSaleLines(preview).size();
+    }
+
+    private static String getPreviewSaleLineText() {
+        List<SaleLine> lines = getSaleLines(true);
+        return lines.isEmpty() ? "Potato x64 sold for $12.50" : saleLineText(lines.get(lines.size() - 1));
+    }
+
+    private static String saleLineText(SaleLine line) {
+        String text = line.itemName() + " x" + NumberFormat.getIntegerInstance(Locale.US).format(line.quantity());
+        return line.showAmount() ? text + " sold for " + String.format(Locale.US, "$%,.2f", line.amount()) : text;
+    }
+
     private void renderPotatoHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         if (!hudEnabled) {
             return;
@@ -465,6 +564,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
         configData.soldText = data.soldText;
         configData.coinIcon = data.coinIcon;
         configData.moneyText = data.moneyText;
+        configData.saleHistoryBackground = data.saleHistoryBackground;
+        configData.saleItemIcon = data.saleItemIcon;
+        configData.saleLineText = data.saleLineText;
 
         try {
             hudAnchor = HudAnchor.valueOf(data.hudAnchor);
@@ -481,6 +583,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
         sanitize(configData.soldText);
         sanitize(configData.coinIcon);
         sanitize(configData.moneyText);
+        sanitize(configData.saleHistoryBackground);
+        sanitize(configData.saleItemIcon);
+        sanitize(configData.saleLineText);
     }
 
     private static void sanitize(SalesHudConfig.PartLayout layout) {
@@ -527,7 +632,10 @@ public final class PotatoSalesHud implements ClientModInitializer {
         POTATO_ICON("Potato icon"),
         SOLD_TEXT("Sold count"),
         COIN_ICON("Coin icon"),
-        MONEY_TEXT("Earnings text");
+        MONEY_TEXT("Earnings text"),
+        SALE_HISTORY_BACKGROUND("Recent sales background"),
+        SALE_ITEM_ICON("Sold item icon"),
+        SALE_LINE_TEXT("Sold item details");
 
         private final String label;
 
@@ -543,6 +651,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
             HudPart[] parts = values();
             return parts[(ordinal() + 1) % parts.length];
         }
+    }
+
+    private record SaleLine(net.minecraft.world.item.Item item, String itemName, int quantity, double amount, boolean showAmount) {
     }
 
     public record PartBounds(float x, float y, float width, float height) {
