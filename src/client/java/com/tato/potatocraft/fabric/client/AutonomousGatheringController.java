@@ -538,7 +538,13 @@ public final class AutonomousGatheringController {
 
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            if (beginNearbyInventoryDropRecovery(minecraft, baritone)) {
+                inventorySpacePausePending = false;
+                return true;
+            }
+
             int currentCount = countMatchingItems(minecraft, activeMiningLookup);
+            activeGatheredBeforeDump += Math.max(0, currentCount - activeStartingCount);
             int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - activeGatheredBeforeDump) : 0;
             activeStartingCount = currentCount;
             BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
@@ -704,19 +710,12 @@ public final class AutonomousGatheringController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (activeProcess == ActiveProcess.MINE && activeMiningLookup != null) {
-                if (!inventoryDumpPickupAttempted && hasNearbyEligibleDroppedItems(minecraft)) {
-                    inventoryDumpPickupAttempted = true;
-                    inventoryDumpPickupTicks = 0;
-                    inventoryDumpPickupEmptyTicks = 0;
-                    BaritoneSettingsGuard.applyNavigationProfile();
-                    baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
-                    inventoryDumpPickupPending = true;
-                    inventoryDumpResumePending = false;
-                    status = "Collecting nearby mining drops before resuming the mine.";
+                if (beginNearbyInventoryDropRecovery(minecraft, baritone)) {
                     return;
                 }
 
                 int currentCount = countMatchingItems(minecraft, activeMiningLookup);
+                activeGatheredBeforeDump += Math.max(0, currentCount - activeStartingCount);
                 int gathered = activeGatheredBeforeDump;
                 int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - gathered) : 0;
                 activeStartingCount = currentCount;
@@ -745,6 +744,31 @@ public final class AutonomousGatheringController {
             inventoryDumpResumePending = false;
             stop();
             status = "Could not resume gathering after inventory dump: " + exception.getMessage();
+        }
+    }
+
+    /** Starts a filtered sweep of nearby mining drops once inventory space is available. */
+    private static boolean beginNearbyInventoryDropRecovery(Minecraft minecraft, IBaritone baritone) {
+        if (inventoryDumpPickupAttempted || !hasNearbyEligibleDroppedItems(minecraft)) return false;
+
+        try {
+            BaritoneSettingsGuard.applyNavigationProfile();
+            baritone.getFollowProcess().pickup(ItemPickupFilterController::shouldPickup);
+            if (!baritone.getFollowProcess().isActive()) {
+                throw new IllegalStateException("Baritone did not start the nearby-item pickup process.");
+            }
+
+            inventoryDumpPickupAttempted = true;
+            inventoryDumpPickupTicks = 0;
+            inventoryDumpPickupEmptyTicks = 0;
+            inventoryDumpPickupPending = true;
+            inventorySpacePausePending = false;
+            inventoryDumpResumePending = true;
+            status = "Collecting nearby mining drops before resuming the mine.";
+            return true;
+        } catch (RuntimeException exception) {
+            status = "Nearby drop recovery could not start: " + exception.getMessage();
+            return false;
         }
     }
 
