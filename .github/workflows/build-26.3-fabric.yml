@@ -133,6 +133,43 @@ jobs:
           }
           finally { $baritone.Dispose() }
 
+      - name: Verify guarded Baritone task permissions and settings search focus
+        shell: pwsh
+        run: |
+          $guard = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneSettingsGuard.java"
+          foreach ($method in @(
+            "ensureMiningPermissions",
+            "ensureFarmingPermissions",
+            "ensureExcavationPermissions",
+            "ensureBuilderPermissions"
+          )) {
+            if ($guard -notmatch "public static void $method\(\)") {
+              throw "Missing guarded Baritone permission method: $method"
+            }
+          }
+
+          $gathering = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java"
+          if ($gathering -notmatch "ensureMiningPermissions\(\)" -or $gathering -notmatch "ensureFarmingPermissions\(\)") {
+            throw "Mining and farming must reassert their permissions while active."
+          }
+
+          $features = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java"
+          if ($features -notmatch "ensureBuilderPermissions\(\)" -or $features -notmatch "ensureExcavationPermissions\(\)") {
+            throw "Builder and bounded excavation must reassert their permissions while active."
+          }
+
+          $commands = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneCommandController.java"
+          if ($commands -notmatch "ensureCommandPermissions\(activeCommand\)" -or $commands -notmatch "ensureBuilderPermissions\(\)") {
+            throw "Baritone command-deck tasks must reassert their task permissions."
+          }
+
+          $settings = Get-Content -Raw "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java"
+          if ($settings -notmatch "setFocused\(this.navigationSearch\)" -or $settings -notmatch "setCursorPosition\(this.navigationSearch.getValue\(\).length\(\)\)") {
+            throw "Settings navigation search must preserve focus and cursor after filtering."
+          }
+
+          Write-Host "Verified mining, farming, excavation, Builder, command-deck, and settings-search guards."
+
       - name: Validate installer PowerShell syntax
         shell: pwsh
         run: |
