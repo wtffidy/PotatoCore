@@ -205,6 +205,10 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("TreeHarvestController.pauseForInventoryDump();", request)
         self.assertIn("AutonomousGatheringController.pauseForInventoryDump(minecraft);", request)
         self.assertIn("BaritoneFeatureController.pauseForInventoryDump(minecraft);", request)
+        resume_gate = request.split("boolean taskCanResume =", 1)[1].split("if (!hasEligibleMainInventoryItems(minecraft))", 1)[0]
+        self.assertIn("AutonomousGatheringController.hasInventorySpaceForPausedMining(minecraft)", resume_gate)
+        self.assertIn("BaritoneFeatureController.hasInventorySpaceForPausedMaterialGathering(minecraft)", resume_gate)
+        self.assertIn("TreeHarvestController.hasInventorySpaceForPausedForestry(minecraft)", resume_gate)
         self.assertIn("public static boolean isPausedForInventorySpace()", mining)
         self.assertIn("public static boolean isMaterialGatheringPausedForInventorySpace()", features)
         self.assertIn("public static boolean isPausedForInventorySpace()", forestry)
