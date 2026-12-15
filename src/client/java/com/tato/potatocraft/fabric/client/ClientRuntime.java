@@ -55,6 +55,7 @@ public final class ClientRuntime {
         BaritoneCommandController.tick(minecraft);
         BaritoneScreenPauseController.tick(minecraft);
         if (DeathRecoveryController.isRunning()) {
+            InventoryDumpController.stopForSafety("Inventory dump stopped for death recovery.");
             CobbleSellController.stopForSafety();
             ShopPurchaseController.stop();
             if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
@@ -70,6 +71,7 @@ public final class ClientRuntime {
 
         if (minecraft.player == null || minecraft.level == null) {
             if (!worldUnavailableResetApplied) {
+                InventoryDumpController.stopForSafety("Inventory dump stopped because the world is unavailable.");
                 ClickAutomation.stopAll();
                 CobbleSellController.stopForSafety();
                 ShopPurchaseController.stop();
@@ -96,6 +98,7 @@ public final class ClientRuntime {
 
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
+            InventoryDumpController.stopForSafety("Inventory dump stopped for critical-health protection.");
             ThreatHandlingController.tick(minecraft);
             HorseWaypointController.tick(minecraft);
             AutoClutchController.tick(minecraft);
