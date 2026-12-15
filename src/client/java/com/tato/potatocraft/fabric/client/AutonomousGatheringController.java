@@ -329,6 +329,14 @@ public final class AutonomousGatheringController {
         }
 
         try {
+            // Navigation-only profiles disable breaking. Reassert the active task permissions
+            // after inventory-trip snapshots have been restored and before Baritone ticks.
+            if (activeProcess == ActiveProcess.MINE) {
+                BaritoneSettingsGuard.ensureMiningPermissions();
+            } else if (activeProcess == ActiveProcess.FARM) {
+                BaritoneSettingsGuard.ensureFarmingPermissions();
+            }
+
             if (Minecraft.getInstance().player == null || Minecraft.getInstance().level == null) {
                 stop();
                 status = "Gathering stopped because the world is unavailable.";
