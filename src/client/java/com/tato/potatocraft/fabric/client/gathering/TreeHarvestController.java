@@ -568,6 +568,12 @@ public final class TreeHarvestController {
         return running && inventorySpacePausePending;
     }
 
+    /** Checks whether the retained tree task can accept more log drops after junk cleanup. */
+    public static boolean hasInventorySpaceForPausedForestry(Minecraft minecraft) {
+        return running && inventorySpacePausePending && minecraft != null
+            && minecraft.player != null && hasInventorySpace(minecraft);
+    }
+
     /** Releases Baritone's tree process while preserving the current tree and drop-recovery state. */
     public static void pauseForInventoryDump() {
         if (!running || inventoryDumpPausePending) return;
