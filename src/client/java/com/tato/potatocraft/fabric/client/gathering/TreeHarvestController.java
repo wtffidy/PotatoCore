@@ -244,6 +244,9 @@ public final class TreeHarvestController {
             return;
         }
         BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
+        if (!exploring) {
+            BaritoneSettingsGuard.ensureForestryPermissions();
+        }
         if (minecraft.gui.screen() != null) {
             stopDestroying(minecraft);
             status = "Forestry paused while a screen is open.";
