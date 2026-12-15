@@ -42,6 +42,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 
@@ -106,10 +107,10 @@ public final class ThreatHandlingController {
     private static int weaponHotbarSlot = -1;
     private static ItemStack displacedWeaponHotbarItem = ItemStack.EMPTY;
     private static net.minecraft.world.item.Item equippedWeaponItem;
-    private static LocalPlayer weaponSwapOwner;
+    private static UUID weaponSwapOwner;
     private static int shieldInventorySlot = -1;
     private static ItemStack displacedShieldOffhand = ItemStack.EMPTY;
-    private static LocalPlayer shieldSwapOwner;
+    private static UUID shieldSwapOwner;
     private static boolean shieldBlocking;
     private static boolean weaponSwapMismatchLogged;
     private static boolean tickExceptionLogged;
@@ -1064,7 +1065,7 @@ public final class ThreatHandlingController {
             }
             if (shieldInventorySlot < 0) return false;
             displacedShieldOffhand = player.getOffhandItem().copy();
-            shieldSwapOwner = player;
+            shieldSwapOwner = player.getUUID();
             int shieldMenuSlot = InventoryMenuSlotMapper.toMenuSlotId(shieldInventorySlot);
             if (shieldMenuSlot < 0) {
                 clearShieldSwapState();
@@ -1208,7 +1209,7 @@ public final class ThreatHandlingController {
             weaponHotbarSlot = hotbarSlot;
             weaponSwapMismatchLogged = false;
             displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
-            weaponSwapOwner = player;
+            weaponSwapOwner = player.getUUID();
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 bestInventorySlot,
@@ -1340,7 +1341,7 @@ public final class ThreatHandlingController {
     private static void rebindCombatInventorySwaps(LocalPlayer player) {
         if (player == null) return;
 
-        if (shieldInventorySlot >= 0 && shieldSwapOwner != player) {
+        if (shieldInventorySlot >= 0 && !player.getUUID().equals(shieldSwapOwner)) {
             boolean slotValid = shieldInventorySlot < player.getInventory().getContainerSize()
                 && ItemStackSnapshotMatcher.matches(
                     player.getInventory().getItem(shieldInventorySlot),
@@ -1348,11 +1349,11 @@ public final class ThreatHandlingController {
                 );
             boolean offhandValid = player.getOffhandItem().is(Items.SHIELD)
                 || player.getOffhandItem().isEmpty();
-            if (slotValid && offhandValid) shieldSwapOwner = player;
+            if (slotValid && offhandValid) shieldSwapOwner = player.getUUID();
             else clearShieldSwapState();
         }
 
-        if (weaponInventorySlot >= 9 && weaponSwapOwner != player) {
+        if (weaponInventorySlot >= 9 && !player.getUUID().equals(weaponSwapOwner)) {
             boolean slotsValid = weaponInventorySlot < player.getInventory().getContainerSize()
                 && weaponHotbarSlot >= 0
                 && weaponHotbarSlot < 9
@@ -1364,7 +1365,7 @@ public final class ThreatHandlingController {
                 ? player.getInventory().getItem(weaponHotbarSlot)
                 : ItemStack.EMPTY;
             if (slotsValid && isWeapon(hotbarWeapon) && hotbarWeapon.getItem() == equippedWeaponItem) {
-                weaponSwapOwner = player;
+                weaponSwapOwner = player.getUUID();
             } else {
                 clearWeaponSwapState();
             }
