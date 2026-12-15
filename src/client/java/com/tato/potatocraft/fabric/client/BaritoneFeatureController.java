@@ -781,7 +781,7 @@ public final class BaritoneFeatureController {
 
         @Override
         public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
-            PathingCommand exploreCommand = baritone.getExploreProcess().onTick(calcFailed, isSafeToCancel);
+            PathingCommand exploreCommand = baritone.getExploreProcess().onTick(false, isSafeToCancel);
             if (exploreCommand == null || exploreCommand.goal == null) {
                 mountedExplorationGoal = null;
             } else if (exploreCommand.goal instanceof GoalComposite composite) {
