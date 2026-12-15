@@ -131,6 +131,49 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("layout.scale =", screen)
         self.assertIn("renderLivePreview", screen)
 
+    def test_spud_ledger_editor_is_openable_in_game_and_recent_sales_expire(self) -> None:
+        hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfig.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfigScreen.java").read_text(encoding="utf-8")
+        language = (ROOT / "src/main/resources/assets/potatocraft/lang/en_us.json").read_text(encoding="utf-8")
+
+        self.assertIn('InputConstants.KEY_K', hud)
+        self.assertIn('InputConstants.KEY_J', hud)
+        self.assertIn('new SalesHudConfigScreen(null)', hud)
+        self.assertIn('ClientCommands.literal("edit")', hud)
+        self.assertIn('ClientCommands.literal("clear")', hud)
+        self.assertIn("expireRecentSales();", hud)
+        self.assertIn("historyTimeoutSeconds = 8", config)
+        self.assertIn("Sale list timeout:", screen)
+        self.assertIn("Clear recent sales", screen)
+        self.assertIn("sales_hud_layout", language)
+        self.assertIn("sales_hud_clear_history", language)
+
+    def test_spud_ledger_only_shows_item_prices_explicitly_reported_by_the_server(self) -> None:
+        hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
+        listener = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesChatListener.java").read_text(encoding="utf-8")
+
+        self.assertIn("ITEM_SALE_PATTERN", listener)
+        self.assertIn("findItemByDisplayName", listener)
+        self.assertIn("itemEarnings", hud)
+        self.assertIn("hasItemAmount", hud)
+        record = hud.split("public static void recordSale(", 1)[1].split("public static void resetStats()", 1)[0]
+        self.assertNotIn("SaleLine lastLine", record)
+        self.assertNotIn("lastLine.item(), lastLine.itemName(), lastLine.quantity(), earnings", record)
+
+    def test_gathering_auto_eat_waits_for_server_food_swap_confirmation(self) -> None:
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+
+        self.assertIn("eatingSwapPendingTicks", features)
+        self.assertIn("EATING_SWAP_CONFIRM_TICKS = 12", features)
+        swap = features.split("ContainerInput.SWAP,", 1)[1].split("eatingHand = InteractionHand.MAIN_HAND;", 1)[0]
+        self.assertIn("eatingSwapPendingTicks = 2;", swap)
+        self.assertIn("Waiting for the server to confirm the food swap.", swap)
+        process = features.split("private static final class GatherSafetyProcess", 1)[1].split("private static int countMatchingItems", 1)[0]
+        self.assertIn("if (eatingSwapPendingTicks > 0)", process)
+        self.assertIn("matchesEatingFoodSnapshot(getCurrentEatingFood(player))", process)
+        self.assertIn("Server did not confirm the food swap", process)
+
     def test_mining_pauses_for_full_inventory_and_resumes_without_losing_progress(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
 
