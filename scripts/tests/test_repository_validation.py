@@ -64,8 +64,14 @@ class RepositoryValidationTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             with self.subTest(path=relative_path):
                 for field in fields:
-                    self.assertRegex(source, rf"private static UUID {field}\b")
+                    self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\b")
                     self.assertNotRegex(source, rf"private static LocalPlayer {field}\b")
+
+    def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
+        self.assertIn("UUID playerId", source)
+        self.assertIn("System.identityHashCode(player)", source)
+        self.assertIn("boolean matches(LocalPlayer player)", source)
 
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
