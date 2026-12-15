@@ -131,6 +131,7 @@ public final class SalesHudConfig {
         public int offsetX;
         public int offsetY;
         public int layoutVersion = LAYOUT_VERSION;
+        public int historyTimeoutSeconds = 8;
 
         public PartLayout background = PartLayout.background();
         public PartLayout header = PartLayout.header();
