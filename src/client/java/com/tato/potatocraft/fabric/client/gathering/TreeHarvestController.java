@@ -244,9 +244,6 @@ public final class TreeHarvestController {
             return;
         }
         BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
-        if (!exploring) {
-            BaritoneSettingsGuard.ensureForestryPermissions();
-        }
         if (minecraft.gui.screen() != null) {
             stopDestroying(minecraft);
             status = "Forestry paused while a screen is open.";
@@ -257,6 +254,9 @@ public final class TreeHarvestController {
             stopInternal(true);
             status = "Forestry paused by safety guard: exit your vehicle first.";
             return;
+        }
+        if (!exploring) {
+            BaritoneSettingsGuard.ensureForestryPermissions();
         }
 
         if (exploring && hasReachedExplorationLimit(minecraft)) {
