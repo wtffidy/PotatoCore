@@ -108,6 +108,7 @@ public final class TreeHarvestController {
     private static BlockPos currentBase;
     private static Block currentLogType;
     private static List<Block> allowedLogTypes = List.of();
+    private static Set<Block> allowedLogTypeSet = Set.of();
     private static Block currentSapling;
     private static BlockPos currentTarget;
     private static BlockPos destroyingTarget;
@@ -176,6 +177,7 @@ public final class TreeHarvestController {
             lastClaimDenialCount = ClaimProtectionTracker.getDenialCount();
             requestedDrops = Math.max(0, quantity);
             allowedLogTypes = List.copyOf(allowedLogs);
+            allowedLogTypeSet = Set.copyOf(allowedLogs);
             completedBases.clear();
             resetPathProgress();
             resetDropRecovery();
@@ -184,7 +186,7 @@ public final class TreeHarvestController {
             running = true;
             finishingAfterCleanup = false;
 
-            if (!selectNextTree(minecraft, allowedLogs)) {
+            if (!selectNextTree(minecraft)) {
                 if (scanInProgress) {
                     status = "Forestry: scanning nearby trees before travelling.";
                 } else {
@@ -469,7 +471,7 @@ public final class TreeHarvestController {
             rescanTicks = 0;
         }
 
-        if (!selectNextTree(minecraft, allowedLogTypes)) {
+        if (!selectNextTree(minecraft)) {
             if (scanInProgress) {
                 status = exploring
                     ? getExplorationStatus(minecraft)
@@ -516,8 +518,8 @@ public final class TreeHarvestController {
         return running ? activeTarget : "";
     }
 
-    private static boolean selectNextTree(Minecraft minecraft, List<Block> allowedLogs) {
-        if (minecraft == null || minecraft.player == null || minecraft.level == null || allowedLogs == null || allowedLogs.isEmpty()) {
+    private static boolean selectNextTree(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null || allowedLogTypeSet.isEmpty()) {
             resetTreeScan();
             return false;
         }
@@ -529,7 +531,8 @@ public final class TreeHarvestController {
             beginTreeScan(minecraft);
         }
 
-        Set<Block> allowedLogSet = Set.copyOf(allowedLogs);
+        Set<Block> allowedLogSet = allowedLogTypeSet;
+        BlockPos.MutableBlockPos scanPosition = new BlockPos.MutableBlockPos();
         int width = SEARCH_HORIZONTAL_RADIUS * 2 + 1;
         int columnCount = width * width;
         int budget = SCAN_BLOCK_BUDGET_PER_TICK;
@@ -537,16 +540,19 @@ public final class TreeHarvestController {
         while (scanColumn < columnCount && budget > 0) {
             int x = scanOrigin.getX() - SEARCH_HORIZONTAL_RADIUS + scanColumn / width;
             int z = scanOrigin.getZ() - SEARCH_HORIZONTAL_RADIUS + scanColumn % width;
-            if (scanY == scanMinY && !minecraft.level.hasChunkAt(new BlockPos(x, scanMinY, z))) {
-                scanColumn++;
-                continue;
+            if (scanY == scanMinY) {
+                scanPosition.set(x, scanMinY, z);
+                if (!minecraft.level.hasChunkAt(scanPosition)) {
+                    scanColumn++;
+                    continue;
+                }
             }
 
             while (scanY <= scanMaxY && budget > 0) {
-                BlockPos position = new BlockPos(x, scanY, z);
-                BlockState state = minecraft.level.getBlockState(position);
+                scanPosition.set(x, scanY, z);
+                BlockState state = minecraft.level.getBlockState(scanPosition);
                 if (state.is(BlockTags.LOGS) && allowedLogSet.contains(state.getBlock())) {
-                    scanCandidates.add(position);
+                    scanCandidates.add(scanPosition.immutable());
                 }
                 scanY++;
                 budget--;
@@ -564,13 +570,11 @@ public final class TreeHarvestController {
         }
 
         scanInProgress = false;
-        List<BlockPos> candidates = new ArrayList<>(scanCandidates);
-        scanCandidates.clear();
         scanOrigin = null;
         scanLevel = null;
-        candidates.sort(Comparator.comparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
+        scanCandidates.sort(Comparator.comparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
         Set<BlockPos> visited = new HashSet<>();
-        for (BlockPos candidate : candidates) {
+        for (BlockPos candidate : scanCandidates) {
             if (visited.contains(candidate)) {
                 continue;
             }
@@ -606,8 +610,10 @@ public final class TreeHarvestController {
             replantAttempted = false;
             PROCESS.setTarget(currentTarget);
             PROCESS.activate();
+            scanCandidates.clear();
             return true;
         }
+        scanCandidates.clear();
         return false;
     }
 
@@ -639,6 +645,7 @@ public final class TreeHarvestController {
     private static List<BlockPos> collectConnectedLogs(Minecraft minecraft, BlockPos seed, Set<Block> allowedLogs, Set<BlockPos> visited) {
         List<BlockPos> cluster = new ArrayList<>();
         ArrayDeque<BlockPos> pending = new ArrayDeque<>();
+        BlockPos.MutableBlockPos neighbor = new BlockPos.MutableBlockPos();
         pending.add(seed);
         visited.add(seed);
 
@@ -646,14 +653,19 @@ public final class TreeHarvestController {
             BlockPos current = pending.removeFirst();
             cluster.add(current);
             for (BlockPos offset : LOG_NEIGHBORS) {
-                BlockPos neighbor = current.offset(offset);
+                neighbor.set(
+                    current.getX() + offset.getX(),
+                    current.getY() + offset.getY(),
+                    current.getZ() + offset.getZ()
+                );
                 if (visited.contains(neighbor) || !minecraft.level.hasChunkAt(neighbor)) {
                     continue;
                 }
                 BlockState state = minecraft.level.getBlockState(neighbor);
                 if (state.is(BlockTags.LOGS) && allowedLogs.contains(state.getBlock())) {
-                    visited.add(neighbor);
-                    pending.addLast(neighbor);
+                    BlockPos immutableNeighbor = neighbor.immutable();
+                    visited.add(immutableNeighbor);
+                    pending.addLast(immutableNeighbor);
                 }
             }
         }
@@ -661,11 +673,12 @@ public final class TreeHarvestController {
     }
 
     private static boolean hasNaturalLeaves(Minecraft minecraft, List<BlockPos> logs) {
+        BlockPos.MutableBlockPos nearby = new BlockPos.MutableBlockPos();
         for (BlockPos log : logs) {
             for (int x = -3; x <= 3; x++) {
                 for (int y = -3; y <= 3; y++) {
                     for (int z = -3; z <= 3; z++) {
-                        BlockPos nearby = log.offset(x, y, z);
+                        nearby.set(log.getX() + x, log.getY() + y, log.getZ() + z);
                         if (minecraft.level.hasChunkAt(nearby)
                             && minecraft.level.getBlockState(nearby).is(BlockTags.LEAVES)) {
                             return true;
@@ -1227,8 +1240,9 @@ public final class TreeHarvestController {
 
     private static boolean hasInventorySpace(Minecraft minecraft) {
         for (ItemStack stack : minecraft.player.getInventory().getNonEquipmentItems()) {
-            if (stack.isEmpty() || (allowedLogTypes.stream().anyMatch(block -> block.asItem() == stack.getItem())
-                && stack.getCount() < stack.getMaxStackSize())) {
+            if (stack.isEmpty()
+                || (allowedLogTypeSet.contains(Block.byItem(stack.getItem()))
+                    && stack.getCount() < stack.getMaxStackSize())) {
                 return true;
             }
         }
@@ -1236,9 +1250,11 @@ public final class TreeHarvestController {
     }
 
     private static boolean isTargetLog(Minecraft minecraft, BlockPos position) {
-        return minecraft.level.hasChunkAt(position)
-            && minecraft.level.getBlockState(position).is(BlockTags.LOGS)
-            && allowedLogTypes.contains(minecraft.level.getBlockState(position).getBlock());
+        if (!minecraft.level.hasChunkAt(position)) {
+            return false;
+        }
+        BlockState state = minecraft.level.getBlockState(position);
+        return state.is(BlockTags.LOGS) && allowedLogTypeSet.contains(state.getBlock());
     }
 
         private static void stopInternal(boolean cancelPathing) {
@@ -1259,6 +1275,7 @@ public final class TreeHarvestController {
         currentBase = null;
         currentLogType = null;
         allowedLogTypes = List.of();
+        allowedLogTypeSet = Set.of();
         currentSapling = null;
         currentTarget = null;
         activeTarget = "";
