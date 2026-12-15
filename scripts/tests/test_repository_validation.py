@@ -115,6 +115,19 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(feature_resume.index("applyMaterialGatherSettings();"), feature_resume.index("primary().getMineProcess().mine("))
         self.assertIn("if (!primary().getMineProcess().isActive())", feature_resume)
 
+    def test_builder_auto_crafting_uses_jei_transfer_instead_of_recipe_book_unlocks(self) -> None:
+        planner = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/SchematicMaterialPlanner.java").read_text(encoding="utf-8")
+        crafter = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/AutoCraftController.java").read_text(encoding="utf-8")
+
+        self.assertIn("RecipeHolder<CraftingRecipe> recipe", planner)
+        self.assertIn("IRecipeSlotsView recipeSlots", planner)
+        self.assertIn("layout.getRecipeSlotsView()", planner)
+        self.assertIn("getRecipeTransferManager().getRecipeTransferHandler(menu, category)", crafter)
+        self.assertIn("transferHandler.transferRecipe(", crafter)
+        self.assertIn("step.recipeSlots()", crafter)
+        self.assertNotIn("RecipeDisplayId", crafter)
+        self.assertNotIn("getRecipeBook().getCollections()", crafter)
+
     def test_builder_material_gathering_enforces_allow_break_at_mine_process_tick(self) -> None:
         features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
         mixin = (ROOT / "src/client/java/com/tato/potatocraft/fabric/mixin/client/MineProcessMixin.java").read_text(encoding="utf-8")
