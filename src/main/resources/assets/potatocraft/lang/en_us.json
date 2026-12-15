@@ -17,5 +17,10 @@
   "key.potatocraft.start_item_pickup": "Start Filtered Item Pickup",
   "key.potatocraft.cycle_dump_chest_role": "Cycle Dump Chest Category",
   "key.potatocraft.stop_gathering": "Stop Autonomous Gathering",
-  "menu.potatocraft.settings": "PotatoCraft"
+  "menu.potatocraft.settings": "PotatoCraft",
+  "key.category.potatocraft.sales_hud": "Spud Ledger",
+  "key.potatocraft.sales_hud_toggle": "Toggle Spud Ledger HUD",
+  "key.potatocraft.sales_hud_reset": "Reset Spud Ledger totals",
+  "modmenu.summaryTranslation.potatocraft": "PotatoCraft automation tools with the Spud Ledger sales HUD.",
+  "modmenu.descriptionTranslation.potatocraft": "Client-side automation and quality-of-life tools, including Spud Ledger sales tracking with a live HUD preview and configurable positioning."
 }

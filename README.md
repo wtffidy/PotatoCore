@@ -56,7 +56,7 @@ There are no Forge projects or Forge build workflows in this repository.
 
 See [the feature audits](docs/audits/README.md), including survival, mining, forestry, farming, inventory dumping and safety behavior.
 
-The mod includes autonomous mining, forestry and farming; Baritone-based navigation and building; inventory management; tool selection; survival and combat protection; auto-clutching; macros; zoom; and the PotatoCraft settings interface.
+The mod includes autonomous mining, forestry and farming; Baritone-based navigation and building; inventory management; tool selection; survival and combat protection; auto-clutching; macros; zoom; the PotatoCraft settings interface; and Spud Ledger sales tracking with a live, configurable HUD preview.
 
 ## Installation
 
