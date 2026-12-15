@@ -51,10 +51,11 @@ public final class BaritoneScreenPauseController {
             }
 
             boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning();
-            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen || settingsParentHandoffOpen;
+            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen;
             boolean screenOpen = currentScreen != null
                 && !(currentScreen instanceof ChatScreen)
                 && !(potatoCraftTaskActive && minecraft.gui.screen() instanceof OptionsScreen)
+                && !settingsParentHandoffOpen
                 && !potatoCraftSettingsFlowOpen;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {

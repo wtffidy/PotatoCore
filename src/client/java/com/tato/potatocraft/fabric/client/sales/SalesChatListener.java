@@ -175,6 +175,11 @@ public final class SalesChatListener {
         Map<Item, Integer> remainingSoldItems = hasReadySale
             ? InventoryDeltaTracker.consumeRecentSoldItems()
             : Map.of();
+        Map<Item, Integer> receiptItems = new java.util.IdentityHashMap<>();
+        Map<Item, Double> receiptItemAmounts = new java.util.IdentityHashMap<>();
+        double receiptAmount = 0.0D;
+        int fallbackQuantity = 0;
+        boolean receiptReady = false;
 
         Iterator<PendingSale> iterator = PENDING_SALES.iterator();
         while (iterator.hasNext()) {
@@ -189,30 +194,42 @@ public final class SalesChatListener {
                 continue;
             }
 
+            receiptReady = true;
+            receiptAmount += pending.amount;
+            fallbackQuantity = Math.max(fallbackQuantity, pending.reportedQuantity);
+
             if (pending.soldItemName != null) {
                 Item soldItem = findItemByDisplayName(pending.soldItemName);
                 if (soldItem != null) {
-                    int quantity = remainingSoldItems.getOrDefault(soldItem, pending.reportedQuantity);
-                    Map<Item, Integer> itemQuantity = Map.of(soldItem, Math.max(1, quantity));
-                    Map<Item, Double> itemAmount = Map.of(soldItem, pending.amount);
+                    int quantity = Math.max(1, remainingSoldItems.getOrDefault(soldItem, pending.reportedQuantity));
+                    receiptItems.merge(soldItem, quantity, Integer::sum);
+                    receiptItemAmounts.merge(soldItem, pending.amount, Double::sum);
                     remainingSoldItems.remove(soldItem);
-                    PotatoSalesHud.recordSale(itemQuantity, pending.reportedQuantity, pending.amount, itemAmount);
                 } else {
-                    PotatoSalesHud.recordSale(Map.of(), pending.reportedQuantity, pending.amount);
+                    fallbackQuantity = Math.max(fallbackQuantity, Math.max(1, pending.reportedQuantity));
                 }
-            } else {
-                PotatoSalesHud.recordSale(
-                    remainingSoldItems,
-                    pending.reportedQuantity,
-                    pending.amount,
-                    getServerProvidedItemAmounts(remainingSoldItems)
-                );
+            } else if (!remainingSoldItems.isEmpty()) {
+                remainingSoldItems.forEach((item, quantity) -> receiptItems.merge(item, quantity, Integer::sum));
+                for (Map.Entry<Item, Double> entry : getServerProvidedItemAmounts(remainingSoldItems).entrySet()) {
+                    receiptItemAmounts.merge(entry.getKey(), entry.getValue(), Double::sum);
+                }
                 remainingSoldItems.clear();
             }
 
             RECENT_SALES.addLast(new RecentSale(pending.amountCents, pending.sources, pending.soldItemName, now));
             iterator.remove();
         }
+
+        if (receiptReady) {
+            if (!remainingSoldItems.isEmpty()) {
+                remainingSoldItems.forEach((item, quantity) -> receiptItems.merge(item, quantity, Integer::sum));
+                for (Map.Entry<Item, Double> entry : getServerProvidedItemAmounts(remainingSoldItems).entrySet()) {
+                    receiptItemAmounts.merge(entry.getKey(), entry.getValue(), Double::sum);
+                }
+            }
+            PotatoSalesHud.recordSale(receiptItems, fallbackQuantity, receiptAmount, receiptItemAmounts);
+        }
+
         pruneRecentSales(now);
     }
 

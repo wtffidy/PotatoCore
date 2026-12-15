@@ -212,7 +212,7 @@ public final class SalesHudConfigScreen extends Screen {
 
     private static Component timeoutLabel() {
         int seconds = PotatoSalesHud.getHistoryTimeoutSeconds();
-        return Component.literal("Sale list timeout: " + (seconds == 0 ? "Never" : seconds + "s"));
+        return Component.literal("Fallback timeout: " + (seconds == 0 ? "Never" : seconds + "s"));
     }
 
     private void nudge(boolean horizontal, int amount) {

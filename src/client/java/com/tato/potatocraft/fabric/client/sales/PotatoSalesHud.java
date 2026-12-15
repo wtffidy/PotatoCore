@@ -447,11 +447,15 @@ public final class PotatoSalesHud implements ClientModInitializer {
         Component moneyText = moneyText();
 
         int textLeftOffset = 33;
+        int receiptWidth = client.font.width(Component.literal(receiptHeaderText(true))) + 12;
         int maxTextWidth = Math.max(
-            client.font.width(header) - (textLeftOffset - 14),
+            receiptWidth,
             Math.max(
-                Math.max(client.font.width(soldText), client.font.width(moneyText)),
-                getSaleLines(true).stream().mapToInt(line -> client.font.width(saleLineText(line))).max().orElse(0) - 30
+                client.font.width(header) - (textLeftOffset - 14),
+                Math.max(
+                    Math.max(client.font.width(soldText), client.font.width(moneyText)),
+                    getSaleLines(true).stream().mapToInt(line -> client.font.width(saleLineText(line))).max().orElse(0) - 30
+                )
             )
         );
         return Math.max(BASE_WIDTH, textLeftOffset + maxTextWidth + RIGHT_PADDING);
