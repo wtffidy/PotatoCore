@@ -1109,7 +1109,6 @@ public final class ThreatHandlingController {
         if (minecraft.gameMode == null || minecraft.gui.screen() != null
             || !(player.containerMenu instanceof InventoryMenu)) return false;
 
-        Inventory inventory = player.getInventory();
         if (!player.getOffhandItem().is(Items.SHIELD)) {
             if (shieldInventorySlot < 0) {
                 shieldInventorySlot = findShieldSlot(player);
