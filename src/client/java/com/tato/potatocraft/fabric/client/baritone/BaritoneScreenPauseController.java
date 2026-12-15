@@ -1,22 +1,21 @@
 package com.tato.potatocraft.fabric.client.baritone;
 
-import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
-import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
-
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 
 /** Temporarily pauses Baritone while another GUI is open, preserving the active task. */
 public final class BaritoneScreenPauseController {
     private static IBaritone registeredBaritone;
     private static ScreenPauseProcess process;
+    private static Screen settingsParentScreen;
+    private static int settingsParentHandoffTicks;
 
     private BaritoneScreenPauseController() {
     }
@@ -27,26 +26,36 @@ public final class BaritoneScreenPauseController {
             if (process != null) {
                 process.setActive(false);
             }
+            settingsParentScreen = null;
+            settingsParentHandoffTicks = 0;
             return;
         }
 
         try {
             ensureProcess();
-            boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning()
-                || !BaritoneFeatureController.getActiveFeature().isBlank()
-                || BaritoneCommandController.isRunning();
-            boolean settingsScreenOpen = minecraft.gui.screen() instanceof PotatoCraftSettingsScreen;
-            // Closing PotatoCraft settings opened from Minecraft Options briefly returns to
-            // the parent OptionsScreen. Keep that handoff out of the screen-pausing process.
-            // The settings screen is also where users start gathering, so exempt it before
-            // the task's running flag is set as well as after mining has started.
-            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen
-                || (potatoCraftTaskActive && minecraft.gui.screen() instanceof OptionsScreen);
-            boolean screenOpen = minecraft.gui.screen() != null
-                && !(minecraft.gui.screen() instanceof ChatScreen)
-                && !potatoCraftSettingsFlowOpen;
+            Screen currentScreen = minecraft.gui.screen();
+            boolean settingsScreenOpen = currentScreen instanceof PotatoCraftSettingsScreen;
+            boolean settingsParentHandoffOpen = false;
+            if (currentScreen instanceof PotatoCraftSettingsScreen settingsScreen) {
+                settingsParentScreen = settingsScreen.getParentScreen();
+                settingsParentHandoffTicks = settingsParentScreen == null ? 0 : 2;
+            } else if (settingsParentScreen != null && currentScreen == settingsParentScreen
+                && settingsParentHandoffTicks > 0) {
+                settingsParentHandoffTicks--;
+                settingsParentHandoffOpen = true;
+            } else {
+                settingsParentScreen = null;
+                settingsParentHandoffTicks = 0;
+            }
+
+            boolean screenOpen = currentScreen != null
+                && !(currentScreen instanceof ChatScreen)
+                && !settingsScreenOpen
+                && !settingsParentHandoffOpen;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
+            settingsParentScreen = null;
+            settingsParentHandoffTicks = 0;
             if (process != null) {
                 process.setActive(false);
             }
