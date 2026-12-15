@@ -12,6 +12,7 @@ import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
+import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
 import com.tato.potatocraft.fabric.client.automation.ClickAutomation;
 import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
@@ -1729,11 +1730,14 @@ public final class PotatoCraftSettingsScreen extends Screen {
             graphics.fill(left + 10, row + 14, left + 13, row + 116, COLOR_ACCENT);
             graphics.fill(utilitiesX + 10, utilitiesY + 14, utilitiesX + 13, utilitiesY + 116, COLOR_ACCENT);
         }
-        if (this.activeTab == SettingsTab.GATHERING) {
+        if (this.activeTab == SettingsTab.MINING) {
             int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
             this.drawPreview(graphics, left + this.contentWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
-            this.drawPreview(graphics, left + this.contentWidth - 148, row + 138, 112, 48, this.forestrySelectorEdit, true);
+        } else if (this.activeTab == SettingsTab.FORESTRY) {
+            int left = this.contentX + 10;
+            int row = this.contentY - this.contentScrollOffset;
+            this.drawPreview(graphics, left + this.contentWidth - 148, row + 14, 112, 48, this.forestrySelectorEdit, true);
         }
         graphics.disableScissor();
 

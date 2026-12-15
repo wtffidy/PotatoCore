@@ -190,6 +190,18 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("public static boolean isRegisteredDumpPoint", dump)
         self.assertIn("NearbyLootController.tick(minecraft);", runtime)
 
+    def test_dungeon_looter_skips_both_halves_of_registered_double_chests(self) -> None:
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+
+        helper = dump.split("public static boolean isRegisteredDumpPoint", 1)[1].split("public static List<DumpPoint>", 1)[0]
+        self.assertIn("registered.distManhattan(position) == 1", helper)
+        self.assertIn("instanceof ChestBlock", helper)
+        self.assertIn("import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;", screen)
+        self.assertIn("this.activeTab == SettingsTab.MINING", screen)
+        self.assertIn("this.activeTab == SettingsTab.FORESTRY", screen)
+        self.assertNotIn("SettingsTab.GATHERING", screen)
+
     def test_cobble_auto_sell_threshold_counts_only_newly_collected_items(self) -> None:
         seller = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/CobbleSellController.java").read_text(encoding="utf-8")
 

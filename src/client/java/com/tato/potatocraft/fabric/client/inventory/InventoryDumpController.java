@@ -179,8 +179,24 @@ public final class InventoryDumpController {
 
     /** Returns whether a chest is assigned to a saved storage, restock, or cobble-sale role. */
     public static boolean isRegisteredDumpPoint(Minecraft minecraft, BlockPos position) {
-        return minecraft != null && minecraft.level != null && position != null
-            && getWorldPoints(minecraft).stream().map(InventoryDumpController::decode).anyMatch(position::equals);
+        if (minecraft == null || minecraft.level == null || position == null) return false;
+
+        for (String encoded : getWorldPoints(minecraft)) {
+            BlockPos registered = decode(encoded);
+            if (registered == null) continue;
+            if (registered.equals(position)) return true;
+
+            // A marked double chest is represented by two adjacent block positions.
+            // Keep the unmarked partner out of the dungeon-loot scanner as well.
+            if (registered.distManhattan(position) == 1
+                && minecraft.level.hasChunkAt(registered)
+                && minecraft.level.hasChunkAt(position)
+                && minecraft.level.getBlockState(registered).getBlock() instanceof ChestBlock
+                && minecraft.level.getBlockState(position).getBlock() instanceof ChestBlock) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Returns each saved dump chest with its editable label, category, and highlight state. */
