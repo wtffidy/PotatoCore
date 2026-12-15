@@ -143,6 +143,14 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("previousAutoTool = settings.autoTool.value;", capture)
         self.assertIn("settings.autoTool.value = previousAutoTool;", restore)
 
+    def test_settings_parent_options_screen_does_not_cancel_active_mining(self) -> None:
+        pause = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneScreenPauseController.java").read_text(encoding="utf-8")
+
+        self.assertIn("import net.minecraft.client.gui.screens.options.OptionsScreen;", pause)
+        self.assertIn("boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning()", pause)
+        self.assertIn("minecraft.gui.screen() instanceof OptionsScreen && potatoCraftTaskActive", pause)
+        self.assertIn("&& !potatoCraftSettingsFlowOpen;", pause)
+
     def test_mining_permissions_are_reasserted_after_client_controller_ticks(self) -> None:
         runtime = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientRuntime.java").read_text(encoding="utf-8")
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
