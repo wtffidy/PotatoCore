@@ -143,6 +143,61 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("previousAutoTool = settings.autoTool.value;", capture)
         self.assertIn("settings.autoTool.value = previousAutoTool;", restore)
 
+    def test_gathering_junk_cleanup_is_allowlisted_and_protects_important_items(self) -> None:
+        cleanup = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/GatheringInventoryCleanup.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
+        mining = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+        forestry = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+
+        self.assertIn("instanceof BlockItem", cleanup)
+        self.assertIn("allowedItems.contains(itemId)", cleanup)
+        self.assertIn("ContainerInput.THROW", cleanup)
+        self.assertIn("stack.isDamageableItem()", cleanup)
+        self.assertIn("stack.isEnchanted()", cleanup)
+        self.assertIn("DataComponents.CUSTOM_NAME", cleanup)
+        self.assertIn("DataComponents.FOOD", cleanup)
+        self.assertIn("minecraft:cobblestone", config)
+        self.assertIn("minecraft:andesite", config)
+        self.assertIn("minecraft:tuff", config)
+        self.assertIn("GatheringInventoryCleanup.dropConfiguredTrash(", mining)
+        self.assertIn("GatheringInventoryCleanup.dropConfiguredTrash(", forestry)
+
+    def test_mining_and_forestry_have_separate_settings_tabs(self) -> None:
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
+
+        self.assertIn('MINING("Mining", "Gameplay")', screen)
+        self.assertIn('FORESTRY("Forestry", "Gameplay")', screen)
+        self.assertIn('if ("GATHERING".equalsIgnoreCase(ClientConfig.lastSettingsTab))', screen)
+        self.assertIn("ClientConfig.miningAutoDropJunkEnabled", screen)
+        self.assertIn("ClientConfig.forestryAutoDropJunkEnabled", screen)
+        self.assertIn("ClientConfig.miningAutoLootChestsEnabled", screen)
+        self.assertIn("miningTrashItemIds", config)
+        self.assertIn("forestryTrashItemIds", config)
+
+    def test_nearby_dungeon_loot_handles_chests_and_mineshaft_minecarts_safely(self) -> None:
+        loot = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/NearbyLootController.java").read_text(encoding="utf-8")
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        runtime = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientRuntime.java").read_text(encoding="utf-8")
+
+        self.assertIn("hasDungeonFeatureNearby(minecraft, position)", loot)
+        self.assertIn("Blocks.SPAWNER", loot)
+        self.assertIn("Blocks.COBWEB", loot)
+        self.assertIn("Blocks.RAIL", loot)
+        self.assertIn("MinecartChest.class", loot)
+        self.assertIn("isValuableLoot(stack)", loot)
+        self.assertIn("InventoryDumpController.isRegisteredDumpPoint(minecraft, position)", loot)
+        self.assertIn("public static boolean isRegisteredDumpPoint", dump)
+        self.assertIn("NearbyLootController.tick(minecraft);", runtime)
+
+    def test_cobble_auto_sell_threshold_counts_only_newly_collected_items(self) -> None:
+        seller = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/CobbleSellController.java").read_text(encoding="utf-8")
+
+        self.assertIn("cobbleCollectedSinceAutomationStart", seller)
+        self.assertIn("previousObservedCobbleCount = cobbleCount;", seller)
+        self.assertIn("newlyCollectedCobble >= ClientConfig.cobbleSellTriggerCount", seller)
+        self.assertIn("resetCollectionTracking();", seller)
+
     def test_settings_parent_options_screen_does_not_cancel_active_mining(self) -> None:
         pause = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneScreenPauseController.java").read_text(encoding="utf-8")
 

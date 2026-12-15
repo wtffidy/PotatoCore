@@ -9,6 +9,8 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
 import com.tato.potatocraft.fabric.client.gathering.FarmPickupFilterController;
 import com.tato.potatocraft.fabric.client.gathering.ClientHarvestCompatibility;
+import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
+import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
 
 import com.tato.potatocraft.fabric.client.gathering.ResourceTargetSelector;
 
@@ -307,7 +309,7 @@ public final class AutonomousGatheringController {
             return;
         }
         if (InventoryDumpController.isRunning() || CobbleSellController.isRunning()
-            || ShopPurchaseController.isRunning()) {
+            || ShopPurchaseController.isRunning() || NearbyLootController.isRunning()) {
             return;
         }
         if (inventoryDumpResumePending) {
@@ -428,8 +430,14 @@ public final class AutonomousGatheringController {
 
             if (active && activeProcess == ActiveProcess.MINE && Minecraft.getInstance().gui.screen() == null
                 && !hasInventorySpace(Minecraft.getInstance())) {
+                int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                    Minecraft.getInstance(), ClientConfig.miningAutoDropJunkEnabled, ClientConfig.miningTrashItemIds);
+                if (droppedStacks > 0 && hasInventorySpace(Minecraft.getInstance())) {
+                    status = "Dropped " + droppedStacks + " configured junk stack(s); mining resumed.";
+                    return;
+                }
                 stop();
-                status = "Inventory full. Clear space and restart gathering.";
+                status = "Inventory full. Protected items were kept; clear space and restart gathering.";
                 return;
             }
         } catch (RuntimeException exception) {
@@ -475,6 +483,7 @@ public final class AutonomousGatheringController {
             cancelDeathResume();
         }
         InventoryDumpController.stop();
+        NearbyLootController.stop();
         TreeHarvestController.stop();
         BaritoneFeatureController.stopAutoEating(Minecraft.getInstance());
         releaseBaritoneInputs();

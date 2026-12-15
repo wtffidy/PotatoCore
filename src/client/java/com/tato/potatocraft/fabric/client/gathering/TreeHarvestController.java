@@ -291,8 +291,14 @@ public final class TreeHarvestController {
         }
 
         if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft)) {
+            int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                minecraft, ClientConfig.forestryAutoDropJunkEnabled, ClientConfig.forestryTrashItemIds);
+            if (droppedStacks > 0 && hasInventorySpace(minecraft)) {
+                status = "Dropped " + droppedStacks + " configured junk stack(s); forestry resumed.";
+                return;
+            }
             stopInternal(true);
-            status = "Forestry stopped: inventory full.";
+            status = "Forestry stopped: inventory full. Protected items were kept.";
             return;
         }
 

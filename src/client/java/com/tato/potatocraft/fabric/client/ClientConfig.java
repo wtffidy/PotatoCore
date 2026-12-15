@@ -12,6 +12,7 @@ import java.util.Properties;
 public final class ClientConfig {
     private static final Path CONFIG_PATH = Path.of("config", "potatocraft-fabric-client.properties");
     private static final long MAX_CONFIG_FILE_BYTES = 1_048_576L;
+    public static final String DEFAULT_GATHERING_TRASH_ITEM_IDS = "minecraft:cobblestone,minecraft:andesite,minecraft:diorite,minecraft:granite,minecraft:tuff,minecraft:cobbled_deepslate,minecraft:netherrack";
 
     public static int leftClickIntervalMs = 120;
     public static boolean leftClickHoldMode;
@@ -29,10 +30,15 @@ public final class ClientConfig {
     public static String miningSelector = "#minecraft:ores";
     public static int miningQuantity = 64;
     public static boolean miningPrecisionMode = true;
+    public static boolean miningAutoDropJunkEnabled = true;
+    public static String miningTrashItemIds = DEFAULT_GATHERING_TRASH_ITEM_IDS;
+    public static boolean miningAutoLootChestsEnabled = true;
     public static String excavationFilter = "all_safe";
     public static String forestrySelector = "*";
     public static int forestryQuantity = 0;
     public static int forestryExploreRadius = 8192;
+    public static boolean forestryAutoDropJunkEnabled = true;
+    public static String forestryTrashItemIds = DEFAULT_GATHERING_TRASH_ITEM_IDS;
     public static int farmRange = 32;
     public static boolean farmReplantCrops = true;
     public static boolean farmReplantNetherWart = false;
@@ -137,6 +143,9 @@ public final class ClientConfig {
         miningSelector = readString(properties, "miningSelector", miningSelector, 512);
         miningQuantity = clamp(parseInt(properties, "miningQuantity", miningQuantity), 0, 100000);
         miningPrecisionMode = parseBoolean(properties, "miningPrecisionMode", miningPrecisionMode);
+        miningAutoDropJunkEnabled = parseBoolean(properties, "miningAutoDropJunkEnabled", miningAutoDropJunkEnabled);
+        miningTrashItemIds = readString(properties, "miningTrashItemIds", miningTrashItemIds, 1024);
+        miningAutoLootChestsEnabled = parseBoolean(properties, "miningAutoLootChestsEnabled", miningAutoLootChestsEnabled);
         excavationFilter = readString(properties, "excavationFilter", excavationFilter, 32).toLowerCase(java.util.Locale.ROOT);
         if (!excavationFilter.equals("stone") && !excavationFilter.equals("soil") && !excavationFilter.equals("all_safe")) {
             excavationFilter = "stone";
@@ -144,6 +153,8 @@ public final class ClientConfig {
         forestrySelector = readString(properties, "forestrySelector", forestrySelector, 512);
         forestryQuantity = clamp(parseInt(properties, "forestryQuantity", forestryQuantity), 0, 100000);
         forestryExploreRadius = clamp(parseInt(properties, "forestryExploreRadius", forestryExploreRadius), 1024, 65536);
+        forestryAutoDropJunkEnabled = parseBoolean(properties, "forestryAutoDropJunkEnabled", forestryAutoDropJunkEnabled);
+        forestryTrashItemIds = readString(properties, "forestryTrashItemIds", forestryTrashItemIds, 1024);
         farmRange = clamp(parseInt(properties, "farmRange", farmRange), 8, 256);
         farmReplantCrops = parseBoolean(properties, "farmReplantCrops", farmReplantCrops);
         farmReplantNetherWart = parseBoolean(properties, "farmReplantNetherWart", farmReplantNetherWart);
@@ -237,10 +248,15 @@ public final class ClientConfig {
         properties.setProperty("miningSelector", miningSelector);
         properties.setProperty("miningQuantity", Integer.toString(clamp(miningQuantity, 0, 100000)));
         properties.setProperty("miningPrecisionMode", Boolean.toString(miningPrecisionMode));
+        properties.setProperty("miningAutoDropJunkEnabled", Boolean.toString(miningAutoDropJunkEnabled));
+        properties.setProperty("miningTrashItemIds", miningTrashItemIds);
+        properties.setProperty("miningAutoLootChestsEnabled", Boolean.toString(miningAutoLootChestsEnabled));
         properties.setProperty("excavationFilter", excavationFilter);
         properties.setProperty("forestrySelector", forestrySelector);
         properties.setProperty("forestryQuantity", Integer.toString(clamp(forestryQuantity, 0, 100000)));
         properties.setProperty("forestryExploreRadius", Integer.toString(clamp(forestryExploreRadius, 1024, 65536)));
+        properties.setProperty("forestryAutoDropJunkEnabled", Boolean.toString(forestryAutoDropJunkEnabled));
+        properties.setProperty("forestryTrashItemIds", forestryTrashItemIds);
         properties.setProperty("farmRange", Integer.toString(clamp(farmRange, 8, 256)));
         properties.setProperty("farmReplantCrops", Boolean.toString(farmReplantCrops));
         properties.setProperty("farmReplantNetherWart", Boolean.toString(farmReplantNetherWart));

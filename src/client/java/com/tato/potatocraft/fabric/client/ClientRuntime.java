@@ -25,6 +25,7 @@ import com.tato.potatocraft.fabric.client.automation.HorseWaypointController;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
+import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
 import com.tato.potatocraft.fabric.client.inventory.ShopPurchaseController;
 
 
@@ -58,6 +59,7 @@ public final class ClientRuntime {
         if (DeathRecoveryController.isRunning()) {
             InventoryDumpController.stopForSafety("Inventory dump stopped for death recovery.");
             CobbleSellController.stopForSafety();
+            NearbyLootController.stopForSafety("Dungeon chest looting stopped for death recovery.");
             ShopPurchaseController.stop();
             if (minecraft.player != null && minecraft.level != null && minecraft.player.isAlive()) {
                 if (!DeathRecoveryController.isWaitingForRespawn()) {
@@ -75,6 +77,7 @@ public final class ClientRuntime {
                 InventoryDumpController.stopForSafety("Inventory dump stopped because the world is unavailable.");
                 ClickAutomation.stopAll();
                 CobbleSellController.stopForSafety();
+                NearbyLootController.stopForSafety("Dungeon chest looting stopped because the world is unavailable.");
                 ShopPurchaseController.stop();
                 MacroEngine.stop();
                 MovementController.reset();
@@ -100,6 +103,7 @@ public final class ClientRuntime {
         SurvivalController.tick(minecraft);
         if (SurvivalController.isCriticalHealthMode()) {
             InventoryDumpController.stopForSafety("Inventory dump stopped for critical-health protection.");
+            NearbyLootController.stopForSafety("Dungeon chest looting stopped for critical-health protection.");
             ThreatHandlingController.tick(minecraft);
             HorseWaypointController.tick(minecraft);
             AutoClutchController.tick(minecraft);
@@ -158,6 +162,7 @@ public final class ClientRuntime {
 
         if (ClientKeyMappings.STOP_GATHERING.consumeClick()) {
             CobbleSellController.stop();
+            NearbyLootController.stop();
             AutonomousGatheringController.stop();
             showGatheringFeedback(minecraft);
         }
@@ -205,6 +210,7 @@ public final class ClientRuntime {
         AutoTameController.tick(minecraft);
 
         InventoryDumpController.tick(minecraft);
+        NearbyLootController.tick(minecraft);
         if (!CobbleSellController.isRunning()
             && (AutonomousGatheringController.isRunning()
                 || BaritoneFeatureController.getActiveFeature().equals("Material gathering"))) {
@@ -252,6 +258,7 @@ public final class ClientRuntime {
             MovementController.reset();
             InventoryDumpController.stopForSafety("Inventory dump paused for emergency fall protection.");
             CobbleSellController.stopForSafety();
+            NearbyLootController.stopForSafety("Dungeon chest looting stopped for emergency fall protection.");
             ShopPurchaseController.stop();
             SurvivalController.stopAutoEatingForSafety(minecraft);
             BaritoneFeatureController.stopAutoEating(minecraft);

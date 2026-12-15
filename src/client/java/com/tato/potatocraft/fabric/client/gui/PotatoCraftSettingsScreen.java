@@ -47,6 +47,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
+    private EditBox miningTrashItemsEdit;
+    private EditBox forestryTrashItemsEdit;
     private String cachedMiningPreviewSelector;
     private String cachedMiningPreviewDimension;
     private List<Block> cachedMiningPreviewMatches = List.of();
@@ -97,6 +99,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private static SettingsTab getSavedTab() {
         try {
+            if ("GATHERING".equalsIgnoreCase(ClientConfig.lastSettingsTab)) {
+                ClientConfig.lastSettingsTab = SettingsTab.MINING.name();
+                return SettingsTab.MINING;
+            }
             return SettingsTab.valueOf(ClientConfig.lastSettingsTab);
         } catch (IllegalArgumentException | NullPointerException exception) {
             return SettingsTab.GENERAL;
@@ -112,6 +118,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.macroSequenceEdit = null;
         this.miningSelectorEdit = null;
         this.forestrySelectorEdit = null;
+        this.miningTrashItemsEdit = null;
+        this.forestryTrashItemsEdit = null;
         this.farmPickupFilterEdit = null;
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
@@ -295,7 +303,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case MOVEMENT -> 160;
             case HUD -> 160;
             case ZOOM -> 252;
-            case GATHERING -> 842 + (this.contentWidth - 20 < 354 ? 112 : 56) + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
+            case MINING -> 842 + (this.contentWidth - 20 < 354 ? 112 : 56) + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
+            case FORESTRY -> 360;
             case EXCAVATION -> 380;
             case FARMING -> 570;
             case BUILDER -> 480;
@@ -424,7 +433,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     row + 250
                 );
                 this.addAdjuster(
-                    "Sell after this many cobblestone (0 disables count trigger)",
+                    "Sell after this many newly gathered cobblestone (0 disables count trigger)",
                     Integer.toString(ClientConfig.cobbleSellTriggerCount),
                     () -> ClientConfig.cobbleSellTriggerCount = clamp(ClientConfig.cobbleSellTriggerCount - 256, 0, 1000000),
                     () -> ClientConfig.cobbleSellTriggerCount = clamp(ClientConfig.cobbleSellTriggerCount + 256, 0, 1000000),
@@ -529,7 +538,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("The warning is shown for the item currently held in your main hand.", left + 4, row + 120, COLOR_MUTED);
                 this.addLabel("The HUD includes coordinates, direction and automation states.", left + 4, row + 138, COLOR_MUTED);
             }
-            case GATHERING -> {
+            case MINING -> {
                 this.addLabel("MINING TARGET", left + 4, row, COLOR_ACCENT);
                 this.miningSelectorEdit = new EditBox(this.font, left, row + 20, this.contentWidth - 156, 22, Component.literal("Mining selector"));
                 this.miningSelectorEdit.setMaxLength(128);
@@ -557,44 +566,41 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }).bounds(left, row + 112, 124, 22).build());
                 this.addLabel("Three 2x1x32 lanes, spaced four blocks apart. Stops with fewer than two empty slots.", left + 4, row + 136, COLOR_MUTED);
 
-                this.addLabel("FORESTRY TARGET", left + 4, row + 156, COLOR_ACCENT);
-                this.forestrySelectorEdit = new EditBox(this.font, left, row + 176, this.contentWidth - 156, 22, Component.literal("Forestry selector"));
-                this.forestrySelectorEdit.setMaxLength(128);
-                this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
-                this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
-                this.addRenderableWidget(this.forestrySelectorEdit);
-                this.addAdjuster("Additional log drops (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
-                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity - 16, 0, 100000),
-                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 210);
-                this.addRenderableWidget(Button.builder(Component.literal("Start forestry"), button -> {
-                    this.saveGatheringSelectors();
-                    AutonomousGatheringController.startForestry(this.minecraft);
-                    ClientConfig.save();
-                    this.rebuildWidgets();
-                }).bounds(left, row + 240, 124, 22).build());
-                this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
-                    AutonomousGatheringController.stop();
-                    this.rebuildWidgets();
-                }).bounds(left + 136, row + 240, 124, 22).build());
-                this.addAdjuster(
-                    "Forest search radius",
-                    String.format(Locale.ROOT, "%,d blocks (%.1f miles)", ClientConfig.forestryExploreRadius,
-                        ClientConfig.forestryExploreRadius / 1609.344D),
-                    () -> ClientConfig.forestryExploreRadius = Math.max(1024, ClientConfig.forestryExploreRadius - 1024),
-                    () -> ClientConfig.forestryExploreRadius = Math.min(65536, ClientConfig.forestryExploreRadius + 1024),
-                    row + 274
-                );
-                this.addLabel("Searches nearby loaded chunks, then explores new terrain until this radius is reached.", left + 4, row + 310, COLOR_MUTED);
-                this.addLabel("Harvests one connected tree at a time and uses an axe when one is available.", left + 4, row + 328, COLOR_MUTED);
-                this.addLabel("Replants a matching sapling when the original base is safe and inventory permits.", left + 4, row + 346, COLOR_MUTED);
+
                 this.addToggle(
                     "Precision mining (walk instead of sprint)",
                     ClientConfig.miningPrecisionMode,
                     () -> ClientConfig.miningPrecisionMode = !ClientConfig.miningPrecisionMode,
-                    row + 374
+                    row + 156
                 );
-                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 402, COLOR_MUTED);
-                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 424, COLOR_TEXT);
+                this.addLabel("Reduces corner clipping; restores your Baritone movement settings when stopped.", left + 4, row + 184, COLOR_MUTED);
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 206, COLOR_TEXT);
+                this.addToggle(
+                    "Drop configured junk blocks when inventory is full",
+                    ClientConfig.miningAutoDropJunkEnabled,
+                    () -> ClientConfig.miningAutoDropJunkEnabled = !ClientConfig.miningAutoDropJunkEnabled,
+                    row + 232
+                );
+                this.miningTrashItemsEdit = new EditBox(this.font, left, row + 260, this.contentWidth - 124, 22, Component.literal("Exact block item IDs"));
+                this.miningTrashItemsEdit.setMaxLength(1024);
+                this.miningTrashItemsEdit.setValue(ClientConfig.miningTrashItemIds);
+                this.miningTrashItemsEdit.setResponder(value -> ClientConfig.miningTrashItemIds = value);
+                this.addRenderableWidget(this.miningTrashItemsEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Defaults"), button -> {
+                    ClientConfig.miningTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
+                    this.rebuildWidgets();
+                }).bounds(left + this.contentWidth - 114, row + 260, 94, 22).build());
+                this.addLabel("Only exact block IDs are dropped: cobblestone, andesite, diorite, granite, tuff and more. Ores, raw mats, gear and food stay protected.",
+                    left + 4, row + 288, COLOR_MUTED);
+                this.addToggle(
+                    "Loot valuable items from nearby spawner/mineshaft containers",
+                    ClientConfig.miningAutoLootChestsEnabled,
+                    () -> ClientConfig.miningAutoLootChestsEnabled = !ClientConfig.miningAutoLootChestsEnabled,
+                    row + 316
+                );
+                this.addLabel("Checks dungeon chests and mineshaft chest minecarts. Unvaluable items stay in the container.",
+                    left + 4, row + 344, COLOR_MUTED);
+                this.addLabel("Loot status: " + NearbyLootController.getStatus(), left + 4, row + 366, COLOR_TEXT);
                 int dumpControlsY = row + 450;
                 int dumpControlsWidth = this.contentWidth - 20;
                 boolean compactDumpControls = dumpControlsWidth < 354;
@@ -865,6 +871,57 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     this.schematicPreview = null;
                     this.rebuildWidgets();
                 }).bounds(left + this.contentWidth - 112, row + 450, 92, 18).build());
+            }
+            case FORESTRY -> {
+                this.addLabel("FORESTRY TARGET", left + 4, row + 0, COLOR_ACCENT);
+                this.forestrySelectorEdit = new EditBox(this.font, left, row + 20, this.contentWidth - 156, 22, Component.literal("Forestry selector"));
+                this.forestrySelectorEdit.setMaxLength(128);
+                this.forestrySelectorEdit.setValue(ClientConfig.forestrySelector);
+                this.forestrySelectorEdit.setResponder(value -> ClientConfig.forestrySelector = value);
+                this.addRenderableWidget(this.forestrySelectorEdit);
+                this.addAdjuster("Additional log drops (0 = unlimited)", Integer.toString(ClientConfig.forestryQuantity),
+                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity - 16, 0, 100000),
+                    () -> ClientConfig.forestryQuantity = clamp(ClientConfig.forestryQuantity + 16, 0, 100000), row + 54);
+                this.addRenderableWidget(Button.builder(Component.literal("Start forestry"), button -> {
+                    this.saveGatheringSelectors();
+                    AutonomousGatheringController.startForestry(this.minecraft);
+                    ClientConfig.save();
+                    this.rebuildWidgets();
+                }).bounds(left, row + 84, 124, 22).build());
+                this.addRenderableWidget(Button.builder(Component.literal("Stop gathering"), button -> {
+                    AutonomousGatheringController.stop();
+                    this.rebuildWidgets();
+                }).bounds(left + 136, row + 84, 124, 22).build());
+                this.addAdjuster(
+                    "Forest search radius",
+                    String.format(Locale.ROOT, "%,d blocks (%.1f miles)", ClientConfig.forestryExploreRadius,
+                        ClientConfig.forestryExploreRadius / 1609.344D),
+                    () -> ClientConfig.forestryExploreRadius = Math.max(1024, ClientConfig.forestryExploreRadius - 1024),
+                    () -> ClientConfig.forestryExploreRadius = Math.min(65536, ClientConfig.forestryExploreRadius + 1024),
+                    row + 118
+                );
+                this.addLabel("Searches nearby loaded chunks, then explores new terrain until this radius is reached.", left + 4, row + 154, COLOR_MUTED);
+                this.addLabel("Harvests one connected tree at a time and uses an axe when one is available.", left + 4, row + 172, COLOR_MUTED);
+                this.addLabel("Replants a matching sapling when the original base is safe and inventory permits.", left + 4, row + 190, COLOR_MUTED);
+
+                this.addLabel("Status: " + AutonomousGatheringController.getStatus(), left + 4, row + 202, COLOR_TEXT);
+                this.addToggle(
+                    "Drop configured junk blocks when inventory is full",
+                    ClientConfig.forestryAutoDropJunkEnabled,
+                    () -> ClientConfig.forestryAutoDropJunkEnabled = !ClientConfig.forestryAutoDropJunkEnabled,
+                    row + 226
+                );
+                this.forestryTrashItemsEdit = new EditBox(this.font, left, row + 254, this.contentWidth - 124, 22, Component.literal("Exact block item IDs"));
+                this.forestryTrashItemsEdit.setMaxLength(1024);
+                this.forestryTrashItemsEdit.setValue(ClientConfig.forestryTrashItemIds);
+                this.forestryTrashItemsEdit.setResponder(value -> ClientConfig.forestryTrashItemIds = value);
+                this.addRenderableWidget(this.forestryTrashItemsEdit);
+                this.addRenderableWidget(Button.builder(Component.literal("Defaults"), button -> {
+                    ClientConfig.forestryTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
+                    this.rebuildWidgets();
+                }).bounds(left + this.contentWidth - 114, row + 254, 94, 22).build());
+                this.addLabel("Only configured block items are dropped. Logs, saplings, tools, food and raw mats stay protected.",
+                    left + 4, row + 282, COLOR_MUTED);
             }
             case EXCAVATION -> {
                 this.addLabel("BOUNDED AREA CLEARING", left + 4, row, COLOR_ACCENT);
@@ -1370,6 +1427,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.forestrySelectorEdit != null) {
             ClientConfig.forestrySelector = this.forestrySelectorEdit.getValue().trim();
         }
+        if (this.miningTrashItemsEdit != null) {
+            ClientConfig.miningTrashItemIds = this.miningTrashItemsEdit.getValue().trim();
+        }
+        if (this.forestryTrashItemsEdit != null) {
+            ClientConfig.forestryTrashItemIds = this.forestryTrashItemsEdit.getValue().trim();
+        }
         if (this.serverHomeCommandEdit != null) {
             ClientConfig.serverHomeCommand = this.serverHomeCommandEdit.getValue().trim();
         }
@@ -1505,12 +1568,20 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.warnLowDurability = true;
                 ClientConfig.durabilityWarningPercent = 15;
             }
-            case GATHERING -> {
+            case MINING -> {
                 ClientConfig.miningSelector = "#minecraft:ores";
                 ClientConfig.miningQuantity = 64;
+                ClientConfig.miningPrecisionMode = true;
+                ClientConfig.miningAutoDropJunkEnabled = true;
+                ClientConfig.miningTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
+                ClientConfig.miningAutoLootChestsEnabled = true;
+            }
+            case FORESTRY -> {
                 ClientConfig.forestrySelector = "*";
                 ClientConfig.forestryQuantity = 0;
                 ClientConfig.forestryExploreRadius = 8192;
+                ClientConfig.forestryAutoDropJunkEnabled = true;
+                ClientConfig.forestryTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
             }
             case EXCAVATION -> {
                 ClientConfig.excavationFilter = "stone";
@@ -1784,7 +1855,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         SHOP("Shop", "Gameplay"),
         MACROS("Macros", "Gameplay"),
         MOVEMENT("Movement", "Gameplay"),
-        GATHERING("Gather", "Gameplay"),
+        MINING("Mining", "Gameplay"),
+        FORESTRY("Forestry", "Gameplay"),
         EXCAVATION("Excavate", "Gameplay"),
         FARMING("Farming", "Gameplay"),
         BUILDER("Builder", "Gameplay"),

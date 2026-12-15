@@ -177,6 +177,12 @@ public final class InventoryDumpController {
         return true;
     }
 
+    /** Returns whether a chest is assigned to a saved storage, restock, or cobble-sale role. */
+    public static boolean isRegisteredDumpPoint(Minecraft minecraft, BlockPos position) {
+        return minecraft != null && minecraft.level != null && position != null
+            && getWorldPoints(minecraft).stream().map(InventoryDumpController::decode).anyMatch(position::equals);
+    }
+
     /** Returns each saved dump chest with its editable label, category, and highlight state. */
     public static List<DumpPoint> getDumpPoints(Minecraft minecraft) {
         if (minecraft == null || minecraft.level == null) return List.of();
@@ -436,7 +442,7 @@ public final class InventoryDumpController {
     public static boolean requestIfNeeded(Minecraft minecraft) {
         if (AutoClutchController.isClutchPending()
             || !ClientConfig.inventoryAutoDumpEnabled || running
-            || CobbleSellController.isRunning() || ShopPurchaseController.isRunning()
+            || CobbleSellController.isRunning() || ShopPurchaseController.isRunning() || NearbyLootController.isRunning()
             || minecraft == null
             || minecraft.player == null || minecraft.level == null || minecraft.gui.screen() != null
             || minecraft.player.isPassenger()
@@ -516,7 +522,7 @@ public final class InventoryDumpController {
         if (!running) {
             // Do not let chest restocking interfere with a cobble withdrawal or shop purchase menu.
             if (!CobbleSellController.isRunning() && !ShopPurchaseController.isRunning()
-                && !ThreatHandlingController.hasCurrentThreat()
+                && !NearbyLootController.isRunning() && !ThreatHandlingController.hasCurrentThreat()
                 && !ThreatHandlingController.isRetreating()
                 && !SurvivalController.isCriticalHealthMode()) {
                 tickRestockFromOpenChest(minecraft);

@@ -82,6 +82,9 @@ public final class CobbleSellController {
     private static String homeStartDimension = "";
     private static int totalSold;
     private static double totalEstimatedValue;
+    private static boolean collectionTrackingActive;
+    private static int previousObservedCobbleCount;
+    private static int cobbleCollectedSinceAutomationStart;
 
     private CobbleSellController() {
     }
@@ -97,18 +100,34 @@ public final class CobbleSellController {
         HOME_WAIT
     }
 
-    /** Checks the marked stockpiles and begins selling when either configured threshold is met. */
+    private static void resetCollectionTracking() {
+        collectionTrackingActive = false;
+        previousObservedCobbleCount = 0;
+        cobbleCollectedSinceAutomationStart = 0;
+    }
+
+    /** Checks marked stockpiles and sells only after the active task gathers a new configured amount. */
     public static void requestIfNeeded(Minecraft minecraft) {
-        if (!ClientConfig.cobbleSellEnabled || running || InventoryDumpController.isRunning()
-            || ShopPurchaseController.isRunning() || minecraft == null || minecraft.player == null || minecraft.level == null
+        if (!ClientConfig.cobbleSellEnabled) {
+            resetCollectionTracking();
+            return;
+        }
+
+        boolean collectionOwnerActive = ClickAutomation.isLeftEnabled()
+            || AutonomousGatheringController.isMiningActive()
+            || BaritoneFeatureController.isMiningFeatureActive();
+        if (!collectionOwnerActive) {
+            resetCollectionTracking();
+            return;
+        }
+
+        if (running || InventoryDumpController.isRunning() || ShopPurchaseController.isRunning()
+            || NearbyLootController.isRunning() || minecraft == null || minecraft.player == null || minecraft.level == null
             || minecraft.gui.screen() != null || minecraft.player.isPassenger()
             || AutoClutchController.isClutchPending()
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
-            || SurvivalController.isCriticalHealthMode()
-            || (!ClickAutomation.isLeftEnabled()
-                && !AutonomousGatheringController.isMiningActive()
-                && !BaritoneFeatureController.isMiningFeatureActive())) {
+            || SurvivalController.isCriticalHealthMode()) {
             return;
         }
 
@@ -123,15 +142,29 @@ public final class CobbleSellController {
         }
 
         int cobbleCount = countAvailableCobble(minecraft, points);
-        double estimatedValue = cobbleCount * ClientConfig.cobbleSellUnitPrice;
+        if (!collectionTrackingActive) {
+            collectionTrackingActive = true;
+            previousObservedCobbleCount = cobbleCount;
+            cobbleCollectedSinceAutomationStart = 0;
+            status = "Monitoring newly gathered cobblestone.";
+            return;
+        }
+
+        if (cobbleCount > previousObservedCobbleCount) {
+            cobbleCollectedSinceAutomationStart += cobbleCount - previousObservedCobbleCount;
+        }
+        previousObservedCobbleCount = cobbleCount;
+
+        int newlyCollectedCobble = cobbleCollectedSinceAutomationStart;
+        double estimatedValue = newlyCollectedCobble * ClientConfig.cobbleSellUnitPrice;
         boolean countReached = ClientConfig.cobbleSellTriggerCount > 0
-            && cobbleCount >= ClientConfig.cobbleSellTriggerCount;
+            && newlyCollectedCobble >= ClientConfig.cobbleSellTriggerCount;
         boolean valueReached = ClientConfig.cobbleSellTriggerValue > 0.0D
             && ClientConfig.cobbleSellUnitPrice > 0.0D
             && estimatedValue >= ClientConfig.cobbleSellTriggerValue;
         if (!countReached && !valueReached) return;
 
-        start(minecraft, points, cobbleCount, estimatedValue);
+        start(minecraft, points, newlyCollectedCobble, estimatedValue);
     }
 
     /** Advances chest collection, the sell GUI, and the configured post-sale action. */
@@ -698,6 +731,7 @@ public final class CobbleSellController {
     }
 
     private static void finish(String message) {
+        resetCollectionTracking();
         PROCESS.deactivate();
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
