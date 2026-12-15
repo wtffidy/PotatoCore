@@ -398,7 +398,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
             case TOP_LEFT, TOP_RIGHT -> SCREEN_MARGIN;
             case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - (CARD_HEIGHT * backgroundScale) - SCREEN_MARGIN;
         };
-        int historyHeight = getHistoryRowCount(true) > 0 ? getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6 : 0;
+        int historyHeight = getHistoryRowCount(true) > 0
+            ? Math.round((getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6) * configData.saleHistoryBackground.scale)
+            : 0;
         if (hudAnchor == HudAnchor.BOTTOM_LEFT || hudAnchor == HudAnchor.BOTTOM_RIGHT) {
             anchorY -= historyHeight * hudScale;
         }
@@ -410,7 +412,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
         if (part == HudPart.WHOLE_HUD) {
             SalesHudConfig.PartLayout background = configData.background;
             float scale = hudScale * background.scale;
-            float historyHeight = (getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6) * hudScale;
+            float historyHeight = (getHistoryRowCount(true) * SALE_ROW_HEIGHT + 6)
+                * hudScale * configData.saleHistoryBackground.scale;
             return new PartBounds(originX + background.x * hudScale, originY + background.y * hudScale,
                 cardWidth * scale, CARD_HEIGHT * scale + historyHeight);
         }
@@ -577,8 +580,12 @@ public final class PotatoSalesHud implements ClientModInitializer {
         graphics.fill(RenderPipelines.GUI, backgroundX, backgroundY, backgroundX + backgroundWidth, backgroundY + backgroundHeight,
             withOpacity(0xC5121A22, opacity));
         graphics.outline(backgroundX, backgroundY, backgroundWidth, backgroundHeight, withOpacity(0xFF72512F, opacity));
-        graphics.text(client.font, Component.literal(receiptHeaderText(preview)), backgroundX + 6, backgroundY + 3,
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(backgroundX, backgroundY);
+        graphics.pose().scale(backgroundScale, backgroundScale);
+        graphics.text(client.font, Component.literal(receiptHeaderText(preview)), 6, 3,
             withOpacity(0xFFFFD36B, opacity), true);
+        graphics.pose().popMatrix();
 
         SalesHudConfig.PartLayout iconLayout = configData.saleItemIcon;
         graphics.pose().pushMatrix();

@@ -178,7 +178,8 @@ public final class SalesChatListener {
         Map<Item, Integer> receiptItems = new java.util.IdentityHashMap<>();
         Map<Item, Double> receiptItemAmounts = new java.util.IdentityHashMap<>();
         double receiptAmount = 0.0D;
-        int fallbackQuantity = 0;
+        int reportedQuantity = 0;
+        int unmatchedItemQuantity = 0;
         boolean receiptReady = false;
 
         Iterator<PendingSale> iterator = PENDING_SALES.iterator();
@@ -189,14 +190,14 @@ public final class SalesChatListener {
                 continue;
             }
 
-            if (pending.soldItemName == null && pending.sources.contains(Source.TITLE) && hasItemDetails) {
+            if (pending.soldItemName == null && hasItemDetails) {
                 iterator.remove();
                 continue;
             }
 
             receiptReady = true;
             receiptAmount += pending.amount;
-            fallbackQuantity = Math.max(fallbackQuantity, pending.reportedQuantity);
+            reportedQuantity = Math.max(reportedQuantity, pending.reportedQuantity);
 
             if (pending.soldItemName != null) {
                 Item soldItem = findItemByDisplayName(pending.soldItemName);
@@ -206,7 +207,7 @@ public final class SalesChatListener {
                     receiptItemAmounts.merge(soldItem, pending.amount, Double::sum);
                     remainingSoldItems.remove(soldItem);
                 } else {
-                    fallbackQuantity = Math.max(fallbackQuantity, Math.max(1, pending.reportedQuantity));
+                    unmatchedItemQuantity += Math.max(1, pending.reportedQuantity);
                 }
             } else if (!remainingSoldItems.isEmpty()) {
                 remainingSoldItems.forEach((item, quantity) -> receiptItems.merge(item, quantity, Integer::sum));
@@ -227,6 +228,8 @@ public final class SalesChatListener {
                     receiptItemAmounts.merge(entry.getKey(), entry.getValue(), Double::sum);
                 }
             }
+            int observedQuantity = receiptItems.values().stream().mapToInt(Integer::intValue).sum();
+            int fallbackQuantity = Math.max(reportedQuantity, observedQuantity + unmatchedItemQuantity);
             PotatoSalesHud.recordSale(receiptItems, fallbackQuantity, receiptAmount, receiptItemAmounts);
         }
 
