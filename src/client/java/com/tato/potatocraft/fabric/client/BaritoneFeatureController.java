@@ -1735,6 +1735,17 @@ public final class BaritoneFeatureController {
         }
 
         try {
+            // Builder delegates block removal to MineProcess. Keep both mining and
+            // placement permissions active while preserving the profile's protected-block lists.
+            switch (activeFeature) {
+                case "Builder" -> BaritoneSettingsGuard.ensureBuilderPermissions();
+                case "Excavation", "Tunnel", "Branch mining" ->
+                    BaritoneSettingsGuard.ensureExcavationPermissions();
+                case "Material gathering" -> BaritoneSettingsGuard.ensureMiningPermissions();
+                default -> {
+                }
+            }
+
             IBaritone baritone = primary();
             if (SurvivalController.isCriticalHealthMode()) stopAutoEating(minecraft);
             else updateAutoEating(minecraft, baritone);
