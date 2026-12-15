@@ -5,7 +5,6 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
-import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
@@ -52,7 +51,6 @@ public final class ClickAutomation {
             || ThreatHandlingController.hasCurrentThreat()
             || ThreatHandlingController.isRetreating()
             || SurvivalController.isCriticalHealthMode()
-            || CobbleSellController.isRunning()) {
             releaseLeftHold(minecraft);
             clearQueuedClicks(minecraft.options.keyAttack);
             clearQueuedClicks(minecraft.options.keyUse);
