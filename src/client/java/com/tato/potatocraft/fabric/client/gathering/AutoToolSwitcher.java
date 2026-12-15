@@ -48,7 +48,7 @@ public final class AutoToolSwitcher {
             || SurvivalController.isAutoEatingActive()
             || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
-            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isCombatControlActive()
             || ThreatHandlingController.isRetreating()) {
             return;
         }
@@ -91,7 +91,7 @@ public final class AutoToolSwitcher {
             || SurvivalController.isAutoEatingActive()
             || BaritoneFeatureController.isAutoEatingActive()
             || AutoClutchController.isClutchPending()
-            || ThreatHandlingController.hasCurrentThreat()
+            || ThreatHandlingController.isCombatControlActive()
             || ThreatHandlingController.isRetreating()) {
             return false;
         }
