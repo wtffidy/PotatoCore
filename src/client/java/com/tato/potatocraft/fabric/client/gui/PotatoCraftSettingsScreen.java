@@ -43,7 +43,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private final List<ScreenLabel> labels = new ArrayList<>();
     private final List<ScreenLabel> sidebarLabels = new ArrayList<>();
     private final List<ScreenRect> settingCards = new ArrayList<>();
-    private SettingsTab activeTab = SettingsTab.GENERAL;
+    private SettingsTab activeTab;
     private EditBox macroSequenceEdit;
     private EditBox miningSelectorEdit;
     private EditBox forestrySelectorEdit;
@@ -92,6 +92,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
     public PotatoCraftSettingsScreen(Screen parent) {
         super(Component.literal("PotatoCraft Settings"));
         this.parent = parent;
+        this.activeTab = getSavedTab();
+    }
+
+    private static SettingsTab getSavedTab() {
+        try {
+            return SettingsTab.valueOf(ClientConfig.lastSettingsTab);
+        } catch (IllegalArgumentException | NullPointerException exception) {
+            return SettingsTab.GENERAL;
+        }
     }
 
     @Override
@@ -259,6 +268,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveFarmPickupFilter();
         this.saveItemPickupFilter();
         this.activeTab = tab;
+        ClientConfig.lastSettingsTab = tab.name();
         this.contentScrollOffset = 0;
         this.ClientConfigSave();
         this.rebuildWidgets();
@@ -1744,6 +1754,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.saveInventoryRestockRules();
         this.saveFarmPickupFilter();
         this.saveItemPickupFilter();
+        ClientConfig.lastSettingsTab = this.activeTab.name();
         ClientConfig.save();
         this.minecraft.gui.setScreen(this.parent);
     }
