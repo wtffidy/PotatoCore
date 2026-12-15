@@ -88,6 +88,26 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_temporary_navigation_cancels_and_restores_gathering_permissions(self) -> None:
+        gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+
+        gathering_pause = gathering.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeAfterInventoryDump()", 1)[0]
+        self.assertLess(gathering_pause.index("baritone.getMineProcess().cancel();"), gathering_pause.index("inventoryDumpResumePending = true;"))
+        self.assertIn("baritone.getFarmProcess().onLostControl();", gathering_pause)
+
+        gathering_resume = gathering.split("private static void resumeAfterInventoryDump()", 1)[1].split("public static boolean isRunning()", 1)[0]
+        self.assertLess(gathering_resume.index("BaritoneSettingsGuard.applyMiningProfile("), gathering_resume.index("baritone.getMineProcess().mine("))
+        self.assertLess(gathering_resume.index("BaritoneSettingsGuard.applyFarmProfile("), gathering_resume.index("baritone.getFarmProcess().farm("))
+        self.assertIn("if (!baritone.getMineProcess().isActive())", gathering_resume)
+
+        feature_pause = features.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[0]
+        self.assertLess(feature_pause.index("primary().getMineProcess().cancel();"), feature_pause.index("materialGatherDumpResumePending = true;"))
+
+        feature_resume = features.split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[1].split("public static void suspendForDeath()", 1)[0]
+        self.assertLess(feature_resume.index("applyMaterialGatherSettings();"), feature_resume.index("primary().getMineProcess().mine("))
+        self.assertIn("if (!primary().getMineProcess().isActive())", feature_resume)
+
     def test_creeper_fuse_raises_shield_before_emergency_retreat(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
 
