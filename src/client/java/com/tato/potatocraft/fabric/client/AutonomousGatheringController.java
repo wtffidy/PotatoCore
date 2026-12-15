@@ -726,6 +726,11 @@ public final class AutonomousGatheringController {
         return running && activeProcess == ActiveProcess.MINE;
     }
 
+    /** Returns whether mining is paused because the current drop cannot fit in inventory. */
+    public static boolean isPausedForInventorySpace() {
+        return running && activeProcess == ActiveProcess.MINE && inventorySpacePausePending;
+    }
+
     /** Returns whether the active mining task should own Baritone's break permission this tick. */
     public static boolean shouldEnforceMiningPermissions() {
         return isMiningActive() && !inventoryDumpResumePending && !inventorySpacePausePending;
