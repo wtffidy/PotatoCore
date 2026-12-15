@@ -1145,6 +1145,9 @@ public final class ThreatHandlingController {
         }
 
         shieldSwapPendingTicks = 0;
+        if (player.isUsingItem() && player.getUsedItemHand() != InteractionHand.OFF_HAND) {
+            player.stopUsingItem();
+        }
         player.lookAt(EntityAnchorArgument.Anchor.EYES, currentThreat.getEyePosition());
         if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.OFF_HAND) {
             if (shieldUsePendingTicks == 0 || shieldUsePendingTicks >= SHIELD_USE_RETRY_INTERVAL_TICKS) {
