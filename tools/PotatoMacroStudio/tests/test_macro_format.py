@@ -94,5 +94,52 @@ class MacroValidationTests(unittest.TestCase):
         self.assertEqual(result[0]["dy"], -100)
 
 
+    def test_listener_cleanup_stops_and_joins_a_running_listener(self) -> None:
+        class FakeListener:
+            def __init__(self) -> None:
+                self.stopped = False
+                self.joined = False
+                self.timeout: float | None = None
+
+            def stop(self) -> None:
+                self.stopped = True
+
+            def is_alive(self) -> bool:
+                return not self.joined
+
+            def join(self, timeout: float) -> None:
+                self.joined = True
+                self.timeout = timeout
+
+        listener = FakeListener()
+        MacroRecorderApp._stop_listener(listener)
+
+        self.assertTrue(listener.stopped)
+        self.assertTrue(listener.joined)
+        self.assertEqual(listener.timeout, 0.5)
+
+    def test_listener_cleanup_joins_even_when_stop_raises(self) -> None:
+        class BrokenListener:
+            def __init__(self) -> None:
+                self.joined = False
+
+            def stop(self) -> None:
+                raise RuntimeError("listener already stopped")
+
+            def is_alive(self) -> bool:
+                return True
+
+            def join(self, timeout: float) -> None:
+                self.joined = True
+
+        listener = BrokenListener()
+        MacroRecorderApp._stop_listener(listener)
+        self.assertTrue(listener.joined)
+
+    def test_listener_cleanup_accepts_missing_listener(self) -> None:
+        MacroRecorderApp._stop_listener(None)
+
+
+
 if __name__ == "__main__":
     unittest.main()
