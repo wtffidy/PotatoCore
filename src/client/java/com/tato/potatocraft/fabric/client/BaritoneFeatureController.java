@@ -126,7 +126,7 @@ public final class BaritoneFeatureController {
     private static boolean eatingItemStarted;
     private static int eatingSwapPendingTicks;
     private static int eatingSwapWaitTicks;
-    private static final int EATING_SWAP_CONFIRM_TICKS = 12;
+    private static final int EATING_SWAP_CONFIRM_TICKS = 6;
     private static final int HEALING_FOOD_THRESHOLD = 18;
     private static final int AUTO_EAT_RETRY_TICKS = 100;
     private static final Set<String> UNSAFE_GATHER_FOOD_IDS = Set.of(
@@ -2423,6 +2423,11 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Returns whether an active Baritone feature owns automated food selection and use. */
+    public static boolean managesAutoEatingForActiveFeature() {
+        return !activeFeature.isBlank() && ClientConfig.builderAutoEatEnabled;
+    }
+
     /** Returns whether gathering auto-eat or manual-use protection owns Baritone's pause process. */
     public static boolean isAutoEatingActive() {
         return autoEatPauseRequested
@@ -2456,7 +2461,8 @@ public final class BaritoneFeatureController {
         }
 
         if (!ClientConfig.builderAutoEatEnabled) {
-            autoEatPauseRequested = minecraft.player.isUsingItem();
+            autoEatPauseRequested = minecraft.player.isUsingItem()
+                && !SurvivalController.isAutoEatingActive();
             autoEatWantsFood = false;
             if (autoEatPauseRequested) {
                 ensureGatherSafetyProcess(baritone);
@@ -2560,7 +2566,7 @@ public final class BaritoneFeatureController {
                 ContainerInput.SWAP,
                 player
             );
-            eatingSwapPendingTicks = 2;
+            eatingSwapPendingTicks = 1;
             eatingSwapWaitTicks = 0;
             eatingHand = InteractionHand.MAIN_HAND;
             eatingFoodStartCount = selectedEatingFoodSnapshot.getCount();
@@ -2782,7 +2788,9 @@ public final class BaritoneFeatureController {
             if (eatingItemStarted) {
                 recordEatingConsumption(player);
                 eatingItemStarted = false;
-                autoEatRetryTicks = Math.max(autoEatRetryTicks, 4);
+                // The previous serving is complete. Don't add an extra four-tick pause
+                // before starting the next serving when hunger is still below target.
+                autoEatRetryTicks = Math.max(autoEatRetryTicks, 1);
             }
 
             if (player.getFoodData().getFoodLevel() >= getGatherFoodTarget(player) || !player.canEat(false)) {

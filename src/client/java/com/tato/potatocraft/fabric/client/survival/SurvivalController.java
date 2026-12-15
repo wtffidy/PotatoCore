@@ -339,6 +339,16 @@ public final class SurvivalController {
             return;
         }
 
+        if (BaritoneFeatureController.managesAutoEatingForActiveFeature()) {
+            // A serving already in progress may finish, but only the active Baritone
+            // feature may select subsequent food. Cancelling the bite here made the
+            // two auto-eat controllers fight over the same use action.
+            if (foodSessionActive && !player.isUsingItem()) {
+                stopEating(minecraft);
+            }
+            return;
+        }
+
         if (BaritoneFeatureController.isAutoEatingActive()) {
             if (foodSessionActive) stopEating(minecraft);
             return;

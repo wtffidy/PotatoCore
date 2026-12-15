@@ -287,6 +287,26 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("lastExplorationTarget", vehicles)
         self.assertIn("releaseInputs(minecraft)", vehicles)
 
+    def test_auto_eating_has_one_owner_during_active_baritone_features(self) -> None:
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        survival = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/SurvivalController.java").read_text(encoding="utf-8")
+
+        self.assertIn("managesAutoEatingForActiveFeature()", features)
+        self.assertIn("!activeFeature.isBlank() && ClientConfig.builderAutoEatEnabled", features)
+        self.assertIn("foodSessionActive && !player.isUsingItem()", survival)
+        self.assertIn("EATING_SWAP_CONFIRM_TICKS = 6", features)
+        self.assertIn("autoEatRetryTicks = Math.max(autoEatRetryTicks, 1);", features)
+
+    def test_mounted_horse_exploration_advances_past_unloaded_chunk_edges(self) -> None:
+        vehicles = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/automation/HorseWaypointController.java").read_text(encoding="utf-8")
+        exploration = vehicles.split("private static void steerExplorationHorse", 1)[1].split("private static void steerExplorationBoat", 1)[0]
+
+        self.assertIn("UNLOADED_CHUNK_ADVANCE_PULSE_TICKS", vehicles)
+        self.assertIn("isSafeSupport(minecraft, currentSupport", exploration)
+        self.assertIn("setMovementKeys(minecraft, true, false);", exploration)
+        self.assertNotIn('pauseMountedExploration(minecraft, "Horse exploration paused at an unloaded chunk boundary.")', exploration)
+        self.assertIn("horse.setYRot(player.getYRot());", exploration)
+
     def test_minecraft_shutdown_stops_baritones_background_worker_executor(self) -> None:
         initializer = (ROOT / "src/client/java/com/tato/potatocraft/fabric/PotatoCraftFabricClient.java").read_text(encoding="utf-8")
         shutdown = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneShutdownController.java").read_text(encoding="utf-8")

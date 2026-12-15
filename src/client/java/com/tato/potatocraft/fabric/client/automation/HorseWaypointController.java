@@ -32,6 +32,9 @@ public final class HorseWaypointController {
     private static final int JUMP_CHARGE_TICKS = 8;
     private static final int JUMP_COOLDOWN_TICKS = 22;
     private static final int STUCK_TIMEOUT_TICKS = 100;
+    private static final int UNLOADED_CHUNK_ADVANCE_PULSE_TICKS = 4;
+    private static final int UNLOADED_CHUNK_WAIT_PULSE_TICKS = 2;
+    private static int unloadedChunkPulseTicks;
     private static int jumpChargeTicks;
     private static int jumpCooldownTicks;
     private static int stuckTicks;
@@ -220,6 +223,7 @@ public final class HorseWaypointController {
         if (!target.equals(lastExplorationTarget)) {
             lastExplorationTarget = target.immutable();
             explorationVehiclePaused = false;
+            unloadedChunkPulseTicks = 0;
             stuckTicks = 0;
             lastHorsePosition = vehicle.position();
         }
@@ -261,6 +265,9 @@ public final class HorseWaypointController {
         float yawStep = Math.max(-YAW_TURN_LIMIT, Math.min(YAW_TURN_LIMIT, yawDifference));
         player.setYRot(player.getYRot() + yawStep);
         player.setYHeadRot(player.getYRot());
+        horse.setYRot(player.getYRot());
+        horse.setYHeadRot(player.getYRot());
+        horse.setYBodyRot(player.getYRot());
 
         if (Math.abs(yawDifference) > 45.0F) {
             setMovementKeys(minecraft, false, false);
@@ -277,9 +284,32 @@ public final class HorseWaypointController {
         );
 
         if (!minecraft.level.hasChunkAt(ahead) || !minecraft.level.hasChunkAt(ahead.below())) {
-            pauseMountedExploration(minecraft, "Horse exploration paused at an unloaded chunk boundary.");
+            BlockPos currentSupport = horse.blockPosition().below();
+            if (!minecraft.level.hasChunkAt(horse.blockPosition())
+                || !minecraft.level.hasChunkAt(currentSupport)
+                || !isSafeSupport(minecraft, currentSupport, minecraft.level.getBlockState(currentSupport))) {
+                pauseMountedExploration(minecraft, "Horse exploration paused because its current support cannot be verified.");
+                return;
+            }
+
+            // Exploration goals lead into terrain that is not loaded yet. Pulse forward
+            // only from a verified safe support, then wait briefly for the next chunk.
+            if (unloadedChunkPulseTicks < UNLOADED_CHUNK_ADVANCE_PULSE_TICKS) {
+                unloadedChunkPulseTicks++;
+                setMovementKeys(minecraft, true, false);
+                setStatus("Horse exploration advancing carefully to load the next chunk.");
+            } else {
+                unloadedChunkPulseTicks++;
+                setMovementKeys(minecraft, false, false);
+                setStatus("Horse exploration waiting for the next chunk to load.");
+                if (unloadedChunkPulseTicks >= UNLOADED_CHUNK_ADVANCE_PULSE_TICKS + UNLOADED_CHUNK_WAIT_PULSE_TICKS) {
+                    unloadedChunkPulseTicks = 0;
+                }
+            }
+            updateExplorationStallWatchdog(horse, "Horse");
             return;
         }
+        unloadedChunkPulseTicks = 0;
 
         BlockState aheadState = minecraft.level.getBlockState(ahead);
         BlockState aboveState = minecraft.level.getBlockState(ahead.above());
@@ -601,10 +631,12 @@ public final class HorseWaypointController {
     private static void resetProgress() {
         jumpChargeTicks = 0;
         jumpCooldownTicks = 0;
+        unloadedChunkPulseTicks = 0;
         stuckTicks = 0;
         lastHorsePosition = null;
         lastExplorationTarget = null;
         explorationVehiclePaused = false;
+        unloadedChunkPulseTicks = 0;
         lastStatus = "";
     }
 
