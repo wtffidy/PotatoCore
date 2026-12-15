@@ -2,6 +2,7 @@ package com.tato.potatocraft.fabric.client.integration.jei;
 
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
@@ -144,6 +145,8 @@ public final class SchematicMaterialPlanner {
                     for (ItemStack output : outputSlot.getItemStacks().filter(stack -> !stack.isEmpty()).toList()) {
                         CraftingOption option = new CraftingOption(
                             recipe.id().identifier().toString(),
+                            recipe,
+                            layout.getRecipeSlotsView(),
                             output.getItem(),
                             Math.max(1, output.getCount()),
                             List.copyOf(ingredients),
@@ -211,6 +214,8 @@ public final class SchematicMaterialPlanner {
 
             attempt.crafting.add(new CraftingStep(
                 option.recipeId(),
+                option.recipe(),
+                option.recipeSlots(),
                 option.output(),
                 new ItemStack(option.output()).getHoverName().getString(),
                 crafts,
@@ -324,6 +329,8 @@ public final class SchematicMaterialPlanner {
 
     public record CraftingStep(
         String recipeId,
+        RecipeHolder<CraftingRecipe> recipe,
+        IRecipeSlotsView recipeSlots,
         Item output,
         String name,
         int crafts,
@@ -345,6 +352,8 @@ public final class SchematicMaterialPlanner {
 
     private record CraftingOption(
         String recipeId,
+        RecipeHolder<CraftingRecipe> recipe,
+        IRecipeSlotsView recipeSlots,
         Item output,
         int outputCount,
         List<IngredientSlot> ingredients,
