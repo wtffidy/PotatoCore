@@ -64,8 +64,8 @@ class RepositoryValidationTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             with self.subTest(path=relative_path):
                 for field in fields:
-                    self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\\b")
-                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\\b")
+                    self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\b")
+                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\b")
 
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
@@ -336,9 +336,8 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("public static boolean isMiningActive()", gathering)
         self.assertIn("AutonomousGatheringController.isMiningActive()", mixin)
         self.assertIn("BaritoneFeatureController.isMaterialGatheringActive()", mixin)
-        self.assertIn("BaritoneSettingsGuard.ensureMiningPermissions();", guard)
-
         self.assertIn("BaritoneSettingsGuard.ensureMiningPermissions();", mixin)
+        self.assertIn("settings.allowBreak.value = true;", guard)
 
     def test_creeper_fuse_raises_shield_before_emergency_retreat(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
@@ -408,6 +407,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
         self.assertIn("fs.getSize(LOG_FILE) >= MAX_LOG_BYTES", source)
         self.assertIn("READ_ERROR_LOG_INTERVAL_SECONDS = 30", source)
+        self.assertIn("now - lastReadErrorLog >= READ_ERROR_LOG_INTERVAL_SECONDS", source)
 
 
 if __name__ == "__main__":
