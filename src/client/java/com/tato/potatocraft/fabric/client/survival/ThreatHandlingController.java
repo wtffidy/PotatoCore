@@ -1070,11 +1070,15 @@ public final class ThreatHandlingController {
         return -1;
     }
 
+    /** Keeps Auto Totem from replacing the shield while a priming creeper is being blocked. */
+    public static boolean isShieldBlockingAgainstCreeper() {
+        return shieldBlocking && currentThreat instanceof Creeper;
+    }
+
     /** Raises a shield when a visible creeper begins its fuse and can reach the player. */
     private static boolean shouldBlockCreeperExplosion(Minecraft minecraft, LocalPlayer player, Mob threat) {
         if (minecraft == null || minecraft.gameMode == null || player == null
             || !(threat instanceof Creeper creeper) || !creeper.isAlive()
-            || AutoTotemController.isTotemEquipped()
             || !player.hasLineOfSight(creeper)
             || player.distanceToSqr(creeper) > CREEPER_ALERT_DISTANCE_SQUARED) {
             return false;
