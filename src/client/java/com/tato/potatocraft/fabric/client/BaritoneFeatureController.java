@@ -100,6 +100,7 @@ public final class BaritoneFeatureController {
     private static int materialGatherStartingCount;
     private static int materialGatheredBeforeDump;
     private static boolean materialGatherDumpResumePending;
+    private static boolean materialGatherSpacePausePending;
     private static boolean materialGatherDeathResumePending;
     private static SchematicMaterialPlanner.Plan materialPlan;
     private static IBaritone registeredGatherSafetyBaritone;
@@ -1723,6 +1724,19 @@ public final class BaritoneFeatureController {
         if (InventoryDumpController.isRunning()) {
             return;
         }
+        if (materialGatherSpacePausePending) {
+            Item gatherItem = materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()
+                ? materialGatherTasks.get(materialGatherIndex).item()
+                : null;
+            if (minecraft != null && minecraft.player != null && minecraft.gui.screen() == null
+                && gatherItem != null && hasInventorySpace(minecraft, gatherItem)) {
+                materialGatherSpacePausePending = false;
+                resumeMaterialGatherAfterDump(minecraft);
+            } else {
+                status = "Builder gathering paused: waiting for a usable inventory slot or dump chest.";
+            }
+            return;
+        }
         if (materialGatherDumpResumePending) {
             resumeMaterialGatherAfterDump(minecraft);
             return;
@@ -1848,8 +1862,8 @@ public final class BaritoneFeatureController {
                         return;
                     }
 
-                    pauseForInventoryDump(minecraft);
-                    status = "Builder gathering paused: inventory full. Waiting for the inventory dump.";
+                    pauseMaterialGatherForInventorySpace(minecraft);
+                    status = "Builder gathering paused: waiting for space or an inventory dump.";
                     return;
                 }
 
@@ -2089,6 +2103,20 @@ public final class BaritoneFeatureController {
         }
     }
 
+    /** Pauses Builder material mining while waiting for matching inventory space. */
+    private static void pauseMaterialGatherForInventorySpace(Minecraft minecraft) {
+        if (materialGatherSpacePausePending || minecraft == null || minecraft.player == null
+            || materialGatherLookup == null) {
+            return;
+        }
+
+        int currentCount = countMatchingItems(minecraft, materialGatherLookup);
+        materialGatheredBeforeDump += Math.max(0, currentCount - materialGatherStartingCount);
+        materialGatherStartingCount = currentCount;
+        primary().getMineProcess().cancel();
+        materialGatherSpacePausePending = true;
+    }
+
     /** Captures material-gather quota progress before Baritone loses control to the dump process. */
     public static void pauseForInventoryDump(Minecraft minecraft) {
         if (!activeFeature.equals("Material gathering")
@@ -2107,6 +2135,7 @@ public final class BaritoneFeatureController {
         // Material gathering uses MineProcess too. Cancel it before a temporary
         // navigation profile disables breaking for the inventory/sale trip.
         primary().getMineProcess().cancel();
+        materialGatherSpacePausePending = false;
         materialGatherDumpResumePending = true;
     }
 
