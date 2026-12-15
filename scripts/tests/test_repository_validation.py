@@ -36,5 +36,44 @@ class RepositoryValidationTests(unittest.TestCase):
                 ast.parse(path.read_text(encoding="utf-8"))
 
 
+    def test_inventory_recovery_owners_do_not_retain_player_objects(self) -> None:
+        owner_fields = {
+            "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java": (
+                "placedWaterOwner",
+                "emergencyWaterPlayer",
+            ),
+            "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoTotemController.java": (
+                "owner",
+            ),
+            "src/client/java/com/tato/potatocraft/fabric/client/survival/SurvivalController.java": (
+                "foodSwapOwner",
+            ),
+            "src/client/java/com/tato/potatocraft/fabric/client/survival/DeathRecoveryController.java": (
+                "deathStoneSwapOwner",
+            ),
+            "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java": (
+                "weaponSwapOwner",
+                "shieldSwapOwner",
+            ),
+            "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java": (
+                "eatingSwapOwner",
+            ),
+        }
+
+        for relative_path, fields in owner_fields.items():
+            source = (ROOT / relative_path).read_text(encoding="utf-8")
+            with self.subTest(path=relative_path):
+                for field in fields:
+                    self.assertRegex(source, rf"private static UUID {field}\\b")
+                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\\b")
+
+    def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
+        source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
+        self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
+        self.assertIn("fs.getSize(LOG_FILE) >= MAX_LOG_BYTES", source)
+        self.assertIn("READ_ERROR_LOG_INTERVAL_SECONDS = 30", source)
+        self.assertIn("now - lastReadErrorLog >= READ_ERROR_LOG_INTERVAL_SECONDS", source)
+
+
 if __name__ == "__main__":
     unittest.main()
