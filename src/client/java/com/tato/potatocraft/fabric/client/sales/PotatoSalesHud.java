@@ -29,8 +29,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
     public static int itemsSold;
     public static double totalEarned;
     public static boolean hudEnabled = true;
-    public static HudAnchor hudAnchor = HudAnchor.TOP_LEFT;
-    public static float hudScale = 0.85F;
+    public static HudAnchor hudAnchor = HudAnchor.TOP_RIGHT;
+    public static float hudScale = 0.85F
     public static int offsetX;
     public static int offsetY;
 
@@ -41,7 +41,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
     private static final int CARD_HEIGHT = 64;
     private static final int RIGHT_PADDING = 14;
     private static final int ICON_SIZE = 16;
-    private static final int SCREEN_MARGIN = 10;
+    private static final int SCREEN_MARGIN = 12;
 
     private static final Identifier HUD_ELEMENT_ID =
         Identifier.fromNamespaceAndPath("potatocraft", "spud_ledger_hud");
@@ -173,18 +173,111 @@ public final class PotatoSalesHud implements ClientModInitializer {
     /** Saves layout settings changed by the config screen. */
     public static void saveSettings() {
         hudScale = clamp(hudScale, 0.5F, 2.0F);
-        offsetX = clamp(offsetX, -200, 200);
-        offsetY = clamp(offsetY, -200, 200);
+        offsetX = clamp(offsetX, -4096, 4096);
+        offsetY = clamp(offsetY, -4096, 4096);
+        sanitizeLayouts();
+        configData.layoutVersion = SalesHudConfig.LAYOUT_VERSION;
         saveStats();
     }
 
-    public static int computeCardWidth(Minecraft client) {
-        String formattedItems = NumberFormat.getIntegerInstance(Locale.US).format(itemsSold);
-        String formattedMoney = String.format(Locale.US, "%,.2f", totalEarned);
+    /** Returns the editable position and scale settings for one HUD element. */
+    public static SalesHudConfig.PartLayout getLayout(HudPart part) {
+        return switch (part) {
+            case BACKGROUND -> configData.background;
+            case HEADER -> configData.header;
+            case POTATO_ICON -> configData.potatoIcon;
+            case SOLD_TEXT -> configData.soldText;
+            case COIN_ICON -> configData.coinIcon;
+            case MONEY_TEXT -> configData.moneyText;
+            case WHOLE_HUD -> null;
+        };
+    }
 
-        Component header = Component.literal("§6§lSPUD LEDGER");
-        Component soldText = Component.literal("§eSold: §f§l" + formattedItems);
-        Component moneyText = Component.literal("§eMade: §a§l$" + formattedMoney);
+    /** Resets element positions, scales, and the overall HUD placement without resetting sales. */
+    public static void resetLayout() {
+        configData.background = SalesHudConfig.PartLayout.background();
+        configData.header = SalesHudConfig.PartLayout.header();
+        configData.potatoIcon = SalesHudConfig.PartLayout.potatoIcon();
+        configData.soldText = SalesHudConfig.PartLayout.soldText();
+        configData.coinIcon = SalesHudConfig.PartLayout.coinIcon();
+        configData.moneyText = SalesHudConfig.PartLayout.moneyText();
+        hudAnchor = HudAnchor.TOP_RIGHT;
+        hudScale = 0.85F;
+        offsetX = 0;
+        offsetY = 0;
+        saveSettings();
+    }
+
+    /** Computes the base screen position used by all independently positioned HUD elements. */
+    public static float getHudOriginX(int screenWidth, int cardWidth) {
+        float backgroundScale = hudScale * configData.background.scale;
+        float anchorX = switch (hudAnchor) {
+            case TOP_LEFT, BOTTOM_LEFT -> SCREEN_MARGIN;
+            case TOP_RIGHT, BOTTOM_RIGHT -> screenWidth - (cardWidth * backgroundScale) - SCREEN_MARGIN;
+        };
+        return anchorX + offsetX;
+    }
+
+    public static float getHudOriginY(int screenHeight) {
+        float backgroundScale = hudScale * configData.background.scale;
+        float anchorY = switch (hudAnchor) {
+            case TOP_LEFT, TOP_RIGHT -> SCREEN_MARGIN;
+            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - (CARD_HEIGHT * backgroundScale) - SCREEN_MARGIN;
+        };
+        return anchorY + offsetY;
+    }
+
+    /** Returns the bounds of a component in real GUI coordinates for preview hit-testing. */
+    public static PartBounds getPartBounds(
+        Minecraft client,
+        HudPart part,
+        float originX,
+        float originY,
+        int cardWidth
+    ) {
+        if (part == HudPart.WHOLE_HUD) {
+            SalesHudConfig.PartLayout background = configData.background;
+            float scale = hudScale * background.scale;
+            return new PartBounds(
+                originX + background.x * hudScale,
+                originY + background.y * hudScale,
+                cardWidth * scale,
+                CARD_HEIGHT * scale
+            );
+        }
+
+        SalesHudConfig.PartLayout layout = getLayout(part);
+        Component text = switch (part) {
+            case HEADER -> headerText();
+            case SOLD_TEXT -> soldText();
+            case MONEY_TEXT -> moneyText();
+            default -> null;
+        };
+        float scale = hudScale * layout.scale;
+        float width = switch (part) {
+            case BACKGROUND -> cardWidth * scale;
+            case HEADER, SOLD_TEXT, MONEY_TEXT -> client.font.width(text) * scale;
+            case POTATO_ICON, COIN_ICON -> ICON_SIZE * scale;
+            case WHOLE_HUD -> cardWidth * scale;
+        };
+        float height = switch (part) {
+            case BACKGROUND -> CARD_HEIGHT * scale;
+            case HEADER, SOLD_TEXT, MONEY_TEXT -> client.font.lineHeight * scale;
+            case POTATO_ICON, COIN_ICON -> ICON_SIZE * scale;
+            case WHOLE_HUD -> CARD_HEIGHT * scale;
+        };
+        return new PartBounds(
+            originX + layout.x * hudScale,
+            originY + layout.y * hudScale,
+            Math.max(1.0F, width),
+            Math.max(1.0F, height)
+        );
+    }
+
+    public static int computeCardWidth(Minecraft client) {
+        Component header = headerText();
+        Component soldText = soldText();
+        Component moneyText = moneyText();
 
         int textLeftOffset = 33;
         int maxTextWidth = Math.max(
@@ -195,41 +288,102 @@ public final class PotatoSalesHud implements ClientModInitializer {
     }
 
     /**
-     * Draws the card at an arbitrary position and scale. The live HUD and config preview
-     * deliberately share this method so the preview cannot drift from the real renderer.
+     * Draws the background and each label/icon as an independent, positionable and resizable element.
+     * The live HUD and config preview deliberately share this exact renderer.
      */
     public static void renderPotatoCard(
         GuiGraphicsExtractor graphics,
         Minecraft client,
-        float drawX,
-        float drawY,
-        float scale,
+        float originX,
+        float originY,
+        int cardWidth,
+        boolean showFlash,
+        HudPart highlightedPart
+    ) {
+        drawBackground(graphics, originX, originY, cardWidth, showFlash);
+        drawTextPart(graphics, client, HudPart.HEADER, headerText(), originX, originY);
+        drawItemPart(graphics, HudPart.POTATO_ICON, Items.POTATO, originX, originY);
+        drawTextPart(graphics, client, HudPart.SOLD_TEXT, soldText(), originX, originY);
+        drawSpritePart(graphics, HudPart.COIN_ICON, COIN_SPRITE, originX, originY);
+        drawTextPart(graphics, client, HudPart.MONEY_TEXT, moneyText(), originX, originY);
+
+        if (highlightedPart != null) {
+            PartBounds bounds = getPartBounds(client, highlightedPart, originX, originY, cardWidth);
+            graphics.outline(
+                Math.round(bounds.x()),
+                Math.round(bounds.y()),
+                Math.max(1, Math.round(bounds.width())),
+                Math.max(1, Math.round(bounds.height())),
+                0xFF55E6C1
+            );
+        }
+    }
+
+    private static void drawBackground(
+        GuiGraphicsExtractor graphics,
+        float originX,
+        float originY,
         int cardWidth,
         boolean showFlash
     ) {
-        String formattedItems = NumberFormat.getIntegerInstance(Locale.US).format(itemsSold);
-        String formattedMoney = String.format(Locale.US, "%,.2f", totalEarned);
-
-        Component header = Component.literal("§6§lSPUD LEDGER");
-        Component soldText = Component.literal("§eSold: §f§l" + formattedItems);
-        Component moneyText = Component.literal("§eMade: §a§l$" + formattedMoney);
-        int textLeftOffset = 33;
+        SalesHudConfig.PartLayout layout = configData.background;
+        float scale = hudScale * layout.scale;
+        float drawX = originX + layout.x * hudScale;
+        float drawY = originY + layout.y * hudScale;
 
         graphics.pose().pushMatrix();
         graphics.pose().translate(drawX, drawY);
         graphics.pose().scale(scale, scale);
-
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE, 0, 0, cardWidth, CARD_HEIGHT);
         if (showFlash) {
             renderGoldenFlashBorder(graphics, 0, 0, cardWidth, CARD_HEIGHT);
         }
+        graphics.pose().popMatrix();
+    }
 
-        graphics.text(client.font, header, 14, 7, 0xFFFFFFFF, true);
-        graphics.item(new ItemStack(Items.POTATO), 12, 22);
-        graphics.text(client.font, soldText, textLeftOffset, 26, 0xFFFFFFFF, true);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, COIN_SPRITE, 12, 41, ICON_SIZE, ICON_SIZE);
-        graphics.text(client.font, moneyText, textLeftOffset, 45, 0xFFFFFFFF, true);
+    private static void drawTextPart(
+        GuiGraphicsExtractor graphics,
+        Minecraft client,
+        HudPart part,
+        Component text,
+        float originX,
+        float originY
+    ) {
+        SalesHudConfig.PartLayout layout = getLayout(part);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX + layout.x * hudScale, originY + layout.y * hudScale);
+        graphics.pose().scale(hudScale * layout.scale, hudScale * layout.scale);
+        graphics.text(client.font, text, 0, 0, 0xFFFFFFFF, true);
+        graphics.pose().popMatrix();
+    }
 
+    private static void drawItemPart(
+        GuiGraphicsExtractor graphics,
+        HudPart part,
+        net.minecraft.world.item.Item item,
+        float originX,
+        float originY
+    ) {
+        SalesHudConfig.PartLayout layout = getLayout(part);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX + layout.x * hudScale, originY + layout.y * hudScale);
+        graphics.pose().scale(hudScale * layout.scale, hudScale * layout.scale);
+        graphics.item(new ItemStack(item), 0, 0);
+        graphics.pose().popMatrix();
+    }
+
+    private static void drawSpritePart(
+        GuiGraphicsExtractor graphics,
+        HudPart part,
+        Identifier sprite,
+        float originX,
+        float originY
+    ) {
+        SalesHudConfig.PartLayout layout = getLayout(part);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(originX + layout.x * hudScale, originY + layout.y * hudScale);
+        graphics.pose().scale(hudScale * layout.scale, hudScale * layout.scale);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, 0, 0, ICON_SIZE, ICON_SIZE);
         graphics.pose().popMatrix();
     }
 
@@ -244,34 +398,29 @@ public final class PotatoSalesHud implements ClientModInitializer {
         }
 
         int cardWidth = computeCardWidth(client);
-        float drawX = getHudAnchorX(graphics.guiWidth(), cardWidth) + offsetX;
-        float drawY = getHudAnchorY(graphics.guiHeight()) + offsetY;
-
-        renderPotatoCard(graphics, client, drawX, drawY, hudScale, cardWidth, true);
-    }
-
-    public static float getHudAnchorX(int screenWidth, int cardWidth) {
-        return switch (hudAnchor) {
-            case TOP_LEFT, BOTTOM_LEFT -> SCREEN_MARGIN;
-            case TOP_RIGHT, BOTTOM_RIGHT -> screenWidth - (cardWidth * hudScale) - SCREEN_MARGIN;
-        };
-    }
-
-    public static float getHudAnchorY(int screenHeight) {
-        return switch (hudAnchor) {
-            case TOP_LEFT, TOP_RIGHT -> SCREEN_MARGIN;
-            case BOTTOM_LEFT, BOTTOM_RIGHT -> screenHeight - (CARD_HEIGHT * hudScale) - SCREEN_MARGIN;
-        };
-    }
-
-    public static int getCardHeight() {
-        return CARD_HEIGHT;
+        float originX = getHudOriginX(graphics.guiWidth(), cardWidth);
+        float originY = getHudOriginY(graphics.guiHeight());
+        renderPotatoCard(graphics, client, originX, originY, cardWidth, true, null);
     }
 
     public static void cycleAnchor() {
         HudAnchor[] anchors = HudAnchor.values();
         hudAnchor = anchors[(hudAnchor.ordinal() + 1) % anchors.length];
         saveSettings();
+    }
+
+    private static Component headerText() {
+        return Component.literal("§6§lSPUD LEDGER");
+    }
+
+    private static Component soldText() {
+        String formattedItems = NumberFormat.getIntegerInstance(Locale.US).format(itemsSold);
+        return Component.literal("§eSold: §f§l" + formattedItems);
+    }
+
+    private static Component moneyText() {
+        String formattedMoney = String.format(Locale.US, "%,.2f", totalEarned);
+        return Component.literal("§eMade: §a§l$" + formattedMoney);
     }
 
     private static void playSaleSound() {
@@ -307,13 +456,40 @@ public final class PotatoSalesHud implements ClientModInitializer {
         totalEarned = Double.isFinite(data.totalEarned) ? Math.max(0.0D, data.totalEarned) : 0.0D;
         hudEnabled = data.hudEnabled;
         hudScale = clamp(data.hudScale, 0.5F, 2.0F);
-        offsetX = clamp(data.offsetX, -200, 200);
-        offsetY = clamp(data.offsetY, -200, 200);
+        offsetX = clamp(data.offsetX, -4096, 4096);
+        offsetY = clamp(data.offsetY, -4096, 4096);
+
+        configData.background = data.background;
+        configData.header = data.header;
+        configData.potatoIcon = data.potatoIcon;
+        configData.soldText = data.soldText;
+        configData.coinIcon = data.coinIcon;
+        configData.moneyText = data.moneyText;
+
         try {
             hudAnchor = HudAnchor.valueOf(data.hudAnchor);
         } catch (IllegalArgumentException | NullPointerException exception) {
-            hudAnchor = HudAnchor.TOP_LEFT;
+            hudAnchor = HudAnchor.TOP_RIGHT;
         }
+        sanitizeLayouts();
+    }
+
+    private static void sanitizeLayouts() {
+        sanitize(configData.background);
+        sanitize(configData.header);
+        sanitize(configData.potatoIcon);
+        sanitize(configData.soldText);
+        sanitize(configData.coinIcon);
+        sanitize(configData.moneyText);
+    }
+
+    private static void sanitize(SalesHudConfig.PartLayout layout) {
+        if (layout == null) {
+            return;
+        }
+        layout.x = clamp(layout.x, -4096.0F, 4096.0F);
+        layout.y = clamp(layout.y, -4096.0F, 4096.0F);
+        layout.scale = clamp(layout.scale, 0.25F, 3.0F);
     }
 
     private static int clamp(int value, int minimum, int maximum) {
@@ -321,6 +497,9 @@ public final class PotatoSalesHud implements ClientModInitializer {
     }
 
     private static float clamp(float value, float minimum, float maximum) {
+        if (!Float.isFinite(value)) {
+            return minimum;
+        }
         return Math.max(minimum, Math.min(maximum, value));
     }
 
@@ -338,6 +517,37 @@ public final class PotatoSalesHud implements ClientModInitializer {
 
         public String label() {
             return label;
+        }
+    }
+
+    public enum HudPart {
+        WHOLE_HUD("Whole HUD"),
+        BACKGROUND("Card background"),
+        HEADER("Header text"),
+        POTATO_ICON("Potato icon"),
+        SOLD_TEXT("Sold count"),
+        COIN_ICON("Coin icon"),
+        MONEY_TEXT("Earnings text");
+
+        private final String label;
+
+        HudPart(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public HudPart next() {
+            HudPart[] parts = values();
+            return parts[(ordinal() + 1) % parts.length];
+        }
+    }
+
+    public record PartBounds(float x, float y, float width, float height) {
+        public boolean contains(double pointX, double pointY) {
+            return pointX >= x && pointX <= x + width && pointY >= y && pointY <= y + height;
         }
     }
 }

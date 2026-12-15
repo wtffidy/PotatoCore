@@ -13,6 +13,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 public final class SalesHudConfig {
+    public static final int LAYOUT_VERSION = 2;
+
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("saleshud.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
@@ -34,12 +36,36 @@ public final class SalesHudConfig {
 
             data.itemsSold = Math.max(0, data.itemsSold);
             data.totalEarned = Double.isFinite(data.totalEarned) ? Math.max(0.0D, data.totalEarned) : 0.0D;
+
+            if (data.layoutVersion < LAYOUT_VERSION) {
+                // Older versions pinned the entire card to the top-left by default.
+                // Migrate that default to the opposite corner to avoid covering the vanilla HUD.
+                data.hudAnchor = PotatoSalesHud.HudAnchor.TOP_RIGHT.name();
+                data.hudScale = Math.min(data.hudScale, 0.85F);
+                data.offsetX = 0;
+                data.offsetY = 0;
+                data.layoutVersion = LAYOUT_VERSION;
+            }
+
             if (data.hudAnchor == null || data.hudAnchor.isBlank()) {
-                data.hudAnchor = PotatoSalesHud.HudAnchor.TOP_LEFT.name();
+                data.hudAnchor = PotatoSalesHud.HudAnchor.TOP_RIGHT.name();
             }
             data.hudScale = clamp(data.hudScale, 0.5F, 2.0F);
-            data.offsetX = clamp(data.offsetX, -200, 200);
-            data.offsetY = clamp(data.offsetY, -200, 200);
+            data.offsetX = clamp(data.offsetX, -4096, 4096);
+            data.offsetY = clamp(data.offsetY, -4096, 4096);
+            data.background = data.background == null ? PartLayout.background() : data.background;
+            data.header = data.header == null ? PartLayout.header() : data.header;
+            data.potatoIcon = data.potatoIcon == null ? PartLayout.potatoIcon() : data.potatoIcon;
+            data.soldText = data.soldText == null ? PartLayout.soldText() : data.soldText;
+            data.coinIcon = data.coinIcon == null ? PartLayout.coinIcon() : data.coinIcon;
+            data.moneyText = data.moneyText == null ? PartLayout.moneyText() : data.moneyText;
+            sanitize(data.background);
+            sanitize(data.header);
+            sanitize(data.potatoIcon);
+            sanitize(data.soldText);
+            sanitize(data.coinIcon);
+            sanitize(data.moneyText);
+
             return data;
         } catch (IOException | JsonParseException | IllegalStateException exception) {
             try {
@@ -73,6 +99,12 @@ public final class SalesHudConfig {
         }
     }
 
+    private static void sanitize(PartLayout layout) {
+        layout.x = clamp(layout.x, -4096.0F, 4096.0F);
+        layout.y = clamp(layout.y, -4096.0F, 4096.0F);
+        layout.scale = clamp(layout.scale, 0.25F, 3.0F);
+    }
+
     private static int clamp(int value, int minimum, int maximum) {
         return Math.max(minimum, Math.min(maximum, value));
     }
@@ -88,9 +120,56 @@ public final class SalesHudConfig {
         public int itemsSold;
         public double totalEarned;
         public boolean hudEnabled = true;
-        public String hudAnchor = PotatoSalesHud.HudAnchor.TOP_LEFT.name();
+        public String hudAnchor = PotatoSalesHud.HudAnchor.TOP_RIGHT.name();
         public float hudScale = 0.85F;
         public int offsetX;
         public int offsetY;
+        public int layoutVersion = LAYOUT_VERSION;
+
+        public PartLayout background = PartLayout.background();
+        public PartLayout header = PartLayout.header();
+        public PartLayout potatoIcon = PartLayout.potatoIcon();
+        public PartLayout soldText = PartLayout.soldText();
+        public PartLayout coinIcon = PartLayout.coinIcon();
+        public PartLayout moneyText = PartLayout.moneyText();
+    }
+
+    public static final class PartLayout {
+        public float x;
+        public float y;
+        public float scale = 1.0F;
+
+        public PartLayout() {
+        }
+
+        public PartLayout(float x, float y, float scale) {
+            this.x = x;
+            this.y = y;
+            this.scale = scale;
+        }
+
+        public static PartLayout background() {
+            return new PartLayout(0.0F, 0.0F, 1.0F);
+        }
+
+        public static PartLayout header() {
+            return new PartLayout(14.0F, 7.0F, 1.0F);
+        }
+
+        public static PartLayout potatoIcon() {
+            return new PartLayout(12.0F, 22.0F, 1.0F);
+        }
+
+        public static PartLayout soldText() {
+            return new PartLayout(33.0F, 26.0F, 1.0F);
+        }
+
+        public static PartLayout coinIcon() {
+            return new PartLayout(12.0F, 41.0F, 1.0F);
+        }
+
+        public static PartLayout moneyText() {
+            return new PartLayout(33.0F, 45.0F, 1.0F);
+        }
     }
 }
