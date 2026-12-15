@@ -163,6 +163,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("hasNaturalLeaves(minecraft, cluster)", selection)
         self.assertIn("!isLeaflessLogCluster(minecraft, cluster)", selection)
         self.assertIn("state.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y", source)
+        self.assertIn("hasHorizontalLog(minecraft, logs) && hasNearbyMushrooms(minecraft, logs)", source)
         self.assertIn('path.contains("mushroom") || path.contains("fungus")', source)
         self.assertIn("currentSapling = hasLeaves ? resolveSapling(logType) : null;", source)
 
