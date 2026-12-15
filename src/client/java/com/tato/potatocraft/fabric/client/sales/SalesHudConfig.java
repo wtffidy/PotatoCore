@@ -53,6 +53,7 @@ public final class SalesHudConfig {
             data.hudScale = clamp(data.hudScale, 0.5F, 2.0F);
             data.offsetX = clamp(data.offsetX, -4096, 4096);
             data.offsetY = clamp(data.offsetY, -4096, 4096);
+            data.historyTimeoutSeconds = clamp(data.historyTimeoutSeconds, 0, 120);
             data.background = data.background == null ? PartLayout.background() : data.background;
             data.header = data.header == null ? PartLayout.header() : data.header;
             data.potatoIcon = data.potatoIcon == null ? PartLayout.potatoIcon() : data.potatoIcon;
