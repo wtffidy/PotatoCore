@@ -24,10 +24,15 @@ import baritone.api.utils.input.Input;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import baritone.api.process.PathingCommand;
+import baritone.api.process.PathingCommandType;
 import baritone.api.cache.IWaypoint;
 import baritone.api.cache.IWorldData;
 import baritone.api.cache.Waypoint;
 import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalComposite;
+import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.utils.BlockOptionalMetaLookup;
 import baritone.api.schematic.ISchematicSystem;
 import baritone.api.schematic.format.ISchematicFormat;
@@ -41,6 +46,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.phys.EntityHitResult;
@@ -81,6 +87,9 @@ public final class BaritoneFeatureController {
     private static String boundedMiningDimension;
     private static int boundedSafetyCheckTicks;
     private static BlockPos explorationOrigin;
+    private static GoalComposite mountedExplorationGoal;
+    private static IBaritone registeredExplorationVehicleBaritone;
+    private static ExplorationVehicleProcess explorationVehicleProcess;
     private static List<String> activeWaypointRoute = List.of();
     private static int activeWaypointRouteIndex;
     private static IWaypoint activeWaypointRouteTarget;
@@ -473,6 +482,8 @@ public final class BaritoneFeatureController {
             IBaritone baritone = primary();
             BlockPos position = minecraft.player.blockPosition();
             explorationOrigin = position;
+            mountedExplorationGoal = null;
+            ensureExplorationVehicleProcess(baritone);
             baritone.getExploreProcess().explore(position.getX(), position.getZ());
             activeFeature = "Exploration";
             status = "Exploring within " + ClientConfig.explorationRadius + " blocks of "
@@ -696,6 +707,116 @@ public final class BaritoneFeatureController {
         activeWaypointHorseTravel = false;
         BaritoneSettingsGuard.restore();
         status = finalStatus;
+    }
+
+    /** True while Exploration is active and the player is riding a supported horse or boat. */
+    public static boolean isMountedExplorationVehicleActive() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!"Exploration".equals(activeFeature) || minecraft.player == null || !minecraft.player.isPassenger()) {
+            return false;
+        }
+
+        Entity vehicle = minecraft.player.getVehicle();
+        if (vehicle instanceof AbstractHorse) return true;
+        return isBoatVehicle(vehicle);
+    }
+
+    /** Returns the nearest live Baritone exploration chunk goal for mounted steering. */
+    public static BlockPos getMountedExplorationTarget(Minecraft minecraft) {
+        if (!isMountedExplorationVehicleActive() || minecraft == null || minecraft.player == null) return null;
+
+        GoalComposite composite = mountedExplorationGoal;
+        if (composite == null) return null;
+
+        GoalXZ nearestGoal = null;
+        double nearestDistanceSquared = Double.MAX_VALUE;
+        for (Goal goal : composite.goals()) {
+            if (!(goal instanceof GoalXZ target)) continue;
+            double dx = target.getX() + 0.5D - minecraft.player.getX();
+            double dz = target.getZ() + 0.5D - minecraft.player.getZ();
+            double distanceSquared = dx * dx + dz * dz;
+            if (distanceSquared < nearestDistanceSquared) {
+                nearestDistanceSquared = distanceSquared;
+                nearestGoal = target;
+            }
+        }
+
+        return nearestGoal == null
+            ? null
+            : new BlockPos(nearestGoal.getX(), minecraft.player.getBlockY(), nearestGoal.getZ());
+    }
+
+    /** Updates the exploration status while mounted steering temporarily owns movement. */
+    public static void reportMountedExplorationStatus(String message) {
+        if ("Exploration".equals(activeFeature) && message != null && !message.isBlank()) {
+            status = message;
+        }
+    }
+
+    private static boolean isBoatVehicle(Entity vehicle) {
+        if (vehicle == null) return false;
+        String entityPath = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType()).getPath();
+        return entityPath != null && entityPath.toLowerCase(Locale.ROOT).contains("boat");
+    }
+
+    private static void ensureExplorationVehicleProcess(IBaritone baritone) {
+        if (baritone == null || registeredExplorationVehicleBaritone == baritone && explorationVehicleProcess != null) {
+            return;
+        }
+
+        registeredExplorationVehicleBaritone = baritone;
+        explorationVehicleProcess = new ExplorationVehicleProcess(baritone);
+        baritone.getPathingControlManager().registerProcess(explorationVehicleProcess);
+    }
+
+    /** Keeps Baritone's real chunk-selection logic active while pausing its on-foot movement on vehicles. */
+    private static final class ExplorationVehicleProcess implements IBaritoneProcess {
+        private final IBaritone baritone;
+
+        private ExplorationVehicleProcess(IBaritone baritone) {
+            this.baritone = baritone;
+        }
+
+        @Override
+        public boolean isActive() {
+            return isMountedExplorationVehicleActive() && baritone.getExploreProcess().isActive();
+        }
+
+        @Override
+        public PathingCommand onTick(boolean calcFailed, boolean isSafeToCancel) {
+            PathingCommand exploreCommand = baritone.getExploreProcess().onTick(calcFailed, isSafeToCancel);
+            if (exploreCommand == null || exploreCommand.goal == null) {
+                mountedExplorationGoal = null;
+            } else if (exploreCommand.goal instanceof GoalComposite composite) {
+                mountedExplorationGoal = composite;
+            } else if (exploreCommand.goal instanceof GoalXZ goal) {
+                mountedExplorationGoal = new GoalComposite(goal);
+            } else {
+                mountedExplorationGoal = null;
+            }
+
+            return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+        }
+
+        @Override
+        public boolean isTemporary() {
+            return true;
+        }
+
+        @Override
+        public void onLostControl() {
+            // Baritone's ExploreProcess must remain active so it can resume on foot after dismounting.
+        }
+
+        @Override
+        public double priority() {
+            return 10.0D;
+        }
+
+        @Override
+        public String displayName0() {
+            return "Mounted exploration";
+        }
     }
 
     /** Returns the persisted waypoint route as readable names. */
@@ -1767,6 +1888,7 @@ public final class BaritoneFeatureController {
             if (SurvivalController.isCriticalHealthMode()) stopAutoEating(minecraft);
             else updateAutoEating(minecraft, baritone);
             if (activeFeature.equals("Exploration")) {
+                ensureExplorationVehicleProcess(baritone);
                 if (minecraft.player == null || explorationOrigin == null) {
                     baritone.getExploreProcess().onLostControl();
                     baritone.getPathingBehavior().cancelEverything();
@@ -2225,6 +2347,7 @@ public final class BaritoneFeatureController {
         boundedMiningDimension = null;
         boundedSafetyCheckTicks = 0;
         explorationOrigin = null;
+        mountedExplorationGoal = null;
         activeWaypointRoute = List.of();
         activeWaypointRouteIndex = 0;
         activeWaypointRouteTarget = null;
