@@ -291,6 +291,11 @@ public final class TreeHarvestController {
                 return;
             }
             inventorySpacePausePending = false;
+            if (collectingDrops && currentDropTarget != null && currentDropTarget.isAlive()) {
+                PROCESS.setPickupTarget(currentDropTarget.blockPosition());
+            } else if (currentTarget != null) {
+                PROCESS.setTarget(currentTarget);
+            }
             status = "Forestry resumed after inventory space was freed.";
         }
         if (!exploring) {
