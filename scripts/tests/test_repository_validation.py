@@ -95,6 +95,7 @@ class RepositoryValidationTests(unittest.TestCase):
 
         temporary_navigation = guard.split("public static void applyTemporaryNavigationProfile()", 1)[1].split("public static void restoreTemporaryNavigationProfile()", 1)[0]
         self.assertIn("getMineProcess().isActive()", temporary_navigation)
+        self.assertIn("getFarmProcess().isActive()", temporary_navigation)
         self.assertIn("throw new IllegalStateException", temporary_navigation)
 
         gathering_pause = gathering.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeAfterInventoryDump()", 1)[0]
