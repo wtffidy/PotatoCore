@@ -7,7 +7,6 @@ import com.tato.potatocraft.fabric.client.integration.jei.AutoCraftController;
 import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
-import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
@@ -22,8 +21,6 @@ import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.utils.input.Input;
 import baritone.api.process.IBaritoneProcess;
-import baritone.api.process.PathingCommand;
-import baritone.api.process.PathingCommandType;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.cache.IWaypoint;
