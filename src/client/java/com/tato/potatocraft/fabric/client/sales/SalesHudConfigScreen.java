@@ -90,6 +90,17 @@ public final class SalesHudConfigScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Size +"), button -> resize(0.1F))
             .bounds(rightX + 100, 104, 90, 22).build());
 
+        this.addRenderableWidget(Button.builder(timeoutLabel(), button -> {
+            int current = PotatoSalesHud.getHistoryTimeoutSeconds();
+            int next = current == 0 ? 5 : current == 5 ? 10 : current == 10 ? 20 : 0;
+            PotatoSalesHud.setHistoryTimeoutSeconds(next);
+            button.setMessage(timeoutLabel());
+        }).bounds(leftX, 134, 190, 22).build());
+
+        this.addRenderableWidget(Button.builder(Component.literal("Clear recent sales"), button -> {
+            PotatoSalesHud.clearRecentSales();
+        }).bounds(rightX, 134, 190, 22).build());
+
         this.addRenderableWidget(Button.builder(Component.literal("Reset layout"), button -> {
             PotatoSalesHud.resetLayout();
             this.selectedPart = PotatoSalesHud.HudPart.WHOLE_HUD;
@@ -186,6 +197,11 @@ public final class SalesHudConfigScreen extends Screen {
 
         graphics.text(this.font, "LIVE SCREEN PREVIEW", px + 7, py + 6, COLOR_MUTED, true);
         graphics.text(this.font, "Click a part to select it, then drag it.", px + 7, py + previewHeight - 15, COLOR_MUTED, true);
+    }
+
+    private static Component timeoutLabel() {
+        int seconds = PotatoSalesHud.getHistoryTimeoutSeconds();
+        return Component.literal("Sale list timeout: " + (seconds == 0 ? "Never" : seconds + "s"));
     }
 
     private void nudge(boolean horizontal, int amount) {
