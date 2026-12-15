@@ -219,6 +219,9 @@ public final class BaritoneCommandController {
         }
 
         try {
+            // A different guarded controller can temporarily apply navigation-only settings.
+            // Restore the command's task permissions before Baritone advances its process.
+            ensureCommandPermissions(activeCommand);
             BaritoneFeatureController.tickAutoEatingForGathering(minecraft);
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             if (!hasActiveProcess(baritone)) {
@@ -333,6 +336,18 @@ public final class BaritoneCommandController {
             BaritoneSettingsGuard.applyBuilderProfile();
         } else {
             BaritoneSettingsGuard.applyNavigationProfile();
+        }
+    }
+
+    private static void ensureCommandPermissions(String command) {
+        String name = command.split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
+        switch (name) {
+            case "mine", "tunnel", "cleararea" -> BaritoneSettingsGuard.ensureMiningPermissions();
+            case "farm" -> BaritoneSettingsGuard.ensureFarmingPermissions();
+            case "build", "buildinlayers", "schematica", "litematica" ->
+                BaritoneSettingsGuard.ensureBuilderPermissions();
+            default -> {
+            }
         }
     }
 
