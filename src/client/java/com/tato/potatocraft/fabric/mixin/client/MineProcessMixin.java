@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -96,7 +97,8 @@ public abstract class MineProcessMixin {
         // MineProcess can tick after the controller that normally applies the profile.
         // Reassert permission at the process boundary so a stale navigation profile
         // cannot disable Builder's requested raw-material mining.
-        if (BaritoneFeatureController.isMaterialGatheringActive()) {
+        if (AutonomousGatheringController.isMiningActive()
+            || BaritoneFeatureController.isMaterialGatheringActive()) {
             BaritoneSettingsGuard.ensureMiningPermissions();
         }
     }
