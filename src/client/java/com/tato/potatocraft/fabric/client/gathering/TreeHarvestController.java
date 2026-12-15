@@ -100,6 +100,7 @@ public final class TreeHarvestController {
     private static final int MAX_PATH_REPLANS = 2;
     private static final int DROP_SETTLE_TICKS = 60;
     private static final int DROP_EMPTY_WAIT_TICKS = 60;
+    private static final int SHARED_CANOPY_EMPTY_WAIT_TICKS = 10;
     private static final int DROP_TARGET_WAIT_TICKS = 40;
     private static final int DROP_PICKUP_MAX_TICKS = 600;
     private static final int DROP_SCAN_INTERVAL_TICKS = 5;
@@ -129,6 +130,7 @@ public final class TreeHarvestController {
     private static double lastTargetDistanceSquared = Double.MAX_VALUE;
     private static int replantWaitTicks;
     private static boolean replantAttempted;
+    private static boolean currentTreeHasSharedCanopy;
     private static boolean collectingDrops;
     private static AABB dropSearchArea;
     private static ItemEntity currentDropTarget;
@@ -650,7 +652,9 @@ public final class TreeHarvestController {
             while (scanY <= scanMaxY && budget > 0) {
                 scanPosition.set(x, scanY, z);
                 BlockState state = minecraft.level.getBlockState(scanPosition);
-                if (state.is(BlockTags.LOGS) && allowedLogSet.contains(state.getBlock())) {
+                // Keep all nearby log types so unselected trunks can be recognized
+                // as support for a shared canopy during drop recovery.
+                if (state.is(BlockTags.LOGS)) {
                     scanCandidates.add(scanPosition.immutable());
                 }
                 scanY++;
@@ -674,7 +678,8 @@ public final class TreeHarvestController {
         scanCandidates.sort(Comparator.comparingDouble(position -> position.distToCenterSqr(minecraft.player.position())));
         Set<BlockPos> visited = new HashSet<>();
         for (BlockPos candidate : scanCandidates) {
-            if (visited.contains(candidate)) {
+            if (visited.contains(candidate)
+                || !allowedLogSet.contains(minecraft.level.getBlockState(candidate).getBlock())) {
                 continue;
             }
             List<BlockPos> cluster = collectConnectedLogs(minecraft, candidate, allowedLogSet, visited);
@@ -703,6 +708,7 @@ public final class TreeHarvestController {
             }
             BaritoneSettingsGuard.applyForestryHarvestingMode();
             currentTree = List.copyOf(cluster);
+            currentTreeHasSharedCanopy = hasNearbyUnharvestedLeafSupportingLogs(minecraft, currentTree, scanCandidates);
             currentIndex = 0;
             currentBase = base;
             currentLogType = logType;
@@ -778,16 +784,68 @@ public final class TreeHarvestController {
     }
 
     private static boolean hasNaturalLeaves(Minecraft minecraft, List<BlockPos> logs) {
-        BlockPos.MutableBlockPos nearby = new BlockPos.MutableBlockPos();
         for (BlockPos log : logs) {
-            for (int x = -3; x <= 3; x++) {
-                for (int y = -3; y <= 3; y++) {
-                    for (int z = -3; z <= 3; z++) {
-                        nearby.set(log.getX() + x, log.getY() + y, log.getZ() + z);
-                        if (minecraft.level.hasChunkAt(nearby)
-                            && minecraft.level.getBlockState(nearby).is(BlockTags.LEAVES)) {
-                            return true;
-                        }
+            if (hasNaturalLeavesNearLog(minecraft, log)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Detects another living trunk inside the selected tree's canopy area.
+     * Leaves supported by that trunk cannot decay until its logs are harvested.
+     */
+    private static boolean hasNearbyUnharvestedLeafSupportingLogs(
+        Minecraft minecraft,
+        List<BlockPos> harvestedLogs,
+        List<BlockPos> scannedLogs
+    ) {
+        if (minecraft == null || minecraft.level == null || harvestedLogs.isEmpty() || scannedLogs.isEmpty()) {
+            return false;
+        }
+
+        Set<BlockPos> harvested = new HashSet<>(harvestedLogs);
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockPos log : harvestedLogs) {
+            minX = Math.min(minX, log.getX() - 8);
+            minY = Math.min(minY, log.getY() - 8);
+            minZ = Math.min(minZ, log.getZ() - 8);
+            maxX = Math.max(maxX, log.getX() + 8);
+            maxY = Math.max(maxY, log.getY() + 8);
+            maxZ = Math.max(maxZ, log.getZ() + 8);
+        }
+
+        for (BlockPos candidate : scannedLogs) {
+            if (harvested.contains(candidate)
+                || candidate.getX() < minX || candidate.getX() > maxX
+                || candidate.getY() < minY || candidate.getY() > maxY
+                || candidate.getZ() < minZ || candidate.getZ() > maxZ) {
+                continue;
+            }
+
+            if (hasNaturalLeavesNearLog(minecraft, candidate)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean hasNaturalLeavesNearLog(Minecraft minecraft, BlockPos log) {
+        BlockPos.MutableBlockPos nearby = new BlockPos.MutableBlockPos();
+        for (int x = -3; x <= 3; x++) {
+            for (int y = -3; y <= 3; y++) {
+                for (int z = -3; z <= 3; z++) {
+                    nearby.set(log.getX() + x, log.getY() + y, log.getZ() + z);
+                    if (minecraft.level.hasChunkAt(nearby)
+                        && minecraft.level.getBlockState(nearby).is(BlockTags.LEAVES)) {
+                        return true;
                     }
                 }
             }
@@ -964,7 +1022,9 @@ public final class TreeHarvestController {
         dropSearchArea = new AABB(minX, minY, minZ, maxX + 1.0D, maxY + 1.0D, maxZ + 1.0D)
             .inflate(8.0D, 8.0D, 8.0D);
         collectingDrops = true;
-        dropSettleTicks = DROP_SETTLE_TICKS;
+        // Shared leaves cannot decay while another trunk still supports them. Move
+        // on to that trunk instead of waiting for drops that cannot spawn yet.
+        dropSettleTicks = currentTreeHasSharedCanopy ? 0 : DROP_SETTLE_TICKS;
         dropEmptyTicks = 0;
         dropTargetWaitTicks = 0;
         dropScanTicks = 0;
@@ -1061,12 +1121,17 @@ public final class TreeHarvestController {
         ItemEntity nextDrop = findNearestForestryDrop(minecraft);
         if (nextDrop == null) {
             PROCESS.setTarget(null);
-            if (++dropEmptyTicks >= DROP_EMPTY_WAIT_TICKS) {
+            int emptyWaitLimit = currentTreeHasSharedCanopy
+                ? SHARED_CANOPY_EMPTY_WAIT_TICKS
+                : DROP_EMPTY_WAIT_TICKS;
+            if (++dropEmptyTicks >= emptyWaitLimit) {
                 finishDropRecovery();
                 return false;
             }
 
-            status = "Forestry: waiting for remaining leaf drops.";
+            status = currentTreeHasSharedCanopy
+                ? "Forestry: nearby trunks still support shared leaves; moving to the next tree."
+                : "Forestry: waiting for remaining leaf drops.";
             return true;
         }
 
@@ -1310,6 +1375,7 @@ public final class TreeHarvestController {
             completedBases.add(currentBase);
         }
         currentTree = List.of();
+        currentTreeHasSharedCanopy = false;
         currentIndex = 0;
         currentBase = null;
         currentLogType = null;
@@ -1412,6 +1478,7 @@ public final class TreeHarvestController {
             BaritoneSettingsGuard.restore();
         }
         currentTree = List.of();
+        currentTreeHasSharedCanopy = false;
         currentIndex = 0;
         currentBase = null;
         currentLogType = null;
