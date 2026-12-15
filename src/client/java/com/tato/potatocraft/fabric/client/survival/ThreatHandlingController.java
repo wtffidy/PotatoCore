@@ -28,6 +28,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -281,6 +282,22 @@ public final class ThreatHandlingController {
             applyPathingAvoidance();
             currentThreat = refreshThreat(minecraft);
             if (currentThreat != null) stopAutoEatingForThreat(minecraft);
+
+            // Creeper explosions are shield-blockable in Java. Raise the shield as soon as
+            // the fuse starts so the five-tick blocking delay has time to finish.
+            if (shouldBlockCreeperExplosion(minecraft, player, currentThreat) && holdShield(minecraft, player)) {
+                pauseProcess.setCombatGoal(null);
+                pauseProcess.setRetreatGoal(null);
+                pauseProcess.setActive(true);
+                retreating = false;
+                groupRetreating = false;
+                groupRetreatGoal = null;
+                groupRetreatRefreshTicks = 0;
+                restoreCombatMovementProfile();
+                restoreSelectedSlot(player);
+                status = "Shielding against creeper explosion";
+                return;
+            }
             // At critical health, create distance from any immediate hostile instead
             // of trying to win a fight on the way home. The saved Home route resumes
             // automatically once the hostile leaves the immediate safety radius.
@@ -1051,6 +1068,20 @@ public final class ThreatHandlingController {
             if (player.getInventory().getItem(slot).is(Items.SHIELD)) return slot;
         }
         return -1;
+    }
+
+    /** Raises a shield when a visible creeper begins its fuse and can reach the player. */
+    private static boolean shouldBlockCreeperExplosion(Minecraft minecraft, LocalPlayer player, Mob threat) {
+        if (minecraft == null || minecraft.gameMode == null || player == null
+            || !(threat instanceof Creeper creeper) || !creeper.isAlive()
+            || AutoTotemController.isTotemEquipped()
+            || !player.hasLineOfSight(creeper)
+            || player.distanceToSqr(creeper) > CREEPER_ALERT_DISTANCE_SQUARED) {
+            return false;
+        }
+
+        return (creeper.getSwellDir() > 0 || creeper.isIgnited())
+            && (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0);
     }
 
     /** Equips a shield from the inventory into the offhand and raises it toward the ranged threat. */
