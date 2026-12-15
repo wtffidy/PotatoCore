@@ -5,6 +5,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
+import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 import com.tato.potatocraft.fabric.client.ServerHomeCommandController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
@@ -77,6 +78,8 @@ public final class InventoryDumpController {
     private static int commandWaitTicks;
     private static List<BlockPos> dumpTargets = List.of();
     private static String status = "No dump point configured";
+    private static String returnCommandAfterDump = "";
+    private static String returnFinishMessage = "";
     private static DumpState state = DumpState.IDLE;
     private static int restockWaitTicks;
     private static int restockScanCooldownTicks;
@@ -103,7 +106,8 @@ public final class InventoryDumpController {
         PATHING,
         OPENING,
         TRANSFERRING,
-        CLOSING
+        CLOSING,
+        RETURN_COMMAND_WAIT
     }
 
     /** Adds the chest currently under the crosshair as a saved dump point. */
@@ -457,22 +461,29 @@ public final class InventoryDumpController {
         }
 
         int freeSlots = countFreeMainInventorySlots(minecraft);
-        if (freeSlots > ClientConfig.inventoryDumpFreeSlots) {
+        boolean inventorySpacePausePending = AutonomousGatheringController.isPausedForInventorySpace()
+            || BaritoneFeatureController.isMaterialGatheringPausedForInventorySpace()
+            || TreeHarvestController.isPausedForInventorySpace();
+        if (freeSlots > ClientConfig.inventoryDumpFreeSlots && !inventorySpacePausePending) {
             return false;
         }
 
-        // Mining clears configured junk before taking a storage trip. If any stacks
-        // were removed, give the server a tick to apply the inventory changes and
-        // let mining continue into the freed slots before checking again.
-        if (AutonomousGatheringController.isMiningActive()) {
+        // Prefer configured junk cleanup before a storage trip. A task that is already
+        // paused because its target drop cannot fit must still be allowed to dump even
+        // when unrelated, partially filled inventory slots remain.
+        boolean forestryActive = TreeHarvestController.isRunning();
+        boolean miningActive = AutonomousGatheringController.isMiningActive()
+            || BaritoneFeatureController.isMaterialGatheringActive();
+        if (forestryActive || miningActive) {
             int droppedTrashStacks = GatheringInventoryCleanup.dropConfiguredTrash(
                 minecraft,
-                ClientConfig.miningAutoDropJunkEnabled,
-                ClientConfig.miningTrashItemIds
+                forestryActive ? ClientConfig.forestryAutoDropJunkEnabled : ClientConfig.miningAutoDropJunkEnabled,
+                forestryActive ? ClientConfig.forestryTrashItemIds : ClientConfig.miningTrashItemIds
             );
             if (droppedTrashStacks > 0) {
-                status = "Mining cleared " + droppedTrashStacks
-                    + " configured trash stack(s); continuing before the inventory dump.";
+                status = (forestryActive ? "Forestry" : "Mining")
+                    + " cleared " + droppedTrashStacks
+                    + " configured junk stack(s); checking the freed inventory space before dumping.";
                 return false;
             }
         }
@@ -496,8 +507,13 @@ public final class InventoryDumpController {
         try {
             IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
             ensureProcess(baritone);
+            returnCommandAfterDump = forestryActive
+                ? ClientConfig.forestryReturnCommand.trim()
+                : miningActive ? ClientConfig.miningReturnCommand.trim() : "";
+            returnFinishMessage = "";
             AutonomousGatheringController.pauseForInventoryDump(minecraft);
             BaritoneFeatureController.pauseForInventoryDump(minecraft);
+            TreeHarvestController.pauseForInventoryDump();
             BaritoneSettingsGuard.applyTemporaryNavigationProfile();
             PROCESS.activate();
             running = true;
@@ -559,6 +575,23 @@ public final class InventoryDumpController {
         }
 
         try {
+            if (state == DumpState.RETURN_COMMAND_WAIT) {
+                boolean dimensionChanged = !commandStartDimension.equals(minecraft.level.dimension().toString());
+                boolean teleported = dimensionChanged
+                    || minecraft.player.position().distanceToSqr(commandStartPosition)
+                        >= HOME_COMMAND_TELEPORT_DISTANCE_SQUARED;
+                if (!teleported && ++commandWaitTicks < HOME_COMMAND_WAIT_TICKS) {
+                    status = "Waiting for the configured return command to send you back to the gathering area.";
+                    return;
+                }
+
+                String completion = teleported
+                    ? returnFinishMessage + " Returned using the task-specific server command."
+                    : returnFinishMessage + " Return command did not teleport; resuming from the current location.";
+                finish(completion);
+                return;
+            }
+
             if (state == DumpState.COMMAND_WAIT) {
                 boolean dimensionChanged = !commandStartDimension.equals(minecraft.level.dimension().toString());
                 boolean teleported = minecraft.player.position().distanceToSqr(commandStartPosition)
@@ -717,7 +750,7 @@ public final class InventoryDumpController {
                     status = "Chest filled. Moving to the next registered dump point.";
                     return;
                 }
-                finish(itemsRemain
+                completeDump(minecraft, itemsRemain
                     ? "All registered dump chests are full. Remaining items were kept; resuming task."
                     : movedStacks > 0
                         ? "Inventory dump complete. Deposited " + movedStacks + " stack transfer(s); resuming task."
@@ -1206,6 +1239,27 @@ public final class InventoryDumpController {
         commandWaitTicks = 0;
     }
 
+    /** Returns a completed inventory dump to the active mining or forestry home when configured. */
+    private static void completeDump(Minecraft minecraft, String message) {
+        String command = returnCommandAfterDump == null ? "" : returnCommandAfterDump.trim();
+        if (command.isBlank()) {
+            finish(message);
+            return;
+        }
+
+        if (!ServerHomeCommandController.sendCommand(minecraft, command)) {
+            finish(message + " Could not send the configured return command; resuming at the dump location.");
+            return;
+        }
+
+        returnFinishMessage = message;
+        commandStartPosition = minecraft.player.position();
+        commandStartDimension = minecraft.level.dimension().toString();
+        commandWaitTicks = 0;
+        state = DumpState.RETURN_COMMAND_WAIT;
+        status = "Sent return command " + command + ". Waiting to return to the gathering area.";
+    }
+
     private static void finish(String message) {
         PROCESS.deactivate();
         clearHomeCommandWait();
@@ -1221,6 +1275,8 @@ public final class InventoryDumpController {
         lastTargetDistanceSquared = Double.MAX_VALUE;
         sourceCountBeforeMove = 0;
         sourceStackBeforeMove = ItemStack.EMPTY;
+        returnCommandAfterDump = "";
+        returnFinishMessage = "";
         status = message;
     }
 
