@@ -231,6 +231,10 @@ public final class ClientRuntime {
         if (AutonomousGatheringController.shouldEnforceMiningPermissions()) {
             BaritoneSettingsGuard.ensureMiningPermissions();
         }
+
+        // Baritone may choose its mining tool during its feature tick. Combat owns the
+        // selected slot while a hostile is active, so reassert the sword after automation.
+        ThreatHandlingController.enforceCombatWeaponSelection(minecraft);
     }
 
     /** Releases stateful inputs once while a fall clutch owns inventory and movement. */
