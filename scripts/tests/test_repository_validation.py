@@ -688,6 +688,28 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn('at = @At("TAIL")', mixin)
         self.assertIn("potatoCraft$reassertMiningPermissionsAfterTick", mixin)
 
+    def test_forestry_does_not_wait_for_leaves_held_by_another_trunk(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
+
+        self.assertIn("if (state.is(BlockTags.LOGS))", source)
+        selection = source.split("for (BlockPos candidate : scanCandidates)", 1)[1].split("BlockPos base =", 1)[0]
+        self.assertIn("!allowedLogSet.contains(minecraft.level.getBlockState(candidate).getBlock())", selection)
+        self.assertIn("currentTreeHasSharedCanopy = hasNearbyUnharvestedLeafSupportingLogs", selection)
+
+        shared_support = source.split("private static boolean hasNearbyUnharvestedLeafSupportingLogs", 1)[1].split("private static boolean hasNaturalLeavesNearLog", 1)[0]
+        self.assertIn("harvested.contains(candidate)", shared_support)
+        self.assertIn("hasNaturalLeavesNearLog(minecraft, candidate)", shared_support)
+
+        drop_start = source.split("private static void beginDropRecovery(Minecraft minecraft)", 1)[1].split("private static boolean tickDropRecovery", 1)[0]
+        self.assertIn("dropSettleTicks = currentTreeHasSharedCanopy ? 0 : DROP_SETTLE_TICKS;", drop_start)
+
+        drop_recovery = source.split("private static boolean tickDropRecovery(Minecraft minecraft)", 1)[1].split("private static ItemEntity findNearestForestryDrop", 1)[0]
+        self.assertIn("SHARED_CANOPY_EMPTY_WAIT_TICKS", drop_recovery)
+        self.assertIn("nearby trunks still support shared leaves; moving to the next tree.", drop_recovery)
+
+        finish = source.split("private static void finishCurrentTree(Minecraft minecraft)", 1)[1].split("private static Block resolveSapling", 1)[0]
+        self.assertIn("currentTreeHasSharedCanopy = false;", finish)
+
     def test_forestry_accepts_leafless_fallen_and_mushroom_logs(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
 
