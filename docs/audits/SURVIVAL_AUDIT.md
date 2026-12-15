@@ -49,8 +49,9 @@ This is a source-level audit. CI compilation can validate API compatibility, but
 
 ## Combat and threat response
 
-- Creepers receive a dedicated proximity scan out to **8 blocks**, even before they have selected the player as their target. Proximity alone triggers detection, including through obstructing terrain.
-- Creeper alerts retain their full eight-block reaction radius independently of the configurable general threat-detection radius. This prevents a smaller general radius setting from immediately clearing an already detected creeper.
+- Creepers receive proximity detection before they have selected the player as their target. Proximity alone triggers detection, including through obstructing terrain, and uses the same configurable threat radius as every other mob.
+- Creeper alerts, group-pressure detection, recent-attacker resolution, shield eligibility, and threat retention all use the configured radius. No separate hard-coded eight-block scan overrides the Threats setting.
+- Unknown hostile/modded mobs are classified conservatively as dangerous until explicitly mapped; mobs actively targeting or recently damaging the player are recognized even when they do not implement vanilla `Enemy`.
 - A nearby creeper outranks the recently damaging mob, preventing a zombie/skeleton target lock from hiding an approaching creeper.
 - With **Proactive melee defense** enabled, safe melee hostiles are acquired throughout the configured threat radius even before they target or damage the player. Mining also has its earlier close-range defense trigger, so combat does not wait for the first hit.
 - Ranged and explosive threats are acquired proactively as well. Skeleton-family and pillager threats can raise a shield before their first confirmed hit when a shield is available; the shield stays up while closing or waiting for weapon cooldown, and is lowered for a real counterattack only at striking distance with a fully charged hit. If a usable shield cannot be raised, unsafe ranged threats fall back to retreat. Other non-melee hostile types, including bosses and heavy threats, are included in early retreat recognition; neutral Endermen are not treated as an automatic distant retreat target.
