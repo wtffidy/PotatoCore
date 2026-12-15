@@ -14,6 +14,7 @@ import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.integration.jei.SchematicMaterialPlanner;
 
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.gathering.GatheringInventoryCleanup;
 
 import com.tato.potatocraft.fabric.client.inventory.ItemPickupFilterController;
 
@@ -1821,9 +1822,7 @@ public final class BaritoneFeatureController {
                 Item gatherItem = materialGatherIndex >= 0 && materialGatherIndex < materialGatherTasks.size()
                     ? materialGatherTasks.get(materialGatherIndex).item()
                     : null;
-                if (minecraft.player == null
-                    || (minecraft.gui.screen() == null && gatherItem != null && !hasInventorySpace(minecraft, gatherItem)
-                        && !autoEatPauseRequested && !minecraft.player.isUsingItem())) {
+                if (minecraft.player == null) {
                     baritone.getMineProcess().cancel();
                     baritone.getPathingBehavior().cancelEverything();
                     materialGatherTasks = List.of();
@@ -1832,9 +1831,24 @@ public final class BaritoneFeatureController {
                     autoEatPauseRequested = false;
                     restoreEatingSelection(minecraft);
                     BaritoneSettingsGuard.restore();
-                    status = minecraft.player == null
-                        ? "Gathering stopped because the player is unavailable."
-                        : "Inventory full. Clear space and start gathering again.";
+                    status = "Gathering stopped because the player is unavailable.";
+                    return;
+                }
+
+                if (minecraft.gui.screen() == null && gatherItem != null && !hasInventorySpace(minecraft, gatherItem)
+                    && !autoEatPauseRequested && !minecraft.player.isUsingItem()) {
+                    int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                        minecraft,
+                        ClientConfig.miningAutoDropJunkEnabled,
+                        ClientConfig.miningTrashItemIds
+                    );
+                    if (droppedStacks > 0 && hasInventorySpace(minecraft, gatherItem)) {
+                        status = "Builder gathering cleared " + droppedStacks + " configured junk stack(s); continuing.";
+                        return;
+                    }
+
+                    pauseForInventoryDump(minecraft);
+                    status = "Builder gathering paused: inventory full. Waiting for the inventory dump.";
                     return;
                 }
 
@@ -2679,6 +2693,11 @@ public final class BaritoneFeatureController {
     /** Returns whether Builder's raw-material gathering task owns MineProcess. */
     public static boolean isMaterialGatheringActive() {
         return activeFeature.equals("Material gathering");
+    }
+
+    /** Returns whether Builder material gathering is paused for inventory space or a dump. */
+    public static boolean isMaterialGatheringPausedForInventorySpace() {
+        return activeFeature.equals("Material gathering") && materialGatherDumpResumePending;
     }
 
     /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
