@@ -497,7 +497,9 @@ public final class ThreatHandlingController {
             boolean canAttack = shouldEngage
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
                 && player.hasLineOfSight(currentThreat);
-            if (shouldEngage) {                applyCombatMovementProfile();                // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
+            if (shouldEngage) {
+                applyCombatMovementProfile();
+                // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
                 selectWeapon(player);
             } else {
                 restoreCombatMovementProfile();
@@ -996,7 +998,9 @@ public final class ThreatHandlingController {
         ThreatKind kind = getThreatKind(mob);
         return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD
             || kind == ThreatKind.RANGED_PRIORITY || kind == ThreatKind.DANGEROUS_NON_MELEE;
-    }    /** Creepers must be escaped rather than pursued by the melee combat controller. */
+    }
+
+    /** Creepers must be escaped rather than pursued by the melee combat controller. */
     private static boolean isCreeperThreat(Mob mob) {
         return mob != null && getThreatKind(mob) == ThreatKind.CREEPER;
     }
