@@ -325,13 +325,11 @@ public final class HorseWaypointController {
 
         float targetYaw = (float) (Math.atan2(-difference.x, difference.z) * 180.0D / Math.PI);
         float yawDifference = wrapDegrees(targetYaw - boat.getYRot());
-        float yawStep = Math.max(-YAW_TURN_LIMIT, Math.min(YAW_TURN_LIMIT, yawDifference));
-        boat.setYRot(boat.getYRot() + yawStep);
-        player.setYRot(boat.getYRot());
-        player.setYHeadRot(player.getYRot());
+        boolean steerLeft = yawDifference > 5.0F;
+        boolean steerRight = yawDifference < -5.0F;
 
         if (Math.abs(yawDifference) > 35.0F) {
-            setMovementKeys(minecraft, false, false);
+            setVehicleMovementKeys(minecraft, false, false, steerLeft, steerRight);
             return;
         }
 
@@ -363,7 +361,7 @@ public final class HorseWaypointController {
             return;
         }
 
-        setMovementKeys(minecraft, true, false);
+        setVehicleMovementKeys(minecraft, true, false, steerLeft, steerRight);
         setStatus("Exploring by boat toward " + format(target));
         updateExplorationStallWatchdog(boat, "Boat");
     }
