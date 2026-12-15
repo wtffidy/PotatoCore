@@ -77,7 +77,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
     private static final KeyMapping OPEN_LAYOUT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
         "key.potatocraft.sales_hud_layout",
         InputConstants.Type.KEYBOARD,
-        InputConstants.KEY_K,
+        InputConstants.UNKNOWN.getValue(),
         KEY_CATEGORY
     ));
     private static final KeyMapping CLEAR_HISTORY_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
