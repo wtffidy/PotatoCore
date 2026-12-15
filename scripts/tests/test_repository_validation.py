@@ -181,6 +181,38 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn('"stone", "copper", "iron"', tool)
         self.assertIn('"stone,copper,iron,diamond,netherite,gold,wood"', config)
         self.assertIn("DEFAULT_PICKAXE_PRIORITY::contains", tool)
+        self.assertIn("DEFAULT_PICKAXE_PRIORITY.indexOf(material)", tool)
+        self.assertIn("priorities.add(insertionIndex, material);", tool)
+
+    def test_exploration_reuses_baritone_chunk_goals_for_mounted_horses_and_boats(self) -> None:
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        vehicles = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/automation/HorseWaypointController.java").read_text(encoding="utf-8")
+
+        self.assertIn("ensureExplorationVehicleProcess(baritone);", features)
+        self.assertIn("baritone.getExploreProcess().onTick(calcFailed, isSafeToCancel)", features)
+        self.assertIn("exploreCommand.goal instanceof GoalComposite", features)
+        self.assertIn("exploreCommand.goal instanceof GoalXZ", features)
+        self.assertIn("new PathingCommand(null, PathingCommandType.REQUEST_PAUSE)", features)
+        self.assertIn("isMountedExplorationVehicleActive()", features)
+        self.assertIn("public static BlockPos getMountedExplorationTarget(Minecraft minecraft)", features)
+        self.assertIn("steerExplorationHorse(minecraft, player, horse, target)", vehicles)
+        self.assertIn("steerExplorationBoat(minecraft, player, vehicle, target)", vehicles)
+        self.assertIn("FluidTags.WATER", vehicles)
+        self.assertIn("Horse exploration paused at an obstacle.", vehicles)
+        self.assertIn("Boat exploration reached the shoreline.", vehicles)
+        self.assertIn("lastExplorationTarget", vehicles)
+        self.assertIn("releaseInputs(minecraft)", vehicles)
+
+    def test_minecraft_shutdown_stops_baritones_background_worker_executor(self) -> None:
+        initializer = (ROOT / "src/client/java/com/tato/potatocraft/fabric/PotatoCraftFabricClient.java").read_text(encoding="utf-8")
+        shutdown = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneShutdownController.java").read_text(encoding="utf-8")
+
+        self.assertIn("ClientLifecycleEvents.CLIENT_STOPPING.register", initializer)
+        self.assertIn("BaritoneShutdownController.shutdown()", initializer)
+        self.assertIn("Baritone.getExecutor()", shutdown)
+        self.assertIn("executor instanceof ExecutorService service", shutdown)
+        self.assertIn("service.shutdown();", shutdown)
+        self.assertIn("!service.isShutdown()", shutdown)
 
     def test_mining_pauses_for_full_inventory_and_resumes_without_losing_progress(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
