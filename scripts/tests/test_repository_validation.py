@@ -115,6 +115,16 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(feature_resume.index("applyMaterialGatherSettings();"), feature_resume.index("primary().getMineProcess().mine("))
         self.assertIn("if (!primary().getMineProcess().isActive())", feature_resume)
 
+    def test_builder_material_gathering_enforces_allow_break_at_mine_process_tick(self) -> None:
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        mixin = (ROOT / "src/client/java/com/tato/potatocraft/fabric/mixin/client/MineProcessMixin.java").read_text(encoding="utf-8")
+        guard = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneSettingsGuard.java").read_text(encoding="utf-8")
+
+        self.assertIn('return activeFeature.equals("Material gathering");', features)
+        self.assertIn("BaritoneFeatureController.isMaterialGatheringActive()", mixin)
+        self.assertIn("BaritoneSettingsGuard.ensureMiningPermissions();", mixin)
+        self.assertIn("settings.allowBreak.value = true;", guard)
+
     def test_creeper_fuse_raises_shield_before_emergency_retreat(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
 
