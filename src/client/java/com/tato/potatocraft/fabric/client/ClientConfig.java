@@ -24,7 +24,7 @@ public final class ClientConfig {
     public static boolean loopMacro = true;
     public static String macroSequence = "ATTACK:150,WAIT:350,USE:150,WAIT:500";
     public static boolean autoToolSwitchEnabled = true;
-    public static String autoToolPickaxePriority = "stone,iron,diamond,netherite,gold,wood";
+    public static String autoToolPickaxePriority = "stone,copper,iron,diamond,netherite,gold,wood";
     public static boolean zoomEnabled = true;
     public static float zoomMultiplier = 0.25f;
     public static String miningSelector = "#minecraft:ores";
@@ -317,7 +317,7 @@ public final class ClientConfig {
         macroSequence = sanitizeString(macroSequence, "ATTACK:150,WAIT:350,USE:150,WAIT:500", 4096);
         if (macroSequence.isEmpty()) macroSequence = "ATTACK:150,WAIT:350";
 
-        autoToolPickaxePriority = sanitizeString(autoToolPickaxePriority, "stone,iron,diamond,netherite,gold,wood", 256);
+        autoToolPickaxePriority = sanitizeString(autoToolPickaxePriority, "stone,copper,iron,diamond,netherite,gold,wood", 256);
         miningSelector = sanitizeString(miningSelector, "#minecraft:ores", 512);
         miningReturnCommand = sanitizeString(miningReturnCommand, "/home mine", 128);
         if (miningReturnCommand.contains("\n") || miningReturnCommand.contains("\r")) miningReturnCommand = "/home mine";
