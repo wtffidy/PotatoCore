@@ -152,6 +152,11 @@ public final class AutoCraftController {
 
         IRecipeCategory<RecipeHolder<CraftingRecipe>> category =
             runtime.getRecipeManager().getRecipeCategory(RecipeTypes.CRAFTING);
+        if (category == null) {
+            fail("JEI's crafting recipe category is unavailable.");
+            return;
+        }
+
         IRecipeTransferHandler<AbstractContainerMenu, RecipeHolder<CraftingRecipe>> transferHandler =
             runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category).orElse(null);
         if (transferHandler == null) {
