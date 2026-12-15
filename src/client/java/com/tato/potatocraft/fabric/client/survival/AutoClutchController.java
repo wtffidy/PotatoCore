@@ -52,6 +52,9 @@ public final class AutoClutchController {
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static final int FAILED_ACTION_RETRY_TICKS = 3;
     private static final int WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS = 20;
+    private static final int WATER_GROUNDED_RECOVERY_TIMEOUT_TICKS = 15;
+    private static final int BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS = 8;
+    private static final int BLOCK_SWAP_RESTORE_DELAY_TICKS = 2;
     private static final int WATER_PICKUP_CONFIRM_TIMEOUT_TICKS = 12;
     private static final int WATER_PICKUP_RETRY_INTERVAL_TICKS = 3;
     private static final int WATER_PICKUP_MAX_ATTEMPTS = 5;
@@ -69,6 +72,16 @@ public final class AutoClutchController {
     private static boolean clutchAttemptPending;
     private static BlockHitResult pendingWaterHit;
     private static int pendingWaterWaitTicks;
+    private static int pendingBlockInventorySlot = -1;
+    private static int pendingBlockHotbarSlot = -1;
+    private static ItemStack pendingBlockDisplacedHotbarItem = ItemStack.EMPTY;
+    private static ItemStack pendingBlockInventoryItemSnapshot = ItemStack.EMPTY;
+    private static Item pendingBlockItem;
+    private static BlockHitResult pendingBlockHit;
+    private static PlayerIdentitySnapshot pendingBlockOwner;
+    private static String pendingBlockDimension;
+    private static int pendingBlockWaitTicks;
+    private static int pendingBlockRestoreTicks;
     private static int waterPickupDelayTicks;
     private static int waterPlacementWaitTicks;
     private static int waterPickupOverallTicks;
@@ -547,6 +560,11 @@ public final class AutoClutchController {
             tickPendingWaterPlacement(minecraft, player);
             return;
         }
+        if (pendingBlockInventorySlot >= 9) {
+            setClutchPauseActive(minecraft, true);
+            tickPendingBlockClutch(minecraft, player);
+            return;
+        }
 
         if (!ClientConfig.autoClutchEnabled) {
             status = "Fall clutch disabled. Enable it in Settings > Survival.";
@@ -585,7 +603,7 @@ public final class AutoClutchController {
         // Re-raycast from the player's eyes toward the actual top-surface hit.
         // This waits for a genuine, reachable top-face view and also supports slabs
         // and other non-full-block landing shapes.
-        BlockHitResult visibleLandingHit = validateLandingHit(minecraft, player, landingHit);
+        BlockHitResult visibleLandingHit = getReachableLandingHit(minecraft, player, landingHit);
         boolean landingOutsideInteractionReach = visibleLandingHit == null;
         if (!wouldLandingCauseFallDamage(player, landingHit)) {
             status = "Fall clutch: predicted landing does not require a clutch.";
@@ -648,7 +666,14 @@ public final class AutoClutchController {
             : "Water cannot be placed in the Nether; checking alternate fall clutches";
 
         if (tryBlockClutch(minecraft, player, landingHit)) {
-            status = "Fall clutch: placed a safe block";
+            status = pendingBlockInventorySlot >= 9
+                ? "Fall clutch: waiting for inventory block swap confirmation"
+                : "Fall clutch: placed a safe block";
+            if (pendingBlockInventorySlot >= 9) {
+                clutchAttemptPending = true;
+                setClutchPauseActive(minecraft, true);
+                return;
+            }
         } else if (tryBoatClutch(minecraft, player, landingHit)) {
             status = "Fall clutch: deployed a boat";
         } else if (tryWindCharge(minecraft, player, landingHit)) {
@@ -823,8 +848,12 @@ public final class AutoClutchController {
             return;
         }
 
-        if (minecraft.gui.screen() != null
-            || !(player.containerMenu instanceof InventoryMenu)) {
+        if (++pendingWaterWaitTicks > WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+            cancelPendingWaterPlacement(minecraft, player, "Water bucket swap timed out; inventory state was restored where safe.");
+            return;
+        }
+        if (!closeBlockingScreen(minecraft, player)) {
+            status = "Closing the open screen before completing the water clutch";
             return;
         }
 
@@ -846,20 +875,19 @@ public final class AutoClutchController {
             if (currentLanding == null
                 || player.getY() - currentLanding.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
                 || !wouldLandingCauseFallDamage(player, currentLanding)) {
-                if (++pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+                if (pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
                     cancelPendingWaterPlacement(minecraft, player, "No safe fall-clutch target remained after equipping the water bucket.");
                 }
                 return;
             }
 
-            BlockHitResult visibleLanding = validateLandingHit(minecraft, player, currentLanding);
+            BlockHitResult visibleLanding = getReachableLandingHit(minecraft, player, currentLanding);
             if (visibleLanding == null) {
-                // Keep the bucket equipped and keep aiming at the real collision hit.
-                // Placement begins only after the top face is visible within actual reach.
+                // Aim at the live collision hit while it moves into actual interaction reach.
                 player.lookAt(EntityAnchorArgument.Anchor.EYES, currentLanding.getLocation());
-                status = "Water bucket equipped; aiming down and waiting for the landing block to become visible.";
-                if (++pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
-                    cancelPendingWaterPlacement(minecraft, player, "Landing surface never became visible after equipping the water bucket.");
+                status = "Water bucket equipped; waiting for a safe landing hit within reach.";
+                if (pendingWaterWaitTicks >= WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS) {
+                    cancelPendingWaterPlacement(minecraft, player, "Landing surface never entered water-bucket reach.");
                 }
                 return;
             }
@@ -875,7 +903,7 @@ public final class AutoClutchController {
             return;
         }
 
-        if (++pendingWaterWaitTicks >= 8) {
+        if (pendingWaterWaitTicks >= BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS) {
             cancelPendingWaterPlacement(minecraft, player, "Water bucket swap was not confirmed; no block fallback was used");
         }
     }
@@ -896,12 +924,12 @@ public final class AutoClutchController {
             player.getInventory().setSelectedSlot(placedWaterSlot);
         }
 
-        BlockHitResult placementHit = validateLandingHit(minecraft, player, hit);
+        BlockHitResult placementHit = getReachableLandingHit(minecraft, player, hit);
         if (placementHit == null) {
             cancelPendingWaterPlacement(
                 minecraft,
                 player,
-                "Water bucket not placed: landing surface is not yet visible within reach."
+                "Water bucket not placed: landing surface is outside reach or no longer safe."
             );
             return false;
         }
@@ -978,6 +1006,34 @@ public final class AutoClutchController {
         return visibleHit;
     }
 
+    /**
+     * Prefers a camera-visible hit, but accepts the real downward collision hit when it is
+     * still an UP-facing, safe surface inside interaction reach. This avoids losing a clutch
+     * to a tiny eye-raycast miss on slab or stair edges.
+     */
+    private static BlockHitResult getReachableLandingHit(
+        Minecraft minecraft,
+        LocalPlayer player,
+        BlockHitResult candidate
+    ) {
+        BlockHitResult visibleHit = validateLandingHit(minecraft, player, candidate);
+        if (visibleHit != null) {
+            return visibleHit;
+        }
+        if (minecraft == null || player == null || minecraft.level == null || minecraft.gameMode == null
+            || candidate == null || candidate.getType() != HitResult.Type.BLOCK
+            || candidate.getDirection() != Direction.UP
+            || !minecraft.level.hasChunkAt(candidate.getBlockPos())
+            || !isSafeLandingSurface(minecraft, candidate)) {
+            return null;
+        }
+
+        double reachDistance = BlockInteractionGuard.getBlockReachDistance();
+        return player.getEyePosition().distanceToSqr(candidate.getLocation()) <= reachDistance * reachDistance
+            ? candidate
+            : null;
+    }
+
     private static void cancelPendingWaterPlacement(Minecraft minecraft, LocalPlayer player, String finalStatus) {
         if (!restoreWaterInventorySwap(minecraft, player)) return;
         restoreSelectedSlot(player);
@@ -995,6 +1051,19 @@ public final class AutoClutchController {
 
         int previousSlot = player.getInventory().getSelectedSlot();
         if (slot >= 9) {
+            // Keep the inventory swap pending across ticks. The block is used only after
+            // the client observes the displaced hotbar stack and the block in its place.
+            pendingBlockInventorySlot = slot;
+            pendingBlockHotbarSlot = previousSlot;
+            pendingBlockDisplacedHotbarItem = player.getInventory().getItem(previousSlot).copy();
+            pendingBlockInventoryItemSnapshot = player.getInventory().getItem(slot).copy();
+            pendingBlockItem = pendingBlockInventoryItemSnapshot.getItem();
+            pendingBlockHit = hit;
+            pendingBlockOwner = PlayerIdentitySnapshot.capture(player);
+            pendingBlockDimension = minecraft.level.dimension().toString();
+            pendingBlockWaitTicks = 0;
+            pendingBlockRestoreTicks = 0;
+
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 slot,
@@ -1002,38 +1071,179 @@ public final class AutoClutchController {
                 ContainerInput.SWAP,
                 player
             );
-            if (!isSafeClutchBlock(player.getInventory().getItem(previousSlot), player)) {
-                minecraft.gameMode.handleContainerInput(
-                    player.inventoryMenu.containerId,
-                    slot,
-                    previousSlot,
-                    ContainerInput.SWAP,
-                    player
-                );
-                return false;
-            }
-        } else {
-            player.getInventory().setSelectedSlot(slot);
+            status = "Equipping a safe block from inventory before clutching";
+            setClutchPauseActive(minecraft, true);
+            return true;
         }
 
+        player.getInventory().setSelectedSlot(slot);
         InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
-        if (slot >= 9) {
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                slot,
-                previousSlot,
-                ContainerInput.SWAP,
-                player
-            );
-        } else {
-            player.getInventory().setSelectedSlot(previousSlot);
-        }
-
+        player.getInventory().setSelectedSlot(previousSlot);
         if (!result.consumesAction()) return false;
 
         player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
         actionCooldownTicks = ACTION_COOLDOWN_TICKS;
         return true;
+    }
+
+    private static void tickPendingBlockClutch(Minecraft minecraft, LocalPlayer player) {
+        if (pendingBlockInventorySlot < 9) return;
+
+        if (pendingBlockOwner != null && !pendingBlockOwner.matches(player)) {
+            if (canRebindPendingBlockSwap(player)) {
+                pendingBlockOwner = PlayerIdentitySnapshot.capture(player);
+            } else {
+                clearPendingBlockState();
+                clutchAttemptPending = false;
+                status = "Block clutch cancelled after respawn; inventory was left untouched.";
+                setClutchPauseActive(minecraft, false);
+                return;
+            }
+        }
+
+        if (pendingBlockDimension == null
+            || !minecraft.level.dimension().toString().equals(pendingBlockDimension)) {
+            cancelPendingBlockClutch(minecraft, player, "Block clutch cancelled after dimension change");
+            return;
+        }
+
+        if (!closeBlockingScreen(minecraft, player)) {
+            pendingBlockWaitTicks++;
+            status = "Closing the open screen before completing the block clutch";
+            return;
+        }
+
+        if (pendingBlockRestoreTicks > 0) {
+            pendingBlockRestoreTicks--;
+            if (pendingBlockRestoreTicks == 0) {
+                if (!restorePendingBlockSwap(minecraft, player)) return;
+                clutchAttemptPending = false;
+                status = "Fall clutch: placed a safe block";
+                actionCooldownTicks = ACTION_COOLDOWN_TICKS;
+                setClutchPauseActive(minecraft, false);
+            }
+            return;
+        }
+
+        if (++pendingBlockWaitTicks > BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS) {
+            cancelPendingBlockClutch(minecraft, player, "Block inventory swap timed out; inventory restored where safe");
+            return;
+        }
+
+        if (player.getInventory().getSelectedSlot() != pendingBlockHotbarSlot) {
+            cancelPendingBlockClutch(minecraft, player, "Block clutch cancelled because the selected slot changed");
+            return;
+        }
+
+        if (!isPendingBlockSwapApplied(player)) {
+            status = "Waiting for the server to confirm the safe-block inventory swap";
+            return;
+        }
+
+        if (player.onGround() || player.isInWater()
+            || player.getY() - pendingBlockHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT) {
+            cancelPendingBlockClutch(minecraft, player, "Block clutch target was lost before the inventory swap completed");
+            return;
+        }
+
+        BlockHitResult currentLanding = findLandingSurface(minecraft, player);
+        BlockHitResult placementHit = getReachableLandingHit(minecraft, player, currentLanding);
+        if (placementHit == null || !wouldLandingCauseFallDamage(player, currentLanding)) {
+            status = "Block equipped; waiting for a safe landing surface within reach";
+            if (pendingBlockWaitTicks >= BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS) {
+                cancelPendingBlockClutch(minecraft, player, "Safe block landing surface was lost before placement");
+            }
+            return;
+        }
+
+        player.lookAt(EntityAnchorArgument.Anchor.EYES, placementHit.getLocation());
+        InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, placementHit);
+        if (!result.consumesAction()) {
+            cancelPendingBlockClutch(minecraft, player, "Server rejected the safe-block clutch; inventory restored where safe");
+            return;
+        }
+
+        player.swing(InteractionHand.MAIN_HAND, player.getMainHandItem().getAttackAnimation(), true);
+        pendingBlockRestoreTicks = BLOCK_SWAP_RESTORE_DELAY_TICKS;
+        status = "Block clutch accepted; confirming placement before restoring the hotbar";
+    }
+
+    private static boolean canRebindPendingBlockSwap(LocalPlayer player) {
+        if (player == null || pendingBlockInventorySlot < 9 || pendingBlockInventorySlot >= player.getInventory().getContainerSize()
+            || pendingBlockHotbarSlot < 0 || pendingBlockHotbarSlot >= 9 || pendingBlockItem == null) {
+            return false;
+        }
+
+        ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
+        ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
+        return (ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
+                && (hotbar.isEmpty() || hotbar.is(pendingBlockItem)))
+            || (ItemStackSnapshotMatcher.matches(source, pendingBlockInventoryItemSnapshot)
+                && ItemStackSnapshotMatcher.matches(hotbar, pendingBlockDisplacedHotbarItem));
+    }
+
+    private static boolean isPendingBlockSwapApplied(LocalPlayer player) {
+        if (player == null || pendingBlockInventorySlot < 9 || pendingBlockInventorySlot >= player.getInventory().getContainerSize()
+            || pendingBlockHotbarSlot < 0 || pendingBlockHotbarSlot >= 9 || pendingBlockItem == null) {
+            return false;
+        }
+
+        ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
+        ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
+        return ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
+            && !hotbar.isEmpty()
+            && hotbar.is(pendingBlockItem);
+    }
+
+    private static boolean restorePendingBlockSwap(Minecraft minecraft, LocalPlayer player) {
+        if (pendingBlockInventorySlot < 9) return true;
+        if (player == null || minecraft == null || minecraft.gameMode == null
+            || !closeBlockingScreen(minecraft, player)) {
+            return false;
+        }
+
+        ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
+        ItemStack hotbar = player.getInventory().getItem(pendingBlockHotbarSlot);
+        boolean swapApplied = ItemStackSnapshotMatcher.matches(source, pendingBlockDisplacedHotbarItem)
+            && (hotbar.isEmpty() || (pendingBlockItem != null && hotbar.is(pendingBlockItem)));
+        boolean swapNeverApplied = ItemStackSnapshotMatcher.matches(source, pendingBlockInventoryItemSnapshot)
+            && ItemStackSnapshotMatcher.matches(hotbar, pendingBlockDisplacedHotbarItem);
+
+        if (swapApplied) {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                pendingBlockInventorySlot,
+                pendingBlockHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+        } else if (!swapNeverApplied) {
+            LOGGER.warning("Block clutch inventory swap no longer matches its snapshots; leaving current items untouched.");
+        }
+
+        clearPendingBlockState();
+        return true;
+    }
+
+    private static void cancelPendingBlockClutch(Minecraft minecraft, LocalPlayer player, String finalStatus) {
+        if (!restorePendingBlockSwap(minecraft, player)) return;
+        clutchAttemptPending = false;
+        actionCooldownTicks = FAILED_ACTION_RETRY_TICKS;
+        status = finalStatus;
+        setClutchPauseActive(minecraft, false);
+    }
+
+    private static void clearPendingBlockState() {
+        pendingBlockInventorySlot = -1;
+        pendingBlockHotbarSlot = -1;
+        pendingBlockDisplacedHotbarItem = ItemStack.EMPTY;
+        pendingBlockInventoryItemSnapshot = ItemStack.EMPTY;
+        pendingBlockItem = null;
+        pendingBlockHit = null;
+        pendingBlockOwner = null;
+        pendingBlockDimension = null;
+        pendingBlockWaitTicks = 0;
+        pendingBlockRestoreTicks = 0;
     }
 
     private static boolean tryBoatClutch(Minecraft minecraft, LocalPlayer player, BlockHitResult landingHit) {
@@ -1125,7 +1335,10 @@ public final class AutoClutchController {
             waterPickupDelayTicks--;
             return;
         }
-        if (!player.isInWater() || placedWaterPosition == null) return;
+        if (placedWaterPosition == null) {
+            finishWaterPickup(minecraft, player, "Water clutch recovery ended; no placed-water position remained");
+            return;
+        }
 
         BlockPos waterPosition = placedWaterPosition;
         if (placedWaterOwner != null && !placedWaterOwner.matches(player)) {
@@ -1157,6 +1370,18 @@ public final class AutoClutchController {
             : placedWaterSlot >= 0 ? player.getInventory().getItem(placedWaterSlot) : ItemStack.EMPTY;
         if (!sourceStillWater && currentWaterStack.is(Items.WATER_BUCKET) && !waterPickupRequested) {
             finishWaterPickup(minecraft, player, "Water placement was not confirmed; the water bucket remains available.");
+            return;
+        }
+
+        if (player.onGround() && !player.isInWater()
+            && waterPickupOverallTicks > WATER_GROUNDED_RECOVERY_TIMEOUT_TICKS
+            && !waterPickupRequested
+            && (!sourceStillWater || waterPickupAttempts >= WATER_PICKUP_MAX_ATTEMPTS)) {
+            finishWaterPickup(
+                minecraft,
+                player,
+                "Water clutch ended after landing outside the water; inventory and Baritone state restored."
+            );
             return;
         }
 
@@ -1435,6 +1660,7 @@ public final class AutoClutchController {
             || emergencyWaterPosition != null
             || emergencyWaterPlayer != null
             || placedWaterInventorySlot >= 9
+            || pendingBlockInventorySlot >= 9
             || emergencyWaterInventorySlot >= 9
             || (clutchPauseProcess != null && clutchPauseProcess.isActive());
     }
@@ -1466,6 +1692,7 @@ public final class AutoClutchController {
         }
         boolean waterSwapRestored = restoreWaterInventorySwap(minecraft, player);
         if (waterSwapRestored) restoreSelectedSlot(player);
+        boolean blockSwapRestored = restorePendingBlockSwap(minecraft, player);
 
         actionCooldownTicks = 0;
         if (waterSwapRestored) {
@@ -1474,7 +1701,7 @@ public final class AutoClutchController {
         if (emergencyWaterRestored) {
             clearEmergencyWaterState();
         }
-        if (waterSwapRestored && emergencyWaterRestored) {
+        if (waterSwapRestored && emergencyWaterRestored && blockSwapRestored) {
             clutchAttemptPending = false;
             emergencyWaterRetryTicks = 0;
             status = "Idle";

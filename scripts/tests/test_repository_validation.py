@@ -74,6 +74,24 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("tickEmergencyExtinguish(minecraft);", tick)
         self.assertLess(tick.index("tickEmergencyExtinguish(minecraft);"), tick.index("if (emergencyWaterPosition != null"))
 
+    def test_auto_clutch_water_pickup_recovers_without_player_in_water(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
+        pickup = source.split("private static void tickWaterPickup", 1)[1].split("private static void finishWaterPickup", 1)[0]
+
+        self.assertNotIn("if (!player.isInWater() || placedWaterPosition == null) return;", pickup)
+        self.assertIn("WATER_GROUNDED_RECOVERY_TIMEOUT_TICKS", pickup)
+        self.assertIn("player.onGround() && !player.isInWater()", pickup)
+        self.assertIn("waterPickupOverallTicks", pickup)
+
+    def test_auto_clutch_uses_reachable_collision_hit_and_defers_inventory_block_swap(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
+        self.assertIn("private static BlockHitResult getReachableLandingHit(", source)
+        self.assertIn("player.getEyePosition().distanceToSqr(candidate.getLocation()) <= reachDistance * reachDistance", source)
+        self.assertIn("private static void tickPendingBlockClutch(", source)
+        self.assertIn("pendingBlockRestoreTicks = BLOCK_SWAP_RESTORE_DELAY_TICKS;", source)
+        self.assertIn("private static boolean restorePendingBlockSwap(", source)
+        self.assertIn("pendingBlockInventorySlot >= 9", source)
+
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
         self.assertIn("UUID playerId", source)
