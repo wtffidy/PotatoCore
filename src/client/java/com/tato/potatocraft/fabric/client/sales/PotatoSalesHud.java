@@ -227,6 +227,15 @@ public final class PotatoSalesHud implements ClientModInitializer {
         playSaleSound();
     }
 
+    public static int getHistoryTimeoutSeconds() {
+        return configData.historyTimeoutSeconds;
+    }
+
+    public static void setHistoryTimeoutSeconds(int seconds) {
+        configData.historyTimeoutSeconds = Math.max(0, Math.min(120, seconds));
+        saveSettings();
+    }
+
     /** Clears only the temporary recent-sale list, preserving lifetime totals. */
     public static void clearRecentSales() {
         RECENT_SALES.clear();
