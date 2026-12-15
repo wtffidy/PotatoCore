@@ -93,6 +93,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.activeTab = getSavedTab();
     }
 
+    /** Returns the exact parent screen so navigation handoff can be limited to this UI's close transition. */
+    public Screen getParentScreen() {
+        return this.parent;
+    }
+
     private static SettingsTab getSavedTab() {
         try {
             if ("GATHERING".equalsIgnoreCase(ClientConfig.lastSettingsTab)) {
