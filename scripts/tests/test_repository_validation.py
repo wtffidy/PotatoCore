@@ -755,6 +755,11 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("player.getOffhandItem().is(Items.SHIELD)", shield)
         self.assertIn("player.stopUsingItem();", shield)
         self.assertIn("enforceCombatWeaponSelection", threat)
+        shield_policy = threat.split("private static boolean shouldUseShield", 1)[1].split("private static int findShieldSlot", 1)[0]
+        totem = (root / "survival/AutoTotemController.java").read_text(encoding="utf-8")
+        self.assertNotIn("AutoTotemController.isTotemEquipped()", shield_policy)
+        self.assertIn("isShieldProtectingAgainstRangedThreat()", totem)
+        self.assertLess(totem.index("isShieldProtectingAgainstRangedThreat()"), totem.index("boolean shouldEquip"))
         self.assertGreater(
             runtime.rindex("ThreatHandlingController.enforceCombatWeaponSelection(minecraft);"),
             runtime.rindex("BaritoneFeatureController.tick(minecraft);")
