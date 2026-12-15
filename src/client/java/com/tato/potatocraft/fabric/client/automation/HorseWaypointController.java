@@ -502,14 +502,14 @@ public final class HorseWaypointController {
             ownedInputHandler.setInputForceState(Input.MOVE_FORWARD, forward);
             ownedInputHandler.setInputForceState(Input.JUMP, jump);
             ownedInputHandler.setInputForceState(Input.MOVE_BACK, false);
-            ownedInputHandler.setInputForceState(Input.MOVE_LEFT, false);
-            ownedInputHandler.setInputForceState(Input.MOVE_RIGHT, false);
+            ownedInputHandler.setInputForceState(Input.MOVE_LEFT, left);
+            ownedInputHandler.setInputForceState(Input.MOVE_RIGHT, right);
             ownedInputHandler.setInputForceState(Input.SPRINT, false);
             lastForwardForced = forward;
             lastJumpForced = jump;
             lastBackForced = false;
-            lastLeftForced = false;
-            lastRightForced = false;
+            lastLeftForced = left;
+            lastRightForced = right;
             lastSprintForced = false;
         } catch (RuntimeException ignored) {
             // Vanilla keybinds remain available if Baritone is not initialized.
@@ -520,6 +520,7 @@ public final class HorseWaypointController {
         if (!value.equals(lastStatus)) {
             lastStatus = value;
             BaritoneFeatureController.reportMountedWaypointStatus(value);
+            BaritoneFeatureController.reportMountedExplorationStatus(value);
         }
     }
 
