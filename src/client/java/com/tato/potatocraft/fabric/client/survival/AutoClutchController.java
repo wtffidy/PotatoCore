@@ -50,7 +50,7 @@ public final class AutoClutchController {
     private static final int OFFHAND_INVENTORY_SLOT = 40;
     private static final int OFFHAND_BUCKET_SENTINEL = -2;
     private static final Logger LOGGER = Logger.getLogger(AutoClutchController.class.getName());
-    private static final double MAXIMUM_CLUTCH_HEIGHT = 12.0D;
+    private static final double MAXIMUM_CLUTCH_HEIGHT = 48.0D;
     private static final int ACTION_COOLDOWN_TICKS = 12;
     private static final int FAILED_ACTION_RETRY_TICKS = 3;
     private static final int WATER_PLACEMENT_CONFIRM_TIMEOUT_TICKS = 20;
@@ -654,9 +654,11 @@ public final class AutoClutchController {
                 // No inventory swap or bucket interaction is attempted until its top face
                 // can be raycast within the player's actual block reach.
                 player.lookAt(EntityAnchorArgument.Anchor.EYES, landingHit.getLocation());
-                status = "Fall clutch: aiming down and waiting for the landing block to become visible.";
-                clutchAttemptPending = false;
-                setClutchPauseActive(minecraft, false);
+                status = "Fall clutch: aiming down and holding automation pause until the landing block enters reach.";
+                // Keep ownership while the target approaches. Releasing here lets Baritone or
+                // movement automation regain control during the only ticks available to clutch.
+                clutchAttemptPending = true;
+                setClutchPauseActive(minecraft, true);
                 return;
             }
 
@@ -720,7 +722,7 @@ public final class AutoClutchController {
             double offsetX = sampleOffsetPair[0] * sampleOffset;
             double offsetZ = sampleOffsetPair[1] * sampleOffset;
             Vec3 start = player.position().add(offsetX, 0.1D, offsetZ);
-            Vec3 end = start.add(0.0D, -16.0D, 0.0D);
+            Vec3 end = start.add(0.0D, -64.0D, 0.0D);
             HitResult result = minecraft.level.clip(new ClipContext(
                 start,
                 end,
