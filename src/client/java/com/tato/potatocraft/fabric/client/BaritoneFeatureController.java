@@ -2679,6 +2679,11 @@ public final class BaritoneFeatureController {
         return !activeFeature.isBlank();
     }
 
+    /** Returns whether Builder's raw-material gathering task owns MineProcess. */
+    public static boolean isMaterialGatheringActive() {
+        return activeFeature.equals("Material gathering");
+    }
+
     /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
     public static boolean isMiningFeatureActive() {
         return activeFeature.equals("Excavation")
