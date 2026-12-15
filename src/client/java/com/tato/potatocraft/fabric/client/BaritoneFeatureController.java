@@ -2086,6 +2086,10 @@ public final class BaritoneFeatureController {
         int currentCount = countMatchingItems(minecraft, materialGatherLookup);
         materialGatheredBeforeDump += Math.max(0, currentCount - materialGatherStartingCount);
         materialGatherStartingCount = currentCount;
+
+        // Material gathering uses MineProcess too. Cancel it before a temporary
+        // navigation profile disables breaking for the inventory/sale trip.
+        primary().getMineProcess().cancel();
         materialGatherDumpResumePending = true;
     }
 
@@ -2103,6 +2107,7 @@ public final class BaritoneFeatureController {
             int remaining = Math.max(0, task.quantity() - materialGatheredBeforeDump);
             materialGatherStartingCount = currentCount;
             materialGatherTargetCount = currentCount + remaining;
+            applyMaterialGatherSettings();
             primary().getMineProcess().mine(materialGatherTargetCount, materialGatherLookup);
             if (!primary().getMineProcess().isActive()) {
                 throw new IllegalStateException("Baritone rejected the resumed material mining task.");
