@@ -24,7 +24,7 @@
       "com.tato.potatocraft.fabric.client.sales.PotatoSalesHud"
     ],
     "jei_mod_plugin": [
-      "com.tato.potatocraft.fabric.client.PotatoCraftJeiPlugin"
+      "com.tato.potatocraft.fabric.client.integration.jei.PotatoCraftJeiPlugin"
     ],
     "modmenu": [
       "com.tato.potatocraft.fabric.client.sales.SalesModMenuApi"
