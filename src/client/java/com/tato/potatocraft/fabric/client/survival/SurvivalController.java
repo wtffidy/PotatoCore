@@ -40,6 +40,7 @@ import net.minecraft.world.food.FoodProperties;
 
 import java.util.Comparator;
 import java.util.Set;
+import java.util.UUID;
 
 /** Keeps the player fed and stops risky automation when health becomes critical. */
 public final class SurvivalController {
@@ -88,7 +89,7 @@ public final class SurvivalController {
     private static int foodHotbarSlot = -1;
     private static ItemStack displacedHotbarItem = ItemStack.EMPTY;
     private static ItemStack selectedFoodSnapshot = ItemStack.EMPTY;
-    private static LocalPlayer foodSwapOwner;
+    private static UUID foodSwapOwner;
     private static IBaritone registeredBaritone;
     private static EatingPauseProcess eatingPauseProcess;
     private static String status = "Survival checks idle";
@@ -469,7 +470,7 @@ public final class SurvivalController {
             foodInventorySlot = inventoryFoodSlot;
             foodHotbarSlot = selectedSlot;
             displacedHotbarItem = inventory.getItem(foodHotbarSlot).copy();
-            foodSwapOwner = player;
+            foodSwapOwner = player.getUUID();
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 foodInventorySlot,
@@ -573,7 +574,7 @@ public final class SurvivalController {
     }
 
     private static void rebindFoodSwap(LocalPlayer player) {
-        if (player == null || foodInventorySlot < 9 || foodSwapOwner == player) return;
+        if (player == null || foodInventorySlot < 9 || player.getUUID().equals(foodSwapOwner)) return;
 
         boolean slotsValid = foodInventorySlot < player.getInventory().getContainerSize()
             && foodHotbarSlot >= 0
@@ -586,7 +587,7 @@ public final class SurvivalController {
             ? player.getInventory().getItem(foodHotbarSlot)
             : ItemStack.EMPTY;
         if (slotsValid && matchesSelectedFoodSnapshot(hotbarFood)) {
-            foodSwapOwner = player;
+            foodSwapOwner = player.getUUID();
         } else {
             status = "Food swap could not be safely restored after reconnect; inventory was left untouched.";
             clearFoodSelectionState();
