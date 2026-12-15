@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PotatoMacroRecorder import validate_macro
+from PotatoMacroRecorder import MacroRecorderApp, validate_macro
 
 
 def make_macro(events: list[dict]) -> dict:
