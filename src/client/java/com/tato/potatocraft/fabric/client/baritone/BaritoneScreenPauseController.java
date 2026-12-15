@@ -39,8 +39,8 @@ public final class BaritoneScreenPauseController {
             // Closing PotatoCraft settings opened from Minecraft Options returns to the
             // parent OptionsScreen. Treat that one handoff as part of the settings flow:
             // pausing Baritone here invokes MineProcess.onLostControl(), which cancels mining.
-            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen
-                || (minecraft.gui.screen() instanceof OptionsScreen && potatoCraftTaskActive);
+            boolean potatoCraftSettingsFlowOpen = potatoCraftTaskActive
+                && (settingsScreenOpen || minecraft.gui.screen() instanceof OptionsScreen);
             boolean screenOpen = minecraft.gui.screen() != null
                 && !(minecraft.gui.screen() instanceof ChatScreen)
                 && !potatoCraftSettingsFlowOpen;
