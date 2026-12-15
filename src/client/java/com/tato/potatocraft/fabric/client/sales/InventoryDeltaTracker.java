@@ -241,6 +241,25 @@ public final class InventoryDeltaTracker {
         }
     }
 
+    /** Starts tracking the next sell GUI opened by an automated /sellgui command. */
+    public static void beginAutomatedSellSession() {
+        onCommand("sellgui");
+    }
+
+    /** Cancels a pending automated sell request when the command could not be sent. */
+    public static void cancelAutomatedSellSession() {
+        if (trackedSellMenu == null) {
+            awaitingSellMenu = false;
+            sellCommandSentMs = 0L;
+            initialized = true;
+        }
+    }
+
+    /** Returns true only for the exact external menu opened by the tracked /sellgui command. */
+    public static boolean isCurrentSellMenu(AbstractContainerMenu menu) {
+        return menu != null && trackedSellMenu == menu;
+    }
+
     /** True only while a /sellgui session is open or immediately after its completion. */
     public static boolean isSellSessionActive() {
         long now = System.currentTimeMillis();
