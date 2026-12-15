@@ -2738,6 +2738,15 @@ public final class BaritoneFeatureController {
         return activeFeature.equals("Material gathering") && materialGatherSpacePausePending;
     }
 
+    /** Checks whether the current Builder material can fit after configured junk cleanup. */
+    public static boolean hasInventorySpaceForPausedMaterialGathering(Minecraft minecraft) {
+        if (!materialGatherSpacePausePending || minecraft == null || minecraft.player == null
+            || materialGatherIndex < 0 || materialGatherIndex >= materialGatherTasks.size()) {
+            return false;
+        }
+        return hasInventorySpace(minecraft, materialGatherTasks.get(materialGatherIndex).item());
+    }
+
     /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
     public static boolean isMiningFeatureActive() {
         return activeFeature.equals("Excavation")
