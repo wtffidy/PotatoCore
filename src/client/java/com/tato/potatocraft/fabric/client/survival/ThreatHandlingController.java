@@ -1034,11 +1034,7 @@ public final class ThreatHandlingController {
 
     /** Returns the distance at which mining should yield to an immediate hostile threat. */
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
-        // Keep the original caution radius for ranged and emergency threats.
-        ThreatKind kind = getThreatKind(threat);
-        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED_PRIORITY
-            ? getThreatDetectionRadiusSquared()
-            : CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED;
+        return getThreatDetectionRadiusSquared();
     }
 
     /** Prioritizes active attackers and ranged threats so a nearby mob cannot hide a skeleton behind it. */
