@@ -497,8 +497,7 @@ public final class ThreatHandlingController {
             boolean canAttack = shouldEngage
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
                 && player.hasLineOfSight(currentThreat);
-            if (shouldEngage) {                applyCombatMovementProfile();
-                // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
+            if (shouldEngage) {                applyCombatMovementProfile();                // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
                 selectWeapon(player);
             } else {
                 restoreCombatMovementProfile();
@@ -997,8 +996,7 @@ public final class ThreatHandlingController {
         ThreatKind kind = getThreatKind(mob);
         return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD
             || kind == ThreatKind.RANGED_PRIORITY || kind == ThreatKind.DANGEROUS_NON_MELEE;
-    }
-    /** Creepers must be escaped rather than pursued by the melee combat controller. */
+    }    /** Creepers must be escaped rather than pursued by the melee combat controller. */
     private static boolean isCreeperThreat(Mob mob) {
         return mob != null && getThreatKind(mob) == ThreatKind.CREEPER;
     }
@@ -1012,11 +1010,10 @@ public final class ThreatHandlingController {
                 case "witch", "evoker", "ghast", "blaze" -> ThreatKind.RANGED_PRIORITY;
                 case "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither",
                     "ender_dragon", "ravager", "wither_skeleton", "vindicator", "piglin_brute",
-                    "hoglin", "zoglin", "phantom", "vex", "slime", "magma_cube", "silverfish", "endermite"
-                    -> ThreatKind.DANGEROUS_NON_MELEE;
+                    "hoglin", "zoglin", "phantom", "vex" -> ThreatKind.DANGEROUS_NON_MELEE;
                 case "enderman" -> ThreatKind.MELEE_UNSAFE;
-                case "zombie", "husk", "drowned", "spider", "cave_spider", "zombified_piglin", "piglin"
-                    -> ThreatKind.MELEE_SAFE;
+                case "zombie", "husk", "drowned", "spider", "cave_spider", "zombified_piglin", "piglin",
+                    "slime", "magma_cube", "silverfish", "endermite" -> ThreatKind.MELEE_SAFE;
                 // Unknown hostile/modded entities are treated conservatively until explicitly classified.
                 default -> ThreatKind.DANGEROUS_NON_MELEE;
             };
