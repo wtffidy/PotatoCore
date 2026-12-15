@@ -89,6 +89,17 @@ public final class BaritoneSettingsGuard {
         settings.allowPlace.value = true;
     }
 
+    /** Keeps active tree harvesting able to chop logs and place tracked scaffolding. */
+    public static void ensureForestryPermissions() {
+        Settings settings = prepareActiveWorkProfile();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
+        settings.allowParkour.value = true;
+        settings.allowParkourAscend.value = true;
+        settings.allowParkourPlace.value = true;
+        settings.allowInventory.value = true;
+    }
+
     /** Keeps Builder's delegated mine and placement work enabled without loosening block filters. */
     public static void ensureBuilderPermissions() {
         Settings settings = prepareActiveWorkProfile();
