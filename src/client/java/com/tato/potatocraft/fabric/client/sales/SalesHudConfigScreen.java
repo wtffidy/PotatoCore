@@ -105,7 +105,7 @@ public final class SalesHudConfigScreen extends Screen {
             PotatoSalesHud.resetLayout();
             this.selectedPart = PotatoSalesHud.HudPart.WHOLE_HUD;
             this.rebuildWidgets();
-        }).bounds(centerX - 90, 134, 180, 22).build());
+        }).bounds(centerX - 90, 162, 180, 22).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Done"), button -> this.onClose())
             .bounds(centerX - 100, this.height - 30, 200, 20).build());
@@ -129,7 +129,7 @@ public final class SalesHudConfigScreen extends Screen {
             this.font,
             "Sold: " + PotatoSalesHud.itemsSold + "    Earned: " + String.format(java.util.Locale.US, "$%,.2f", PotatoSalesHud.totalEarned),
             this.width / 2 - 205,
-            164,
+            190,
             COLOR_MUTED,
             true
         );
@@ -137,7 +137,7 @@ public final class SalesHudConfigScreen extends Screen {
             this.font,
             "Editing: " + this.selectedPart.label() + "   |   Drag in preview to move; Size +/- resizes.",
             this.width / 2 - 205,
-            180,
+            206,
             COLOR_TEXT,
             true
         );
@@ -162,7 +162,7 @@ public final class SalesHudConfigScreen extends Screen {
         previewHeight = previewWidth * 9 / 16;
 
         int px = (this.width - previewWidth) / 2;
-        int py = Math.min(205, Math.max(190, this.height - previewHeight - 48));
+        int py = Math.min(235, Math.max(220, this.height - previewHeight - 48));
         this.previewBounds = new PreviewBounds(px, py, previewWidth, previewHeight);
 
         graphics.fill(RenderPipelines.GUI, px - 2, py - 2, px + previewWidth + 2, py + previewHeight + 2, 0xFF8B6F47);
