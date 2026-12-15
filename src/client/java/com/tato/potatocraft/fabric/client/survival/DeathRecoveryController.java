@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 
@@ -107,7 +108,7 @@ public final class DeathRecoveryController {
     private static int deathStoneHotbarSlot = -1;
     private static int deathStoneInventorySlot = -1;
     private static ItemStack displacedDeathStoneHotbarItem = ItemStack.EMPTY;
-    private static LocalPlayer deathStoneSwapOwner;
+    private static UUID deathStoneSwapOwner;
     private static volatile String status = "Idle";
 
     private DeathRecoveryController() {
@@ -375,7 +376,7 @@ public final class DeathRecoveryController {
 
         if (stoneSlot >= 9) {
             deathStoneInventorySlot = stoneSlot;
-            deathStoneSwapOwner = player;
+            deathStoneSwapOwner = player.getUUID();
             displacedDeathStoneHotbarItem = player.getInventory().getItem(hotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
                 player.containerMenu.containerId,
@@ -504,7 +505,7 @@ public final class DeathRecoveryController {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) return;
 
-        if (deathStoneInventorySlot >= 9 && deathStoneSwapOwner != player) {
+        if (deathStoneInventorySlot >= 9 && !player.getUUID().equals(deathStoneSwapOwner)) {
             if (!canRestoreDeathStoneSwap(player)) {
                 LOGGER.warn("Death Stone inventory swap no longer matches its snapshot after respawn; leaving current items untouched.");
                 restoreSelectedSlotIfStillOnSwapSlot(player);
@@ -512,7 +513,7 @@ public final class DeathRecoveryController {
                 return;
             }
 
-            deathStoneSwapOwner = player;
+            deathStoneSwapOwner = player.getUUID();
         }
 
         if (deathStoneInventorySlot >= 9) {
