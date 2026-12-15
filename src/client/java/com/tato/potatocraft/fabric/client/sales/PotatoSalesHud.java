@@ -4,11 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
@@ -53,13 +53,13 @@ public final class PotatoSalesHud implements ClientModInitializer {
     private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
         Identifier.fromNamespaceAndPath("potatocraft", "sales_hud")
     );
-    private static final KeyMapping TOGGLE_HUD_KEY = KeyBindingHelper.registerKeyMapping(new KeyMapping(
+    private static final KeyMapping TOGGLE_HUD_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
         "key.potatocraft.sales_hud_toggle",
         InputConstants.Type.KEYBOARD,
         InputConstants.KEY_H,
         KEY_CATEGORY
     ));
-    private static final KeyMapping RESET_HUD_KEY = KeyBindingHelper.registerKeyMapping(new KeyMapping(
+    private static final KeyMapping RESET_HUD_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
         "key.potatocraft.sales_hud_reset",
         InputConstants.Type.KEYBOARD,
         InputConstants.UNKNOWN.getValue(),
@@ -92,21 +92,21 @@ public final class PotatoSalesHud implements ClientModInitializer {
 
     private static void registerClientCommands() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-            dispatcher.register(ClientCommandManager.literal("saleshud")
-                .then(ClientCommandManager.literal("toggle")
+            dispatcher.register(ClientCommands.literal("saleshud")
+                .then(ClientCommands.literal("toggle")
                     .executes(context -> {
                         toggleHud(Minecraft.getInstance());
                         return 1;
                     }))
-                .then(ClientCommandManager.literal("reset")
+                .then(ClientCommands.literal("reset")
                     .executes(context -> {
                         resetStats();
                         context.getSource().sendFeedback(Component.literal("[Spud Ledger] Sales totals reset to 0."));
                         return 1;
                     }))
-                .then(ClientCommandManager.literal("add")
-                    .then(ClientCommandManager.argument("quantity", IntegerArgumentType.integer(1))
-                        .then(ClientCommandManager.argument("earnings", DoubleArgumentType.doubleArg(0.01D))
+                .then(ClientCommands.literal("add")
+                    .then(ClientCommands.argument("quantity", IntegerArgumentType.integer(1))
+                        .then(ClientCommands.argument("earnings", DoubleArgumentType.doubleArg(0.01D))
                             .executes(context -> {
                                 int quantity = IntegerArgumentType.getInteger(context, "quantity");
                                 double earnings = DoubleArgumentType.getDouble(context, "earnings");
@@ -133,7 +133,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
 
     private static void sendActionbarFeedback(Minecraft client, String message) {
         if (client != null && client.player != null) {
-            client.player.displayClientMessage(Component.literal(message), true);
+            client.gui.hud.setOverlayMessage(Component.literal(message), true);
         }
     }
 
@@ -239,7 +239,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
         }
 
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui) {
+        if (client.player == null) {
             return;
         }
 
