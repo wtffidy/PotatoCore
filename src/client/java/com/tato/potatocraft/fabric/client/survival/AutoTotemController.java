@@ -77,6 +77,11 @@ public final class AutoTotemController {
             status = "Creeper shield active; emergency totem remains safely stored";
             return;
         }
+        if (ThreatHandlingController.isShieldProtectingAgainstRangedThreat()) {
+            safeTicks = 0;
+            status = "Ranged-threat shield active; emergency totem remains safely stored";
+            return;
+        }
         boolean shouldEquip = critical || (threatened && health <= maximumHealth * THREAT_HEALTH_RATIO);
 
         if (shouldEquip) {
