@@ -30,7 +30,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
     public static double totalEarned;
     public static boolean hudEnabled = true;
     public static HudAnchor hudAnchor = HudAnchor.TOP_LEFT;
-    public static float hudScale = 1.0F;
+    public static float hudScale = 0.85F;
     public static int offsetX;
     public static int offsetY;
 

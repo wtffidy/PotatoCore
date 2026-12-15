@@ -89,7 +89,7 @@ public final class SalesHudConfig {
         public double totalEarned;
         public boolean hudEnabled = true;
         public String hudAnchor = PotatoSalesHud.HudAnchor.TOP_LEFT.name();
-        public float hudScale = 1.0F;
+        public float hudScale = 0.85F;
         public int offsetX;
         public int offsetY;
     }

@@ -88,6 +88,29 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_sales_hud_parts_have_independent_layout_and_26_3_drag_input(self) -> None:
+        hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfig.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfigScreen.java").read_text(encoding="utf-8")
+
+        for part in ("background", "header", "potatoIcon", "soldText", "coinIcon", "moneyText"):
+            self.assertIn("public PartLayout " + part, config)
+        self.assertIn("public float scale", config)
+        self.assertIn("enum HudPart", hud)
+        self.assertIn("getLayout(HudPart part)", hud)
+        self.assertIn("drawBackground(", hud)
+        self.assertIn("drawTextPart(", hud)
+        self.assertIn("drawItemPart(", hud)
+        self.assertIn("drawSpritePart(", hud)
+        self.assertIn("HudAnchor.TOP_RIGHT", config)
+        self.assertIn("resetLayout()", hud)
+        self.assertIn("mouseClicked(MouseButtonEvent event, boolean doubleClick)", screen)
+        self.assertIn("mouseDragged(MouseButtonEvent event, double dragX, double dragY)", screen)
+        self.assertIn("mouseReleased(MouseButtonEvent event)", screen)
+        self.assertIn("layout.x +=", screen)
+        self.assertIn("layout.scale =", screen)
+        self.assertIn("renderLivePreview", screen)
+
     def test_mining_pauses_for_full_inventory_and_resumes_without_losing_progress(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
 
