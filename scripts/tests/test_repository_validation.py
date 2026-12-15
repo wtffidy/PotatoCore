@@ -137,7 +137,7 @@ class RepositoryValidationTests(unittest.TestCase):
         screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfigScreen.java").read_text(encoding="utf-8")
         language = (ROOT / "src/main/resources/assets/potatocraft/lang/en_us.json").read_text(encoding="utf-8")
 
-        self.assertIn('InputConstants.KEY_K', hud)
+        self.assertIn('InputConstants.UNKNOWN.getValue()', hud)
         self.assertIn('InputConstants.KEY_J', hud)
         self.assertIn('new SalesHudConfigScreen(null)', hud)
         self.assertIn('ClientCommands.literal("edit")', hud)
