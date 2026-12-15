@@ -5,8 +5,10 @@ import baritone.api.IBaritone;
 import baritone.api.process.IBaritoneProcess;
 import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
+import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.ChatScreen;
 import com.tato.potatocraft.fabric.client.gui.PotatoCraftSettingsScreen;
 
@@ -48,10 +50,12 @@ public final class BaritoneScreenPauseController {
                 settingsParentHandoffTicks = 0;
             }
 
+            boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning();
+            boolean potatoCraftSettingsFlowOpen = settingsScreenOpen || settingsParentHandoffOpen;
             boolean screenOpen = currentScreen != null
                 && !(currentScreen instanceof ChatScreen)
-                && !settingsScreenOpen
-                && !settingsParentHandoffOpen;
+                && !(potatoCraftTaskActive && minecraft.gui.screen() instanceof OptionsScreen)
+                && !potatoCraftSettingsFlowOpen;
             process.setActive(screenOpen);
         } catch (RuntimeException ignored) {
             settingsParentScreen = null;
