@@ -127,7 +127,8 @@ public final class AutoClutchController {
             return;
         }
 
-        if (emergencyWaterPlayer.matches(player) && emergencyWaterInventorySlot >= 9) {
+        if (emergencyWaterPlayer != null && emergencyWaterPlayer.matches(player)
+                && emergencyWaterInventorySlot >= 9) {
             if (!restoreEmergencyWaterSlot(minecraft, player)) return;
         }
 
@@ -526,7 +527,8 @@ public final class AutoClutchController {
         }
 
         LocalPlayer player = minecraft.player;
-        if (emergencyWaterPosition != null || emergencyWaterPlayer.matches(player)) {
+        if (emergencyWaterPosition != null
+            || (emergencyWaterPlayer != null && emergencyWaterPlayer.matches(player))) {
             setClutchPauseActive(minecraft, true);
             return;
         }
@@ -1446,7 +1448,7 @@ public final class AutoClutchController {
         }
 
         boolean emergencyWaterRestored = true;
-        if (emergencyWaterPlayer.matches(player)) {
+        if (emergencyWaterPlayer != null && emergencyWaterPlayer.matches(player)) {
             emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
         } else if (emergencyWaterPlayer != null && !emergencyWaterPlayer.matches(player)) {
             if (canRebindEmergencyWater(player)) {
