@@ -1266,6 +1266,7 @@ public final class BaritoneFeatureController {
                 materialGatherStartingCount = currentCount;
                 materialGatheredBeforeDump = 0;
                 materialGatherDumpResumePending = false;
+                materialGatherSpacePausePending = false;
                 baritone.getMineProcess().mine(materialGatherTargetCount, lookup);
                 if (!baritone.getMineProcess().isActive()) {
                     throw new IllegalStateException("Baritone rejected the material mining task.");
@@ -2090,9 +2091,13 @@ public final class BaritoneFeatureController {
 
     /** Captures material-gather quota progress before Baritone loses control to the dump process. */
     public static void pauseForInventoryDump(Minecraft minecraft) {
-        if (!activeFeature.equals("Material gathering") || materialGatherDumpResumePending
+        if (!activeFeature.equals("Material gathering")
             || minecraft == null || minecraft.player == null || materialGatherLookup == null
             || materialGatherIndex >= materialGatherTasks.size()) {
+            return;
+        }
+        if (materialGatherDumpResumePending) {
+            materialGatherSpacePausePending = false;
             return;
         }
         int currentCount = countMatchingItems(minecraft, materialGatherLookup);
@@ -2109,6 +2114,7 @@ public final class BaritoneFeatureController {
         if (minecraft == null || minecraft.player == null || materialGatherLookup == null
             || materialGatherIndex >= materialGatherTasks.size()) {
             materialGatherDumpResumePending = false;
+            materialGatherSpacePausePending = false;
             stop();
             status = "Material gathering stopped because its task state was unavailable after inventory dump.";
             return;
@@ -2125,10 +2131,12 @@ public final class BaritoneFeatureController {
                 throw new IllegalStateException("Baritone rejected the resumed material mining task.");
             }
             materialGatherDumpResumePending = false;
+            materialGatherSpacePausePending = false;
             status = "Resumed gathering " + task.name() + " (" + materialGatheredBeforeDump + "/"
                 + task.quantity() + " items collected).";
         } catch (RuntimeException exception) {
             materialGatherDumpResumePending = false;
+            materialGatherSpacePausePending = false;
             stop();
             status = "Could not resume material gathering after inventory dump: " + message(exception);
         }
@@ -2197,6 +2205,7 @@ public final class BaritoneFeatureController {
         materialGatherStartingCount = 0;
         materialGatheredBeforeDump = 0;
         materialGatherDumpResumePending = false;
+        materialGatherSpacePausePending = false;
         stopAutoEating(Minecraft.getInstance());
         AutoCraftController.stop();
         BaritoneSettingsGuard.restore();
@@ -2697,7 +2706,7 @@ public final class BaritoneFeatureController {
 
     /** Returns whether Builder material gathering is paused for inventory space or a dump. */
     public static boolean isMaterialGatheringPausedForInventorySpace() {
-        return activeFeature.equals("Material gathering") && materialGatherDumpResumePending;
+        return activeFeature.equals("Material gathering") && materialGatherSpacePausePending;
     }
 
     /** Returns whether a tunnel, branch-mining, or material-gathering task is active. */
