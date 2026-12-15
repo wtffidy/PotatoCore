@@ -49,6 +49,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private EditBox forestrySelectorEdit;
     private EditBox miningTrashItemsEdit;
     private EditBox forestryTrashItemsEdit;
+    private EditBox miningReturnCommandEdit;
+    private EditBox forestryReturnCommandEdit;
     private String cachedMiningPreviewSelector;
     private String cachedMiningPreviewDimension;
     private List<Block> cachedMiningPreviewMatches = List.of();
@@ -114,6 +116,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         this.forestrySelectorEdit = null;
         this.miningTrashItemsEdit = null;
         this.forestryTrashItemsEdit = null;
+        this.miningReturnCommandEdit = null;
+        this.forestryReturnCommandEdit = null;
         this.farmPickupFilterEdit = null;
         this.itemPickupFilterEdit = null;
         this.inventoryRestockRulesEdit = null;
@@ -291,7 +295,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             case HUD -> 160;
             case ZOOM -> 252;
             case MINING -> 842 + (this.contentWidth - 20 < 354 ? 112 : 56) + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
-            case FORESTRY -> 360;
+            case FORESTRY -> 390;
             case EXCAVATION -> 380;
             case FARMING -> 570;
             case BUILDER -> 480;
@@ -491,7 +495,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("Checks dungeon chests and mineshaft chest minecarts. Unvaluable items stay in the container.",
                     left + 4, row + 344, COLOR_MUTED);
                 this.addLabel("Loot status: " + NearbyLootController.getStatus(), left + 4, row + 366, COLOR_TEXT);
-                int dumpControlsY = row + 450;
+                this.addLabel("RETURN TO MINE AFTER INVENTORY DUMP", left + 4, row + 390, COLOR_ACCENT);
+                this.miningReturnCommandEdit = new EditBox(
+                    this.font,
+                    left,
+                    row + 410,
+                    this.contentWidth - 20,
+                    22,
+                    Component.literal("/home mine")
+                );
+                this.miningReturnCommandEdit.setMaxLength(128);
+                this.miningReturnCommandEdit.setValue(ClientConfig.miningReturnCommand);
+                this.miningReturnCommandEdit.setResponder(value -> ClientConfig.miningReturnCommand = value);
+                this.addRenderableWidget(this.miningReturnCommandEdit);
+                this.addLabel("Example: /home mine. Leave blank to resume where the dump finished.", left + 4, row + 436, COLOR_MUTED);
+                int dumpControlsY = row + 468;
                 int dumpControlsWidth = this.contentWidth - 20;
                 boolean compactDumpControls = dumpControlsWidth < 354;
                 if (compactDumpControls) {
@@ -807,10 +825,25 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addRenderableWidget(this.forestryTrashItemsEdit);
                 this.addRenderableWidget(Button.builder(Component.literal("Defaults"), button -> {
                     ClientConfig.forestryTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
+                ClientConfig.forestryReturnCommand = "/home trees";
                     this.rebuildWidgets();
                 }).bounds(left + this.contentWidth - 114, row + 254, 94, 22).build());
                 this.addLabel("Only configured block items are dropped. Logs, saplings, tools, food and raw mats stay protected.",
                     left + 4, row + 282, COLOR_MUTED);
+                this.addLabel("RETURN TO TREES AFTER INVENTORY DUMP", left + 4, row + 306, COLOR_ACCENT);
+                this.forestryReturnCommandEdit = new EditBox(
+                    this.font,
+                    left,
+                    row + 326,
+                    this.contentWidth - 20,
+                    22,
+                    Component.literal("/home trees")
+                );
+                this.forestryReturnCommandEdit.setMaxLength(128);
+                this.forestryReturnCommandEdit.setValue(ClientConfig.forestryReturnCommand);
+                this.forestryReturnCommandEdit.setResponder(value -> ClientConfig.forestryReturnCommand = value);
+                this.addRenderableWidget(this.forestryReturnCommandEdit);
+                this.addLabel("Example: /home trees. Leave blank to resume where the dump finished.", left + 4, row + 352, COLOR_MUTED);
             }
             case EXCAVATION -> {
                 this.addLabel("BOUNDED AREA CLEARING", left + 4, row, COLOR_ACCENT);
@@ -1322,6 +1355,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         if (this.forestryTrashItemsEdit != null) {
             ClientConfig.forestryTrashItemIds = this.forestryTrashItemsEdit.getValue().trim();
         }
+        if (this.miningReturnCommandEdit != null) {
+            ClientConfig.miningReturnCommand = this.miningReturnCommandEdit.getValue().trim();
+        }
+        if (this.forestryReturnCommandEdit != null) {
+            ClientConfig.forestryReturnCommand = this.forestryReturnCommandEdit.getValue().trim();
+        }
         if (this.serverHomeCommandEdit != null) {
             ClientConfig.serverHomeCommand = this.serverHomeCommandEdit.getValue().trim();
         }
@@ -1450,6 +1489,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.miningPrecisionMode = true;
                 ClientConfig.miningAutoDropJunkEnabled = true;
                 ClientConfig.miningTrashItemIds = ClientConfig.DEFAULT_GATHERING_TRASH_ITEM_IDS;
+                ClientConfig.miningReturnCommand = "/home mine";
                 ClientConfig.miningAutoLootChestsEnabled = true;
             }
             case FORESTRY -> {
