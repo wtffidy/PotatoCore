@@ -64,8 +64,8 @@ class RepositoryValidationTests(unittest.TestCase):
             source = (ROOT / relative_path).read_text(encoding="utf-8")
             with self.subTest(path=relative_path):
                 for field in fields:
-                    self.assertRegex(source, rf"private static UUID {field}\\b")
-                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\\b")
+                    self.assertRegex(source, rf"private static UUID {field}\b")
+                    self.assertNotRegex(source, rf"private static LocalPlayer {field}\b")
 
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
