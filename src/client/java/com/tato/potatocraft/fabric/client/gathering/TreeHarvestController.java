@@ -242,7 +242,7 @@ public final class TreeHarvestController {
     private static void tickActiveTask() {
         Minecraft minecraft = Minecraft.getInstance();
         if (inventoryDumpPausePending) {
-            if (InventoryDumpController.isRunning()) {
+            if (InventoryDumpController.isRunning() || InventorySellController.isRunning()) {
                 status = "Forestry paused while inventory is being dumped.";
                 return;
             }
