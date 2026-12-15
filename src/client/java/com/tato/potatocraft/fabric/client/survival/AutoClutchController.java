@@ -848,6 +848,7 @@ public final class AutoClutchController {
                 ContainerInput.SWAP,
                 player
             );
+            player.getInventory().setSelectedSlot(placedWaterSwapHotbarSlot);
             status = "Equipping water bucket from inventory before clutching";
             setClutchPauseActive(minecraft, true);
             return true;
