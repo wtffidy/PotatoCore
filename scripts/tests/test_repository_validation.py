@@ -70,8 +70,10 @@ class RepositoryValidationTests(unittest.TestCase):
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
         self.assertIn("UUID playerId", source)
-        self.assertIn("System.identityHashCode(player)", source)
-        self.assertIn("boolean matches(LocalPlayer player)", source)
+        self.assertIn("WeakReference<LocalPlayer> playerReference", source)
+        self.assertIn("new WeakReference<>(player)", source)
+        self.assertIn("this.playerReference.get() == player", source)
+        self.assertNotIn("System.identityHashCode", source)
 
     def test_inventory_dump_stops_before_death_disconnect_and_critical_health(self) -> None:
         runtime = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientRuntime.java").read_text(encoding="utf-8")
