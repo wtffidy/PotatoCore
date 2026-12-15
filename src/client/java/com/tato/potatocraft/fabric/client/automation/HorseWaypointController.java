@@ -7,6 +7,9 @@ import baritone.api.utils.input.Input;
 import baritone.api.utils.IInputOverrideHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.level.block.Blocks;
@@ -33,9 +36,13 @@ public final class HorseWaypointController {
     private static IInputOverrideHandler ownedInputHandler;
     private static boolean previousForwardKeyDown;
     private static boolean previousJumpKeyDown;
+    private static boolean previousLeftKeyDown;
+    private static boolean previousRightKeyDown;
     private static boolean previousSprintKeyDown;
     private static boolean lastForwardKeyDown;
     private static boolean lastJumpKeyDown;
+    private static boolean lastLeftKeyDown;
+    private static boolean lastRightKeyDown;
     private static boolean lastSprintKeyDown;
     private static boolean previousForwardForced;
     private static boolean previousJumpForced;
@@ -50,6 +57,8 @@ public final class HorseWaypointController {
     private static boolean lastRightForced;
     private static boolean lastSprintForced;
     private static Vec3 lastHorsePosition;
+    private static BlockPos lastExplorationTarget;
+    private static boolean explorationVehiclePaused;
     private static String lastStatus = "";
 
     private HorseWaypointController() {
@@ -57,6 +66,11 @@ public final class HorseWaypointController {
 
     /** Steers a mounted horse toward the active waypoint while avoiding unsafe gaps and obstacles. */
     public static void tick(Minecraft minecraft) {
+        if (BaritoneFeatureController.isMountedExplorationVehicleActive()) {
+            tickMountedExplorationVehicle(minecraft);
+            return;
+        }
+
         if (!BaritoneFeatureController.isMountedHorseWaypointTravelActive()) {
             releaseInputs(minecraft);
             resetProgress();
@@ -174,6 +188,207 @@ public final class HorseWaypointController {
         updateStallWatchdog(horse);
     }
 
+    /** Steers an already-mounted horse or boat toward Baritone's current unexplored chunk goal. */
+    private static void tickMountedExplorationVehicle(Minecraft minecraft) {
+        LocalPlayer player = minecraft == null ? null : minecraft.player;
+        Entity vehicle = player == null ? null : player.getVehicle();
+        if (player == null || minecraft.level == null || minecraft.gameMode == null || vehicle == null) {
+            releaseInputs(minecraft);
+            return;
+        }
+
+        BlockPos target = BaritoneFeatureController.getMountedExplorationTarget(minecraft);
+        if (target == null) {
+            setMovementKeys(minecraft, false, false);
+            setStatus("Mounted exploration is waiting for Baritone to select an unexplored chunk.");
+            return;
+        }
+
+        if (!target.equals(lastExplorationTarget)) {
+            lastExplorationTarget = target.immutable();
+            explorationVehiclePaused = false;
+            stuckTicks = 0;
+            lastHorsePosition = vehicle.position();
+        }
+        if (explorationVehiclePaused) {
+            setMovementKeys(minecraft, false, false);
+            return;
+        }
+
+        if (vehicle instanceof AbstractHorse horse && horse.isAlive() && horse.isTamed() && horse.isSaddled()) {
+            steerExplorationHorse(minecraft, player, horse, target);
+            return;
+        }
+
+        String vehiclePath = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType()).getPath();
+        if (vehiclePath != null && vehiclePath.toLowerCase(java.util.Locale.ROOT).contains("boat")) {
+            steerExplorationBoat(minecraft, player, vehicle, target);
+            return;
+        }
+
+        releaseInputs(minecraft);
+        setStatus("Mounted exploration supports saddled horses and boats. Dismount to continue on foot.");
+    }
+
+    private static void steerExplorationHorse(Minecraft minecraft, LocalPlayer player, AbstractHorse horse, BlockPos target) {
+        if (jumpCooldownTicks > 0) jumpCooldownTicks--;
+
+        Vec3 difference = new Vec3(target.getX() + 0.5D, horse.getY(), target.getZ() + 0.5D).subtract(horse.position());
+        double horizontalDistanceSquared = difference.x * difference.x + difference.z * difference.z;
+        if (horizontalDistanceSquared <= ARRIVAL_DISTANCE_SQUARED) {
+            setMovementKeys(minecraft, false, false);
+            setStatus("Exploring on horseback. Waiting for the next unexplored chunk.");
+            updateExplorationStallWatchdog(horse, "Horse");
+            return;
+        }
+
+        float targetYaw = (float) (Math.atan2(-difference.x, difference.z) * 180.0D / Math.PI);
+        float yawDifference = wrapDegrees(targetYaw - player.getYRot());
+        float yawStep = Math.max(-YAW_TURN_LIMIT, Math.min(YAW_TURN_LIMIT, yawDifference));
+        player.setYRot(player.getYRot() + yawStep);
+        player.setYHeadRot(player.getYRot());
+
+        if (Math.abs(yawDifference) > 45.0F) {
+            setMovementKeys(minecraft, false, false);
+            return;
+        }
+
+        double yawRadians = Math.toRadians(player.getYRot());
+        double forwardX = -Math.sin(yawRadians);
+        double forwardZ = Math.cos(yawRadians);
+        BlockPos ahead = BlockPos.containing(
+            horse.getX() + forwardX * LOOKAHEAD_DISTANCE,
+            horse.getY() + 0.1D,
+            horse.getZ() + forwardZ * LOOKAHEAD_DISTANCE
+        );
+
+        if (!minecraft.level.hasChunkAt(ahead) || !minecraft.level.hasChunkAt(ahead.below())) {
+            pauseMountedExploration(minecraft, "Horse exploration paused at an unloaded chunk boundary.");
+            return;
+        }
+
+        BlockState aheadState = minecraft.level.getBlockState(ahead);
+        BlockState aboveState = minecraft.level.getBlockState(ahead.above());
+        BlockState upperState = minecraft.level.getBlockState(ahead.above(2));
+        BlockState floorState = minecraft.level.getBlockState(ahead.below());
+        if (isUnsafe(aheadState) || isUnsafe(floorState)) {
+            pauseMountedExploration(minecraft, "Horse exploration paused before a hazardous block.");
+            return;
+        }
+
+        if (!isPassable(minecraft, ahead, aheadState)) {
+            if (!canJumpObstacle(minecraft, ahead, aheadState, aboveState, upperState)) {
+                pauseMountedExploration(minecraft, "Horse exploration paused at an obstacle. Dismount to continue with on-foot pathfinding.");
+                return;
+            }
+
+            if (jumpCooldownTicks > 0) {
+                setMovementKeys(minecraft, true, false);
+                updateExplorationStallWatchdog(horse, "Horse");
+                return;
+            }
+
+            if (jumpChargeTicks < JUMP_CHARGE_TICKS) {
+                jumpChargeTicks++;
+                setMovementKeys(minecraft, false, true);
+                setStatus("Horse exploring and charging a short jump");
+                return;
+            }
+
+            jumpChargeTicks = 0;
+            jumpCooldownTicks = JUMP_COOLDOWN_TICKS;
+            setMovementKeys(minecraft, true, false);
+        } else {
+            jumpChargeTicks = 0;
+            if (!isSafeSupport(minecraft, ahead.below(), floorState)) {
+                pauseMountedExploration(minecraft, "Horse exploration paused before an unsupported drop.");
+                return;
+            }
+            setMovementKeys(minecraft, true, false);
+            setStatus("Exploring on horseback toward " + format(target));
+        }
+
+        updateExplorationStallWatchdog(horse, "Horse");
+    }
+
+    private static void steerExplorationBoat(Minecraft minecraft, LocalPlayer player, Entity boat, BlockPos target) {
+        Vec3 difference = new Vec3(target.getX() + 0.5D, boat.getY(), target.getZ() + 0.5D).subtract(boat.position());
+        double horizontalDistanceSquared = difference.x * difference.x + difference.z * difference.z;
+        if (horizontalDistanceSquared <= 100.0D) {
+            setMovementKeys(minecraft, false, false);
+            setStatus("Exploring by boat. Waiting for the next unexplored water route.");
+            updateExplorationStallWatchdog(boat, "Boat");
+            return;
+        }
+
+        float targetYaw = (float) (Math.atan2(-difference.x, difference.z) * 180.0D / Math.PI);
+        float yawDifference = wrapDegrees(targetYaw - boat.getYRot());
+        float yawStep = Math.max(-YAW_TURN_LIMIT, Math.min(YAW_TURN_LIMIT, yawDifference));
+        boat.setYRot(boat.getYRot() + yawStep);
+        player.setYRot(boat.getYRot());
+        player.setYHeadRot(player.getYRot());
+
+        if (Math.abs(yawDifference) > 35.0F) {
+            setMovementKeys(minecraft, false, false);
+            return;
+        }
+
+        double yawRadians = Math.toRadians(boat.getYRot());
+        double forwardX = -Math.sin(yawRadians);
+        double forwardZ = Math.cos(yawRadians);
+        BlockPos ahead = BlockPos.containing(
+            boat.getX() + forwardX * 3.0D,
+            boat.getY(),
+            boat.getZ() + forwardZ * 3.0D
+        );
+        if (!minecraft.level.hasChunkAt(ahead) || !minecraft.level.hasChunkAt(ahead.below())) {
+            pauseMountedExploration(minecraft, "Boat exploration paused at an unloaded chunk boundary.");
+            return;
+        }
+
+        BlockState aheadState = minecraft.level.getBlockState(ahead);
+        if (aheadState.hasBlockEntity() || isUnsafe(aheadState)
+            || !aheadState.getCollisionShape(minecraft.level, ahead).isEmpty()) {
+            pauseMountedExploration(minecraft, "Boat exploration paused before a blocked or hazardous waterway.");
+            return;
+        }
+
+        boolean waterAhead = minecraft.level.getFluidState(ahead).is(FluidTags.WATER)
+            || minecraft.level.getFluidState(ahead.below()).is(FluidTags.WATER)
+            || boat.isInWater();
+        if (!waterAhead) {
+            pauseMountedExploration(minecraft, "Boat exploration reached the shoreline. Dismount to continue exploring on land.");
+            return;
+        }
+
+        setMovementKeys(minecraft, true, false);
+        setStatus("Exploring by boat toward " + format(target));
+        updateExplorationStallWatchdog(boat, "Boat");
+    }
+
+    private static void pauseMountedExploration(Minecraft minecraft, String message) {
+        setMovementKeys(minecraft, false, false);
+        explorationVehiclePaused = true;
+        setStatus(message);
+        BaritoneFeatureController.reportMountedExplorationStatus(message);
+    }
+
+    private static void updateExplorationStallWatchdog(Entity vehicle, String vehicleName) {
+        Vec3 currentPosition = vehicle.position();
+        if (lastHorsePosition == null || currentPosition.distanceToSqr(lastHorsePosition) >= 0.01D) {
+            lastHorsePosition = currentPosition;
+            stuckTicks = 0;
+            return;
+        }
+
+        if (++stuckTicks >= STUCK_TIMEOUT_TICKS) {
+            setMovementKeys(Minecraft.getInstance(), false, false);
+            explorationVehiclePaused = true;
+            setStatus(vehicleName + " exploration stalled. Dismount to continue with Baritone on foot.");
+            BaritoneFeatureController.reportMountedExplorationStatus(lastStatus);
+        }
+    }
+
     private static boolean canJumpObstacle(Minecraft minecraft, BlockPos position, BlockState obstacle,
         BlockState above, BlockState upper) {
         if (obstacle.hasBlockEntity() || !obstacle.getFluidState().isEmpty()
@@ -243,18 +458,28 @@ public final class HorseWaypointController {
     }
 
     private static void setMovementKeys(Minecraft minecraft, boolean forward, boolean jump) {
+        setVehicleMovementKeys(minecraft, forward, jump, false, false);
+    }
+
+    private static void setVehicleMovementKeys(Minecraft minecraft, boolean forward, boolean jump, boolean left, boolean right) {
         if (!ownsInputs) {
             previousForwardKeyDown = minecraft.options.keyUp.isDown();
             previousJumpKeyDown = minecraft.options.keyJump.isDown();
+            previousLeftKeyDown = minecraft.options.keyLeft.isDown();
+            previousRightKeyDown = minecraft.options.keyRight.isDown();
             previousSprintKeyDown = minecraft.options.keySprint.isDown();
             ownsInputs = true;
         }
 
         minecraft.options.keyUp.setDown(forward);
         minecraft.options.keyJump.setDown(jump);
+        minecraft.options.keyLeft.setDown(left);
+        minecraft.options.keyRight.setDown(right);
         minecraft.options.keySprint.setDown(false);
         lastForwardKeyDown = forward;
         lastJumpKeyDown = jump;
+        lastLeftKeyDown = left;
+        lastRightKeyDown = right;
         lastSprintKeyDown = false;
 
         if (ownedInputHandler == null) {
@@ -320,6 +545,12 @@ public final class HorseWaypointController {
             if (minecraft.options.keyJump.isDown() == lastJumpKeyDown) {
                 minecraft.options.keyJump.setDown(previousJumpKeyDown);
             }
+            if (minecraft.options.keyLeft.isDown() == lastLeftKeyDown) {
+                minecraft.options.keyLeft.setDown(previousLeftKeyDown);
+            }
+            if (minecraft.options.keyRight.isDown() == lastRightKeyDown) {
+                minecraft.options.keyRight.setDown(previousRightKeyDown);
+            }
             if (minecraft.options.keySprint.isDown() == lastSprintKeyDown) {
                 minecraft.options.keySprint.setDown(previousSprintKeyDown);
             }
@@ -358,6 +589,8 @@ public final class HorseWaypointController {
         jumpCooldownTicks = 0;
         stuckTicks = 0;
         lastHorsePosition = null;
+        lastExplorationTarget = null;
+        explorationVehiclePaused = false;
         lastStatus = "";
     }
 
