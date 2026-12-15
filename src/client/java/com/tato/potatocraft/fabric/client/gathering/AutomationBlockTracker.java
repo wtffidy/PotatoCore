@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
 
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
@@ -352,8 +354,7 @@ public final class AutomationBlockTracker {
                 if (borrowedSlot) {
                     ItemStack currentSource = inventory.getItem(slot);
                     ItemStack currentHotbar = inventory.getItem(interactionSlot);
-                    if (ItemStack.isSameItemSameComponents(currentSource, displaced)
-                        && currentSource.getCount() == displaced.getCount()
+                    if (ItemStackSnapshotMatcher.matches(currentSource, displaced)
                         && (currentHotbar.isEmpty() || currentHotbar.getItem() == candidateSnapshot.getItem())) {
                         minecraft.gameMode.handleContainerInput(
                             minecraft.player.inventoryMenu.containerId, slot, interactionSlot,

@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
+import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
+
 import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
@@ -899,8 +901,7 @@ public final class TreeHarvestController {
             if (borrowedSlot) {
                 ItemStack currentSource = player.getInventory().getItem(saplingSlot);
                 ItemStack currentHotbar = player.getInventory().getItem(interactionSlot);
-                if (ItemStack.isSameItemSameComponents(currentSource, displaced)
-                    && currentSource.getCount() == displaced.getCount()
+                if (ItemStackSnapshotMatcher.matches(currentSource, displaced)
                     && (currentHotbar.isEmpty() || currentHotbar.is(currentSapling.asItem()))) {
                     minecraft.gameMode.handleContainerInput(
                         player.inventoryMenu.containerId, saplingSlot, interactionSlot, ContainerInput.SWAP, player);
