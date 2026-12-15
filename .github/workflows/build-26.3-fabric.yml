@@ -5,6 +5,8 @@ on:
     branches: [ main ]
     paths:
       - 'src/**'
+      - 'computercraft/**'
+      - 'tools/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -22,6 +24,8 @@ on:
     branches: [ main ]
     paths:
       - 'src/**'
+      - 'computercraft/**'
+      - 'tools/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
@@ -63,6 +67,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.2'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python and Lua validation dependencies
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check luaparser pynput==1.8.2
+
+      - name: Validate Python tools, ComputerCraft Lua, and pack metadata
+        shell: pwsh
+        run: |
+          python -m compileall -q scripts tools/PotatoMacroStudio
+          python -m unittest discover -s scripts/tests -p "test_*.py" -v
+          python -m unittest discover -s tools/PotatoMacroStudio/tests -p "test_*.py" -v
 
       - name: Build PotatoCraft Fabric 26.3
         shell: pwsh
