@@ -88,6 +88,29 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_mining_pauses_for_full_inventory_and_resumes_without_losing_progress(self) -> None:
+        gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
+
+        self.assertIn("private static boolean inventorySpacePausePending;", gathering)
+        start = gathering.split("public static boolean startMining(Minecraft minecraft)", 1)[1].split("public static boolean startForestry", 1)[0]
+        self.assertIn("inventorySpacePausePending", start)
+        self.assertIn("return resumeAfterInventorySpaceAvailable();", start)
+
+        pause = gathering.split("private static void pauseForInventorySpace(Minecraft minecraft)", 1)[1].split("private static boolean resumeAfterInventorySpaceAvailable()", 1)[0]
+        self.assertIn("activeGatheredBeforeDump +=", pause)
+        self.assertIn("baritone.getMineProcess().cancel();", pause)
+        self.assertIn("inventorySpacePausePending = true;", pause)
+        self.assertNotIn("stop();", pause)
+
+        resume = gathering.split("private static boolean resumeAfterInventorySpaceAvailable()", 1)[1].split("private static void stopAfterClaimDenial", 1)[0]
+        self.assertIn("activeQuantity - activeGatheredBeforeDump", resume)
+        self.assertIn("BaritoneSettingsGuard.applyMiningProfile(", resume)
+        self.assertIn("currentCount + remaining", resume)
+        self.assertIn("inventorySpacePausePending = false;", resume)
+
+        permissions = gathering.split("public static boolean shouldEnforceMiningPermissions()", 1)[1].split("public static String getStatus()", 1)[0]
+        self.assertIn("!inventorySpacePausePending", permissions)
+
     def test_temporary_navigation_cancels_and_restores_gathering_permissions(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
         features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")

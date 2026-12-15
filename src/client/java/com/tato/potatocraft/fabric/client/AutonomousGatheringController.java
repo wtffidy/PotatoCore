@@ -50,6 +50,7 @@ public final class AutonomousGatheringController {
     private static boolean lastTaskWasTree;
     private static int activeGatheredBeforeDump;
     private static boolean inventoryDumpResumePending;
+    private static boolean inventorySpacePausePending;
     private static BlockPos activeFarmCenter;
     private static long lastClaimDenialCount;
     private enum DeathResumeProcess {
@@ -68,6 +69,13 @@ public final class AutonomousGatheringController {
 
     public static boolean startMining(Minecraft minecraft) {
         lastTaskWasTree = false;
+        if (running && activeProcess == ActiveProcess.MINE && inventoryDumpResumePending) {
+            status = "Mining is paused for an inventory dump and will resume automatically when it finishes.";
+            return true;
+        }
+        if (running && activeProcess == ActiveProcess.MINE && inventorySpacePausePending) {
+            return resumeAfterInventorySpaceAvailable();
+        }
         return start(minecraft, ClientConfig.miningSelector, ClientConfig.miningQuantity, "Mining", false);
     }
 
@@ -205,6 +213,7 @@ public final class AutonomousGatheringController {
             activeStartingCount = startingCount;
             activeGatheredBeforeDump = 0;
             inventoryDumpResumePending = false;
+            inventorySpacePausePending = false;
             activeTaskName = taskName;
             activeMiningLookup = lookup;
             activeTarget = selector;
@@ -311,6 +320,10 @@ public final class AutonomousGatheringController {
         }
         if (inventoryDumpResumePending) {
             resumeAfterInventoryDump();
+            return;
+        }
+        if (inventorySpacePausePending) {
+            resumeAfterInventorySpaceAvailable();
             return;
         }
         if (TreeHarvestController.isRunning()) {
@@ -427,14 +440,7 @@ public final class AutonomousGatheringController {
 
             if (active && activeProcess == ActiveProcess.MINE && Minecraft.getInstance().gui.screen() == null
                 && !hasInventorySpace(Minecraft.getInstance())) {
-                int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
-                    Minecraft.getInstance(), ClientConfig.miningAutoDropJunkEnabled, ClientConfig.miningTrashItemIds);
-                if (droppedStacks > 0 && hasInventorySpace(Minecraft.getInstance())) {
-                    status = "Dropped " + droppedStacks + " configured junk stack(s); mining resumed.";
-                    return;
-                }
-                stop();
-                status = "Inventory full. Protected items were kept; clear space and restart gathering.";
+                pauseForInventorySpace(Minecraft.getInstance());
                 return;
             }
         } catch (RuntimeException exception) {
@@ -446,9 +452,98 @@ public final class AutonomousGatheringController {
             activeQuantity = 0;
             activeStartingCount = 0;
             activeTaskName = "";
+            inventorySpacePausePending = false;
             status = "Gathering stopped: " + exception.getMessage();
             restoreFarmSettings();
             BaritoneSettingsGuard.restore();
+        }
+    }
+
+    /** Pauses mining without discarding its target or collected-drop quota when the inventory fills. */
+    private static void pauseForInventorySpace(Minecraft minecraft) {
+        if (!inventorySpacePausePending) {
+            int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
+            if (matchingItems >= 0) {
+                activeGatheredBeforeDump += Math.max(0, matchingItems - activeStartingCount);
+                activeStartingCount = matchingItems;
+            }
+
+            try {
+                BaritoneAPI.getProvider().getPrimaryBaritone().getMineProcess().cancel();
+            } catch (RuntimeException exception) {
+                status = "Mining could not pause safely for a full inventory: " + exception.getMessage();
+                return;
+            }
+            inventorySpacePausePending = true;
+        }
+
+        int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+            minecraft,
+            ClientConfig.miningAutoDropJunkEnabled,
+            ClientConfig.miningTrashItemIds
+        );
+        if (droppedStacks > 0 && hasInventorySpace(minecraft)) {
+            resumeAfterInventorySpaceAvailable();
+            return;
+        }
+
+        status = "Mining paused: inventory full. Free a slot or use a registered dump chest; mining progress is saved.";
+    }
+
+    /** Reissues the saved mining objective after the player or inventory manager frees space. */
+    private static boolean resumeAfterInventorySpaceAvailable() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (!running || activeProcess != ActiveProcess.MINE || !inventorySpacePausePending) {
+            return false;
+        }
+        if (minecraft.player == null || minecraft.level == null) {
+            inventorySpacePausePending = false;
+            stop();
+            status = "Mining stopped because the world became unavailable while inventory space was needed.";
+            return false;
+        }
+        if (InventoryDumpController.isRunning() || NearbyLootController.isRunning()) {
+            status = "Mining is paused while the inventory or nearby-loot task finishes.";
+            return false;
+        }
+        if (minecraft.gui.screen() != null) {
+            status = "Mining is paused for inventory space. Close the open screen after freeing a slot.";
+            return false;
+        }
+
+        if (!hasInventorySpace(minecraft)) {
+            int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                minecraft,
+                ClientConfig.miningAutoDropJunkEnabled,
+                ClientConfig.miningTrashItemIds
+            );
+            if (droppedStacks == 0 || !hasInventorySpace(minecraft)) {
+                status = "Mining paused: inventory full. Free a slot or register a dump chest; mining progress is saved.";
+                return false;
+            }
+        }
+
+        try {
+            IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
+            int currentCount = countMatchingItems(minecraft, activeMiningLookup);
+            int remaining = activeQuantity > 0 ? Math.max(0, activeQuantity - activeGatheredBeforeDump) : 0;
+            activeStartingCount = currentCount;
+            BaritoneSettingsGuard.applyMiningProfile(!ClientConfig.miningPrecisionMode);
+            baritone.getMineProcess().mine(activeQuantity > 0 ? currentCount + remaining : 0, activeMiningLookup);
+            if (!baritone.getMineProcess().isActive()) {
+                throw new IllegalStateException("Baritone rejected the resumed mining task.");
+            }
+
+            inventorySpacePausePending = false;
+            status = activeQuantity > 0
+                ? activeTaskName + " resumed after inventory space was freed (" + activeGatheredBeforeDump + "/" + activeQuantity + " drops)."
+                : activeTaskName + " resumed after inventory space was freed.";
+            return true;
+        } catch (RuntimeException exception) {
+            inventorySpacePausePending = false;
+            stop();
+            status = "Could not resume mining after inventory space was freed: " + exception.getMessage();
+            return false;
         }
     }
 
@@ -492,6 +587,7 @@ public final class AutonomousGatheringController {
         activeStartingCount = 0;
         activeGatheredBeforeDump = 0;
         inventoryDumpResumePending = false;
+        inventorySpacePausePending = false;
         activeFarmCenter = null;
         activeTaskName = "";
         restoreFarmSettings();
@@ -560,15 +656,18 @@ public final class AutonomousGatheringController {
 
         IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
         if (activeProcess == ActiveProcess.MINE) {
-            int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
-            if (matchingItems >= 0) {
-                activeGatheredBeforeDump += Math.max(0, matchingItems - activeStartingCount);
-                activeStartingCount = matchingItems;
+            if (!inventorySpacePausePending) {
+                int matchingItems = countMatchingItems(minecraft, activeMiningLookup);
+                if (matchingItems >= 0) {
+                    activeGatheredBeforeDump += Math.max(0, matchingItems - activeStartingCount);
+                    activeStartingCount = matchingItems;
+                }
             }
 
             // The travel profile disables block breaking. Stop MineProcess first so it
             // cannot keep ticking against that profile while the inventory trip owns Baritone.
             baritone.getMineProcess().cancel();
+            inventorySpacePausePending = false;
             inventoryDumpResumePending = true;
         } else if (activeProcess == ActiveProcess.FARM) {
             baritone.getFarmProcess().onLostControl();
@@ -577,6 +676,7 @@ public final class AutonomousGatheringController {
     }
 
     private static void resumeAfterInventoryDump() {
+        inventorySpacePausePending = false;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null) {
             stop();
@@ -628,7 +728,7 @@ public final class AutonomousGatheringController {
 
     /** Returns whether the active mining task should own Baritone's break permission this tick. */
     public static boolean shouldEnforceMiningPermissions() {
-        return isMiningActive() && !inventoryDumpResumePending;
+        return isMiningActive() && !inventoryDumpResumePending && !inventorySpacePausePending;
     }
 
     /** Returns whether crop farming is currently active. */
