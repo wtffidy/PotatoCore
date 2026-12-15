@@ -281,6 +281,12 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("baritone.getFollowProcess().cancel();", gathering)
         self.assertIn("inventoryDumpResumePending = true;", gathering)
 
+        space_resume = gathering.split("private static boolean resumeAfterInventorySpaceAvailable()", 1)[1].split("private static void stopAfterClaimDenial", 1)[0]
+        dump_resume = gathering.split("private static void resumeAfterInventoryDump()", 1)[1].split("private static boolean isRunning()", 1)[0]
+        self.assertIn("beginNearbyInventoryDropRecovery(minecraft, baritone)", space_resume)
+        self.assertLess(space_resume.index("beginNearbyInventoryDropRecovery("), space_resume.index("baritone.getMineProcess().mine("))
+        self.assertIn("activeGatheredBeforeDump += Math.max(0, currentCount - activeStartingCount);", dump_resume)
+
     def test_builder_auto_crafting_uses_jei_transfer_instead_of_recipe_book_unlocks(self) -> None:
         planner = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/SchematicMaterialPlanner.java").read_text(encoding="utf-8")
         crafter = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/integration/jei/AutoCraftController.java").read_text(encoding="utf-8")
