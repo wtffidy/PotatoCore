@@ -161,6 +161,12 @@ class RepositoryValidationTests(unittest.TestCase):
         helper = source[helper_start:helper_end]
         self.assertIn("creeper.getSwellDir() > 0 || creeper.isIgnited()", helper)
         self.assertIn("player.hasLineOfSight(creeper)", helper)
+        self.assertNotIn("AutoTotemController.isTotemEquipped()", helper)
+        self.assertIn("public static boolean isShieldBlockingAgainstCreeper()", source)
+
+        totem = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoTotemController.java").read_text(encoding="utf-8")
+        self.assertIn("ThreatHandlingController.isShieldBlockingAgainstCreeper()", totem)
+        self.assertIn('status = "Creeper shield active; emergency totem remains safely stored";', totem)
         self.assertIn("AutoTotemController.isTotemEquipped()", helper)
         self.assertIn("player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0", helper)
 
