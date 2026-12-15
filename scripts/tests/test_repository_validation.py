@@ -710,6 +710,23 @@ class RepositoryValidationTests(unittest.TestCase):
         finish = source.split("private static void finishCurrentTree(Minecraft minecraft)", 1)[1].split("private static Block resolveSapling", 1)[0]
         self.assertIn("currentTreeHasSharedCanopy = false;", finish)
 
+    def test_auto_tool_only_yields_when_combat_actually_owns_the_player(self) -> None:
+        root = ROOT / "src/client/java/com/tato/potatocraft/fabric/client"
+        tool = (root / "gathering/AutoToolSwitcher.java").read_text(encoding="utf-8")
+        threat = (root / "survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+
+        self.assertNotIn("ThreatHandlingController.hasCurrentThreat()", tool)
+        self.assertEqual(tool.count("ThreatHandlingController.isCombatControlActive()"), 2)
+        combat_state = threat.split("public static boolean isCombatControlActive()", 1)[1].split("public static boolean hasImmediateThreat()", 1)[0]
+        self.assertIn("pauseProcess != null", combat_state)
+        self.assertIn("pauseProcess.isActive()", combat_state)
+        self.assertIn("!retreating", combat_state)
+        self.assertIn("!hazardRetreating", combat_state)
+        self.assertIn("!groupRetreating", combat_state)
+
+        enforcer = threat.split("public static void enforceCombatWeaponSelection", 1)[1].split("private static int findBestWeaponSlot", 1)[0]
+        self.assertIn("!pauseProcess.isActive()", enforcer)
+
     def test_forestry_accepts_leafless_fallen_and_mushroom_logs(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8")
 
