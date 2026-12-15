@@ -1140,18 +1140,27 @@ public final class AutoClutchController {
             return;
         }
 
-        if (player.onGround() || player.isInWater()
-            || player.getY() - pendingBlockHit.getLocation().y > MAXIMUM_CLUTCH_HEIGHT) {
+        if (player.onGround() || player.isInWater()) {
             cancelPendingBlockClutch(minecraft, player, "Block clutch target was lost before the inventory swap completed");
             return;
         }
 
         BlockHitResult currentLanding = findLandingSurface(minecraft, player);
-        BlockHitResult placementHit = getReachableLandingHit(minecraft, player, currentLanding);
-        if (placementHit == null || !wouldLandingCauseFallDamage(player, currentLanding)) {
-            status = "Block equipped; waiting for a safe landing surface within reach";
+        if (currentLanding == null
+            || player.getY() - currentLanding.getLocation().y > MAXIMUM_CLUTCH_HEIGHT
+            || !wouldLandingCauseFallDamage(player, currentLanding)) {
+            status = "Block equipped; waiting for a safe landing surface";
             if (pendingBlockWaitTicks >= BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS) {
                 cancelPendingBlockClutch(minecraft, player, "Safe block landing surface was lost before placement");
+            }
+            return;
+        }
+
+        BlockHitResult placementHit = getReachableLandingHit(minecraft, player, currentLanding);
+        if (placementHit == null) {
+            status = "Block equipped; waiting for the landing surface to enter reach";
+            if (pendingBlockWaitTicks >= BLOCK_SWAP_CONFIRM_TIMEOUT_TICKS) {
+                cancelPendingBlockClutch(minecraft, player, "Landing surface did not enter block interaction reach");
             }
             return;
         }
@@ -1200,6 +1209,12 @@ public final class AutoClutchController {
         if (player == null || minecraft == null || minecraft.gameMode == null
             || !closeBlockingScreen(minecraft, player)) {
             return false;
+        }
+
+        if (pendingBlockInventorySlot >= player.getInventory().getContainerSize()
+            || pendingBlockHotbarSlot < 0 || pendingBlockHotbarSlot >= 9) {
+            clearPendingBlockState();
+            return true;
         }
 
         ItemStack source = player.getInventory().getItem(pendingBlockInventorySlot);
