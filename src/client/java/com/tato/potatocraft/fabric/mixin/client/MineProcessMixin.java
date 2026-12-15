@@ -97,7 +97,15 @@ public abstract class MineProcessMixin {
         // MineProcess can tick after the controller that normally applies the profile.
         // Reassert permission at the process boundary so a stale navigation profile
         // cannot disable Builder's requested raw-material mining.
-        if (AutonomousGatheringController.isMiningActive()
+        if (AutonomousGatheringController.shouldEnforceMiningPermissions()
+            || BaritoneFeatureController.isMaterialGatheringActive()) {
+            BaritoneSettingsGuard.ensureMiningPermissions();
+        }
+    }
+
+    @Inject(method = "onTick", at = @At("TAIL"), remap = false)
+    private void potatoCraft$reassertMiningPermissionsAfterTick(boolean calcFailed, boolean isSafeToCancel, CallbackInfo callback) {
+        if (AutonomousGatheringController.shouldEnforceMiningPermissions()
             || BaritoneFeatureController.isMaterialGatheringActive()) {
             BaritoneSettingsGuard.ensureMiningPermissions();
         }
