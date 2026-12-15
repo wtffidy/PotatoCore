@@ -243,9 +243,27 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("PROCESS.setTarget(currentTarget);", forestry)
 
         gather = features.split('if (activeFeature.equals("Material gathering"))', 1)[1].split('if (activeFeature.equals("Excavation"))', 1)[0]
-        self.assertIn("pauseForInventoryDump(minecraft);", gather)
-        self.assertIn("Builder gathering paused: inventory full.", gather)
-        self.assertNotIn("materialGatherTasks = List.of();", gather.split("pauseForInventoryDump(minecraft);", 1)[0])
+        self.assertIn("pauseMaterialGatherForInventorySpace(minecraft);", gather)
+        self.assertIn("Builder gathering paused: waiting for space or an inventory dump.", gather)
+        self.assertNotIn("materialGatherTasks = List.of();", gather.split("pauseMaterialGatherForInventorySpace(minecraft);", 1)[0])
+        self.assertIn("materialGatherSpacePausePending", features)
+        self.assertIn("materialGatherSpacePausePending = false;", features)
+
+    def test_builder_inventory_wait_does_not_restart_or_repeat_a_dump(self) -> None:
+        features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+
+        pause = features.split("private static void pauseMaterialGatherForInventorySpace(Minecraft minecraft)", 1)[1].split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[0]
+        self.assertIn("primary().getMineProcess().cancel();", pause)
+        self.assertIn("materialGatherSpacePausePending = true;", pause)
+        self.assertNotIn("materialGatherDumpResumePending = true;", pause)
+
+        dump_pause = features.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[0]
+        self.assertIn("materialGatherSpacePausePending = false;", dump_pause)
+        self.assertIn("materialGatherDumpResumePending = true;", dump_pause)
+
+        request = dump.split("public static boolean requestIfNeeded(Minecraft minecraft)", 1)[1].split("public static void tick(Minecraft minecraft)", 1)[0]
+        self.assertIn("BaritoneFeatureController.isMaterialGatheringPausedForInventorySpace()", request)
 
     def test_mining_recovers_nearby_dropped_items_after_inventory_dump(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
