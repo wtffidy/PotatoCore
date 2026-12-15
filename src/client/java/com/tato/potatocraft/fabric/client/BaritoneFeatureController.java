@@ -2299,6 +2299,8 @@ public final class BaritoneFeatureController {
             return;
         }
 
+        releaseMountedHorseTravel();
+        mountedExplorationGoal = null;
         if (!activeFeature.equals("Material gathering")) {
             navigationDeathResumePending = true;
         }
