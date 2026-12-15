@@ -6,6 +6,7 @@ import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
+import com.tato.potatocraft.fabric.client.inventory.InventorySellController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 import com.tato.potatocraft.fabric.client.ClaimProtectionTracker;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -290,6 +291,10 @@ public final class TreeHarvestController {
             return;
         }
         if (inventorySpacePausePending) {
+            if (InventorySellController.isRunning()) {
+                status = InventorySellController.getStatus();
+                return;
+            }
             if (!hasInventorySpace(minecraft)) {
                 status = "Forestry paused: waiting for inventory space or a registered dump chest.";
                 return;
@@ -335,13 +340,6 @@ public final class TreeHarvestController {
         }
 
         if (minecraft.gui.screen() == null && !hasInventorySpace(minecraft)) {
-            int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
-                minecraft, ClientConfig.forestryAutoDropJunkEnabled, ClientConfig.forestryTrashItemIds);
-            if (droppedStacks > 0 && hasInventorySpace(minecraft)) {
-                status = "Dropped " + droppedStacks + " configured junk stack(s); forestry resumed.";
-                return;
-            }
-
             stopDestroying(minecraft);
             try {
                 BaritoneAPI.getProvider().getPrimaryBaritone().getPathingBehavior().cancelEverything();
@@ -350,7 +348,21 @@ public final class TreeHarvestController {
             }
             PROCESS.deactivate();
             inventorySpacePausePending = true;
-            status = "Forestry paused: inventory full. Waiting for a dump or a free slot.";
+
+            if (ClientConfig.forestryAutoDropJunkEnabled
+                && InventorySellController.start(minecraft, "Forestry", ClientConfig.forestryTrashItemIds)) {
+                status = InventorySellController.getStatus();
+                return;
+            }
+
+            int droppedStacks = GatheringInventoryCleanup.dropConfiguredTrash(
+                minecraft, ClientConfig.forestryAutoDropJunkEnabled, ClientConfig.forestryTrashItemIds);
+            if (droppedStacks > 0 && hasInventorySpace(minecraft)) {
+                status = "Dropped " + droppedStacks + " configured junk stack(s); forestry will resume.";
+                return;
+            }
+
+            status = "Forestry paused: inventory full. Waiting for sell, storage, or a free slot.";
             return;
         }
 
@@ -1384,6 +1396,7 @@ public final class TreeHarvestController {
     }
 
         private static void stopInternal(boolean cancelPathing) {
+        InventorySellController.stop(Minecraft.getInstance());
         stopExploration(Minecraft.getInstance());
         running = false;
         inventorySpacePausePending = false;
