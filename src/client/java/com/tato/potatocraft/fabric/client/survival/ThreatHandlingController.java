@@ -497,8 +497,7 @@ public final class ThreatHandlingController {
             boolean canAttack = shouldEngage
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
                 && player.hasLineOfSight(currentThreat);
-            if (shouldEngage) {
-                applyCombatMovementProfile();
+            if (shouldEngage) {                applyCombatMovementProfile();
                 // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
                 selectWeapon(player);
             } else {
@@ -876,12 +875,10 @@ public final class ThreatHandlingController {
         if (player.getLastHurtByMob() instanceof Mob attacker && isValidRecentAttacker(player, attacker)) return attacker;
 
         // The local client may omit the attacker reference; resolve a nearby hostile from the tick snapshot.
-        double reactionDistance = ClientConfig.threatDetectionRadius;
-        double reactionDistanceSquared = reactionDistance * reactionDistance;
+        double reactionDistanceSquared = getThreatDetectionRadiusSquared();
         return nearbyMobs.stream()
             .filter(mob -> (mob instanceof Enemy || mob.getTarget() == player)
-                && player.distanceToSqr(mob) <= reactionDistanceSquared
-                && player.distanceToSqr(mob) <= getThreatDetectionRadiusSquared())
+                && player.distanceToSqr(mob) <= reactionDistanceSquared)
             .min(Comparator.<Mob>comparingInt(mob -> mob.getTarget() == player ? 0 : isCreeperThreat(mob) ? 1 : 2)
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
@@ -893,10 +890,7 @@ public final class ThreatHandlingController {
             return false;
         }
 
-        double reactionDistance = ClientConfig.threatDetectionRadius;
-        double reactionDistanceSquared = reactionDistance * reactionDistance;
-        return player.distanceToSqr(attacker) <= reactionDistanceSquared
-            && player.distanceToSqr(attacker) <= getThreatDetectionRadiusSquared();
+        return player.distanceToSqr(attacker) <= getThreatDetectionRadiusSquared();
     }
 
     private static boolean wasRecentlyAttackedBy(LocalPlayer player, Mob threat) {
@@ -906,14 +900,13 @@ public final class ThreatHandlingController {
     }
 
     private static Mob findThreat(LocalPlayer player, List<Mob> nearbyMobs) {
-        double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+        double radiusSquared = getThreatDetectionRadiusSquared();
         Mob recentAttacker = recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)
             ? lastDamagingMob
             : null;
 
         return nearbyMobs.stream()
             .filter(mob -> player.distanceToSqr(mob) <= radiusSquared
-                && player.distanceToSqr(mob) <= getThreatDetectionRadiusSquared()
                 && (mob == recentAttacker
                     || (mob.getTarget() == player && (ClientConfig.threatAutoDefenseEnabled
                         || ClientConfig.threatAfkProtectionEnabled || isAutomationDefenseActive()))
@@ -998,8 +991,8 @@ public final class ThreatHandlingController {
     private static boolean isMiningAutomationActive() {
         return AutonomousGatheringController.isMiningActive() || BaritoneFeatureController.isMiningFeatureActive();
     }
-
-    /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */    private static boolean isEmergencyRetreatThreat(Mob mob) {
+    /** Identifies creepers and ranged hostiles that must trigger a retreat even outside mining. */
+    private static boolean isEmergencyRetreatThreat(Mob mob) {
         if (!(mob instanceof Enemy)) return false;
         ThreatKind kind = getThreatKind(mob);
         return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD
@@ -1019,9 +1012,13 @@ public final class ThreatHandlingController {
                 case "witch", "evoker", "ghast", "blaze" -> ThreatKind.RANGED_PRIORITY;
                 case "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither",
                     "ender_dragon", "ravager", "wither_skeleton", "vindicator", "piglin_brute",
-                    "hoglin", "zoglin" -> ThreatKind.DANGEROUS_NON_MELEE;
+                    "hoglin", "zoglin", "phantom", "vex", "slime", "magma_cube", "silverfish", "endermite"
+                    -> ThreatKind.DANGEROUS_NON_MELEE;
                 case "enderman" -> ThreatKind.MELEE_UNSAFE;
-                default -> ThreatKind.MELEE_SAFE;
+                case "zombie", "husk", "drowned", "spider", "cave_spider", "zombified_piglin", "piglin"
+                    -> ThreatKind.MELEE_SAFE;
+                // Unknown hostile/modded entities are treated conservatively until explicitly classified.
+                default -> ThreatKind.DANGEROUS_NON_MELEE;
             };
         });
     }
