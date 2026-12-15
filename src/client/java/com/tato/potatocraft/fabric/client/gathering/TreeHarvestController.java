@@ -699,11 +699,9 @@ public final class TreeHarvestController {
 
     /** Accepts fallen logs and logs with nearby mushrooms even after their leaves are gone. */
     private static boolean isLeaflessLogCluster(Minecraft minecraft, List<BlockPos> logs) {
-        if (hasHorizontalLog(minecraft, logs)) {
-            return true;
-        }
-
-        return hasNearbyMushrooms(minecraft, logs);
+        // Require both a fallen-log orientation and nearby fungi so ordinary horizontal
+        // player-built beams are not mistaken for leafless trees.
+        return hasHorizontalLog(minecraft, logs) && hasNearbyMushrooms(minecraft, logs);
     }
 
     private static boolean hasHorizontalLog(Minecraft minecraft, List<BlockPos> logs) {
