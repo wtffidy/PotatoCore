@@ -118,6 +118,9 @@ public final class BaritoneFeatureController {
     private static boolean autoEatPauseRequested;
     private static boolean autoEatWantsFood;
     private static boolean eatingItemStarted;
+    private static int eatingSwapPendingTicks;
+    private static int eatingSwapWaitTicks;
+    private static final int EATING_SWAP_CONFIRM_TICKS = 12;
     private static final int HEALING_FOOD_THRESHOLD = 18;
     private static final int AUTO_EAT_RETRY_TICKS = 100;
     private static final Set<String> UNSAFE_GATHER_FOOD_IDS = Set.of(
@@ -2435,12 +2438,12 @@ public final class BaritoneFeatureController {
                 ContainerInput.SWAP,
                 player
             );
-
-            if (!matchesEatingFoodSnapshot(player.getInventory().getItem(selectedSlot))) {
-                restoreEatingSelection(minecraft);
-                return false;
-            }
+            eatingSwapPendingTicks = 2;
+            eatingSwapWaitTicks = 0;
             eatingHand = InteractionHand.MAIN_HAND;
+            eatingFoodStartCount = selectedEatingFoodSnapshot.getCount();
+            status = "Waiting for the server to confirm the food swap.";
+            return true;
         }
 
         selectedEatingFoodSnapshot = getCurrentEatingFood(player).copy();
@@ -2593,6 +2596,8 @@ public final class BaritoneFeatureController {
         eatingFoodStartCount = -1;
         eatingItemsConsumed = 0;
         eatingItemStarted = false;
+        eatingSwapPendingTicks = 0;
+        eatingSwapWaitTicks = 0;
     }
 
     private static final class GatherSafetyProcess implements IBaritoneProcess {
@@ -2617,6 +2622,38 @@ public final class BaritoneFeatureController {
             if (!autoEatWantsFood) {
                 autoEatPauseRequested = false;
                 restoreEatingSelection(minecraft);
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (eatingSwapPendingTicks > 0) {
+                eatingSwapPendingTicks--;
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+            }
+
+            if (!selectedEatingFoodSnapshot.isEmpty() && !eatingItemStarted) {
+                if (!matchesEatingFoodSnapshot(getCurrentEatingFood(player))) {
+                    if (++eatingSwapWaitTicks < EATING_SWAP_CONFIRM_TICKS) {
+                        return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                    }
+                    restoreEatingSelection(minecraft);
+                    autoEatWantsFood = false;
+                    autoEatPauseRequested = false;
+                    autoEatRetryTicks = AUTO_EAT_RETRY_TICKS;
+                    status = "Server did not confirm the food swap; exploration will continue without changing food again.";
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+
+                if (useCurrentFood(minecraft, player)) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+                if (++eatingSwapWaitTicks < EATING_SWAP_CONFIRM_TICKS) {
+                    return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
+                }
+                restoreEatingSelection(minecraft);
+                autoEatWantsFood = false;
+                autoEatPauseRequested = false;
+                autoEatRetryTicks = AUTO_EAT_RETRY_TICKS;
+                status = "Food use was not accepted by the server; exploration will continue.";
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
