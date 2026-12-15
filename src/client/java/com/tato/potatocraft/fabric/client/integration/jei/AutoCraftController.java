@@ -5,26 +5,22 @@ import com.tato.potatocraft.fabric.client.survival.SurvivalController;
 import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.recipebook.RecipeCollection;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.display.RecipeDisplay;
-import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
-import net.minecraft.world.item.crafting.display.RecipeDisplayId;
-import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplay;
-import net.minecraft.world.item.crafting.display.SlotDisplayContext;
-import net.minecraft.util.context.ContextMap;
-
-import java.util.ArrayList;
+import mezz.jei.api.constants.RecipeTypes;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import mezz.jei.api.recipe.transfer.IRecipeTransferError;
+import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
+import mezz.jei.api.runtime.IJeiRuntime;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import java.util.List;
 
-/** Executes the JEI material plan through the server-synced vanilla recipe book. */
+/** Executes JEI's recipe plan through its registered crafting-grid transfer handler. */
 public final class AutoCraftController {
     private static final int MAX_RESULT_WAIT_TICKS = 40;
     private static final int MENU_SYNC_WAIT_TICKS = 2;
@@ -148,13 +144,34 @@ public final class AutoCraftController {
             return;
         }
 
-        RecipeDisplayId recipeDisplayId = findRecipeDisplay(minecraft, step);
-        if (recipeDisplayId == null) {
-            fail("Recipe is not available in the server recipe book: " + step.name());
+        IJeiRuntime runtime = PotatoCraftJeiPlugin.getRuntime();
+        if (runtime == null) {
+            fail("JEI recipe transfer is unavailable. Reopen the world after JEI finishes loading.");
             return;
         }
 
-        minecraft.gameMode.handlePlaceRecipe(menu.containerId, recipeDisplayId, false);
+        IRecipeCategory<RecipeHolder<CraftingRecipe>> category =
+            runtime.getRecipeManager().getRecipeCategory(RecipeTypes.CRAFTING);
+        IRecipeTransferHandler<AbstractContainerMenu, RecipeHolder<CraftingRecipe>> transferHandler =
+            runtime.getRecipeTransferManager().getRecipeTransferHandler(menu, category).orElse(null);
+        if (transferHandler == null) {
+            fail("JEI has no crafting-grid transfer handler for the open menu.");
+            return;
+        }
+
+        IRecipeTransferError transferError = transferHandler.transferRecipe(
+            menu,
+            step.recipe(),
+            step.recipeSlots(),
+            player,
+            false,
+            true
+        );
+        if (transferError != null) {
+            fail("JEI could not place ingredients for " + step.name() + ".");
+            return;
+        }
+
         waitTicks = 0;
         phase = CraftPhase.WAIT_FOR_RESULT;
         status = "Preparing " + step.name() + " (" + (stepIndex + 1) + "/" + steps.size() + ")";
@@ -188,85 +205,6 @@ public final class AutoCraftController {
         }
 
         return menu instanceof InventoryMenu || menu instanceof CraftingMenu;
-    }
-
-    private static RecipeDisplayId findRecipeDisplay(Minecraft minecraft, SchematicMaterialPlanner.CraftingStep step) {
-        LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.level == null) {
-            return null;
-        }
-
-        ContextMap context = SlotDisplayContext.fromLevel(minecraft.level);
-        for (RecipeCollection collection : player.getRecipeBook().getCollections()) {
-            for (RecipeDisplayEntry entry : collection.getRecipes()) {
-                if (entry.resultItems(context).stream().noneMatch(stack -> stack.getItem() == step.output())) {
-                    continue;
-                }
-
-                if (matchesIngredients(entry.display(), context, step)) {
-                    return entry.id();
-                }
-            }
-        }
-
-        return null;
-    }
-
-    private static boolean matchesIngredients(RecipeDisplay display, ContextMap context, SchematicMaterialPlanner.CraftingStep step) {
-        List<SlotDisplay> displayIngredients;
-        if (display instanceof ShapedCraftingRecipeDisplay shaped) {
-            if (shaped.width() != step.gridWidth() || shaped.height() != step.gridHeight()) {
-                return false;
-            }
-            displayIngredients = shaped.ingredients();
-        } else if (display instanceof ShapelessCraftingRecipeDisplay shapeless) {
-            if (step.requiresCraftingTable() != (shapeless.ingredients().size() > 4)) {
-                return false;
-            }
-            displayIngredients = shapeless.ingredients();
-        } else {
-            return false;
-        }
-
-        List<SlotDisplay> nonEmptyIngredients = displayIngredients.stream()
-            .filter(slot -> !slot.resolveForStacks(context).isEmpty())
-            .toList();
-        if (nonEmptyIngredients.size() != step.ingredients().size()) {
-            return false;
-        }
-
-        if (display instanceof ShapedCraftingRecipeDisplay) {
-            for (int index = 0; index < nonEmptyIngredients.size(); index++) {
-                SchematicMaterialPlanner.PlannedIngredient planned = step.ingredients().get(index);
-                boolean found = nonEmptyIngredients.get(index).resolveForStacks(context).stream()
-                    .anyMatch(stack -> stack.getItem() == planned.item());
-                if (!found) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        List<SchematicMaterialPlanner.PlannedIngredient> remainingIngredients = new ArrayList<>(step.ingredients());
-        for (SlotDisplay ingredientSlot : nonEmptyIngredients) {
-            List<ItemStack> choices = ingredientSlot.resolveForStacks(context);
-            int matchIndex = -1;
-            for (int ingredientIndex = 0; ingredientIndex < remainingIngredients.size(); ingredientIndex++) {
-                SchematicMaterialPlanner.PlannedIngredient planned = remainingIngredients.get(ingredientIndex);
-                if (choices.stream().anyMatch(stack -> stack.getItem() == planned.item())) {
-                    matchIndex = ingredientIndex;
-                    break;
-                }
-            }
-
-            if (matchIndex < 0) {
-                return false;
-            }
-
-            remainingIngredients.remove(matchIndex);
-        }
-
-        return remainingIngredients.isEmpty();
     }
 
     private static void finish() {
