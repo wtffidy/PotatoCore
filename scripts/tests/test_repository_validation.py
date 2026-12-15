@@ -128,6 +128,21 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertNotIn("RecipeDisplayId", crafter)
         self.assertNotIn("getRecipeBook().getCollections()", crafter)
 
+    def test_crop_farming_uses_bare_hands_and_restores_tool_settings(self) -> None:
+        guard = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneSettingsGuard.java").read_text(encoding="utf-8")
+
+        farm_profile = guard.split("public static void applyFarmProfile(", 1)[1].split("public static void applyBuilderProfile()", 1)[0]
+        farm_permissions = guard.split("public static void ensureFarmingPermissions()", 1)[1].split("public static void ensureExcavationPermissions()", 1)[0]
+        restore = guard.split("public static void restore()", 1)[1].split("private static final class TemporaryNavigationSnapshot", 1)[0]
+        capture = guard.split("private static Settings capture()", 1)[1].split("private static void applyNavigationSettings", 1)[0]
+
+        self.assertIn("settings.autoTool.value = false;", farm_profile)
+        self.assertIn("settings.assumeExternalAutoTool.value = false;", farm_profile)
+        self.assertIn("settings.autoTool.value = false;", farm_permissions)
+        self.assertIn("settings.assumeExternalAutoTool.value = false;", farm_permissions)
+        self.assertIn("previousAutoTool = settings.autoTool.value;", capture)
+        self.assertIn("settings.autoTool.value = previousAutoTool;", restore)
+
     def test_gathering_enforces_allow_break_at_mine_process_tick(self) -> None:
         features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
         mixin = (ROOT / "src/client/java/com/tato/potatocraft/fabric/mixin/client/MineProcessMixin.java").read_text(encoding="utf-8")
