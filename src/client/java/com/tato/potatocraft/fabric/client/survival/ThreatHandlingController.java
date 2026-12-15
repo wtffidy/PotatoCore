@@ -886,8 +886,7 @@ public final class ThreatHandlingController {
     }
 
     private static boolean isValidRecentAttacker(LocalPlayer player, Mob attacker) {
-        if (player == null || attacker == null || !attacker.isAlive() || attacker.isRemoved()
-            || (!(attacker instanceof Enemy) && attacker.getTarget() != player)) {
+        if (player == null || attacker == null || !attacker.isAlive() || attacker.isRemoved()) {
             return false;
         }
 
