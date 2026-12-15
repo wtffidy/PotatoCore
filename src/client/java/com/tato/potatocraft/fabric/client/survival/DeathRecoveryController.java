@@ -505,7 +505,8 @@ public final class DeathRecoveryController {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gui.screen() != null || !(player.containerMenu instanceof InventoryMenu)) return;
 
-        if (deathStoneInventorySlot >= 9 && !deathStoneSwapOwner.matches(player)) {
+        if (deathStoneInventorySlot >= 9
+            && (deathStoneSwapOwner == null || !deathStoneSwapOwner.matches(player))) {
             if (!canRestoreDeathStoneSwap(player)) {
                 LOGGER.warn("Death Stone inventory swap no longer matches its snapshot after respawn; leaving current items untouched.");
                 restoreSelectedSlotIfStillOnSwapSlot(player);
