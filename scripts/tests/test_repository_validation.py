@@ -293,7 +293,9 @@ class RepositoryValidationTests(unittest.TestCase):
 
         self.assertIn("managesAutoEatingForActiveFeature()", features)
         self.assertIn("!activeFeature.isBlank() && ClientConfig.builderAutoEatEnabled", features)
-        self.assertIn("foodSessionActive && !player.isUsingItem()", survival)
+        handoff = survival.split("if (BaritoneFeatureController.managesAutoEatingForActiveFeature())", 1)[1].split("if (BaritoneFeatureController.isAutoEatingActive())", 1)[0]
+        self.assertIn("recordFoodConsumption(player)", handoff)
+        self.assertIn("stopEating(minecraft)", handoff)
         self.assertIn("EATING_SWAP_CONFIRM_TICKS = 6", features)
         self.assertIn("autoEatRetryTicks = Math.max(autoEatRetryTicks, 1);", features)
 

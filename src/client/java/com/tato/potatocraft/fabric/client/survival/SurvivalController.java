@@ -340,10 +340,32 @@ public final class SurvivalController {
         }
 
         if (BaritoneFeatureController.managesAutoEatingForActiveFeature()) {
-            // A serving already in progress may finish, but only the active Baritone
-            // feature may select subsequent food. Cancelling the bite here made the
-            // two auto-eat controllers fight over the same use action.
-            if (foodSessionActive && !player.isUsingItem()) {
+            // Let the current serving finish, but don't start another one from this
+            // controller. Record consumption before restoring any temporary inventory swap.
+            if (foodSessionActive) {
+                if (!matchesSelectedFoodSnapshot(getCurrentFood(player))) {
+                    stopEating(minecraft);
+                    foodCooldownTicks = FOOD_RETRY_TICKS;
+                    status = "Food selection changed during auto-eat handoff; current inventory was preserved.";
+                    return;
+                }
+
+                if (player.isUsingItem()) {
+                    if (!isFood(player.getUseItem())) {
+                        stopEating(minecraft);
+                        return;
+                    }
+
+                    if (!eatingFood) {
+                        eatingFood = true;
+                        foodUseStartCount = getCurrentFood(player).getCount();
+                    } else {
+                        recordFoodConsumption(player);
+                    }
+                    return;
+                }
+
+                if (eatingFood) recordFoodConsumption(player);
                 stopEating(minecraft);
             }
             return;
