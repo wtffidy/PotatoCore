@@ -285,7 +285,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
             case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
-            case AUTOMATION -> 640;
+            case AUTOMATION -> 230;
             case MACROS -> 230;
             case MOVEMENT -> 160;
             case HUD -> 160;
