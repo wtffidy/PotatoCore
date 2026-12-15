@@ -174,6 +174,14 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("matchesEatingFoodSnapshot(getCurrentEatingFood(player))", process)
         self.assertIn("Server did not confirm the food swap", process)
 
+    def test_preferred_pickaxe_priority_includes_copper(self) -> None:
+        tool = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/AutoToolSwitcher.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
+
+        self.assertIn('"stone", "copper", "iron"', tool)
+        self.assertIn('"stone,copper,iron,diamond,netherite,gold,wood"', config)
+        self.assertIn("DEFAULT_PICKAXE_PRIORITY::contains", tool)
+
     def test_mining_pauses_for_full_inventory_and_resumes_without_losing_progress(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
 
