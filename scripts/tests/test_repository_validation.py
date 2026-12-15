@@ -83,6 +83,18 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("player.onGround() && !player.isInWater()", pickup)
         self.assertIn("waterPickupOverallTicks", pickup)
         self.assertIn("boolean screenReady = closeBlockingScreen(minecraft, player);", pickup)
+        self.assertIn('status = "Closing the open screen before recovering the water bucket";', pickup)
+
+    def test_pending_water_clutch_closes_menus_before_cancellation_and_keeps_recovery_routable(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
+        tick = source.split("public static void tick(Minecraft minecraft)", 1)[1].split("private static BlockHitResult findLandingSurface", 1)[0]
+        pending = source.split("private static void tickPendingWaterPlacement", 1)[1].split("private static boolean placeWaterBucket", 1)[0]
+
+        self.assertIn("pendingWaterHit != null || placedWaterInventorySlot >= 9", tick)
+        self.assertIn("if (!closeBlockingScreen(minecraft, player))", pending)
+        self.assertLess(pending.index("if (!closeBlockingScreen(minecraft, player))"), pending.index("if (placedWaterOwner != null"))
+        self.assertLess(pending.index("if (!closeBlockingScreen(minecraft, player))"), pending.index("if (placedWaterDimension == null"))
+        self.assertIn('status = "Closing the open screen before completing the water clutch";', pending)
 
     def test_auto_clutch_uses_reachable_collision_hit_and_defers_inventory_block_swap(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
