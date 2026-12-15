@@ -18,6 +18,10 @@ public final class ClientConfig {
     public static boolean leftClickHoldMode;
     public static int rightClickIntervalMs = 250;
     public static boolean showHud = true;
+    public static String hudAnchor = "TOP_LEFT";
+    public static float hudScale = 1.0f;
+    public static int hudOffsetX;
+    public static int hudOffsetY;
     public static String lastSettingsTab = "GENERAL";
     public static boolean warnLowDurability = true;
     public static int durabilityWarningPercent = 15;
@@ -123,6 +127,13 @@ public final class ClientConfig {
         leftClickHoldMode = parseBoolean(properties, "leftClickHoldMode", leftClickHoldMode);
         rightClickIntervalMs = clamp(parseInt(properties, "rightClickIntervalMs", rightClickIntervalMs), 50, 5000);
         showHud = parseBoolean(properties, "showHud", showHud);
+        hudAnchor = readString(properties, "hudAnchor", hudAnchor, 24).toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT").contains(hudAnchor)) {
+            hudAnchor = "TOP_LEFT";
+        }
+        hudScale = clamp(parseFloat(properties, "hudScale", hudScale), 0.5f, 2.0f);
+        hudOffsetX = clamp(parseInt(properties, "hudOffsetX", hudOffsetX), -400, 400);
+        hudOffsetY = clamp(parseInt(properties, "hudOffsetY", hudOffsetY), -400, 400);
         warnLowDurability = parseBoolean(properties, "warnLowDurability", warnLowDurability);
         durabilityWarningPercent = clamp(parseInt(properties, "durabilityWarningPercent", durabilityWarningPercent), 1, 100);
         loopMacro = parseBoolean(properties, "loopMacro", loopMacro);
@@ -217,6 +228,10 @@ public final class ClientConfig {
         properties.setProperty("leftClickHoldMode", Boolean.toString(leftClickHoldMode));
         properties.setProperty("rightClickIntervalMs", Integer.toString(clamp(rightClickIntervalMs, 50, 5000)));
         properties.setProperty("showHud", Boolean.toString(showHud));
+        properties.setProperty("hudAnchor", hudAnchor);
+        properties.setProperty("hudScale", Float.toString(clamp(hudScale, 0.5f, 2.0f)));
+        properties.setProperty("hudOffsetX", Integer.toString(clamp(hudOffsetX, -400, 400)));
+        properties.setProperty("hudOffsetY", Integer.toString(clamp(hudOffsetY, -400, 400)));
         properties.setProperty("lastSettingsTab", lastSettingsTab);
         properties.setProperty("warnLowDurability", Boolean.toString(warnLowDurability));
         properties.setProperty("durabilityWarningPercent", Integer.toString(clamp(durabilityWarningPercent, 1, 100)));
@@ -314,6 +329,13 @@ public final class ClientConfig {
     }
 
     private static void normalizeStringSettings() {
+        hudAnchor = sanitizeString(hudAnchor, "TOP_LEFT", 24).toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("TOP_LEFT", "TOP_RIGHT", "BOTTOM_LEFT", "BOTTOM_RIGHT").contains(hudAnchor)) {
+            hudAnchor = "TOP_LEFT";
+        }
+        hudScale = clamp(hudScale, 0.5f, 2.0f);
+        hudOffsetX = clamp(hudOffsetX, -400, 400);
+        hudOffsetY = clamp(hudOffsetY, -400, 400);
         macroSequence = sanitizeString(macroSequence, "ATTACK:150,WAIT:350,USE:150,WAIT:500", 4096);
         if (macroSequence.isEmpty()) macroSequence = "ATTACK:150,WAIT:350";
 

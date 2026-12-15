@@ -24,5 +24,9 @@
   "modmenu.summaryTranslation.potatocraft": "PotatoCraft automation tools with the Spud Ledger sales HUD.",
   "modmenu.descriptionTranslation.potatocraft": "Client-side automation and quality-of-life tools, including Spud Ledger sales tracking with a live HUD preview and configurable positioning.",
   "key.potatocraft.sales_hud_layout": "Open Spud Ledger Layout Editor",
-  "key.potatocraft.sales_hud_clear_history": "Clear Spud Ledger recent sales"
+  "key.potatocraft.sales_hud_clear_history": "Clear Spud Ledger recent sales",
+  "option.potatocraft.hud_anchor": "HUD Anchor",
+  "option.potatocraft.hud_scale": "HUD Scale",
+  "option.potatocraft.hud_offset_x": "HUD Offset X",
+  "option.potatocraft.hud_offset_y": "HUD Offset Y"
 }

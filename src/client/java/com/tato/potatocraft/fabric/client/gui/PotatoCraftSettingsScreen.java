@@ -9,6 +9,8 @@ import com.tato.potatocraft.fabric.client.gathering.ClientHarvestCompatibility;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneCommandController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
+import com.tato.potatocraft.fabric.client.ClientKeyMappings;
+import com.tato.potatocraft.fabric.client.ui.StatusHud;
 import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.inventory.NearbyLootController;
@@ -35,9 +37,21 @@ import java.util.Locale;
 public final class PotatoCraftSettingsScreen extends Screen {
     private static final int PANEL_TOP = 8;
     private static final int PANEL_BOTTOM_MARGIN = 8;
-    private static final int COLOR_TEXT = 0xFFF0F3F8;
-    private static final int COLOR_MUTED = 0xFF9AA8B8;
+
+    // Warm potato-harvest workshop palette.
+    private static final int COLOR_TEXT = 0xFFF5E6C8;
+    private static final int COLOR_MUTED = 0xFFC7B293;
+    private static final int COLOR_GOLD = 0xFFF3C669;
     private static final int COLOR_ACCENT = 0xFF73C9A5;
+    private static final int COLOR_BG_DIM = 0x800B0806;
+    private static final int COLOR_PANEL = 0xE617110D;
+    private static final int COLOR_HEADER = 0xF0221913;
+    private static final int COLOR_SIDEBAR = 0xDC1C1510;
+    private static final int COLOR_CONTENT = 0xDC140F0B;
+    private static final int COLOR_CARD = 0xD8231A14;
+    private static final int COLOR_CARD_ALT = 0xE2291F18;
+    private static final int COLOR_BORDER = 0xFF4A3725;
+    private static final int COLOR_DIVIDER = 0xFF38291B;
 
     private final Screen parent;
     private final List<ScreenLabel> labels = new ArrayList<>();
@@ -293,11 +307,11 @@ public final class PotatoCraftSettingsScreen extends Screen {
 
     private int getActiveTabContentHeight() {
         return switch (this.activeTab) {
-            case GENERAL -> this.contentWidth >= 520 ? 190 : 280;
+            case GENERAL -> this.contentWidth >= 520 ? 225 : 325;
             case AUTOMATION -> 230;
             case MACROS -> 230;
             case MOVEMENT -> 160;
-            case HUD -> 160;
+            case HUD -> 355;
             case ZOOM -> 252;
             case MINING -> 860 + (this.contentWidth - 20 < 354 ? 112 : 56) + InventoryDumpController.getDumpPointCount(Minecraft.getInstance()) * 28;
             case FORESTRY -> 390;
@@ -345,6 +359,21 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 this.addLabel("HUD  " + (ClientConfig.showHud ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 48, COLOR_TEXT);
                 this.addLabel("ZOOM  " + (ClientConfig.zoomEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 68, COLOR_TEXT);
                 this.addLabel("AUTO TOOL  " + (ClientConfig.autoToolSwitchEnabled ? "Enabled" : "Disabled"), utilitiesX + 12, utilitiesY + 88, COLOR_TEXT);
+
+                int shortcutsY = this.contentWidth >= 520 ? row + 128 : row + 252;
+                this.addLabel("QUICK HOTKEYS", left + 4, shortcutsY, COLOR_GOLD);
+                this.addLabel(
+                    "Settings: " + ClientKeyMappings.OPEN_SETTINGS.getTranslatedKeyMessage().getString()
+                        + "  |  HUD: " + ClientKeyMappings.TOGGLE_HUD.getTranslatedKeyMessage().getString()
+                        + "  |  Stop: " + ClientKeyMappings.EMERGENCY_STOP.getTranslatedKeyMessage().getString(),
+                    left + 8, shortcutsY + 18, COLOR_MUTED
+                );
+                this.addLabel(
+                    "Left Click: " + ClientKeyMappings.TOGGLE_LEFT_CLICK.getTranslatedKeyMessage().getString()
+                        + "  |  Right Click: " + ClientKeyMappings.TOGGLE_RIGHT_CLICK.getTranslatedKeyMessage().getString()
+                        + "  |  Macro: " + ClientKeyMappings.TOGGLE_MACRO.getTranslatedKeyMessage().getString(),
+                    left + 8, shortcutsY + 34, COLOR_MUTED
+                );
             }
             case AUTOMATION -> {
                 this.addAdjuster(
@@ -432,10 +461,38 @@ public final class PotatoCraftSettingsScreen extends Screen {
                     ClientConfig.durabilityWarningPercent + "%",
                     () -> ClientConfig.durabilityWarningPercent = clamp(ClientConfig.durabilityWarningPercent - 5, 1, 100),
                     () -> ClientConfig.durabilityWarningPercent = clamp(ClientConfig.durabilityWarningPercent + 5, 1, 100),
-                    row + 78
+                    row + 68
                 );
-                this.addLabel("The warning is shown for the item currently held in your main hand.", left + 4, row + 120, COLOR_MUTED);
-                this.addLabel("The HUD includes coordinates, direction and automation states.", left + 4, row + 138, COLOR_MUTED);
+                this.addRenderableWidget(Button.builder(
+                    Component.literal("HUD Anchor: " + formatAnchor(ClientConfig.hudAnchor)),
+                    button -> {
+                        ClientConfig.hudAnchor = nextAnchor(ClientConfig.hudAnchor);
+                        ClientConfig.save();
+                        this.rebuildWidgets();
+                    }
+                ).bounds(left, row + 102, Math.min(220, this.contentWidth - 20), 22).build());
+                this.addAdjuster(
+                    "HUD Scale",
+                    String.format(Locale.ROOT, "%.2fx", ClientConfig.hudScale),
+                    () -> ClientConfig.hudScale = clamp(Math.round((ClientConfig.hudScale - 0.05f) * 20.0f) / 20.0f, 0.5f, 2.0f),
+                    () -> ClientConfig.hudScale = clamp(Math.round((ClientConfig.hudScale + 0.05f) * 20.0f) / 20.0f, 0.5f, 2.0f),
+                    row + 130
+                );
+                this.addAdjuster(
+                    "Offset X",
+                    (ClientConfig.hudOffsetX > 0 ? "+" : "") + ClientConfig.hudOffsetX + "px",
+                    () -> ClientConfig.hudOffsetX = clamp(ClientConfig.hudOffsetX - 4, -400, 400),
+                    () -> ClientConfig.hudOffsetX = clamp(ClientConfig.hudOffsetX + 4, -400, 400),
+                    row + 164
+                );
+                this.addAdjuster(
+                    "Offset Y",
+                    (ClientConfig.hudOffsetY > 0 ? "+" : "") + ClientConfig.hudOffsetY + "px",
+                    () -> ClientConfig.hudOffsetY = clamp(ClientConfig.hudOffsetY - 4, -400, 400),
+                    () -> ClientConfig.hudOffsetY = clamp(ClientConfig.hudOffsetY + 4, -400, 400),
+                    row + 198
+                );
+                this.addLabel("Live HUD Preview", left + 4, row + 234, COLOR_GOLD);
             }
             case MINING -> {
                 this.addLabel("MINING TARGET", left + 4, row, COLOR_ACCENT);
@@ -1416,6 +1473,42 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.text(this.font, name, x + 5, y + 30, COLOR_TEXT, true);
     }
 
+    private void drawHudMiniPreview(GuiGraphicsExtractor graphics, int left, int row) {
+        int boxWidth = Math.max(120, Math.min(280, this.contentWidth - 20));
+        int boxHeight = 88;
+        int boxY = row + 250;
+        graphics.fill(left, boxY, left + boxWidth, boxY + boxHeight, 0xFF120D09);
+        graphics.outline(left, boxY, boxWidth, boxHeight, COLOR_BORDER);
+        graphics.fill(left, boxY, left + boxWidth, boxY + 2, COLOR_GOLD);
+
+        Minecraft client = this.minecraft;
+        if (client == null) {
+            return;
+        }
+
+        StatusHud.HudDimensions dimensions = StatusHud.getDimensions(client);
+        float previewScale = Math.min(
+            0.7f,
+            Math.min((boxWidth - 12.0f) / Math.max(1, dimensions.width()),
+                (boxHeight - 12.0f) / Math.max(1, dimensions.height()))
+        );
+        boolean rightAligned = ClientConfig.hudAnchor.endsWith("RIGHT");
+        boolean bottomAligned = ClientConfig.hudAnchor.startsWith("BOTTOM");
+        float hudWidth = dimensions.width() * previewScale;
+        float hudHeight = dimensions.height() * previewScale;
+        float previewX = rightAligned ? left + boxWidth - hudWidth - 6 : left + 6;
+        float previewY = bottomAligned ? boxY + boxHeight - hudHeight - 6 : boxY + 6;
+        previewX += ClientConfig.hudOffsetX * 0.08f;
+        previewY += ClientConfig.hudOffsetY * 0.08f;
+
+        graphics.enableScissor(left + 2, boxY + 3, left + boxWidth - 2, boxY + boxHeight - 2);
+        try {
+            StatusHud.renderPreview(graphics, client, previewX, previewY, previewScale);
+        } finally {
+            graphics.disableScissor();
+        }
+    }
+
     private void addToggle(String label, boolean enabled, Runnable action, int y) {
         int x = this.contentX + 10;
         int width = this.contentWidth - 20;
@@ -1423,7 +1516,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         String visibleLabel = this.font.plainSubstrByWidth(label, Math.max(20, this.contentWidth - 98));
         this.labels.add(new ScreenLabel(x + 8, y + 7, visibleLabel, COLOR_TEXT));
         this.addRenderableWidget(
-            Button.builder(Component.literal(enabled ? "ON" : "OFF"), button -> {
+            Button.builder(Component.literal(enabled ? "§aON" : "§7OFF"), button -> {
                 action.run();
                 this.saveMacroText();
                 ClientConfig.save();
@@ -1456,9 +1549,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
     }
 
     private void addLabel(String value, int x, int y, int color) {
-        if (color != COLOR_MUTED) {
-            this.labels.add(new ScreenLabel(x, y, value, color));
-        }
+        this.labels.add(new ScreenLabel(x, y, value, color));
     }
 
     private void resetCurrentTab() {
@@ -1487,6 +1578,10 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 ClientConfig.showHud = true;
                 ClientConfig.warnLowDurability = true;
                 ClientConfig.durabilityWarningPercent = 15;
+                ClientConfig.hudAnchor = "TOP_LEFT";
+                ClientConfig.hudScale = 1.0f;
+                ClientConfig.hudOffsetX = 0;
+                ClientConfig.hudOffsetY = 0;
             }
             case MINING -> {
                 ClientConfig.miningSelector = "#minecraft:ores";
@@ -1585,25 +1680,26 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int contentTop = this.getContentViewportTop();
         int contentBottom = this.getContentViewportBottom();
 
-        graphics.fill(0, 0, this.width, this.height, 0x70081018);
-        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, 0xC8141E2A);
-        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
-        graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, 0xD81B2936);
-        graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, 0xC8152330);
-        graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, 0xC8101923);
+        graphics.fill(0, 0, this.width, this.height, COLOR_BG_DIM);
+        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, COLOR_PANEL);
+        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 3, COLOR_GOLD);
+        graphics.fill(this.panelX, PANEL_TOP + 3, this.panelX + this.panelWidth, PANEL_TOP + 5, COLOR_ACCENT);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, COLOR_HEADER);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, COLOR_SIDEBAR);
+        graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, COLOR_CONTENT);
         for (int index = this.navigationWidgetStartIndex; index < this.navigationWidgetEndIndex && index < this.children().size(); index++) {
             if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
                 && widget.getMessage().getString().startsWith("»")) {
                 graphics.fill(widget.getX() - 2, widget.getY() - 1,
-                    widget.getX() + widget.getWidth() + 2, widget.getY() + widget.getHeight() + 1, 0xFF24483F);
+                    widget.getX() + widget.getWidth() + 2, widget.getY() + widget.getHeight() + 1, 0xFF35281A);
                 graphics.fill(widget.getX() - 2, widget.getY() - 1,
                     widget.getX() + 2, widget.getY() + widget.getHeight() + 1, COLOR_ACCENT);
             }
         }
-        graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, panelBottom - PANEL_TOP, 0xFF3B5062);
-        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, PANEL_TOP + 56, 0xFF34495B);
-        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, this.height - 42, 0xFF34495B);
-        graphics.verticalLine(this.contentX - 10, PANEL_TOP + 60, contentBottom, 0xFF34495B);
+        graphics.outline(this.panelX, PANEL_TOP, this.panelWidth, panelBottom - PANEL_TOP, COLOR_BORDER);
+        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, PANEL_TOP + 56, COLOR_DIVIDER);
+        graphics.horizontalLine(this.panelX + 14, this.panelX + this.panelWidth - 14, this.height - 42, COLOR_DIVIDER);
+        graphics.verticalLine(this.contentX - 10, PANEL_TOP + 60, contentBottom, COLOR_DIVIDER);
 
         this.drawPotatoMascot(graphics, this.panelX + 20, PANEL_TOP + 18);
         graphics.fill(this.panelX + 72, PANEL_TOP + 17, this.panelX + 75, PANEL_TOP + 42, COLOR_ACCENT);
@@ -1611,8 +1707,8 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
         for (ScreenRect card : this.settingCards) {
             if (card.y() + card.height() >= contentTop && card.y() <= contentBottom) {
-                graphics.fill(card.x(), card.y(), card.x() + card.width(), card.y() + card.height(), 0xC8192633);
-                graphics.outline(card.x(), card.y(), card.width(), card.height(), 0xFF2C4050);
+                graphics.fill(card.x(), card.y(), card.x() + card.width(), card.y() + card.height(), COLOR_CARD);
+                graphics.outline(card.x(), card.y(), card.width(), card.height(), COLOR_BORDER);
             }
         }
         for (int index = this.contentWidgetStartIndex; index < this.children().size(); index++) {
@@ -1630,9 +1726,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
                 }
                 if (!insideSettingCard) {
                     graphics.fill(widget.getX() - 5, widget.getY() - 4,
-                        widget.getX() + widget.getWidth() + 5, widget.getY() + widget.getHeight() + 4, 0xFF192633);
+                        widget.getX() + widget.getWidth() + 5, widget.getY() + widget.getHeight() + 4, COLOR_CARD_ALT);
                     graphics.outline(widget.getX() - 5, widget.getY() - 4,
-                        widget.getWidth() + 10, widget.getHeight() + 8, 0xFF2C4050);
+                        widget.getWidth() + 10, widget.getHeight() + 8, COLOR_BORDER);
                 }
             }
         }
@@ -1644,13 +1740,15 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int utilitiesX = this.contentWidth >= 520 ? left + cardWidth + gap : left;
             int utilitiesY = this.contentWidth >= 520 ? row : row + 126;
             graphics.fill(left, row + 14, left + cardWidth, row + 116, 0xC81D2B37);
-            graphics.outline(left, row + 14, cardWidth, 102, 0xFF34495B);
+            graphics.outline(left, row + 14, cardWidth, 102, COLOR_DIVIDER);
             graphics.fill(utilitiesX, utilitiesY + 14, utilitiesX + cardWidth, utilitiesY + 116, 0xC81D2B37);
-            graphics.outline(utilitiesX, utilitiesY + 14, cardWidth, 102, 0xFF34495B);
+            graphics.outline(utilitiesX, utilitiesY + 14, cardWidth, 102, COLOR_DIVIDER);
             graphics.fill(left + 10, row + 14, left + 13, row + 116, COLOR_ACCENT);
             graphics.fill(utilitiesX + 10, utilitiesY + 14, utilitiesX + 13, utilitiesY + 116, COLOR_ACCENT);
         }
-        if (this.activeTab == SettingsTab.MINING) {
+        if (this.activeTab == SettingsTab.HUD) {
+            this.drawHudMiniPreview(graphics, this.contentX + 10, this.contentY - this.contentScrollOffset);
+        } else if (this.activeTab == SettingsTab.MINING) {
             int left = this.contentX + 10;
             int row = this.contentY - this.contentScrollOffset;
             this.drawPreview(graphics, left + this.contentWidth - 148, row + 14, 112, 48, this.miningSelectorEdit, false);
@@ -1668,7 +1766,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int thumbHeight = Math.max(24, trackHeight * (contentBottom - contentTop) / (contentHeight + contentBottom - contentTop));
             int thumbTravel = trackHeight - thumbHeight;
             int thumbY = contentTop + 4 + (this.getMaximumScroll() == 0 ? 0 : thumbTravel * this.contentScrollOffset / this.getMaximumScroll());
-            graphics.fill(trackX, contentTop + 4, trackX + 2, contentBottom - 4, 0xFF293846);
+            graphics.fill(trackX, contentTop + 4, trackX + 2, contentBottom - 4, COLOR_DIVIDER);
             graphics.fill(trackX - 1, thumbY, trackX + 3, thumbY + thumbHeight, COLOR_ACCENT);
         }
     }
@@ -1761,6 +1859,19 @@ public final class PotatoCraftSettingsScreen extends Screen {
         } catch (NumberFormatException exception) {
             return fallback;
         }
+    }
+
+    private static String nextAnchor(String anchor) {
+        return switch (anchor) {
+            case "TOP_LEFT" -> "TOP_RIGHT";
+            case "TOP_RIGHT" -> "BOTTOM_RIGHT";
+            case "BOTTOM_RIGHT" -> "BOTTOM_LEFT";
+            default -> "TOP_LEFT";
+        };
+    }
+
+    private static String formatAnchor(String anchor) {
+        return anchor == null ? "Top Left" : anchor.replace('_', ' ');
     }
 
     private static int clamp(int value, int minimum, int maximum) {
