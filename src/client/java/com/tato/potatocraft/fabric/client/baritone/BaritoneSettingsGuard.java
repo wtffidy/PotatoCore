@@ -344,8 +344,8 @@ public final class BaritoneSettingsGuard {
 
     /** Restores the exact active Baritone profile that was in place before temporary routing. */
     public static void restoreTemporaryNavigationProfile() {
-        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
         if (temporaryNavigationSnapshot == null) return;
+        ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
 
         try {
             temporaryNavigationSnapshot.restore(BaritoneAPI.getSettings());
