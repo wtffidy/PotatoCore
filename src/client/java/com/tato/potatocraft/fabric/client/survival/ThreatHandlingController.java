@@ -169,6 +169,9 @@ public final class ThreatHandlingController {
             // Baritone's liquid costs and blocksToAvoid profile route around it. The emergency
             // process takes control only when the player is actually burning or in lava.
             if (player.isOnFire() || player.isInLava()) {
+                // Baritone cannot route a mounted vehicle through an emergency escape goal.
+                // Dismount first so the higher-priority retreat process can take real control.
+                if (player.isPassenger()) player.stopRiding();
                 stopAutoEatingForThreat(minecraft);
                 currentThreat = refreshThreat(minecraft);
                 if (ClientConfig.threatAvoidanceEnabled) {
