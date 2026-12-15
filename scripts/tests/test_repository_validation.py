@@ -73,6 +73,17 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("System.identityHashCode(player)", source)
         self.assertIn("boolean matches(LocalPlayer player)", source)
 
+    def test_inventory_dump_stops_before_death_disconnect_and_critical_health(self) -> None:
+        runtime = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientRuntime.java").read_text(encoding="utf-8")
+        self.assertIn("Inventory dump stopped for death recovery.", runtime)
+        self.assertIn("Inventory dump stopped because the world is unavailable.", runtime)
+        self.assertIn("Inventory dump stopped for critical-health protection.", runtime)
+
+        dump = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/InventoryDumpController.java").read_text(encoding="utf-8")
+        self.assertIn("private static void resetRestockState()", dump)
+        stop = dump.split("public static void stopForSafety(String reason)", 1)[1].split("public static void stop()", 1)[0]
+        self.assertLess(stop.index("resetRestockState()"), stop.index("if (!running) return;"))
+
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
