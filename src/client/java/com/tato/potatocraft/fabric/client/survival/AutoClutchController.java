@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
@@ -74,6 +76,7 @@ public final class AutoClutchController {
     private static int pendingWaterWaitTicks;
     private static int pendingBlockInventorySlot = -1;
     private static int pendingBlockHotbarSlot = -1;
+    private static int pendingBlockOriginalSelectedSlot = -1;
     private static ItemStack pendingBlockDisplacedHotbarItem = ItemStack.EMPTY;
     private static ItemStack pendingBlockInventoryItemSnapshot = ItemStack.EMPTY;
     private static Item pendingBlockItem;
@@ -163,7 +166,13 @@ public final class AutoClutchController {
         emergencyWaterPickupSlot = -1;
         emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
         if (bucketSlot >= 9) {
-            emergencyWaterHotbarSlot = emergencyWaterOriginalSlot;
+            emergencyWaterHotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "emergency-water");
+            if (emergencyWaterHotbarSlot < 0) {
+                clearEmergencyWaterState();
+                emergencyWaterRetryTicks = FAILED_ACTION_RETRY_TICKS;
+                status = "Emergency water skipped: no empty hotbar slot is available; existing hotbar items were preserved.";
+                return;
+            }
             emergencyWaterInventorySlot = bucketSlot;
             emergencyDisplacedHotbarItem = player.getInventory().getItem(emergencyWaterHotbarSlot).copy();
             minecraft.gameMode.handleContainerInput(
@@ -179,6 +188,7 @@ public final class AutoClutchController {
                 status = "Emergency water bucket swap was rejected";
                 return;
             }
+            player.getInventory().setSelectedSlot(emergencyWaterHotbarSlot);
         } else {
             emergencyWaterHotbarSlot = bucketSlot;
             player.getInventory().setSelectedSlot(bucketSlot);
@@ -457,6 +467,7 @@ public final class AutoClutchController {
     }
 
     private static void clearEmergencyWaterState() {
+        HotbarSlotPolicy.release("emergency-water");
         emergencyWaterPosition = null;
         emergencyWaterDimension = null;
         emergencyWaterOriginalSlot = -1;
@@ -525,6 +536,7 @@ public final class AutoClutchController {
         emergencyWaterOverallTicks = 0;
         emergencyWaterPickupSlot = -1;
         emergencyDisplacedHotbarItem = ItemStack.EMPTY;
+        HotbarSlotPolicy.release("emergency-water");
         return true;
     }
 
@@ -805,8 +817,16 @@ public final class AutoClutchController {
         }
 
         int previousSlot = player.getInventory().getSelectedSlot();
+        int temporaryHotbarSlot = slot >= 9
+            ? HotbarSlotPolicy.reserveEmptySlot(player, "water-clutch")
+            : slot;
+        if (slot >= 9 && temporaryHotbarSlot < 0) {
+            status = "Water clutch skipped: no empty hotbar slot is available; existing hotbar items were preserved.";
+            return false;
+        }
+
         placedWaterHand = offhandBucket ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-        placedWaterSlot = offhandBucket ? -1 : slot >= 9 ? previousSlot : slot;
+        placedWaterSlot = offhandBucket ? -1 : temporaryHotbarSlot;
         placedWaterSwapHotbarSlot = placedWaterSlot;
         originalSelectedSlot = previousSlot;
         placedWaterOwner = PlayerIdentitySnapshot.capture(player);
@@ -1057,11 +1077,17 @@ public final class AutoClutchController {
 
         int previousSlot = player.getInventory().getSelectedSlot();
         if (slot >= 9) {
-            // Keep the inventory swap pending across ticks. The block is used only after
-            // the client observes the displaced hotbar stack and the block in its place.
+            int temporaryHotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "block-clutch");
+            if (temporaryHotbarSlot < 0) {
+                status = "Block clutch skipped: no empty hotbar slot is available; existing hotbar items were preserved.";
+                return false;
+            }
+
+            // Wait for the safe block to arrive in a reserved empty hotbar slot.
             pendingBlockInventorySlot = slot;
-            pendingBlockHotbarSlot = previousSlot;
-            pendingBlockDisplacedHotbarItem = player.getInventory().getItem(previousSlot).copy();
+            pendingBlockHotbarSlot = temporaryHotbarSlot;
+            pendingBlockOriginalSelectedSlot = previousSlot;
+            pendingBlockDisplacedHotbarItem = player.getInventory().getItem(temporaryHotbarSlot).copy();
             pendingBlockInventoryItemSnapshot = player.getInventory().getItem(slot).copy();
             pendingBlockItem = pendingBlockInventoryItemSnapshot.getItem();
             pendingBlockHit = hit;
@@ -1073,7 +1099,7 @@ public final class AutoClutchController {
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 slot,
-                previousSlot,
+                temporaryHotbarSlot,
                 ContainerInput.SWAP,
                 player
             );
@@ -1136,7 +1162,8 @@ public final class AutoClutchController {
             return;
         }
 
-        if (player.getInventory().getSelectedSlot() != pendingBlockHotbarSlot) {
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        if (selectedSlot != pendingBlockOriginalSelectedSlot && selectedSlot != pendingBlockHotbarSlot) {
             cancelPendingBlockClutch(minecraft, player, "Block clutch cancelled because the selected slot changed");
             return;
         }
@@ -1171,6 +1198,7 @@ public final class AutoClutchController {
             return;
         }
 
+        player.getInventory().setSelectedSlot(pendingBlockHotbarSlot);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, placementHit.getLocation());
         InteractionResult result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, placementHit);
         if (!result.consumesAction()) {
@@ -1264,8 +1292,15 @@ public final class AutoClutchController {
     }
 
     private static void clearPendingBlockState() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && pendingBlockOriginalSelectedSlot >= 0 && pendingBlockHotbarSlot >= 0
+            && player.getInventory().getSelectedSlot() == pendingBlockHotbarSlot) {
+            player.getInventory().setSelectedSlot(pendingBlockOriginalSelectedSlot);
+        }
+        HotbarSlotPolicy.release("block-clutch");
         pendingBlockInventorySlot = -1;
         pendingBlockHotbarSlot = -1;
+        pendingBlockOriginalSelectedSlot = -1;
         pendingBlockDisplacedHotbarItem = ItemStack.EMPTY;
         pendingBlockInventoryItemSnapshot = ItemStack.EMPTY;
         pendingBlockItem = null;
@@ -1592,6 +1627,7 @@ public final class AutoClutchController {
     }
 
     private static void clearWaterState() {
+        HotbarSlotPolicy.release("water-clutch");
         placedWaterSlot = -1;
         placedWaterHand = InteractionHand.MAIN_HAND;
         placedWaterSwapHotbarSlot = -1;

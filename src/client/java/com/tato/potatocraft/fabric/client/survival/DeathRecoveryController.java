@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
@@ -372,9 +374,17 @@ public final class DeathRecoveryController {
 
         if (pickupProcess != null && pickupProcess.isActive()) stopPickupProcess();
 
-        int hotbarSlot = stoneSlot < 9 ? stoneSlot : player.getInventory().getSelectedSlot();
+        int originalSlot = player.getInventory().getSelectedSlot();
+        int hotbarSlot = stoneSlot < 9
+            ? stoneSlot
+            : HotbarSlotPolicy.reserveEmptySlot(player, "death-stone");
+        if (hotbarSlot < 0) {
+            finish("Death Stone found, but no empty hotbar slot is available; existing hotbar items were preserved.");
+            return;
+        }
+
         deathStoneHotbarSlot = hotbarSlot;
-        originalSelectedSlot = player.getInventory().getSelectedSlot();
+        originalSelectedSlot = originalSlot;
 
         if (stoneSlot >= 9) {
             deathStoneInventorySlot = stoneSlot;
@@ -562,6 +572,7 @@ public final class DeathRecoveryController {
     }
 
     private static void clearDeathStoneSwapState() {
+        HotbarSlotPolicy.release("death-stone");
         originalSelectedSlot = -1;
         deathStoneHotbarSlot = -1;
         deathStoneInventorySlot = -1;

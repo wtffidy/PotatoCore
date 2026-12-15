@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
@@ -367,6 +369,9 @@ public final class SurvivalController {
 
                 if (eatingFood) recordFoodConsumption(player);
                 stopEating(minecraft);
+            } else if (originalSelectedSlot >= 0 || foodInventorySlot >= 9) {
+                // Retry a deferred restore after the use-item action or screen has finished unwinding.
+                restoreFoodSelection(minecraft);
             }
             return;
         }
@@ -498,9 +503,15 @@ public final class SurvivalController {
             if (!(player.containerMenu instanceof InventoryMenu) || minecraft.gui.screen() != null) return false;
 
             int selectedSlot = inventory.getSelectedSlot();
+            int temporaryHotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "survival-auto-eat");
+            if (temporaryHotbarSlot < 0) {
+                status = "Auto-eat skipped: no empty hotbar slot is available; existing hotbar items were preserved.";
+                return false;
+            }
+
             originalSelectedSlot = selectedSlot;
             foodInventorySlot = inventoryFoodSlot;
-            foodHotbarSlot = selectedSlot;
+            foodHotbarSlot = temporaryHotbarSlot;
             displacedHotbarItem = inventory.getItem(foodHotbarSlot).copy();
             foodSwapOwner = PlayerIdentitySnapshot.capture(player);
             minecraft.gameMode.handleContainerInput(
@@ -510,6 +521,7 @@ public final class SurvivalController {
                 ContainerInput.SWAP,
                 player
             );
+            inventory.setSelectedSlot(foodHotbarSlot);
 
             if (!isFood(inventory.getItem(foodHotbarSlot))) {
                 restoreFoodSelection(minecraft);
@@ -637,6 +649,7 @@ public final class SurvivalController {
     }
 
     private static void clearFoodSelectionState() {
+        HotbarSlotPolicy.release("survival-auto-eat");
         originalSelectedSlot = -1;
         foodInventorySlot = -1;
         foodHotbarSlot = -1;

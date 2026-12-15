@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.survival;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
@@ -1242,25 +1244,29 @@ public final class ThreatHandlingController {
         if (bestInventorySlot >= 9
             && (bestHotbarSlot < 0
                 || getWeaponScore(inventory.getItem(bestInventorySlot)) > getWeaponScore(inventory.getItem(bestHotbarSlot)))) {
-            int hotbarSlot = inventory.getSelectedSlot();
-            weaponInventorySlot = bestInventorySlot;
-            weaponHotbarSlot = hotbarSlot;
-            weaponSwapMismatchLogged = false;
-            displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
-            weaponSwapOwner = PlayerIdentitySnapshot.capture(player);
-            minecraft.gameMode.handleContainerInput(
-                player.inventoryMenu.containerId,
-                bestInventorySlot,
-                hotbarSlot,
-                ContainerInput.SWAP,
-                player
-            );
-            if (isWeapon(inventory.getItem(hotbarSlot))) {
-                equippedWeaponItem = inventory.getItem(hotbarSlot).getItem();
-                bestSlot = hotbarSlot;
+            int hotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "combat-weapon");
+            if (hotbarSlot >= 0) {
+                weaponInventorySlot = bestInventorySlot;
+                weaponHotbarSlot = hotbarSlot;
+                weaponSwapMismatchLogged = false;
+                displacedWeaponHotbarItem = inventory.getItem(hotbarSlot).copy();
+                weaponSwapOwner = PlayerIdentitySnapshot.capture(player);
+                minecraft.gameMode.handleContainerInput(
+                    player.inventoryMenu.containerId,
+                    bestInventorySlot,
+                    hotbarSlot,
+                    ContainerInput.SWAP,
+                    player
+                );
+                if (isWeapon(inventory.getItem(hotbarSlot))) {
+                    equippedWeaponItem = inventory.getItem(hotbarSlot).getItem();
+                    bestSlot = hotbarSlot;
+                } else {
+                    restoreSelectedSlot(player);
+                    return;
+                }
             } else {
-                restoreSelectedSlot(player);
-                return;
+                status = "Combat weapon is in the main inventory, but no empty hotbar slot is available; hotbar preserved.";
             }
         }
 
@@ -1366,6 +1372,7 @@ public final class ThreatHandlingController {
     }
 
     private static void clearWeaponSwapState() {
+        HotbarSlotPolicy.release("combat-weapon");
         originalSelectedSlot = -1;
         weaponSelectedSlot = -1;
         weaponInventorySlot = -1;

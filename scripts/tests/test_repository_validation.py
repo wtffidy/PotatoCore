@@ -296,8 +296,36 @@ class RepositoryValidationTests(unittest.TestCase):
         handoff = survival.split("if (BaritoneFeatureController.managesAutoEatingForActiveFeature())", 1)[1].split("if (BaritoneFeatureController.isAutoEatingActive())", 1)[0]
         self.assertIn("recordFoodConsumption(player)", handoff)
         self.assertIn("stopEating(minecraft)", handoff)
+        self.assertIn("else if (originalSelectedSlot >= 0 || foodInventorySlot >= 9)", handoff)
         self.assertIn("EATING_SWAP_CONFIRM_TICKS = 6", features)
-        self.assertIn("autoEatRetryTicks = Math.max(autoEatRetryTicks, 1);", features)
+        self.assertIn("EATING_AUTOMATION_RESUME_TICKS = 40", features)
+        self.assertIn("Finished eating; resuming ", features)
+
+    def test_automation_borrows_only_empty_hotbar_slots(self) -> None:
+        policy = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/HotbarSlotPolicy.java").read_text(encoding="utf-8")
+        sources = {
+            "survival": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/SurvivalController.java").read_text(encoding="utf-8"),
+            "gathering": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8"),
+            "tools": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/AutoToolSwitcher.java").read_text(encoding="utf-8"),
+            "forestry": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/TreeHarvestController.java").read_text(encoding="utf-8"),
+            "block repair": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gathering/AutomationBlockTracker.java").read_text(encoding="utf-8"),
+            "combat": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8"),
+            "death recovery": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/DeathRecoveryController.java").read_text(encoding="utf-8"),
+            "clutch": (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8"),
+        }
+
+        self.assertIn("inventory.getItem(slot).isEmpty()", policy)
+        self.assertIn("isReservedByAnotherOwner(slot, owner)", policy)
+        self.assertIn('reserveEmptySlot(player, "survival-auto-eat")', sources["survival"])
+        self.assertIn('reserveEmptySlot(player, "gathering-auto-eat")', sources["gathering"])
+        self.assertIn('reserveEmptySlot(player, "auto-tool-switcher")', sources["tools"])
+        self.assertIn('reserveEmptySlot(player, "forestry-sapling")', sources["forestry"])
+        self.assertIn('reserveEmptySlot(minecraft.player, "mining-hole-repair")', sources["block repair"])
+        self.assertIn('reserveEmptySlot(player, "combat-weapon")', sources["combat"])
+        self.assertIn('reserveEmptySlot(player, "death-stone")', sources["death recovery"])
+        self.assertIn('reserveEmptySlot(player, "water-clutch")', sources["clutch"])
+        self.assertIn('reserveEmptySlot(player, "emergency-water")', sources["clutch"])
+        self.assertIn('reserveEmptySlot(player, "block-clutch")', sources["clutch"])
 
     def test_mounted_horse_exploration_advances_past_unloaded_chunk_edges(self) -> None:
         vehicles = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/automation/HorseWaypointController.java").read_text(encoding="utf-8")

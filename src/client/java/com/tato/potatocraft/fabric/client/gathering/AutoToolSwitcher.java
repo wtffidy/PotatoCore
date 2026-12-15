@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
@@ -137,20 +139,27 @@ public final class AutoToolSwitcher {
             return true;
         }
 
-        ItemStack previousSelected = selectedStack.copy();
-        // Swap the inventory tool into the currently selected hotbar slot. This keeps the
-        // block-breaking input uninterrupted and moves the old tool into the vacated slot.
-        minecraft.gameMode.handleContainerInput(
-            player.inventoryMenu.containerId,
-            bestSlot,
-            selectedSlot,
-            ContainerInput.SWAP,
-            player
-        );
+        int temporaryHotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "auto-tool-switcher");
+        if (temporaryHotbarSlot < 0) return false;
 
-        ItemStack currentSelected = inventory.getItem(selectedSlot);
-        return !ItemStack.isSameItemSameComponents(previousSelected, currentSelected)
-            || previousSelected.getCount() != currentSelected.getCount();
+        ItemStack replacementSnapshot = inventory.getItem(bestSlot).copy();
+        try {
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId,
+                bestSlot,
+                temporaryHotbarSlot,
+                ContainerInput.SWAP,
+                player
+            );
+
+            ItemStack currentReplacement = inventory.getItem(temporaryHotbarSlot);
+            boolean swapped = ItemStack.isSameItemSameComponents(replacementSnapshot, currentReplacement)
+                && replacementSnapshot.getCount() == currentReplacement.getCount();
+            if (swapped) inventory.setSelectedSlot(temporaryHotbarSlot);
+            return swapped;
+        } finally {
+            HotbarSlotPolicy.release("auto-tool-switcher");
+        }
     }
 
     /** Gives axes a strong preference when Forestry is cutting logs. */

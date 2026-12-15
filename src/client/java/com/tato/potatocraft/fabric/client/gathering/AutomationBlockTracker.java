@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.AutonomousGatheringController;
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
@@ -283,7 +285,7 @@ public final class AutomationBlockTracker {
 
     private static boolean placeCover(Minecraft minecraft, BlockPos hole) {
         Inventory inventory = minecraft.player.getInventory();
-        int selected = inventory.getSelectedSlot();
+        int originalSelectedSlot = inventory.getSelectedSlot();
         for (int slot = 0; slot < 36; slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (!(stack.getItem() instanceof BlockItem blockItem)) continue;
@@ -294,12 +296,8 @@ public final class AutomationBlockTracker {
             BlockState cover = blockItem.getBlock().defaultBlockState();
             if (!cover.isSolidRender() || !cover.getFluidState().isEmpty()
                 || cover.hasBlockEntity()
-                || cover.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
-                continue;
-            }
-            if (slot >= 9 && !(minecraft.player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) {
-                continue;
-            }
+                || cover.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) continue;
+            if (slot >= 9 && !(minecraft.player.containerMenu instanceof net.minecraft.world.inventory.InventoryMenu)) continue;
 
             BlockPos support = null;
             Direction face = null;
@@ -307,8 +305,7 @@ public final class AutomationBlockTracker {
                 BlockPos candidate = hole.relative(direction);
                 if (!minecraft.level.hasChunkAt(candidate)) continue;
                 BlockState supportState = minecraft.level.getBlockState(candidate);
-                if (!supportState.hasBlockEntity()
-                    && supportState.isSolidRender()
+                if (!supportState.hasBlockEntity() && supportState.isSolidRender()
                     && supportState.getFluidState().isEmpty()
                     && !supportState.is(net.minecraft.world.level.block.Blocks.CACTUS)
                     && !supportState.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)
@@ -328,55 +325,47 @@ public final class AutomationBlockTracker {
             BlockInteractionGuard.TargetHit supportHit = BlockInteractionGuard.findVisibleHit(minecraft, support, face);
             if (supportHit == null) continue;
 
+            int interactionSlot = slot;
+            boolean borrowedSlot = slot >= 9;
+            ItemStack candidateSnapshot = stack.copy();
             ItemStack displaced = ItemStack.EMPTY;
-            if (slot >= 9) {
-                displaced = inventory.getItem(selected).copy();
+            if (borrowedSlot) {
+                interactionSlot = HotbarSlotPolicy.reserveEmptySlot(minecraft.player, "mining-hole-repair");
+                if (interactionSlot < 0) continue;
+                displaced = inventory.getItem(interactionSlot).copy();
                 minecraft.gameMode.handleContainerInput(
-                    minecraft.player.inventoryMenu.containerId,
-                    slot,
-                    selected,
-                    net.minecraft.world.inventory.ContainerInput.SWAP,
-                    minecraft.player
-                );
-                if (inventory.getItem(selected).getItem() != stack.getItem()) {
-                    if (ItemStack.isSameItemSameComponents(inventory.getItem(slot), displaced)
-                        && inventory.getItem(slot).getCount() == displaced.getCount()) {
-                        minecraft.gameMode.handleContainerInput(
-                            minecraft.player.inventoryMenu.containerId,
-                            slot,
-                            selected,
-                            net.minecraft.world.inventory.ContainerInput.SWAP,
-                            minecraft.player
-                        );
-                    }
+                    minecraft.player.inventoryMenu.containerId, slot, interactionSlot,
+                    net.minecraft.world.inventory.ContainerInput.SWAP, minecraft.player);
+                ItemStack currentInteractionStack = inventory.getItem(interactionSlot);
+                if (!ItemStack.isSameItemSameComponents(currentInteractionStack, candidateSnapshot)
+                    || currentInteractionStack.getCount() != candidateSnapshot.getCount()) {
+                    HotbarSlotPolicy.release("mining-hole-repair");
                     continue;
                 }
-            } else {
-                inventory.setSelectedSlot(slot);
             }
 
-            minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, supportHit.aimPoint());
-            minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, supportHit.hit());
-
-            if (slot >= 9) {
-                ItemStack currentSource = inventory.getItem(slot);
-                ItemStack currentHotbar = inventory.getItem(selected);
-                if (ItemStack.isSameItemSameComponents(currentSource, displaced)
-                    && currentSource.getCount() == displaced.getCount()
-                    && (currentHotbar.isEmpty() || currentHotbar.getItem() == stack.getItem())) {
-                    minecraft.gameMode.handleContainerInput(
-                        minecraft.player.inventoryMenu.containerId,
-                        slot,
-                        selected,
-                        net.minecraft.world.inventory.ContainerInput.SWAP,
-                        minecraft.player
-                    );
+            try {
+                inventory.setSelectedSlot(interactionSlot);
+                minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, supportHit.aimPoint());
+                minecraft.gameMode.useItemOn(minecraft.player, InteractionHand.MAIN_HAND, supportHit.hit());
+            } finally {
+                if (borrowedSlot) {
+                    ItemStack currentSource = inventory.getItem(slot);
+                    ItemStack currentHotbar = inventory.getItem(interactionSlot);
+                    if (ItemStack.isSameItemSameComponents(currentSource, displaced)
+                        && currentSource.getCount() == displaced.getCount()
+                        && (currentHotbar.isEmpty() || currentHotbar.getItem() == candidateSnapshot.getItem())) {
+                        minecraft.gameMode.handleContainerInput(
+                            minecraft.player.inventoryMenu.containerId, slot, interactionSlot,
+                            net.minecraft.world.inventory.ContainerInput.SWAP, minecraft.player);
+                    }
+                    if (inventory.getSelectedSlot() == interactionSlot) inventory.setSelectedSlot(originalSelectedSlot);
+                    HotbarSlotPolicy.release("mining-hole-repair");
+                } else if (inventory.getSelectedSlot() == interactionSlot) {
+                    inventory.setSelectedSlot(originalSelectedSlot);
                 }
-            } else {
-                inventory.setSelectedSlot(selected);
             }
 
-            // Treat an attempted placement as work so a rejected server action receives the retry cooldown.
             return true;
         }
         return false;

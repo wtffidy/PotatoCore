@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.inventory.ItemStackSnapshotMatcher;
 
 
@@ -127,6 +129,7 @@ public final class BaritoneFeatureController {
     private static int eatingSwapPendingTicks;
     private static int eatingSwapWaitTicks;
     private static final int EATING_SWAP_CONFIRM_TICKS = 6;
+    private static final int EATING_AUTOMATION_RESUME_TICKS = 40;
     private static final int HEALING_FOOD_THRESHOLD = 18;
     private static final int AUTO_EAT_RETRY_TICKS = 100;
     private static final Set<String> UNSAFE_GATHER_FOOD_IDS = Set.of(
@@ -2483,6 +2486,10 @@ public final class BaritoneFeatureController {
             return;
         }
 
+        if (!autoEatWantsFood && (originalEatingSelectedSlot >= 0 || swappedFoodInventorySlot >= 9)) {
+            restoreEatingSelection(minecraft);
+        }
+
         // Finish the current block break before changing the held item to food.
         if (minecraft.options.keyAttack.isDown()) {
             autoEatWantsFood = false;
@@ -2553,19 +2560,26 @@ public final class BaritoneFeatureController {
                 || player.containerMenu != player.inventoryMenu) return false;
 
             int selectedSlot = player.getInventory().getSelectedSlot();
+            int temporaryHotbarSlot = HotbarSlotPolicy.reserveEmptySlot(player, "gathering-auto-eat");
+            if (temporaryHotbarSlot < 0) {
+                status = "Gathering auto-eat skipped: no empty hotbar slot is available; existing hotbar items were preserved.";
+                return false;
+            }
+
             originalEatingSelectedSlot = selectedSlot;
             swappedFoodInventorySlot = inventorySlot;
-            swappedFoodHotbarSlot = selectedSlot;
-            displacedEatingHotbarItem = player.getInventory().getItem(selectedSlot).copy();
+            swappedFoodHotbarSlot = temporaryHotbarSlot;
+            displacedEatingHotbarItem = player.getInventory().getItem(temporaryHotbarSlot).copy();
             selectedEatingFoodSnapshot = player.getInventory().getItem(inventorySlot).copy();
             eatingSwapOwner = PlayerIdentitySnapshot.capture(player);
             minecraft.gameMode.handleContainerInput(
                 player.inventoryMenu.containerId,
                 inventorySlot,
-                selectedSlot,
+                temporaryHotbarSlot,
                 ContainerInput.SWAP,
                 player
             );
+            player.getInventory().setSelectedSlot(temporaryHotbarSlot);
             eatingSwapPendingTicks = 1;
             eatingSwapWaitTicks = 0;
             eatingHand = InteractionHand.MAIN_HAND;
@@ -2714,6 +2728,7 @@ public final class BaritoneFeatureController {
     }
 
     private static void clearEatingSelectionState() {
+        HotbarSlotPolicy.release("gathering-auto-eat");
         originalEatingSelectedSlot = -1;
         swappedFoodInventorySlot = -1;
         swappedFoodHotbarSlot = -1;
@@ -2788,9 +2803,16 @@ public final class BaritoneFeatureController {
             if (eatingItemStarted) {
                 recordEatingConsumption(player);
                 eatingItemStarted = false;
-                // The previous serving is complete. Don't add an extra four-tick pause
-                // before starting the next serving when hunger is still below target.
-                autoEatRetryTicks = Math.max(autoEatRetryTicks, 1);
+
+                // Return control to the active gathering process between servings.
+                autoEatWantsFood = false;
+                autoEatPauseRequested = false;
+                autoEatRetryTicks = EATING_AUTOMATION_RESUME_TICKS;
+                restoreEatingSelection(minecraft);
+                status = activeFeature.isBlank()
+                    ? "Finished eating; resuming automation."
+                    : "Finished eating; resuming " + activeFeature + ".";
+                return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
             if (player.getFoodData().getFoodLevel() >= getGatherFoodTarget(player) || !player.canEat(false)) {

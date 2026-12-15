@@ -1,5 +1,7 @@
 package com.tato.potatocraft.fabric.client.gathering;
 
+import com.tato.potatocraft.fabric.client.inventory.HotbarSlotPolicy;
+
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.inventory.InventoryDumpController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
@@ -834,24 +836,17 @@ public final class TreeHarvestController {
     }
 
     private static boolean tryReplant(Minecraft minecraft) {
-        if (currentBase == null || currentSapling == null || minecraft.gameMode == null) {
-            return true;
-        }
+        if (currentBase == null || currentSapling == null || minecraft.gameMode == null) return true;
 
         BlockPos saplingPosition = currentBase;
-        if (minecraft.level.getBlockState(saplingPosition).is(currentSapling)) {
-            return true;
-        }
-        if (replantAttempted) {
-            return replantWaitTicks >= 40;
-        }
+        if (minecraft.level.getBlockState(saplingPosition).is(currentSapling)) return true;
+        if (replantAttempted) return replantWaitTicks >= 40;
+
         BlockPos soilPosition = saplingPosition.below();
         BlockState saplingState = currentSapling.defaultBlockState();
         if (!minecraft.level.getBlockState(saplingPosition).isAir()
             || !minecraft.level.getBlockState(soilPosition).isSolid()
-            || !saplingState.canSurvive(minecraft.level, saplingPosition)) {
-            return true;
-        }
+            || !saplingState.canSurvive(minecraft.level, saplingPosition)) return true;
 
         int saplingSlot = findSaplingSlot(minecraft, currentSapling);
         if (saplingSlot < 0) {
@@ -864,59 +859,61 @@ public final class TreeHarvestController {
             return false;
         }
 
-        BlockInteractionGuard.TargetHit saplingHit = BlockInteractionGuard.findVisibleHit(
-            minecraft,
-            soilPosition,
-            Direction.UP
-        );
+        BlockInteractionGuard.TargetHit saplingHit = BlockInteractionGuard.findVisibleHit(minecraft, soilPosition, Direction.UP);
         if (saplingHit == null) {
             PROCESS.setTarget(saplingPosition);
             status = "Tree harvested. Moving to a side with a visible, reachable soil face to replant.";
             return false;
         }
 
-        int previousSlot = minecraft.player.getInventory().getSelectedSlot();
-        if (saplingSlot >= 9) {
-            if (!(minecraft.player.containerMenu instanceof InventoryMenu)) return false;
-            minecraft.gameMode.handleContainerInput(
-                minecraft.player.inventoryMenu.containerId,
-                saplingSlot,
-                previousSlot,
-                ContainerInput.SWAP,
-                minecraft.player
-            );
-            if (!minecraft.player.getInventory().getItem(previousSlot).is(currentSapling.asItem())) {
-                minecraft.gameMode.handleContainerInput(
-                    minecraft.player.inventoryMenu.containerId,
-                    saplingSlot,
-                    previousSlot,
-                    ContainerInput.SWAP,
-                    minecraft.player
-                );
-                status = "Could not safely move the sapling into the hotbar.";
+        net.minecraft.client.player.LocalPlayer player = minecraft.player;
+        int originalSelectedSlot = player.getInventory().getSelectedSlot();
+        int interactionSlot = saplingSlot;
+        boolean borrowedSlot = saplingSlot >= 9;
+        ItemStack displaced = ItemStack.EMPTY;
+        if (borrowedSlot) {
+            if (!(player.containerMenu instanceof InventoryMenu)) return false;
+            interactionSlot = HotbarSlotPolicy.reserveEmptySlot(player, "forestry-sapling");
+            if (interactionSlot < 0) {
+                status = "Tree harvested. Replant waiting for an empty hotbar slot; existing items were preserved.";
                 return false;
             }
-        } else {
-            minecraft.player.getInventory().setSelectedSlot(saplingSlot);
+
+            displaced = player.getInventory().getItem(interactionSlot).copy();
+            minecraft.gameMode.handleContainerInput(
+                player.inventoryMenu.containerId, saplingSlot, interactionSlot, ContainerInput.SWAP, player);
+            ItemStack equippedSapling = player.getInventory().getItem(interactionSlot);
+            if (!equippedSapling.is(currentSapling.asItem())) {
+                HotbarSlotPolicy.release("forestry-sapling");
+                status = "Could not safely move the sapling into an empty hotbar slot.";
+                return false;
+            }
         }
 
-        minecraft.player.lookAt(EntityAnchorArgument.Anchor.EYES, saplingHit.aimPoint());
-        net.minecraft.world.InteractionResult result = minecraft.gameMode.useItemOn(
-            minecraft.player,
-            InteractionHand.MAIN_HAND,
-            saplingHit.hit()
-        );
-
-        if (saplingSlot >= 9) {
-            minecraft.gameMode.handleContainerInput(
-                minecraft.player.inventoryMenu.containerId,
-                saplingSlot,
-                previousSlot,
-                ContainerInput.SWAP,
-                minecraft.player
-            );
-        } else {
-            minecraft.player.getInventory().setSelectedSlot(previousSlot);
+        net.minecraft.world.InteractionResult result;
+        try {
+            player.getInventory().setSelectedSlot(interactionSlot);
+            player.lookAt(EntityAnchorArgument.Anchor.EYES, saplingHit.aimPoint());
+            result = minecraft.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, saplingHit.hit());
+        } finally {
+            if (borrowedSlot) {
+                ItemStack currentSource = player.getInventory().getItem(saplingSlot);
+                ItemStack currentHotbar = player.getInventory().getItem(interactionSlot);
+                if (ItemStack.isSameItemSameComponents(currentSource, displaced)
+                    && currentSource.getCount() == displaced.getCount()
+                    && (currentHotbar.isEmpty() || currentHotbar.is(currentSapling.asItem()))) {
+                    minecraft.gameMode.handleContainerInput(
+                        player.inventoryMenu.containerId, saplingSlot, interactionSlot, ContainerInput.SWAP, player);
+                } else {
+                    status = "Sapling inventory changed during replanting; preserving the current items.";
+                }
+                if (player.getInventory().getSelectedSlot() == interactionSlot) {
+                    player.getInventory().setSelectedSlot(originalSelectedSlot);
+                }
+                HotbarSlotPolicy.release("forestry-sapling");
+            } else if (player.getInventory().getSelectedSlot() == interactionSlot) {
+                player.getInventory().setSelectedSlot(originalSelectedSlot);
+            }
         }
 
         replantAttempted = true;
@@ -927,7 +924,6 @@ public final class TreeHarvestController {
             : "Sapling placement was rejected; skipping this tree";
         return false;
     }
-
 
     /** Starts a bounded pickup pass around the harvested tree while its leaves decay. */
     private static void beginDropRecovery(Minecraft minecraft) {
