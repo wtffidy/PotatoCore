@@ -6,7 +6,7 @@ import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.ClientConfig;
 import com.tato.potatocraft.fabric.client.BlockInteractionGuard;
 
-import java.util.UUID;
+import com.tato.potatocraft.fabric.client.inventory.PlayerIdentitySnapshot;
 import java.util.logging.Logger;
 
 import baritone.api.BaritoneAPI;
@@ -64,7 +64,7 @@ public final class AutoClutchController {
     private static ItemStack displacedWaterHotbarItem = ItemStack.EMPTY;
     private static int originalSelectedSlot = -1;
     private static BlockPos placedWaterPosition;
-    private static UUID placedWaterOwner;
+    private static PlayerIdentitySnapshot placedWaterOwner;
     private static String placedWaterDimension;
     private static boolean clutchAttemptPending;
     private static BlockHitResult pendingWaterHit;
@@ -89,7 +89,7 @@ public final class AutoClutchController {
     private static int emergencyWaterPickupAttempts;
     private static int emergencyWaterPickupRetryTicks;
     private static int emergencyWaterPickupConfirmationTicks;
-    private static UUID emergencyWaterPlayer;
+    private static PlayerIdentitySnapshot emergencyWaterPlayer;
     private static int emergencyWaterPickupSlot = -1;
     private static ItemStack emergencyDisplacedHotbarItem = ItemStack.EMPTY;
     private static IBaritone registeredClutchBaritone;
@@ -109,9 +109,9 @@ public final class AutoClutchController {
             emergencyWaterRetryTicks--;
             return;
         }
-        if (emergencyWaterPlayer != null && !emergencyWaterPlayer.equals(player.getUUID())) {
+        if (emergencyWaterPlayer != null && !emergencyWaterPlayer.matches(player)) {
             if (canRebindEmergencyWater(player)) {
-                emergencyWaterPlayer = player.getUUID();
+                emergencyWaterPlayer = PlayerIdentitySnapshot.capture(player);
                 status = "Recovered emergency water inventory state after respawn";
                 setClutchPauseActive(minecraft, true);
             } else {
@@ -127,7 +127,7 @@ public final class AutoClutchController {
             return;
         }
 
-        if (player.getUUID().equals(emergencyWaterPlayer) && emergencyWaterInventorySlot >= 9) {
+        if (emergencyWaterPlayer.matches(player) && emergencyWaterInventorySlot >= 9) {
             if (!restoreEmergencyWaterSlot(minecraft, player)) return;
         }
 
@@ -145,7 +145,7 @@ public final class AutoClutchController {
             status = "Emergency extinguish: no water bucket in inventory";
             return;
         }
-        emergencyWaterPlayer = player.getUUID();
+        emergencyWaterPlayer = PlayerIdentitySnapshot.capture(player);
         emergencyWaterPickupSlot = -1;
         emergencyWaterOriginalSlot = player.getInventory().getSelectedSlot();
         if (bucketSlot >= 9) {
@@ -526,7 +526,7 @@ public final class AutoClutchController {
         }
 
         LocalPlayer player = minecraft.player;
-        if (emergencyWaterPosition != null || player.getUUID().equals(emergencyWaterPlayer)) {
+        if (emergencyWaterPosition != null || emergencyWaterPlayer.matches(player)) {
             setClutchPauseActive(minecraft, true);
             return;
         }
@@ -772,7 +772,7 @@ public final class AutoClutchController {
         placedWaterSlot = offhandBucket ? -1 : slot >= 9 ? previousSlot : slot;
         placedWaterSwapHotbarSlot = placedWaterSlot;
         originalSelectedSlot = previousSlot;
-        placedWaterOwner = player.getUUID();
+        placedWaterOwner = PlayerIdentitySnapshot.capture(player);
         placedWaterDimension = minecraft.level.dimension().toString();
 
         if (offhandBucket) {
@@ -801,9 +801,9 @@ public final class AutoClutchController {
     }
 
     private static void tickPendingWaterPlacement(Minecraft minecraft, LocalPlayer player) {
-        if (placedWaterOwner != null && !placedWaterOwner.equals(player.getUUID())) {
+        if (placedWaterOwner != null && !placedWaterOwner.matches(player)) {
             if (canRebindWaterState(player)) {
-                placedWaterOwner = player.getUUID();
+                placedWaterOwner = PlayerIdentitySnapshot.capture(player);
             } else {
                 cancelPendingWaterPlacement(minecraft, player, "Water bucket swap could not be safely recovered after respawn");
                 return;
@@ -917,7 +917,7 @@ public final class AutoClutchController {
 
         originalSelectedSlot = previousSlot;
         placedWaterPosition = placementHit.getBlockPos().above();
-        placedWaterOwner = player.getUUID();
+        placedWaterOwner = PlayerIdentitySnapshot.capture(player);
         placedWaterDimension = minecraft.level.dimension().toString();
         waterPlacementWaitTicks = 0;
         waterPickupRequested = false;
@@ -1121,9 +1121,9 @@ public final class AutoClutchController {
         if (!player.isInWater() || placedWaterPosition == null) return;
 
         BlockPos waterPosition = placedWaterPosition;
-        if (placedWaterOwner != null && !placedWaterOwner.equals(player.getUUID())) {
+        if (placedWaterOwner != null && !placedWaterOwner.matches(player)) {
             if (canRebindWaterState(player)) {
-                placedWaterOwner = player.getUUID();
+                placedWaterOwner = PlayerIdentitySnapshot.capture(player);
                 status = "Recovered water clutch inventory state after respawn";
                 setClutchPauseActive(minecraft, true);
             } else {
@@ -1446,11 +1446,11 @@ public final class AutoClutchController {
         }
 
         boolean emergencyWaterRestored = true;
-        if (player.getUUID().equals(emergencyWaterPlayer)) {
+        if (emergencyWaterPlayer.matches(player)) {
             emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
-        } else if (emergencyWaterPlayer != null && !emergencyWaterPlayer.equals(player.getUUID())) {
+        } else if (emergencyWaterPlayer != null && !emergencyWaterPlayer.matches(player)) {
             if (canRebindEmergencyWater(player)) {
-                emergencyWaterPlayer = player.getUUID();
+                emergencyWaterPlayer = PlayerIdentitySnapshot.capture(player);
                 emergencyWaterRestored = restoreEmergencyWaterSlot(minecraft, player);
             } else {
                 // Centralized reset keeps every emergency counter and snapshot synchronized.
