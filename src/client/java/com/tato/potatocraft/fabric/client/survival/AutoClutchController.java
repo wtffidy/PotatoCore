@@ -527,6 +527,11 @@ public final class AutoClutchController {
         }
 
         LocalPlayer player = minecraft.player;
+
+        // Keep the emergency lava/fire extinguisher on the same guaranteed client-tick path
+        // as fall clutches. This routine existed but was not called by the runtime.
+        tickEmergencyExtinguish(minecraft);
+
         if (emergencyWaterPosition != null
             || (emergencyWaterPlayer != null && emergencyWaterPlayer.matches(player))) {
             setClutchPauseActive(minecraft, true);

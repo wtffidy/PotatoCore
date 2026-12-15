@@ -67,6 +67,13 @@ class RepositoryValidationTests(unittest.TestCase):
                     self.assertRegex(source, rf"private static PlayerIdentitySnapshot {field}\b")
                     self.assertNotRegex(source, rf"private static LocalPlayer {field}\b")
 
+    def test_auto_clutch_ticks_emergency_extinguish_routine(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
+        tick = source.split("public static void tick(Minecraft minecraft)", 1)[1].split("private static BlockHitResult findLandingSurface", 1)[0]
+
+        self.assertIn("tickEmergencyExtinguish(minecraft);", tick)
+        self.assertLess(tick.index("tickEmergencyExtinguish(minecraft);"), tick.index("if (emergencyWaterPosition != null"))
+
     def test_player_identity_snapshot_uses_non_retaining_instance_identity(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/PlayerIdentitySnapshot.java").read_text(encoding="utf-8")
         self.assertIn("UUID playerId", source)
