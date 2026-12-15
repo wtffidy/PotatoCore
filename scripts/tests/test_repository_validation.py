@@ -96,6 +96,18 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(pending.index("if (!closeBlockingScreen(minecraft, player))"), pending.index("if (placedWaterDimension == null"))
         self.assertIn('status = "Closing the open screen before completing the water clutch";', pending)
 
+    def test_auto_clutch_aims_early_and_keeps_control_until_bucket_is_in_reach(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
+        tick = source.split("public static void tick(Minecraft minecraft)", 1)[1].split("private static BlockHitResult findLandingSurface", 1)[0]
+        aiming = tick.split("if (visibleLandingHit == null)", 1)[1].split("if (tryWaterClutch", 1)[0]
+
+        self.assertIn("MAXIMUM_CLUTCH_HEIGHT = 48.0D", source)
+        self.assertIn("start.add(0.0D, -64.0D, 0.0D)", source)
+        self.assertIn("clutchAttemptPending = true;", aiming)
+        self.assertIn("setClutchPauseActive(minecraft, true);", aiming)
+        self.assertNotIn("setClutchPauseActive(minecraft, false);", aiming)
+        self.assertIn("holding automation pause until the landing block enters reach", aiming)
+
     def test_auto_clutch_uses_reachable_collision_hit_and_defers_inventory_block_swap(self) -> None:
         source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/AutoClutchController.java").read_text(encoding="utf-8")
         self.assertIn("private static BlockHitResult getReachableLandingHit(", source)
