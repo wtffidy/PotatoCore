@@ -88,6 +88,25 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_settings_screen_restores_and_persists_last_tab(self) -> None:
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/ClientConfig.java").read_text(encoding="utf-8")
+        screen = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+
+        self.assertIn('public static String lastSettingsTab = "GENERAL";', config)
+        self.assertIn('readString(properties, "lastSettingsTab", lastSettingsTab, 32)', config)
+        self.assertIn('properties.setProperty("lastSettingsTab", lastSettingsTab);', config)
+        self.assertIn("this.activeTab = getSavedTab();", screen)
+        self.assertIn("SettingsTab.valueOf(ClientConfig.lastSettingsTab)", screen)
+        self.assertIn("catch (IllegalArgumentException | NullPointerException exception)", screen)
+
+        select_tab = screen.split("private void selectTab(SettingsTab tab)", 1)[1].split("private int getContentViewportTop()", 1)[0]
+        self.assertIn("ClientConfig.lastSettingsTab = tab.name();", select_tab)
+        self.assertLess(select_tab.index("ClientConfig.lastSettingsTab = tab.name();"), select_tab.index("this.ClientConfigSave();"))
+
+        close = screen.split("public void onClose()", 1)[1].split("private static double parseDecimal", 1)[0]
+        self.assertIn("ClientConfig.lastSettingsTab = this.activeTab.name();", close)
+        self.assertIn("ClientConfig.save();", close)
+
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
         self.assertIn("MAX_LOG_BYTES = 16 * 1024", source)
