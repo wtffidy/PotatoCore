@@ -1593,12 +1593,12 @@ public final class PotatoCraftSettingsScreen extends Screen {
         int contentTop = this.getContentViewportTop();
         int contentBottom = this.getContentViewportBottom();
 
-        graphics.fill(0, 0, this.width, this.height, 0xC0081018);
-        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, 0xF0141E2A);
+        graphics.fill(0, 0, this.width, this.height, 0x70081018);
+        graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, panelBottom, 0xC8141E2A);
         graphics.fill(this.panelX, PANEL_TOP, this.panelX + this.panelWidth, PANEL_TOP + 4, COLOR_ACCENT);
-        graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, 0xFF1B2936);
-        graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, 0xFF152330);
-        graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, 0xFF101923);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 10, this.panelX + this.panelWidth - 10, PANEL_TOP + 54, 0xD81B2936);
+        graphics.fill(this.panelX + 10, PANEL_TOP + 60, this.contentX - 8, contentBottom, 0xC8152330);
+        graphics.fill(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom, 0xC8101923);
         for (int index = this.navigationWidgetStartIndex; index < this.navigationWidgetEndIndex && index < this.children().size(); index++) {
             if (this.children().get(index) instanceof AbstractWidget widget && widget.visible
                 && widget.getMessage().getString().startsWith("»")) {
@@ -1619,7 +1619,7 @@ public final class PotatoCraftSettingsScreen extends Screen {
         graphics.enableScissor(this.contentX - 2, contentTop, this.panelX + this.panelWidth - 10, contentBottom);
         for (ScreenRect card : this.settingCards) {
             if (card.y() + card.height() >= contentTop && card.y() <= contentBottom) {
-                graphics.fill(card.x(), card.y(), card.x() + card.width(), card.y() + card.height(), 0xFF192633);
+                graphics.fill(card.x(), card.y(), card.x() + card.width(), card.y() + card.height(), 0xC8192633);
                 graphics.outline(card.x(), card.y(), card.width(), card.height(), 0xFF2C4050);
             }
         }
@@ -1651,9 +1651,9 @@ public final class PotatoCraftSettingsScreen extends Screen {
             int cardWidth = this.contentWidth >= 520 ? (this.contentWidth - 32) / 2 : this.contentWidth - 20;
             int utilitiesX = this.contentWidth >= 520 ? left + cardWidth + gap : left;
             int utilitiesY = this.contentWidth >= 520 ? row : row + 126;
-            graphics.fill(left, row + 14, left + cardWidth, row + 116, 0xFF1D2B37);
+            graphics.fill(left, row + 14, left + cardWidth, row + 116, 0xC81D2B37);
             graphics.outline(left, row + 14, cardWidth, 102, 0xFF34495B);
-            graphics.fill(utilitiesX, utilitiesY + 14, utilitiesX + cardWidth, utilitiesY + 116, 0xFF1D2B37);
+            graphics.fill(utilitiesX, utilitiesY + 14, utilitiesX + cardWidth, utilitiesY + 116, 0xC81D2B37);
             graphics.outline(utilitiesX, utilitiesY + 14, cardWidth, 102, 0xFF34495B);
             graphics.fill(left + 10, row + 14, left + 13, row + 116, COLOR_ACCENT);
             graphics.fill(utilitiesX + 10, utilitiesY + 14, utilitiesX + 13, utilitiesY + 116, COLOR_ACCENT);
