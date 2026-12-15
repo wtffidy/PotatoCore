@@ -85,6 +85,8 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("private static void resetRestockState()", dump)
         stop = dump.split("public static void stopForSafety(String reason)", 1)[1].split("public static void stop()", 1)[0]
         self.assertLess(stop.index("resetRestockState()"), stop.index("if (!running) return;"))
+        self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
+        self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")
