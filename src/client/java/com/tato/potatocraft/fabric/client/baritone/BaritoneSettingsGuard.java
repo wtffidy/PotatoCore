@@ -60,6 +60,43 @@ public final class BaritoneSettingsGuard {
         return profileRevision;
     }
 
+    /**
+     * Restores any finished inventory-trip navigation snapshot before active work resumes.
+     * The task profile remains captured so the user's original settings are restored on stop.
+     */
+    private static Settings prepareActiveWorkProfile() {
+        restoreTemporaryNavigationProfile();
+        return capture();
+    }
+
+    /** Keeps the MineProcess permission enabled while a guarded mining task owns Baritone. */
+    public static void ensureMiningPermissions() {
+        Settings settings = prepareActiveWorkProfile();
+        settings.allowBreak.value = true;
+    }
+
+    /** Keeps Baritone's farm process able to harvest and replant crops. */
+    public static void ensureFarmingPermissions() {
+        Settings settings = prepareActiveWorkProfile();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
+    }
+
+    /** Keeps bounded excavation able to clear blocks and place its tracked scaffolding. */
+    public static void ensureExcavationPermissions() {
+        Settings settings = prepareActiveWorkProfile();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
+    }
+
+    /** Keeps Builder's delegated mine and placement work enabled without loosening block filters. */
+    public static void ensureBuilderPermissions() {
+        Settings settings = prepareActiveWorkProfile();
+        settings.allowBreak.value = true;
+        settings.allowPlace.value = true;
+        settings.allowInventory.value = true;
+    }
+
     /** Applies conservative movement and liquid handling for ordinary Baritone travel. */
     public static void applyNavigationProfile() {
         ThreatHandlingController.releaseCombatMovementProfileForProfileChange();
