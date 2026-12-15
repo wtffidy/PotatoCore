@@ -2,6 +2,9 @@ package com.tato.potatocraft.fabric.client.automation;
 
 import com.tato.potatocraft.fabric.client.BaritoneFeatureController;
 import com.tato.potatocraft.fabric.client.survival.SurvivalController;
+import com.tato.potatocraft.fabric.client.survival.AutoClutchController;
+import com.tato.potatocraft.fabric.client.survival.DeathRecoveryController;
+import com.tato.potatocraft.fabric.client.survival.ThreatHandlingController;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.input.Input;
 import baritone.api.utils.IInputOverrideHandler;
@@ -66,6 +69,16 @@ public final class HorseWaypointController {
 
     /** Steers a mounted horse toward the active waypoint while avoiding unsafe gaps and obstacles. */
     public static void tick(Minecraft minecraft) {
+        if (minecraft == null || minecraft.player == null || minecraft.level == null
+            || minecraft.gui.screen() != null
+            || DeathRecoveryController.isRunning()
+            || AutoClutchController.isClutchPending()
+            || SurvivalController.isCriticalHealthMode()
+            || ThreatHandlingController.isRetreating()) {
+            releaseInputs(minecraft);
+            return;
+        }
+
         if (BaritoneFeatureController.isMountedExplorationVehicleActive()) {
             tickMountedExplorationVehicle(minecraft);
             return;
