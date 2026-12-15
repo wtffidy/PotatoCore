@@ -101,11 +101,22 @@ public final class SalesHudConfigScreen extends Screen {
             PotatoSalesHud.clearRecentSales();
         }).bounds(rightX, 134, 190, 22).build());
 
+        this.addRenderableWidget(Button.builder(autoFadeLabel(), button -> {
+            PotatoSalesHud.setReceiptAutoFadeEnabled(!PotatoSalesHud.isReceiptAutoFadeEnabled());
+            button.setMessage(autoFadeLabel());
+        }).bounds(leftX, 162, 190, 22).build());
+
+        this.addRenderableWidget(Button.builder(receiptHoldLabel(), button -> {
+            int hold = PotatoSalesHud.getReceiptHoldSeconds();
+            PotatoSalesHud.setReceiptHoldSeconds(hold >= 10 ? 3 : hold + 1);
+            button.setMessage(receiptHoldLabel());
+        }).bounds(rightX, 162, 190, 22).build());
+
         this.addRenderableWidget(Button.builder(Component.literal("Reset layout"), button -> {
             PotatoSalesHud.resetLayout();
             this.selectedPart = PotatoSalesHud.HudPart.WHOLE_HUD;
             this.rebuildWidgets();
-        }).bounds(centerX - 90, 162, 180, 22).build());
+        }).bounds(centerX - 90, 190, 180, 22).build());
 
         this.addRenderableWidget(Button.builder(Component.literal("Done"), button -> this.onClose())
             .bounds(centerX - 100, this.height - 30, 200, 20).build());
@@ -129,7 +140,7 @@ public final class SalesHudConfigScreen extends Screen {
             this.font,
             "Sold: " + PotatoSalesHud.itemsSold + "    Earned: " + String.format(java.util.Locale.US, "$%,.2f", PotatoSalesHud.totalEarned),
             this.width / 2 - 205,
-            190,
+            218,
             COLOR_MUTED,
             true
         );
@@ -137,7 +148,7 @@ public final class SalesHudConfigScreen extends Screen {
             this.font,
             "Editing: " + this.selectedPart.label() + "   |   Drag in preview to move; Size +/- resizes.",
             this.width / 2 - 205,
-            206,
+            234,
             COLOR_TEXT,
             true
         );
@@ -342,6 +353,14 @@ public final class SalesHudConfigScreen extends Screen {
 
     private static Component hudToggleLabel() {
         return Component.literal("HUD Visible: " + (PotatoSalesHud.hudEnabled ? "ON" : "OFF"));
+    }
+
+    private static Component autoFadeLabel() {
+        return Component.literal("Auto fade receipt: " + (PotatoSalesHud.isReceiptAutoFadeEnabled() ? "ON" : "OFF"));
+    }
+
+    private static Component receiptHoldLabel() {
+        return Component.literal("Receipt hold: " + PotatoSalesHud.getReceiptHoldSeconds() + "s");
     }
 
     @Override

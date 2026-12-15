@@ -66,6 +66,9 @@ public final class SalesChatListener {
     }
 
     public static void parseTitlePopup(String rawText) {
+        if (!InventoryDeltaTracker.isSellSessionActive()) {
+            return;
+        }
         String clean = clean(rawText);
         Matcher matcher = TITLE_MONEY_PATTERN.matcher(clean);
         if (!matcher.matches()) {
@@ -79,6 +82,9 @@ public final class SalesChatListener {
     }
 
     private static void parseMessage(String rawText) {
+        if (!InventoryDeltaTracker.isSellSessionActive()) {
+            return;
+        }
         String clean = clean(rawText);
         Matcher itemSale = ITEM_SALE_PATTERN.matcher(clean);
         if (itemSale.matches()) {
@@ -195,7 +201,12 @@ public final class SalesChatListener {
                     PotatoSalesHud.recordSale(Map.of(), pending.reportedQuantity, pending.amount);
                 }
             } else {
-                PotatoSalesHud.recordSale(remainingSoldItems, pending.reportedQuantity, pending.amount);
+                PotatoSalesHud.recordSale(
+                    remainingSoldItems,
+                    pending.reportedQuantity,
+                    pending.amount,
+                    getServerProvidedItemAmounts(remainingSoldItems)
+                );
                 remainingSoldItems.clear();
             }
 
@@ -203,6 +214,18 @@ public final class SalesChatListener {
             iterator.remove();
         }
         pruneRecentSales(now);
+    }
+
+    /** Returns only prices explicitly supplied by an item's server-provided tooltip. */
+    private static Map<Item, Double> getServerProvidedItemAmounts(Map<Item, Integer> soldItems) {
+        Map<Item, Double> itemAmounts = new java.util.IdentityHashMap<>();
+        for (Map.Entry<Item, SalePriceCache.PriceQuote> entry : SalePriceCache.quoteBatch(soldItems).entrySet()) {
+            SalePriceCache.PriceQuote quote = entry.getValue();
+            if (entry.getKey() != null && quote != null && quote.serverProvided()) {
+                itemAmounts.put(entry.getKey(), quote.batchAmount());
+            }
+        }
+        return itemAmounts;
     }
 
     private static Item findItemByDisplayName(String itemName) {

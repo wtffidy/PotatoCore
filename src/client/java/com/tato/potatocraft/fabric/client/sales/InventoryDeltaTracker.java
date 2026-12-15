@@ -16,6 +16,7 @@ import java.util.Set;
 public final class InventoryDeltaTracker {
     private static final long TRACKING_WINDOW_MS = 5_000L;
     private static final long SELL_MENU_WAIT_TIMEOUT_MS = 4_000L;
+    private static final long SELL_RECEIPT_SESSION_WINDOW_MS = 10_000L;
 
     private static final Map<Item, Integer> PREVIOUS_PLAYER_ITEMS = new IdentityHashMap<>();
     private static final Map<Item, Integer> PREVIOUS_GUI_ITEMS = new IdentityHashMap<>();
@@ -31,6 +32,7 @@ public final class InventoryDeltaTracker {
     private static long pendingSoldTimeMs;
     private static long pendingDirectTimeMs;
     private static long sellCommandSentMs;
+    private static long lastSellMenuClosedMs;
     private static boolean awaitingSellMenu;
     private static boolean registered;
     private static boolean initialized;
@@ -59,7 +61,7 @@ public final class InventoryDeltaTracker {
         }
         int separator = normalized.indexOf(' ');
         String rootCommand = separator >= 0 ? normalized.substring(0, separator) : normalized;
-        if (!rootCommand.equals("sellgui") && !rootCommand.equals("sell")) {
+        if (!rootCommand.equals("sellgui")) {
             return;
         }
 
@@ -179,6 +181,7 @@ public final class InventoryDeltaTracker {
             // The tracked menu was closed or replaced. Its final slot delta has already
             // been processed above; disarm before any later chest/container can appear.
             trackedSellMenu = null;
+            lastSellMenuClosedMs = now;
             clearActiveSession();
         }
     }
@@ -238,6 +241,14 @@ public final class InventoryDeltaTracker {
         }
     }
 
+    /** True only while a /sellgui session is open or immediately after its completion. */
+    public static boolean isSellSessionActive() {
+        long now = System.currentTimeMillis();
+        return awaitingSellMenu
+            || trackedSellMenu != null
+            || (lastSellMenuClosedMs > 0L && now - lastSellMenuClosedMs <= SELL_RECEIPT_SESSION_WINDOW_MS);
+    }
+
     /** Returns item identities and quantities observed leaving the bound sell menu. */
     public static Map<Item, Integer> consumeRecentSoldItems() {
         long now = System.currentTimeMillis();
@@ -289,6 +300,7 @@ public final class InventoryDeltaTracker {
         pendingSoldTimeMs = 0L;
         pendingDirectTimeMs = 0L;
         sellCommandSentMs = 0L;
+        lastSellMenuClosedMs = 0L;
         awaitingSellMenu = false;
         initialized = false;
     }

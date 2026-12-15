@@ -41,6 +41,7 @@ public final class PotatoSalesHud implements ClientModInitializer {
 
     private static SalesHudConfig.Data configData = new SalesHudConfig.Data();
     private static long lastSaleTimeMs;
+    private static double lastSaleAmount;
     private static final long FLASH_DURATION_MS = 450L;
     private static final int DEFAULT_HISTORY_TIMEOUT_SECONDS = 8;
     private static final int BASE_WIDTH = 166;
@@ -229,6 +230,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
 
         itemsSold = Math.addExact(itemsSold, soldQuantity);
         totalEarned += earnings;
+        RECENT_SALES.clear();
+        lastSaleAmount = earnings;
         lastSaleTimeMs = System.currentTimeMillis();
         for (SaleLine saleLine : saleLines) RECENT_SALES.addLast(saleLine);
         while (RECENT_SALES.size() > MAX_VISIBLE_SALES) RECENT_SALES.removeFirst();
@@ -245,18 +248,72 @@ public final class PotatoSalesHud implements ClientModInitializer {
         saveSettings();
     }
 
+    public static boolean isReceiptAutoFadeEnabled() {
+        return configData.autoFade;
+    }
+
+    public static void setReceiptAutoFadeEnabled(boolean enabled) {
+        configData.autoFade = enabled;
+        saveSettings();
+    }
+
+    public static int getReceiptHoldSeconds() {
+        return configData.receiptHoldSeconds;
+    }
+
+    public static void setReceiptHoldSeconds(int seconds) {
+        configData.receiptHoldSeconds = Math.max(1, Math.min(30, seconds));
+        saveSettings();
+    }
+
     /** Clears only the temporary recent-sale list, preserving lifetime totals. */
     public static void clearRecentSales() {
         RECENT_SALES.clear();
+        lastSaleAmount = 0.0D;
         lastSaleTimeMs = 0L;
     }
 
     private static void expireRecentSales() {
-        int timeoutSeconds = configData.historyTimeoutSeconds;
-        if (timeoutSeconds > 0 && lastSaleTimeMs > 0L
-            && System.currentTimeMillis() - lastSaleTimeMs >= timeoutSeconds * 1_000L) {
+        if (lastSaleTimeMs <= 0L || RECENT_SALES.isEmpty()) {
+            return;
+        }
+
+        long elapsed = System.currentTimeMillis() - lastSaleTimeMs;
+        long timeoutMillis = configData.autoFade
+            ? configData.receiptHoldSeconds * 1_000L + configData.receiptFadeMillis
+            : configData.historyTimeoutSeconds * 1_000L;
+        if (!configData.autoFade && configData.historyTimeoutSeconds == 0) {
+            return;
+        }
+        if (elapsed >= timeoutMillis) {
             clearRecentSales();
         }
+    }
+
+    private static int getReceiptAlpha(boolean preview) {
+        if (preview || !configData.autoFade || lastSaleTimeMs <= 0L) {
+            return 255;
+        }
+
+        long elapsed = Math.max(0L, System.currentTimeMillis() - lastSaleTimeMs);
+        long fadeStart = configData.receiptHoldSeconds * 1_000L;
+        if (elapsed <= fadeStart) {
+            return 255;
+        }
+
+        float progress = (float) (elapsed - fadeStart) / Math.max(1, configData.receiptFadeMillis);
+        return Math.clamp(Math.round((1.0F - progress) * 255.0F), 0, 255);
+    }
+
+    private static int withOpacity(int color, int opacity) {
+        int originalAlpha = (color >>> 24) & 0xFF;
+        int alpha = originalAlpha * Math.clamp(opacity, 0, 255) / 255;
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    private static String receiptHeaderText(boolean preview) {
+        double amount = RECENT_SALES.isEmpty() && preview ? 12.50D : lastSaleAmount;
+        return "Last Sale  +$" + String.format(Locale.US, "%,.2f", amount);
     }
 
     /** Resets sales totals without changing HUD visibility or layout settings. */
@@ -286,6 +343,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
         sanitizeLayouts();
         configData.layoutVersion = SalesHudConfig.LAYOUT_VERSION;
         configData.historyTimeoutSeconds = Math.max(0, Math.min(120, configData.historyTimeoutSeconds));
+        configData.receiptHoldSeconds = Math.max(1, Math.min(30, configData.receiptHoldSeconds));
+        configData.receiptFadeMillis = Math.max(200, Math.min(5_000, configData.receiptFadeMillis));
         saveStats();
     }
 
@@ -503,14 +562,19 @@ public final class PotatoSalesHud implements ClientModInitializer {
         List<SaleLine> lines = getSaleLines(preview);
         if (lines.isEmpty()) return;
 
+        int opacity = getReceiptAlpha(preview);
         SalesHudConfig.PartLayout background = configData.saleHistoryBackground;
         float backgroundScale = hudScale * background.scale;
         int backgroundX = Math.round(originX + background.x * hudScale);
         int backgroundY = Math.round(originY + background.y * hudScale);
         int backgroundWidth = Math.round(cardWidth * backgroundScale);
-        int backgroundHeight = Math.round((lines.size() * SALE_ROW_HEIGHT + 6) * backgroundScale);
-        graphics.fill(RenderPipelines.GUI, backgroundX, backgroundY, backgroundX + backgroundWidth, backgroundY + backgroundHeight, 0xC5121A22);
-        graphics.outline(backgroundX, backgroundY, backgroundWidth, backgroundHeight, 0xFF72512F);
+        int rowCount = lines.size() + 1;
+        int backgroundHeight = Math.round((rowCount * SALE_ROW_HEIGHT + 6) * backgroundScale);
+        graphics.fill(RenderPipelines.GUI, backgroundX, backgroundY, backgroundX + backgroundWidth, backgroundY + backgroundHeight,
+            withOpacity(0xC5121A22, opacity));
+        graphics.outline(backgroundX, backgroundY, backgroundWidth, backgroundHeight, withOpacity(0xFF72512F, opacity));
+        graphics.text(client.font, Component.literal(receiptHeaderText(preview)), backgroundX + 6, backgroundY + 3,
+            withOpacity(0xFFFFD36B, opacity), true);
 
         SalesHudConfig.PartLayout iconLayout = configData.saleItemIcon;
         graphics.pose().pushMatrix();
@@ -518,7 +582,13 @@ public final class PotatoSalesHud implements ClientModInitializer {
         graphics.pose().scale(hudScale * iconLayout.scale, hudScale * iconLayout.scale);
         for (int index = 0; index < lines.size(); index++) {
             SaleLine line = lines.get(lines.size() - 1 - index);
-            if (line.item() != null) graphics.item(new ItemStack(line.item()), 0, index * SALE_ROW_HEIGHT);
+            if (line.item() == null) continue;
+            int rowY = index * SALE_ROW_HEIGHT;
+            graphics.item(new ItemStack(line.item()), 0, rowY);
+            int dimAlpha = 255 - opacity;
+            if (dimAlpha > 0) {
+                graphics.fill(RenderPipelines.GUI, 0, rowY, ICON_SIZE, rowY + ICON_SIZE, dimAlpha << 24);
+            }
         }
         graphics.pose().popMatrix();
 
@@ -528,7 +598,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
         graphics.pose().scale(hudScale * textLayout.scale, hudScale * textLayout.scale);
         for (int index = 0; index < lines.size(); index++) {
             SaleLine line = lines.get(lines.size() - 1 - index);
-            graphics.text(client.font, Component.literal(saleLineText(line)), 0, index * SALE_ROW_HEIGHT, 0xFFFFFFFF, true);
+            graphics.text(client.font, Component.literal(saleLineText(line)), 0, index * SALE_ROW_HEIGHT,
+                withOpacity(0xFFFFFFFF, opacity), true);
         }
         graphics.pose().popMatrix();
     }
@@ -540,7 +611,8 @@ public final class PotatoSalesHud implements ClientModInitializer {
     }
 
     private static int getHistoryRowCount(boolean preview) {
-        return getSaleLines(preview).size();
+        List<SaleLine> lines = getSaleLines(preview);
+        return lines.isEmpty() ? 0 : lines.size() + 1;
     }
 
     private static String getPreviewSaleLineText() {

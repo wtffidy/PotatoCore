@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 public final class SalesHudConfig {
-    public static final int LAYOUT_VERSION = 3;
+    public static final int LAYOUT_VERSION = 4;
 
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("saleshud.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -37,14 +37,22 @@ public final class SalesHudConfig {
             data.itemsSold = Math.max(0, data.itemsSold);
             data.totalEarned = Double.isFinite(data.totalEarned) ? Math.max(0.0D, data.totalEarned) : 0.0D;
 
-            if (data.layoutVersion < LAYOUT_VERSION) {
+            if (data.layoutVersion < 3) {
                 // Older versions pinned the entire card to the top-left by default.
                 // Migrate that default to the opposite corner to avoid covering the vanilla HUD.
                 data.hudAnchor = PotatoSalesHud.HudAnchor.TOP_RIGHT.name();
                 data.hudScale = Math.min(data.hudScale, 0.85F);
                 data.offsetX = 0;
                 data.offsetY = 0;
-                data.layoutVersion = LAYOUT_VERSION;
+                data.layoutVersion = 3;
+            }
+
+            if (data.layoutVersion < 4) {
+                // Reserve one receipt row for the new batch-total header without
+                // overriding layouts the user has already moved manually.
+                if (isDefaultLayout(data.saleItemIcon, 8.0F, 72.0F, 0.80F)) data.saleItemIcon.y = 90.0F;
+                if (isDefaultLayout(data.saleLineText, 30.0F, 72.0F, 0.80F)) data.saleLineText.y = 90.0F;
+                data.layoutVersion = 4;
             }
 
             if (data.hudAnchor == null || data.hudAnchor.isBlank()) {
@@ -54,6 +62,8 @@ public final class SalesHudConfig {
             data.offsetX = clamp(data.offsetX, -4096, 4096);
             data.offsetY = clamp(data.offsetY, -4096, 4096);
             data.historyTimeoutSeconds = clamp(data.historyTimeoutSeconds, 0, 120);
+            data.receiptHoldSeconds = clamp(data.receiptHoldSeconds, 1, 30);
+            data.receiptFadeMillis = clamp(data.receiptFadeMillis, 200, 5_000);
             data.background = data.background == null ? PartLayout.background() : data.background;
             data.header = data.header == null ? PartLayout.header() : data.header;
             data.potatoIcon = data.potatoIcon == null ? PartLayout.potatoIcon() : data.potatoIcon;
@@ -106,6 +116,13 @@ public final class SalesHudConfig {
         }
     }
 
+    private static boolean isDefaultLayout(PartLayout layout, float x, float y, float scale) {
+        return layout != null
+            && Math.abs(layout.x - x) < 0.01F
+            && Math.abs(layout.y - y) < 0.01F
+            && Math.abs(layout.scale - scale) < 0.01F;
+    }
+
     private static void sanitize(PartLayout layout) {
         layout.x = clamp(layout.x, -4096.0F, 4096.0F);
         layout.y = clamp(layout.y, -4096.0F, 4096.0F);
@@ -133,6 +150,9 @@ public final class SalesHudConfig {
         public int offsetY;
         public int layoutVersion = LAYOUT_VERSION;
         public int historyTimeoutSeconds = 8;
+        public boolean autoFade = true;
+        public int receiptHoldSeconds = 5;
+        public int receiptFadeMillis = 1_200;
 
         public PartLayout background = PartLayout.background();
         public PartLayout header = PartLayout.header();
@@ -188,11 +208,11 @@ public final class SalesHudConfig {
         }
 
         public static PartLayout saleItemIcon() {
-            return new PartLayout(8.0F, 72.0F, 0.80F);
+            return new PartLayout(8.0F, 90.0F, 0.80F);
         }
 
         public static PartLayout saleLineText() {
-            return new PartLayout(30.0F, 72.0F, 0.80F);
+            return new PartLayout(30.0F, 90.0F, 0.80F);
         }
     }
 }

@@ -95,6 +95,22 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertLess(stop.index("if (!running) return;"), stop.index("Minecraft minecraft = Minecraft.getInstance();"))
         self.assertLess(stop.index("if (!running) return;"), stop.index("minecraft.player.closeContainer();"))
 
+    def test_economy_shop_gui_receipts_are_scoped_and_keep_batch_total_separate(self) -> None:
+        tracker = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/InventoryDeltaTracker.java").read_text(encoding="utf-8")
+        listener = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesChatListener.java").read_text(encoding="utf-8")
+        hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
+        config = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/SalesHudConfig.java").read_text(encoding="utf-8")
+
+        self.assertIn('if (!rootCommand.equals("sellgui"))', tracker)
+        self.assertIn("public static boolean isSellSessionActive()", tracker)
+        self.assertIn("if (!InventoryDeltaTracker.isSellSessionActive())", listener)
+        self.assertIn("quote.serverProvided()", listener)
+        self.assertIn("Last Sale", hud)
+        self.assertIn("RECENT_SALES.clear();", hud)
+        self.assertIn("public boolean autoFade = true;", config)
+        self.assertIn("public int receiptHoldSeconds = 5;", config)
+        self.assertIn("public int receiptFadeMillis = 1_200;", config)
+
     def test_spud_ledger_records_sold_item_identity_sprite_quantity_and_amount(self) -> None:
         hud = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/PotatoSalesHud.java").read_text(encoding="utf-8")
         tracker = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/sales/InventoryDeltaTracker.java").read_text(encoding="utf-8")
