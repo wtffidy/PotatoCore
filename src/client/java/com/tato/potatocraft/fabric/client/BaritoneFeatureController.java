@@ -2079,8 +2079,9 @@ public final class BaritoneFeatureController {
 
     /** Captures material-gather quota progress before Baritone loses control to the dump process. */
     public static void pauseForInventoryDump(Minecraft minecraft) {
-        if (!activeFeature.equals("Material gathering") || minecraft == null || minecraft.player == null
-            || materialGatherLookup == null || materialGatherIndex >= materialGatherTasks.size()) {
+        if (!activeFeature.equals("Material gathering") || materialGatherDumpResumePending
+            || minecraft == null || minecraft.player == null || materialGatherLookup == null
+            || materialGatherIndex >= materialGatherTasks.size()) {
             return;
         }
         int currentCount = countMatchingItems(minecraft, materialGatherLookup);
