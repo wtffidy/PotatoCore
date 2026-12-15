@@ -214,7 +214,15 @@ public final class AutoToolSwitcher {
                 .forEach(priorities::add);
         }
         for (String material : DEFAULT_PICKAXE_PRIORITY) {
-            if (!priorities.contains(material)) priorities.add(material);
+            if (priorities.contains(material)) continue;
+
+            int preferredIndex = DEFAULT_PICKAXE_PRIORITY.indexOf(material);
+            int insertionIndex = 0;
+            while (insertionIndex < priorities.size()
+                && DEFAULT_PICKAXE_PRIORITY.indexOf(priorities.get(insertionIndex)) < preferredIndex) {
+                insertionIndex++;
+            }
+            priorities.add(insertionIndex, material);
         }
 
         cachedPriorityConfiguration = configured;
