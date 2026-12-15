@@ -91,6 +91,11 @@ class RepositoryValidationTests(unittest.TestCase):
     def test_temporary_navigation_cancels_and_restores_gathering_permissions(self) -> None:
         gathering = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/AutonomousGatheringController.java").read_text(encoding="utf-8")
         features = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/BaritoneFeatureController.java").read_text(encoding="utf-8")
+        guard = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneSettingsGuard.java").read_text(encoding="utf-8")
+
+        temporary_navigation = guard.split("public static void applyTemporaryNavigationProfile()", 1)[1].split("public static void restoreTemporaryNavigationProfile()", 1)[0]
+        self.assertIn("getMineProcess().isActive()", temporary_navigation)
+        self.assertIn("throw new IllegalStateException", temporary_navigation)
 
         gathering_pause = gathering.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeAfterInventoryDump()", 1)[0]
         self.assertLess(gathering_pause.index("baritone.getMineProcess().cancel();"), gathering_pause.index("inventoryDumpResumePending = true;"))
@@ -102,6 +107,7 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("if (!baritone.getMineProcess().isActive())", gathering_resume)
 
         feature_pause = features.split("public static void pauseForInventoryDump(Minecraft minecraft)", 1)[1].split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[0]
+        self.assertIn("|| materialGatherDumpResumePending", feature_pause)
         self.assertLess(feature_pause.index("primary().getMineProcess().cancel();"), feature_pause.index("materialGatherDumpResumePending = true;"))
 
         feature_resume = features.split("private static void resumeMaterialGatherAfterDump(Minecraft minecraft)", 1)[1].split("public static void suspendForDeath()", 1)[0]
