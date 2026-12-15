@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import sys
 import urllib.error
 import urllib.parse
@@ -62,6 +63,64 @@ def version_tuple(value: str) -> tuple[int, ...]:
     return tuple(int(part) for part in match.group(1).split("."))
 
 
+def version_at_least(value: str, minimum: str) -> bool:
+    actual = version_tuple(value)
+    required = version_tuple(minimum)
+    if not actual or not required:
+        return False
+
+    width = max(len(actual), len(required))
+    return actual + (0,) * (width - len(actual)) >= required + (0,) * (width - len(required))
+
+
+def fetch_fabric_api(minimum: str) -> dict[str, Any]:
+    """Find the newest stable Fabric API release for this Minecraft version."""
+    if not version_tuple(minimum):
+        raise ValueError(f"Invalid minimum Fabric API version: {minimum}")
+
+    parameters = urllib.parse.urlencode(
+        {
+            "game_versions": json.dumps([MC_VERSION]),
+            "loaders": json.dumps(["fabric"]),
+        }
+    )
+    versions = request_json(
+        f"https://api.modrinth.com/v2/project/fabric-api/version?{parameters}"
+    )
+    if not isinstance(versions, list):
+        raise RuntimeError("Modrinth returned an invalid Fabric API version list.")
+
+    compatible: list[tuple[tuple[int, ...], dict[str, Any]]] = []
+    for version in versions:
+        if not isinstance(version, dict):
+            continue
+
+        version_number = str(version.get("version_number") or "")
+        if version.get("version_type", "release") != "release":
+            continue
+        if not version_at_least(version_number, minimum):
+            continue
+
+        try:
+            file_data = primary_file(version, "Fabric API")
+        except RuntimeError:
+            continue
+
+        hashes = file_data.get("hashes") or {}
+        if not file_data.get("url") or not file_data.get("filename") or not hashes.get("sha512"):
+            continue
+
+        compatible.append((version_tuple(version_number), file_data))
+
+    if not compatible:
+        raise RuntimeError(
+            f"No stable Fabric API release for Minecraft {MC_VERSION} meets minimum {minimum}."
+        )
+
+    compatible.sort(key=lambda item: item[0], reverse=True)
+    return compatible[0][1]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True, type=Path)
@@ -73,10 +132,18 @@ def main() -> int:
     if not args.jar.is_file():
         raise RuntimeError(f"PotatoCraft JAR does not exist: {args.jar}")
 
+    if str(manifest.get("minecraft")) != MC_VERSION:
+        raise RuntimeError(
+            f"Manifest targets Minecraft {manifest.get('minecraft')!r}; expected {MC_VERSION}."
+        )
+
     version = str(manifest["version"])
     loader_version = str(manifest["loader"]["minimum"])
     mods_dir = args.output.parent / "curseforge-profile" / "overrides" / "mods"
     profile_root = mods_dir.parent.parent
+    # Rebuild the generated profile from scratch so older JARs cannot leak into the ZIP.
+    if profile_root.exists():
+        shutil.rmtree(profile_root)
     mods_dir.mkdir(parents=True, exist_ok=True)
 
     # Bundle the exact tested PotatoCraft build and its runtime dependencies.
