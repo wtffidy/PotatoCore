@@ -309,6 +309,8 @@ class RepositoryValidationTests(unittest.TestCase):
 
         self.assertIn("private static double getThreatDetectionRadiusSquared()", source)
         self.assertIn("double scanRadius = ClientConfig.threatDetectionRadius;", source)
+        mining_trigger = source.split("private static double getMiningRetreatTriggerDistanceSquared", 1)[1].split("private static int getThreatPriority", 1)[0]
+        self.assertIn("return getThreatDetectionRadiusSquared();", mining_trigger)
         self.assertIn("double radiusSquared = getThreatDetectionRadiusSquared();", source)
         self.assertNotIn("CREEPER_ALERT_DISTANCE", source)
         self.assertNotIn("PRESSURING_HOSTILE_RADIUS", source)
