@@ -202,21 +202,28 @@ class RepositoryValidationTests(unittest.TestCase):
         self.assertIn("this.activeTab == SettingsTab.FORESTRY", screen)
         self.assertNotIn("SettingsTab.GATHERING", screen)
 
-    def test_cobble_auto_sell_threshold_counts_only_newly_collected_items(self) -> None:
-        seller = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/inventory/CobbleSellController.java").read_text(encoding="utf-8")
+    def test_legacy_shop_and_stockpile_selling_are_removed(self) -> None:
+        root = ROOT / "src/client/java/com/tato/potatocraft/fabric/client"
+        screen = (root / "gui/PotatoCraftSettingsScreen.java").read_text(encoding="utf-8")
+        config = (root / "ClientConfig.java").read_text(encoding="utf-8")
+        runtime = (root / "ClientRuntime.java").read_text(encoding="utf-8")
+        dump = (root / "inventory/InventoryDumpController.java").read_text(encoding="utf-8")
 
-        self.assertIn("cobbleCollectedSinceAutomationStart", seller)
-        self.assertIn("previousObservedCobbleCount = cobbleCount;", seller)
-        self.assertIn("newlyCollectedCobble >= ClientConfig.cobbleSellTriggerCount", seller)
-        self.assertIn("resetCollectionTracking();", seller)
+        self.assertFalse((root / "inventory/CobbleSellController.java").exists())
+        self.assertFalse((root / "inventory/ShopPurchaseController.java").exists())
+        for source in (screen, config, runtime, dump):
+            self.assertNotIn("cobbleSell", source)
+            self.assertNotIn("shopPurchase", source)
+            self.assertNotIn("COBBLE_SALE", source)
+        self.assertNotIn("Shop(\"Shop\"", screen)
 
     def test_settings_parent_options_screen_does_not_cancel_active_mining(self) -> None:
         pause = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/baritone/BaritoneScreenPauseController.java").read_text(encoding="utf-8")
 
         self.assertIn("import net.minecraft.client.gui.screens.options.OptionsScreen;", pause)
         self.assertIn("boolean potatoCraftTaskActive = AutonomousGatheringController.isRunning()", pause)
-        self.assertIn("boolean potatoCraftSettingsFlowOpen = potatoCraftTaskActive", pause)
-        self.assertIn("settingsScreenOpen || minecraft.gui.screen() instanceof OptionsScreen", pause)
+        self.assertIn("boolean potatoCraftSettingsFlowOpen = settingsScreenOpen", pause)
+        self.assertIn("(potatoCraftTaskActive && minecraft.gui.screen() instanceof OptionsScreen)", pause)
         self.assertIn("&& !potatoCraftSettingsFlowOpen;", pause)
 
     def test_mining_permissions_are_reasserted_after_client_controller_ticks(self) -> None:
@@ -303,6 +310,21 @@ class RepositoryValidationTests(unittest.TestCase):
         close = screen.split("public void onClose()", 1)[1].split("private static double parseDecimal", 1)[0]
         self.assertIn("ClientConfig.lastSettingsTab = this.activeTab.name();", close)
         self.assertIn("ClientConfig.save();", close)
+
+    def test_threat_detection_uses_configured_radius_and_catches_aggro_mobs(self) -> None:
+        source = (ROOT / "src/client/java/com/tato/potatocraft/fabric/client/survival/ThreatHandlingController.java").read_text(encoding="utf-8")
+
+        self.assertIn("private static double getThreatDetectionRadiusSquared()", source)
+        self.assertIn("double scanRadius = ClientConfig.threatDetectionRadius;", source)
+        mining_trigger = source.split("private static double getMiningRetreatTriggerDistanceSquared", 1)[1].split("private static int getThreatPriority", 1)[0]
+        self.assertIn("return getThreatDetectionRadiusSquared();", mining_trigger)
+        self.assertIn("double radiusSquared = getThreatDetectionRadiusSquared();", source)
+        self.assertNotIn("CREEPER_ALERT_DISTANCE", source)
+        self.assertNotIn("PRESSURING_HOSTILE_RADIUS", source)
+        self.assertIn("mob.getTarget() == player", source)
+        self.assertIn("private static boolean isHostileThreat(Mob mob, LocalPlayer player)", source)
+        self.assertIn("currentThreat = null;\n                currentThreatLockTicks = 0;", source)
+        self.assertIn("default -> ThreatKind.DANGEROUS_NON_MELEE;", source)
 
     def test_nuclearcraft_safety_log_is_bounded_and_throttled(self) -> None:
         source = (ROOT / "computercraft" / "nuclearcraft" / "safety.lua").read_text(encoding="utf-8")

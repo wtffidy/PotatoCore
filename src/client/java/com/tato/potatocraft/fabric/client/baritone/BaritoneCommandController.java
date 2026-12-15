@@ -13,7 +13,6 @@ import com.tato.potatocraft.fabric.client.MovementController;
 import com.tato.potatocraft.fabric.client.baritone.BaritoneSettingsGuard;
 
 import com.tato.potatocraft.fabric.client.gathering.TreeHarvestController;
-import com.tato.potatocraft.fabric.client.inventory.CobbleSellController;
 
 import com.tato.potatocraft.fabric.client.ui.ZoomController;
 
@@ -173,7 +172,6 @@ public final class BaritoneCommandController {
         startupGraceTicks = 0;
         activeCommand = "";
         safeStop(ClickAutomation::stopAll);
-        safeStop(CobbleSellController::stopForSafety);
         safeStop(MacroEngine::stop);
         safeStop(MovementController::reset);
         safeStop(ZoomController::reset);

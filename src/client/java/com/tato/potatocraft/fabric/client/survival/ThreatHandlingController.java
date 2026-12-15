@@ -53,13 +53,8 @@ public final class ThreatHandlingController {
     private static final double ATTACK_DISTANCE_SQUARED = 3.0D * 3.0D;
     private static final int OFFHAND_CONTAINER_SLOT = 40;
     static final int RETREAT_PATH_RETRY_INTERVAL_TICKS = 40;
-    private static final double CREEPER_ALERT_DISTANCE = 8.0D;
-    private static final double CREEPER_ALERT_DISTANCE_SQUARED = CREEPER_ALERT_DISTANCE * CREEPER_ALERT_DISTANCE;
     private static final double SCREEN_INTERRUPT_DISTANCE_SQUARED = 6.0D * 6.0D;
     private static final double CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED = 10.0D * 10.0D;
-    private static final double PRESSURING_HOSTILE_RADIUS = 8.0D;
-    private static final double PRESSURING_HOSTILE_RADIUS_SQUARED = PRESSURING_HOSTILE_RADIUS * PRESSURING_HOSTILE_RADIUS;
-    private static final double PRESSURING_HOSTILE_NEAR_DISTANCE_SQUARED = 5.0D * 5.0D;
     private static final int RETREAT_REPLAN_INTERVAL_TICKS = 60;
     private static final int RETREAT_FAILURE_RETRY_INTERVAL_TICKS = 10;
     private static final int BARITONE_MOB_AVOIDANCE_RADIUS = 1;
@@ -492,18 +487,18 @@ public final class ThreatHandlingController {
             boolean miningDefense = isMiningAutomationActive()
                 && (currentThreat.getTarget() == player || isCloseMiningThreat(player, currentThreat));
             boolean shouldEngage = !recoveryActive
-                && currentThreat instanceof Enemy
+                && isHostileThreat(currentThreat, player)
                 && (wasRecentlyAttackedBy(player, currentThreat)
                     || miningDefense
                     || (ClientConfig.threatAutoDefenseEnabled && isSafeToMelee(currentThreat))
                     || (!isMiningAutomationActive() && isAutomationDefenseActive())
-                    || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat)))
-                && distanceSquared <= (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+                    || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(currentThreat))
+                    || currentThreat.getTarget() == player)
+                && distanceSquared <= getThreatDetectionRadiusSquared();
 
             boolean canAttack = shouldEngage
                 && distanceSquared <= ATTACK_DISTANCE_SQUARED
                 && player.hasLineOfSight(currentThreat);
-
             if (shouldEngage) {
                 applyCombatMovementProfile();
                 // Equip the best available melee weapon while closing distance, not after the mob is in striking range.
@@ -803,9 +798,7 @@ public final class ThreatHandlingController {
     private static Mob refreshThreat(Minecraft minecraft) {
         LocalPlayer player = minecraft.player;
         List<Mob> nearbyMobs = getNearbyMobsForCurrentTick(minecraft, player);
-        double currentThreatRangeSquared = currentThreat != null && isCreeperThreat(currentThreat)
-            ? CREEPER_ALERT_DISTANCE_SQUARED
-            : (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+        double currentThreatRangeSquared = getThreatDetectionRadiusSquared();
         if (currentThreat != null && (!currentThreat.isAlive() || currentThreat.isRemoved()
             || player.distanceToSqr(currentThreat) > currentThreatRangeSquared)) {
             currentThreat = null;
@@ -825,7 +818,7 @@ public final class ThreatHandlingController {
         // A nearby creeper always outranks the mob that most recently dealt damage.
         Mob nearbyCreeper = nearbyMobs.stream()
             .filter(mob -> isCreeperThreat(mob)
-                && player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
+                && player.distanceToSqr(mob) <= getThreatDetectionRadiusSquared())
             .min(Comparator.comparingDouble(player::distanceToSqr))
             .orElse(null);
         if (nearbyCreeper != null) {
@@ -858,7 +851,8 @@ public final class ThreatHandlingController {
         if (threatScanCooldownTicks <= 0) {
             Mob selectedThreat = findThreat(player, nearbyMobs);
             if (selectedThreat == null) {
-                if (currentThreatLockTicks <= 0) currentThreat = null;
+                currentThreat = null;
+                currentThreatLockTicks = 0;
             } else if (currentThreat == null || selectedThreat == currentThreat || currentThreatLockTicks <= 0
                 || getThreatPriority(player, selectedThreat) < getThreatPriority(player, currentThreat)) {
                 currentThreat = selectedThreat;
@@ -874,31 +868,31 @@ public final class ThreatHandlingController {
         return currentThreat;
     }
 
+    private static double getThreatDetectionRadiusSquared() {
+        double radius = Math.max(4, Math.min(32, ClientConfig.threatDetectionRadius));
+        return radius * radius;
+    }
+
     private static Mob getRecentAttacker(LocalPlayer player, List<Mob> nearbyMobs) {
         if (player == null || player.hurtTime <= 0) return null;
         if (player.getLastHurtByMob() instanceof Mob attacker && isValidRecentAttacker(player, attacker)) return attacker;
 
         // The local client may omit the attacker reference; resolve a nearby hostile from the tick snapshot.
-        double reactionDistance = Math.min(ClientConfig.threatDetectionRadius, CREEPER_ALERT_DISTANCE);
-        double reactionDistanceSquared = reactionDistance * reactionDistance;
+        double reactionDistanceSquared = getThreatDetectionRadiusSquared();
         return nearbyMobs.stream()
-            .filter(mob -> mob instanceof Enemy
-                && player.distanceToSqr(mob) <= reactionDistanceSquared
-                && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED))
+            .filter(mob -> (mob instanceof Enemy || mob.getTarget() == player)
+                && player.distanceToSqr(mob) <= reactionDistanceSquared)
             .min(Comparator.<Mob>comparingInt(mob -> mob.getTarget() == player ? 0 : isCreeperThreat(mob) ? 1 : 2)
                 .thenComparingDouble(player::distanceToSqr))
             .orElse(null);
     }
 
     private static boolean isValidRecentAttacker(LocalPlayer player, Mob attacker) {
-        if (player == null || attacker == null || !attacker.isAlive() || attacker.isRemoved() || !(attacker instanceof Enemy)) {
+        if (player == null || attacker == null || !attacker.isAlive() || attacker.isRemoved()) {
             return false;
         }
 
-        double reactionDistance = Math.min(ClientConfig.threatDetectionRadius, CREEPER_ALERT_DISTANCE);
-        double reactionDistanceSquared = reactionDistance * reactionDistance;
-        return player.distanceToSqr(attacker) <= reactionDistanceSquared
-            && (!isCreeperThreat(attacker) || player.distanceToSqr(attacker) <= CREEPER_ALERT_DISTANCE_SQUARED);
+        return player.distanceToSqr(attacker) <= getThreatDetectionRadiusSquared();
     }
 
     private static boolean wasRecentlyAttackedBy(LocalPlayer player, Mob threat) {
@@ -908,17 +902,16 @@ public final class ThreatHandlingController {
     }
 
     private static Mob findThreat(LocalPlayer player, List<Mob> nearbyMobs) {
-        double radiusSquared = (double) ClientConfig.threatDetectionRadius * ClientConfig.threatDetectionRadius;
+        double radiusSquared = getThreatDetectionRadiusSquared();
         Mob recentAttacker = recentAttackerTicks > 0 && isValidRecentAttacker(player, lastDamagingMob)
             ? lastDamagingMob
             : null;
 
         return nearbyMobs.stream()
             .filter(mob -> player.distanceToSqr(mob) <= radiusSquared
-                && (!isCreeperThreat(mob) || player.distanceToSqr(mob) <= CREEPER_ALERT_DISTANCE_SQUARED)
                 && (mob == recentAttacker
-                    || (mob.getTarget() == player && (isAutomationDefenseActive()
-                        || (ClientConfig.threatAfkProtectionEnabled && isSafeToMelee(mob))))
+                    || (mob.getTarget() == player && (ClientConfig.threatAutoDefenseEnabled
+                        || ClientConfig.threatAfkProtectionEnabled || isAutomationDefenseActive()))
                     || (isAutomationDefenseActive()
                         && (!isMiningAutomationActive() || isCloseMiningThreat(player, mob)
                             || mob.getTarget() == player || isCreeperThreat(mob))
@@ -935,9 +928,14 @@ public final class ThreatHandlingController {
 
     private static List<Mob> findPressuringHostiles(LocalPlayer player, List<Mob> nearbyMobs) {
         return nearbyMobs.stream()
-            .filter(mob -> mob instanceof Enemy
-                && player.distanceToSqr(mob) <= PRESSURING_HOSTILE_RADIUS_SQUARED
-                && (mob.getTarget() == player || player.distanceToSqr(mob) <= PRESSURING_HOSTILE_NEAR_DISTANCE_SQUARED))
+            .filter(mob -> {
+                double distanceSquared = player.distanceToSqr(mob);
+                double radiusSquared = getThreatDetectionRadiusSquared();
+                double closeDistance = Math.min(5.0D, ClientConfig.threatDetectionRadius);
+                return distanceSquared <= radiusSquared
+                    && (mob.getTarget() == player
+                        || (mob instanceof Enemy && distanceSquared <= closeDistance * closeDistance));
+            })
             .toList();
     }
 
@@ -946,7 +944,7 @@ public final class ThreatHandlingController {
         if (cachedThreatScanLevel != minecraft.level
             || cachedThreatScanPlayer != player
             || cachedThreatScanGameTime != gameTime) {
-            double scanRadius = Math.max(CREEPER_ALERT_DISTANCE, ClientConfig.threatDetectionRadius);
+            double scanRadius = ClientConfig.threatDetectionRadius;
             double scanRadiusSquared = scanRadius * scanRadius;
             cachedThreatScanEntities = minecraft.level.getEntitiesOfClass(
                 Mob.class,
@@ -982,6 +980,11 @@ public final class ThreatHandlingController {
         return nearestThreat == null ? null : createSafeRetreatGoal(minecraft, player, nearestThreat.position());
     }
 
+    private static boolean isHostileThreat(Mob mob, LocalPlayer player) {
+        return mob != null && player != null && mob.isAlive() && !mob.isRemoved()
+            && (mob instanceof Enemy || mob.getTarget() == player || (mob == lastDamagingMob && recentAttackerTicks > 0));
+    }
+
     private static boolean isAutomationDefenseActive() {
         return ClientConfig.threatAutoDefenseEnabled
             && (AutonomousGatheringController.isRunning() || BaritoneFeatureController.isAutomationActive());
@@ -1013,18 +1016,19 @@ public final class ThreatHandlingController {
                 case "witch", "evoker", "ghast", "blaze" -> ThreatKind.RANGED_PRIORITY;
                 case "breeze", "shulker", "guardian", "elder_guardian", "warden", "wither",
                     "ender_dragon", "ravager", "wither_skeleton", "vindicator", "piglin_brute",
-                    "hoglin", "zoglin" -> ThreatKind.DANGEROUS_NON_MELEE;
+                    "hoglin", "zoglin", "phantom", "vex" -> ThreatKind.DANGEROUS_NON_MELEE;
                 case "enderman" -> ThreatKind.MELEE_UNSAFE;
-                default -> ThreatKind.MELEE_SAFE;
+                case "zombie", "husk", "drowned", "spider", "cave_spider", "zombified_piglin", "piglin",
+                    "slime", "magma_cube", "silverfish", "endermite" -> ThreatKind.MELEE_SAFE;
+                // Unknown hostile/modded entities are treated conservatively until explicitly classified.
+                default -> ThreatKind.DANGEROUS_NON_MELEE;
             };
         });
     }
 
     /** Identifies hostiles close enough to interrupt mining without reacting to every nearby mob. */
     private static boolean isCloseMiningThreat(LocalPlayer player, Mob mob) {
-        if (!(mob instanceof Enemy)) {
-            return false;
-        }
+        if (!(mob instanceof Enemy) && mob.getTarget() != player) return false;
 
         double distanceSquared = player.distanceToSqr(mob);
         double triggerDistance = getMiningRetreatTriggerDistanceSquared(mob);
@@ -1033,11 +1037,7 @@ public final class ThreatHandlingController {
 
     /** Returns the distance at which mining should yield to an immediate hostile threat. */
     private static double getMiningRetreatTriggerDistanceSquared(Mob threat) {
-        // Keep the original caution radius for ranged and emergency threats.
-        ThreatKind kind = getThreatKind(threat);
-        return kind == ThreatKind.CREEPER || kind == ThreatKind.RANGED_SHIELD || kind == ThreatKind.RANGED_PRIORITY
-            ? CREEPER_ALERT_DISTANCE_SQUARED
-            : CRITICAL_HEALTH_RETREAT_DISTANCE_SQUARED;
+        return getThreatDetectionRadiusSquared();
     }
 
     /** Prioritizes active attackers and ranged threats so a nearby mob cannot hide a skeleton behind it. */
@@ -1055,7 +1055,7 @@ public final class ThreatHandlingController {
             || !player.hasLineOfSight(threat)) return false;
         if (getThreatKind(threat) != ThreatKind.RANGED_SHIELD) return false;
         return (player.getOffhandItem().is(Items.SHIELD) || findShieldSlot(player) >= 0)
-            && player.distanceToSqr(threat) <= 20.0D * 20.0D
+            && player.distanceToSqr(threat) <= getThreatDetectionRadiusSquared()
             && (threat.getTarget() == player
                 || wasRecentlyAttackedBy(player, threat)
                 || ClientConfig.threatAutoDefenseEnabled
@@ -1080,7 +1080,7 @@ public final class ThreatHandlingController {
         if (minecraft == null || minecraft.gameMode == null || player == null
             || !(threat instanceof Creeper creeper) || !creeper.isAlive()
             || !player.hasLineOfSight(creeper)
-            || player.distanceToSqr(creeper) > CREEPER_ALERT_DISTANCE_SQUARED) {
+            || player.distanceToSqr(creeper) > getThreatDetectionRadiusSquared()) {
             return false;
         }
 

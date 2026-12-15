@@ -83,8 +83,7 @@ public final class NearbyLootController {
         }
 
         if (minecraft.gui.screen() != null || !AutonomousGatheringController.isMiningActive()
-            || InventoryDumpController.isRunning() || CobbleSellController.isRunning()
-            || ShopPurchaseController.isRunning()) {
+            || InventoryDumpController.isRunning()) {
             return;
         }
 
